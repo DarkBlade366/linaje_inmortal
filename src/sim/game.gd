@@ -223,6 +223,15 @@ func heal_refusal(member_id: int) -> TaskRules.Refusal:
 	return TaskRules.Refusal.NONE
 
 
+## How many relatives can have that task at once, or TaskRules.UNLIMITED.
+func task_slots(task: FamilyMember.Task) -> int:
+	return _tasks.slots(task, state)
+
+
+func heal_cost() -> float:
+	return _tasks.heal_cost_herbs
+
+
 ## How fast a relative cultivates compared with someone without a task.
 func cultivation_multiplier(member: FamilyMember) -> float:
 	return _family.cultivation_multiplier(member, state)

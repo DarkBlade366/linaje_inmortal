@@ -202,6 +202,8 @@ func _open_first_screen() -> void:
 		"play":
 			if not game.state.begun:
 				game.begin(Game.DEFAULT_NAME, Game.DEFAULT_FAMILY_NAME)
+			if arguments.stage > 0:
+				game.state.character.stage = arguments.stage
 			continue_game()
 		_:
 			show_title()

@@ -42,6 +42,7 @@ var _impulse_bar: ProgressBar
 var _impulse_label: Label
 var _status_label: Label
 var _breakthrough_button: Button
+var _heal_button: Button
 var _dev_label: Label
 
 
@@ -132,6 +133,14 @@ func hold_centre(seconds: float) -> void:
 	if panel.is_open() or not _can_play():
 		return
 	game.session.hold(seconds)
+
+
+## Heals the player's injury with herbs.
+func heal() -> void:
+	if panel.is_open() or not _can_play():
+		return
+	game.heal(Game.PLAYER)
+	_refresh()
 
 
 func open_speed_breakdown() -> void:
@@ -250,8 +259,27 @@ func _announce_return(summary: ReturnSummary) -> void:
 		lines.append("Etapas subidas: %d" % summary.stages_gained)
 	if summary.injury_ended:
 		lines.append("Tu lesión se ha curado.")
-	if summary.family.total_stages() > 0:
-		lines.append("Etapas subidas por tu familia: %d" % summary.family.total_stages())
+	var family := summary.family
+	if family.total_stages() > 0:
+		lines.append("Etapas subidas por tu familia: %d" % family.total_stages())
+	if family.stones > 0.0 or family.herbs > 0.0 or family.roots > 0:
+		lines.append("")
+		lines.append("Tu familia produjo:")
+		if family.stones > 0.0:
+			lines.append("Piedras: %s" % Format.decimal(family.stones))
+		if family.herbs > 0.0:
+			lines.append("Hierbas: %s" % Format.decimal(family.herbs))
+		if family.roots > 0:
+			lines.append("Raíces de niebla: %d" % family.roots)
+	if not family.injured.is_empty():
+		var hurt: PackedStringArray = []
+		for id in family.injured:
+			var member := game.state.member(id)
+			if member != null and not hurt.has(member.character.name):
+				hurt.append(member.character.name)
+		lines.append("Se lesionaron trabajando: %s" % ", ".join(hurt))
+	if family.loyalty_gained > 0.0:
+		lines.append("El cuidado del Salón subió la lealtad de todos: + %d" % roundi(family.loyalty_gained))
 	panel.notice("Mientras no estabas", "\n".join(lines))
 
 
@@ -305,6 +333,9 @@ func _refresh() -> void:
 
 	_status_label.text = _status_text(character)
 	_breakthrough_button.visible = game.is_at_realm_peak()
+	_heal_button.visible = character.is_injured()
+	_heal_button.text = "Curar tu lesión con %s hierbas" % Format.whole(game.heal_cost())
+	_heal_button.disabled = game.heal_refusal(Game.PLAYER) != TaskRules.Refusal.NONE
 	if _dev_label != null:
 		_dev_label.text = "Tiempo × %d" % roundi(game.time_scale)
 
@@ -372,6 +403,11 @@ func _build() -> void:
 	_impulse_label = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 	_impulse_bar = _bar(column, 6)
 	_status_label = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+
+	_heal_button = Button.new()
+	_heal_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_heal_button.pressed.connect(heal)
+	column.add_child(_heal_button)
 
 	_breakthrough_button = Button.new()
 	_breakthrough_button.text = "Intentar la ruptura de reino"

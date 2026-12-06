@@ -8,6 +8,7 @@ extends RefCounted
 ##   --story-page=3                    with --screen=story, the page to show
 ##   --place=family|hall               with --screen=play, the place to show
 ##   --member=4                        with --place=family, the sheet to open
+##   --stage=3                         with --screen=play, put the player at that stage
 ##   --skip-panels                     close the opening panels by themselves
 ##   --start-pulse                     start guided cultivation right away
 
@@ -18,6 +19,7 @@ var screen: String = ""
 var story_page: int = 1
 var place: String = ""
 var member: int = 0
+var stage: int = 0
 var skip_panels: bool = false
 var start_pulse: bool = false
 
@@ -44,6 +46,8 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.place = argument.trim_prefix("--place=")
 		elif argument.begins_with("--member="):
 			parsed.member = maxi(argument.trim_prefix("--member=").to_int(), 0)
+		elif argument.begins_with("--stage="):
+			parsed.stage = clampi(argument.trim_prefix("--stage=").to_int(), 0, RealmDef.STAGES_PER_REALM)
 		elif argument == "--skip-panels":
 			parsed.skip_panels = true
 		elif argument == "--start-pulse":

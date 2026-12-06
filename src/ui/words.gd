@@ -22,6 +22,35 @@ const TRAITS: Array[Array] = [
 	["Generosa", "Generoso"], ["Envidiosa", "Envidioso"],
 	["Prudente", "Prudente"], ["Rencorosa", "Rencoroso"],
 ]
+# In the order of FamilyMember.Task: the task as a choice, as what someone
+# is doing, and what it gives.
+const TASKS: Array[String] = [
+	"Cultivar", "Cuidar la vena", "Trabajar los campos", "Recolectar en las montañas",
+	"Guardar el valle", "Enseñar a los jóvenes", "Cuidar el Salón",
+]
+const TASKS_DOING: Array[String] = [
+	"Cultiva", "Cuida la vena", "Trabaja los campos", "Recolecta en las montañas",
+	"Guarda el valle", "Enseña a los jóvenes", "Cuida el Salón",
+]
+const TASK_MEANINGS: Array[String] = [
+	"Avanza a su ritmo completo.",
+	"Da piedras espirituales.",
+	"Da hierbas.",
+	"Da hierbas y a veces una raíz de niebla. Puede lesionarse.",
+	"Protege el valle. Puede lesionarse.",
+	"Los jóvenes cultivan más rápido.",
+	"Sube poco a poco la lealtad de la familia.",
+]
+const REFUSALS: Array[String] = [
+	"",
+	"Las tareas todavía no están abiertas.",
+	"No hay nadie así.",
+	"Todavía no puede trabajar.",
+	"No quedan puestos.",
+	"Tiene que estar dos etapas por encima del joven más avanzado, y ser adulto o mayor.",
+	"No está lesionado.",
+	"No hay hierbas suficientes.",
+]
 const TRAIT_MEANINGS: Array[String] = [
 	"La constancia le aviva la llama el doble.",
 	"La constancia no le aviva la llama.",
@@ -60,6 +89,27 @@ static func trait_name(member: FamilyMember, which: FamilyMember.Trait) -> Strin
 
 static func trait_meaning(which: FamilyMember.Trait) -> String:
 	return TRAIT_MEANINGS[which]
+
+
+static func task(which: FamilyMember.Task) -> String:
+	return TASKS[which]
+
+
+static func task_doing(which: FamilyMember.Task) -> String:
+	return TASKS_DOING[which]
+
+
+static func task_meaning(which: FamilyMember.Task) -> String:
+	return TASK_MEANINGS[which]
+
+
+static func refusal(why: TaskRules.Refusal) -> String:
+	return REFUSALS[why]
+
+
+## What the family owns, in one line.
+static func resources(state: GameState) -> String:
+	return "Piedras %s  ·  Hierbas %s  ·  Raíces de niebla %d" % [Format.whole(floorf(state.stones)), Format.whole(floorf(state.herbs)), state.roots]
 
 
 static func years(age: int) -> String:

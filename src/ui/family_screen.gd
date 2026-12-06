@@ -10,6 +10,7 @@ var _game: Game
 var _table: RealmTable
 var _family_rules: FamilyRules
 var _cultivation: Cultivation
+var _tasks_stage: int
 
 var _list: ScrollContainer
 var _sheet: ScrollContainer
@@ -30,6 +31,9 @@ var _sheet_state: Label
 var _sheet_facts: Label
 var _sheet_traits: Label
 var _sheet_lamp: Label
+var _sheet_task: Label
+var _task_buttons: Dictionary[int, Button] = {}
+var _heal_button: Button
 
 
 func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: FamilyRules) -> void:
@@ -37,6 +41,7 @@ func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: Family
 	_table = table
 	_family_rules = family_rules
 	_cultivation = Cultivation.new(table, rules)
+	_tasks_stage = rules.unlock_progress[Unlocks.Feature.TASKS]
 
 
 func _ready() -> void:
@@ -84,7 +89,7 @@ func sheet_text() -> String:
 	if _shown_id == SHEET_NONE:
 		return ""
 	var parts: PackedStringArray = []
-	for label: Label in [_sheet_name, _sheet_role, _sheet_stage, _sheet_qi, _sheet_state, _sheet_facts, _sheet_traits, _sheet_lamp]:
+	for label: Label in [_sheet_name, _sheet_role, _sheet_stage, _sheet_qi, _sheet_state, _sheet_facts, _sheet_task, _sheet_traits, _sheet_lamp]:
 		if label.visible and not label.text.is_empty():
 			parts.append(label.text)
 	return "\n".join(parts)
@@ -105,6 +110,8 @@ func refresh() -> void:
 		if not _rows.has(member.id):
 			continue
 		_row_stage[member.id].text = Words.stage_line(member, _table)
+		if member.cultivates and member.is_working():
+			_row_stage[member.id].text += "  ·  %s" % Words.task_doing(member.task)
 		_row_note[member.id].text = _state_text(member, " · ")
 		_row_note[member.id].visible = not _row_note[member.id].text.is_empty()
 		_fill_bar(_row_bar[member.id], member)
@@ -139,7 +146,60 @@ func _refresh_sheet(member: FamilyMember) -> void:
 	for one in member.traits:
 		traits.append("%s. %s" % [Words.trait_name(member, one), Words.trait_meaning(one)])
 	_sheet_traits.text = "\n\n".join(traits)
+	_refresh_tasks(member)
+	_heal_button.visible = character.is_injured()
+	_heal_button.text = "Curar su lesión con %s hierbas" % Format.whole(_game.heal_cost())
+	_heal_button.disabled = _game.heal_refusal(member.id) != TaskRules.Refusal.NONE
 	_sheet_lamp.text = "Su lámpara arde en el Salón, pero desde aquí no se distingue cuánto."
+
+
+func _refresh_tasks(member: FamilyMember) -> void:
+	var tasks_open := _game.is_open(Unlocks.Feature.TASKS)
+	if not member.cultivates:
+		_sheet_task.text = "Todavía no puede trabajar."
+	elif not tasks_open:
+		_sheet_task.text = "%s. %s
+
+Podrás repartir las tareas en la etapa %d." % [Words.task_doing(member.task), Words.task_meaning(member.task), _tasks_stage]
+	else:
+		var note := "" if not member.is_working() else " Mientras tanto cultiva a la mitad."
+		_sheet_task.text = "%s. %s%s" % [Words.task_doing(member.task), Words.task_meaning(member.task), note]
+	for task: int in _task_buttons:
+		var button := _task_buttons[task]
+		var which := task as FamilyMember.Task
+		button.visible = tasks_open and member.cultivates
+		var slots := _game.task_slots(which)
+		var places := "" if slots == TaskRules.UNLIMITED else "  (%d de %d)" % [_game.state.count_on(which), slots]
+		var mark := "●  " if member.task == which else "○  "
+		button.text = "%s%s%s" % [mark, Words.task(which), places]
+		button.disabled = member.task == which or _game.task_refusal(member.id, which) != TaskRules.Refusal.NONE
+		# The task they have reads as chosen, not as unavailable.
+		button.add_theme_color_override("font_disabled_color", Style.GOLD if member.task == which else Style.INK_FAINT)
+		button.tooltip_text = Words.refusal(_game.task_refusal(member.id, which))
+
+
+## Gives the relative of the open sheet that task.
+func choose_task(task: FamilyMember.Task) -> void:
+	if _shown_id == SHEET_NONE:
+		return
+	_game.assign_task(_shown_id, task)
+	refresh()
+
+
+## Heals the relative of the open sheet with herbs.
+func heal_shown() -> void:
+	if _shown_id == SHEET_NONE:
+		return
+	_game.heal(_shown_id)
+	refresh()
+
+
+func task_button(task: FamilyMember.Task) -> Button:
+	return _task_buttons.get(task)
+
+
+func heal_button() -> Button:
+	return _heal_button
 
 
 # What is happening to a relative right now, when it is worth telling.
@@ -223,8 +283,26 @@ func _build_sheet() -> void:
 	_sheet_bar = _bar(column, 10)
 	_sheet_qi = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 	_sheet_state = _label(column, Style.SIZE_SMALL, Style.EMBER)
+	_heal_button = Button.new()
+	_heal_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_heal_button.pressed.connect(heal_shown)
+	column.add_child(_heal_button)
 	_space(column, 14)
 	_sheet_facts = _label(column, Style.SIZE_BODY)
+	_space(column, 14)
+	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Tarea"
+	_rule(column)
+	_sheet_task = _label(column, Style.SIZE_BODY)
+	for task in range(FamilyMember.Task.size()):
+		var button := Button.new()
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+		Style.make_plain(button)
+		button.add_theme_color_override("font_color", Style.INK)
+		button.add_theme_color_override("font_disabled_color", Style.INK_FAINT)
+		button.pressed.connect(choose_task.bind(task))
+		column.add_child(button)
+		_task_buttons[task] = button
 	_space(column, 14)
 	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Carácter"
 	_rule(column)

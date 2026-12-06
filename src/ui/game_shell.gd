@@ -25,6 +25,7 @@ var _family_rules: FamilyRules
 var _panel: ModalPanel
 var _places: Dictionary[String, Control] = {}
 var _stage: Control
+var _resources: Label
 
 
 func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: FamilyRules, panel: ModalPanel) -> void:
@@ -38,6 +39,14 @@ func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: Family
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_theme_constant_override("separation", 0)
+
+	_resources = Label.new()
+	_resources.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_resources.add_theme_font_size_override("font_size", Style.SIZE_TINY)
+	_resources.add_theme_color_override("font_color", Style.INK_DIM)
+	_resources.custom_minimum_size = Vector2(0, 34)
+	_resources.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	add_child(_resources)
 
 	var stage := Control.new()
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -61,6 +70,7 @@ func _ready() -> void:
 	nav.closed_place_touched.connect(_on_closed_place)
 	nav.place_chosen.connect(_on_place_chosen)
 	nav.choose(PLACE_CULTIVATION)
+	_resources.text = Words.resources(_game.state)
 
 
 # The places that show the relatives are built for the family of the game.
@@ -93,10 +103,16 @@ func advance(delta: float) -> void:
 		return
 	cultivation.show_tick(_game.tick(delta), delta)
 	_open_places()
+	_resources.text = Words.resources(_game.state)
 	if family.visible:
 		family.refresh()
 	if hall.visible:
 		hall.refresh()
+
+
+## What the family owns, as written at the top.
+func resources_text() -> String:
+	return _resources.text
 
 
 ## Goes to the family and opens the sheet of that relative.

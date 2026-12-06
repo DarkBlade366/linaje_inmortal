@@ -311,7 +311,9 @@ func test_the_game_can_be_opened_on_a_place_and_a_sheet() -> void:
 	assert_eq(app.shell.nav.current(), GameShell.PLACE_FAMILY)
 	assert_eq(app.shell.family.shown_member(), 4)
 	_close_app()
-	app = _open_app(DevArguments.parse(["--screen=play", "--skip-panels", "--place=nowhere"]))
+	app = _open_app(DevArguments.parse(["--screen=play", "--skip-panels", "--place=nowhere", "--stage=4"]))
+	assert_eq(app.game.state.character.stage, 4)
+	assert_true(app.game.is_open(Unlocks.Feature.TASKS))
 	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION, "an unknown place is ignored")
 
 
