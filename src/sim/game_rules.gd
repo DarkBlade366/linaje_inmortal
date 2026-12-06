@@ -37,6 +37,7 @@ var root_forge_min_foundation: float
 var offline_cap_seconds: float
 ## Shortest absence that deserves a "while you were away" summary.
 var offline_min_seconds_for_summary: float
+var circulation := CirculationRules.new()
 var errors: PackedStringArray = []
 
 
@@ -86,7 +87,59 @@ static func from_dict(data: Dictionary) -> GameRules:
 	var offline := rules._read_section(data, "offline")
 	rules.offline_cap_seconds = rules._read_positive(offline, "cap_hours", "offline") * 3600.0
 	rules.offline_min_seconds_for_summary = rules._read_positive(offline, "min_seconds_for_summary", "offline")
+	rules._read_circulation(rules._read_section(data, "circulation"))
 	return rules
+
+
+func _read_circulation(data: Dictionary) -> void:
+	var where := "circulation"
+	var c := circulation
+	_read_circuits(data.get("circuits"))
+	c.perfect_window_seconds = _read_positive(data, "perfect_window_seconds", where)
+	c.good_window_seconds = _read_positive(data, "good_window_seconds", where)
+	if c.perfect_window_seconds > 0.0 and c.good_window_seconds > 0.0 and c.good_window_seconds < c.perfect_window_seconds:
+		errors.append("circulation: 'good_window_seconds' cannot be shorter than 'perfect_window_seconds'")
+	c.impulse_perfect = _read_positive(data, "impulse_perfect", where)
+	c.impulse_good = _read_positive(data, "impulse_good", where)
+	c.impulse_miss = _read_positive(data, "impulse_miss", where)
+	c.max_impulse = _read_positive(data, "max_impulse", where)
+	c.decay_seconds_per_point = _read_positive(data, "decay_seconds_per_point", where)
+	c.bonus_first_hour = _read_positive(data, "bonus_first_hour", where)
+	c.bonus_after = _read_positive(data, "bonus_after", where)
+	c.full_bonus_seconds_per_day = _read_positive(data, "full_bonus_seconds_per_day", where)
+	c.solid_impulse = _read_positive(data, "solid_impulse", where)
+	c.good_lap_ratio = _read_fraction(data, "good_lap_ratio", where, false)
+	c.calm_fill_per_second = _read_positive(data, "calm_fill_per_second", where)
+	c.calm_max_impulse = _read_positive(data, "calm_max_impulse", where)
+	if c.max_impulse > 0.0 and (c.solid_impulse > c.max_impulse or c.calm_max_impulse > c.max_impulse):
+		errors.append("circulation: 'solid_impulse' and 'calm_max_impulse' cannot be above 'max_impulse'")
+	c.flame_first_good_lap = _read_positive(data, "flame_first_good_lap", where)
+	c.flame_per_extra_laps = _read_positive(data, "flame_per_extra_laps", where)
+	c.extra_laps_per_flame = _read_whole(data, "extra_laps_per_flame", where)
+	c.flame_daily_cap = _read_positive(data, "flame_daily_cap", where)
+
+
+# Circuits must come in stage order and reach the last stage of a realm.
+func _read_circuits(raw: Variant) -> void:
+	if typeof(raw) != TYPE_ARRAY or (raw as Array).is_empty():
+		errors.append("circulation: 'circuits' must be a non-empty list")
+		return
+	var previous_stage := 0
+	for index in range((raw as Array).size()):
+		var where := "circulation.circuits[%d]" % index
+		if typeof(raw[index]) != TYPE_DICTIONARY:
+			errors.append("%s: must be an object" % where)
+			continue
+		var circuit := CircuitDef.new()
+		circuit.up_to_stage = _read_whole(raw[index], "up_to_stage", where)
+		circuit.points = _read_whole(raw[index], "points", where)
+		circuit.seconds_between_points = _read_positive(raw[index], "seconds_between_points", where)
+		if circuit.up_to_stage > 0 and circuit.up_to_stage <= previous_stage:
+			errors.append("%s: 'up_to_stage' must be higher than in the previous circuit" % where)
+		previous_stage = maxi(previous_stage, circuit.up_to_stage)
+		circulation.circuits.append(circuit)
+	if previous_stage != RealmDef.STAGES_PER_REALM:
+		errors.append("circulation: the last circuit must reach stage %d" % RealmDef.STAGES_PER_REALM)
 
 
 func is_valid() -> bool:

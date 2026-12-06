@@ -183,7 +183,7 @@ func test_files_set_aside_in_the_same_second_do_not_overwrite_each_other() -> vo
 func test_a_save_from_a_newer_version_is_left_untouched() -> void:
 	store.save(_state(1, 10.0))
 	store.save(_state(2, 20.0))
-	var text := FileAccess.get_file_as_string(store.save_path()).replace('"version": 1', '"version": 7')
+	var text := FileAccess.get_file_as_string(store.save_path()).replace('"version": %d' % SaveCodec.VERSION, '"version": 7')
 	assert_string_contains(text, '"version": 7')
 	_write(store.save_path(), text)
 	var result := store.load()

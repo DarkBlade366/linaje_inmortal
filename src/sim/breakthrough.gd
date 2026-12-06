@@ -34,8 +34,7 @@ func chance_for(character: Character, prep: BreakthroughPrep = null) -> Breakthr
 	chance.base = _rules.breakthrough_base_chance
 	var flame_above_one := maxf(character.flame - 1.0, 0.0)
 	chance.flame_bonus = minf(flame_above_one * _rules.flame_bonus_per_point, _rules.max_flame_bonus)
-	var foundation := clampf(character.foundation, 0.0, Character.MAX_FOUNDATION)
-	chance.foundation_bonus = _rules.max_foundation_bonus * foundation / Character.MAX_FOUNDATION
+	chance.foundation_bonus = _rules.max_foundation_bonus * character.foundation() / Character.MAX_FOUNDATION
 	chance.talent_bonus = _rules.max_talent_bonus * character.talent / Character.Talent.CELESTIAL
 	if prep != null:
 		if prep.medicinal_bath:
@@ -69,7 +68,7 @@ func attempt(character: Character, prep: BreakthroughPrep = null) -> Breakthroug
 func _try_root_forge(character: Character, forced: bool) -> bool:
 	if forced or character.has_best_talent():
 		return false
-	if character.flame < _rules.root_forge_min_flame or character.foundation < _rules.root_forge_min_foundation:
+	if character.flame < _rules.root_forge_min_flame or character.foundation() < _rules.root_forge_min_foundation:
 		return false
 	if _dice.roll() >= _rules.root_forge_chance:
 		return false
@@ -81,5 +80,6 @@ func _enter_next_realm(character: Character) -> void:
 	character.realm_order += 1
 	character.stage = 1
 	character.qi = 0.0
-	character.foundation = 0.0
+	character.realm_qi_total = 0.0
+	character.realm_qi_solid = 0.0
 	character.injury_streak = 0

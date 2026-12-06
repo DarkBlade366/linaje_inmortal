@@ -19,9 +19,10 @@ var qi: float = 0.0
 var talent: Talent = Talent.COMMON
 ## Drive to keep going. Multiplies cultivation speed and has no upper limit.
 var flame: float = 1.0
-## How solidly the current realm was cultivated, 0 to 100. Starts over in
-## each realm.
-var foundation: float = 0.0
+## Qi gathered in the current realm, and the part of it gathered with a
+## strong impulse. Both start over in each realm.
+var realm_qi_total: float = 0.0
+var realm_qi_solid: float = 0.0
 ## Time left until the current injury heals. 0 means not injured.
 var injury_seconds_left: float = 0.0
 ## Injuries suffered in a row. Rising a stage, a successful breakthrough or
@@ -35,3 +36,11 @@ func is_injured() -> bool:
 
 func has_best_talent() -> bool:
 	return talent == Talent.CELESTIAL
+
+
+## How solidly the current realm was cultivated, 0 to 100: the share of its
+## qi that was gathered with a strong impulse.
+func foundation() -> float:
+	if realm_qi_total <= 0.0:
+		return 0.0
+	return clampf(MAX_FOUNDATION * realm_qi_solid / realm_qi_total, 0.0, MAX_FOUNDATION)

@@ -19,9 +19,11 @@ func _init(table: RealmTable, rules: GameRules) -> void:
 
 
 ## Qi the character gathers per hour right now. Halved while injured.
-func qi_per_hour(character: Character) -> float:
+## [param bonus] is the extra share from guided cultivation: 0.5 means +50 %.
+func qi_per_hour(character: Character, bonus: float = 0.0) -> float:
 	var flame := maxf(character.flame, Character.MIN_FLAME)
 	var speed := _rules.base_qi_per_hour * _rules.talent_multiplier(character.talent) * flame
+	speed *= 1.0 + maxf(bonus, 0.0)
 	if character.is_injured():
 		speed *= _rules.injury_speed_multiplier
 	return speed
@@ -45,20 +47,22 @@ func is_at_realm_peak(character: Character) -> bool:
 ## Leftover qi carries into the next stage. An injury slows only the part of
 ## the time it lasts, and keeps healing even when no qi can be gathered.
 ## Zero or negative time does nothing.
-func advance(character: Character, seconds: float) -> AdvanceResult:
+## [param bonus] is the extra share from guided cultivation during this whole
+## stretch, and [param solid] tells whether its qi counts for the foundation.
+func advance(character: Character, seconds: float, bonus: float = 0.0, solid: bool = false) -> AdvanceResult:
 	var result := AdvanceResult.new()
 	if seconds <= 0.0:
 		return result
 	var injured_time := minf(seconds, character.injury_seconds_left)
 	if injured_time > 0.0:
-		_gather(character, injured_time, result)
+		_gather(character, injured_time, bonus, solid, result)
 		character.injury_seconds_left -= injured_time
 		if character.injury_seconds_left <= INJURY_EPSILON:
 			character.injury_seconds_left = 0.0
 			result.injury_ended = true
 	var healthy_time := seconds - injured_time
 	if healthy_time > 0.0:
-		_gather(character, healthy_time, result)
+		_gather(character, healthy_time, bonus, solid, result)
 	return result
 
 
@@ -77,12 +81,12 @@ func rest(character: Character, seconds: float) -> bool:
 
 # Gathers qi at the character's current speed for a stretch of time in which
 # that speed does not change.
-func _gather(character: Character, seconds: float, result: AdvanceResult) -> void:
+func _gather(character: Character, seconds: float, bonus: float, solid: bool, result: AdvanceResult) -> void:
 	if stage_cost(character) == 0:
 		return
 	var qi_before := character.qi
 	var spent_on_stages := 0.0
-	character.qi += qi_per_hour(character) * seconds / SECONDS_PER_HOUR
+	character.qi += qi_per_hour(character, bonus) * seconds / SECONDS_PER_HOUR
 	while character.qi >= stage_cost(character):
 		var cost := stage_cost(character)
 		if character.stage == RealmDef.STAGES_PER_REALM:
@@ -93,7 +97,11 @@ func _gather(character: Character, seconds: float, result: AdvanceResult) -> voi
 		character.stage += 1
 		character.injury_streak = 0
 		result.stages_gained += 1
-	result.qi_gained += character.qi + spent_on_stages - qi_before
+	var gained := character.qi + spent_on_stages - qi_before
+	result.qi_gained += gained
+	character.realm_qi_total += gained
+	if solid:
+		character.realm_qi_solid += gained
 
 
 func _current_stage(character: Character) -> StageDef:

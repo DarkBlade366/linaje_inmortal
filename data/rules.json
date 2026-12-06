@@ -34,5 +34,42 @@
   "offline": {
     "cap_hours": 8,
     "min_seconds_for_summary": 60
+  },
+  "circulation": {
+    "circuits": [
+      {
+        "up_to_stage": 3,
+        "points": 6,
+        "seconds_between_points": 1.2
+      },
+      {
+        "up_to_stage": 6,
+        "points": 8,
+        "seconds_between_points": 1.1
+      },
+      {
+        "up_to_stage": 9,
+        "points": 10,
+        "seconds_between_points": 1.0
+      }
+    ],
+    "perfect_window_seconds": 0.12,
+    "good_window_seconds": 0.3,
+    "impulse_perfect": 4,
+    "impulse_good": 2,
+    "impulse_miss": 4,
+    "max_impulse": 100,
+    "decay_seconds_per_point": 3,
+    "bonus_first_hour": 1.0,
+    "bonus_after": 0.5,
+    "full_bonus_seconds_per_day": 3600,
+    "solid_impulse": 50,
+    "good_lap_ratio": 0.8,
+    "calm_fill_per_second": 2,
+    "calm_max_impulse": 60,
+    "flame_first_good_lap": 0.02,
+    "flame_per_extra_laps": 0.01,
+    "extra_laps_per_flame": 30,
+    "flame_daily_cap": 0.05
   }
 }

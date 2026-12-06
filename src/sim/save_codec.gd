@@ -7,12 +7,16 @@ extends RefCounted
 ## turns the previous version into the new one; old saves then upgrade
 ## themselves step by step when they are read.
 
-const VERSION := 1
+## Version 2 (step 7): the foundation is saved as the two amounts of qi it
+## comes from, and guided cultivation has its own section.
+const VERSION := 2
 
 var current_version: int = VERSION
 ## Version number -> Callable(Dictionary) -> Dictionary that upgrades a save of
 ## that version to the next one.
-var migrations: Dictionary[int, Callable] = {}
+var migrations: Dictionary[int, Callable] = {
+	1: _upgrade_1_to_2,
+}
 
 
 func encode(state: GameState) -> Dictionary:
@@ -27,9 +31,17 @@ func encode(state: GameState) -> Dictionary:
 			"qi": character.qi,
 			"talent": Character.TALENT_KEYS[character.talent],
 			"flame": character.flame,
-			"foundation": character.foundation,
+			"realm_qi_total": character.realm_qi_total,
+			"realm_qi_solid": character.realm_qi_solid,
 			"injury_seconds_left": character.injury_seconds_left,
 			"injury_streak": character.injury_streak,
+		},
+		"circulation": {
+			"impulse": state.circulation.impulse,
+			"day": state.circulation.day,
+			"active_seconds_today": state.circulation.active_seconds_today,
+			"good_laps_today": state.circulation.good_laps_today,
+			"flame_gained_today": state.circulation.flame_gained_today,
 		},
 	}
 
@@ -58,6 +70,11 @@ func decode(data: Dictionary) -> DecodeResult:
 		result.errors.append("'character' must be an object")
 		return result
 	_decode_character(raw_character, state.character, result.errors)
+	var raw_circulation: Variant = upgraded.get("circulation")
+	if typeof(raw_circulation) != TYPE_DICTIONARY:
+		result.errors.append("'circulation' must be an object")
+		return result
+	_decode_circulation(raw_circulation, state.circulation, result.errors)
 	if result.errors.is_empty():
 		result.state = state
 	return result
@@ -69,8 +86,8 @@ func _decode_character(data: Dictionary, character: Character, errors: PackedStr
 		errors.append("character: 'name' must be a text")
 	else:
 		character.name = raw_name
-	character.realm_order = _whole_in(data.get("realm_order"), "realm_order", 1, 1_000_000, errors)
-	character.stage = _whole_in(data.get("stage"), "stage", 1, RealmDef.STAGES_PER_REALM, errors)
+	character.realm_order = _whole_in(data.get("realm_order"), "character: realm_order", 1, 1_000_000, errors)
+	character.stage = _whole_in(data.get("stage"), "character: stage", 1, RealmDef.STAGES_PER_REALM, errors)
 	character.qi = _number(data.get("qi"), "character: qi", 0.0, INF, errors)
 	var talent_index := Character.TALENT_KEYS.find(str(data.get("talent")))
 	if typeof(data.get("talent")) != TYPE_STRING or talent_index == -1:
@@ -78,9 +95,45 @@ func _decode_character(data: Dictionary, character: Character, errors: PackedStr
 	else:
 		character.talent = talent_index as Character.Talent
 	character.flame = _number(data.get("flame"), "character: flame", Character.MIN_FLAME, INF, errors)
-	character.foundation = _number(data.get("foundation"), "character: foundation", 0.0, Character.MAX_FOUNDATION, errors)
+	var errors_before_total := errors.size()
+	character.realm_qi_total = _number(data.get("realm_qi_total"), "character: realm_qi_total", 0.0, INF, errors)
+	# A broken total is reported once; it must not also blame the solid part.
+	var solid_limit := character.realm_qi_total if errors.size() == errors_before_total else INF
+	character.realm_qi_solid = _number(data.get("realm_qi_solid"), "character: realm_qi_solid", 0.0, solid_limit, errors)
 	character.injury_seconds_left = _number(data.get("injury_seconds_left"), "character: injury_seconds_left", 0.0, INF, errors)
-	character.injury_streak = _whole_in(data.get("injury_streak"), "injury_streak", 0, 1_000_000, errors)
+	character.injury_streak = _whole_in(data.get("injury_streak"), "character: injury_streak", 0, 1_000_000, errors)
+
+
+func _decode_circulation(data: Dictionary, circulation: CirculationState, errors: PackedStringArray) -> void:
+	circulation.impulse = _number(data.get("impulse"), "circulation: impulse", 0.0, INF, errors)
+	var raw_day: Variant = data.get("day")
+	if typeof(raw_day) != TYPE_STRING:
+		errors.append("circulation: 'day' must be a text")
+	else:
+		circulation.day = raw_day
+	circulation.active_seconds_today = _number(data.get("active_seconds_today"), "circulation: active_seconds_today", 0.0, INF, errors)
+	circulation.good_laps_today = _whole_in(data.get("good_laps_today"), "circulation: good_laps_today", 0, 1_000_000, errors)
+	circulation.flame_gained_today = _number(data.get("flame_gained_today"), "circulation: flame_gained_today", 0.0, INF, errors)
+
+
+# Version 1 saved the foundation as a single 0-100 number and knew nothing
+# about guided cultivation.
+func _upgrade_1_to_2(data: Dictionary) -> Dictionary:
+	var character: Variant = data.get("character")
+	if typeof(character) == TYPE_DICTIONARY:
+		var foundation: Variant = character.get("foundation")
+		var is_number := typeof(foundation) == TYPE_FLOAT or typeof(foundation) == TYPE_INT
+		character["realm_qi_total"] = Character.MAX_FOUNDATION
+		character["realm_qi_solid"] = clampf(float(foundation), 0.0, Character.MAX_FOUNDATION) if is_number else -1.0
+		character.erase("foundation")
+	data["circulation"] = {
+		"impulse": 0.0,
+		"day": "",
+		"active_seconds_today": 0.0,
+		"good_laps_today": 0,
+		"flame_gained_today": 0.0,
+	}
+	return data
 
 
 # Whole number, or -1 when the value is not one.
@@ -95,7 +148,7 @@ func _whole_in(value: Variant, key: String, lowest: int, highest: int, errors: P
 	var whole := _whole(value)
 	var is_number := typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT
 	if not is_number or float(value) != floorf(float(value)) or whole < lowest or whole > highest:
-		errors.append("character: '%s' must be a whole number from %d to %d" % [key, lowest, highest])
+		errors.append("%s must be a whole number from %d to %d" % [_quoted(key), lowest, highest])
 		return lowest
 	return whole
 
@@ -103,6 +156,17 @@ func _whole_in(value: Variant, key: String, lowest: int, highest: int, errors: P
 func _number(value: Variant, label: String, lowest: float, highest: float, errors: PackedStringArray) -> float:
 	var is_number := typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT
 	if not is_number or is_nan(float(value)) or float(value) < lowest or float(value) > highest:
-		errors.append("'%s' must be a number of at least %s" % [label, str(lowest)] if highest == INF else "'%s' must be a number from %s to %s" % [label, str(lowest), str(highest)])
+		if highest == INF:
+			errors.append("%s must be a number of at least %s" % [_quoted(label), str(lowest)])
+		else:
+			errors.append("%s must be a number from %s to %s" % [_quoted(label), str(lowest), str(highest)])
 		return lowest
 	return float(value)
+
+
+# "character: stage" -> "character: 'stage'"; "saved_at" -> "'saved_at'".
+func _quoted(label: String) -> String:
+	var parts := label.split(": ")
+	if parts.size() == 2:
+		return "%s: '%s'" % [parts[0], parts[1]]
+	return "'%s'" % label

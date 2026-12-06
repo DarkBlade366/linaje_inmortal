@@ -187,6 +187,86 @@ func test_offline_cap_must_be_above_zero() -> void:
 		assert_string_contains(rules.errors[0], "'cap_hours' must be a number above zero")
 
 
+func test_real_circulation_rules_match_the_design_document() -> void:
+	var c := GameRules.load_from_file(REAL_RULES).circulation
+	assert_eq(c.circuits.size(), 3)
+	assert_eq(c.perfect_window_seconds, 0.12)
+	assert_eq(c.good_window_seconds, 0.3)
+	assert_eq([c.impulse_perfect, c.impulse_good, c.impulse_miss], [4.0, 2.0, 4.0])
+	assert_eq(c.decay_seconds_per_point, 3.0)
+	assert_eq([c.bonus_first_hour, c.bonus_after], [1.0, 0.5])
+	assert_eq(c.full_bonus_seconds_per_day, 3600.0)
+	assert_eq(c.calm_max_impulse, 60.0)
+	assert_eq([c.flame_first_good_lap, c.flame_per_extra_laps, c.flame_daily_cap], [0.02, 0.01, 0.05])
+	assert_eq(c.extra_laps_per_flame, 30)
+
+
+func test_real_circuits_grow_with_the_stages() -> void:
+	var c := GameRules.load_from_file(REAL_RULES).circulation
+	var expected := {1: 6, 3: 6, 4: 8, 6: 8, 7: 10, 9: 10}
+	for stage: int in expected:
+		assert_eq(c.circuit_for_stage(stage).points, expected[stage], "stage %d" % stage)
+	assert_almost_eq(c.circuit_for_stage(1).lap_seconds(), 7.2, 0.0001)
+	assert_null(c.circuit_for_stage(10))
+
+
+func test_missing_circulation_section_is_reported() -> void:
+	var data := _rules()
+	data.erase("circulation")
+	var rules := GameRules.from_dict(data)
+	assert_false(rules.is_valid())
+	assert_string_contains(rules.errors[0], "'circulation' must be an object")
+
+
+func test_circuits_are_required() -> void:
+	var data := _rules()
+	data["circulation"]["circuits"] = []
+	var rules := GameRules.from_dict(data)
+	assert_eq(rules.errors.size(), 1)
+	assert_string_contains(rules.errors[0], "'circuits' must be a non-empty list")
+
+
+func test_circuits_must_reach_the_last_stage() -> void:
+	var data := _rules()
+	data["circulation"]["circuits"][1]["up_to_stage"] = 8
+	var rules := GameRules.from_dict(data)
+	assert_eq(rules.errors.size(), 1)
+	assert_string_contains(rules.errors[0], "the last circuit must reach stage 9")
+
+
+func test_circuits_must_come_in_stage_order() -> void:
+	var data := _rules()
+	data["circulation"]["circuits"][0]["up_to_stage"] = 9
+	var rules := GameRules.from_dict(data)
+	assert_eq(rules.errors.size(), 1)
+	assert_string_contains(rules.errors[0], "'up_to_stage' must be higher than in the previous circuit")
+
+
+func test_the_good_window_cannot_be_shorter_than_the_perfect_one() -> void:
+	var data := _rules()
+	data["circulation"]["good_window_seconds"] = 0.05
+	var rules := GameRules.from_dict(data)
+	assert_eq(rules.errors.size(), 1)
+	assert_string_contains(rules.errors[0], "'good_window_seconds' cannot be shorter")
+
+
+func test_thresholds_cannot_be_above_the_maximum_impulse() -> void:
+	var data := _rules()
+	data["circulation"]["calm_max_impulse"] = 120
+	var rules := GameRules.from_dict(data)
+	assert_eq(rules.errors.size(), 1)
+	assert_string_contains(rules.errors[0], "cannot be above 'max_impulse'")
+
+
+func test_every_circulation_number_is_required() -> void:
+	for key: String in ["perfect_window_seconds", "impulse_perfect", "impulse_miss", "max_impulse", "decay_seconds_per_point", "bonus_first_hour", "bonus_after", "full_bonus_seconds_per_day", "good_lap_ratio", "calm_fill_per_second", "flame_first_good_lap", "flame_per_extra_laps", "extra_laps_per_flame", "flame_daily_cap"]:
+		var data := _rules()
+		data["circulation"].erase(key)
+		var rules := GameRules.from_dict(data)
+		assert_false(rules.is_valid(), "without %s" % key)
+		assert_string_contains(rules.errors[0], "'%s'" % key)
+
+
 func _rules() -> Dictionary:
 	return {
 		"cultivation": {
@@ -201,4 +281,18 @@ func _rules() -> Dictionary:
 			"root_forge": {"chance": 0.1, "min_flame": 1.3, "min_foundation": 60},
 		},
 		"offline": {"cap_hours": 8, "min_seconds_for_summary": 60},
+		"circulation": {
+			"circuits": [
+				{"up_to_stage": 3, "points": 6, "seconds_between_points": 1.2},
+				{"up_to_stage": 9, "points": 10, "seconds_between_points": 1.0},
+			],
+			"perfect_window_seconds": 0.12, "good_window_seconds": 0.3,
+			"impulse_perfect": 4, "impulse_good": 2, "impulse_miss": 4,
+			"max_impulse": 100, "decay_seconds_per_point": 3,
+			"bonus_first_hour": 1.0, "bonus_after": 0.5, "full_bonus_seconds_per_day": 3600,
+			"solid_impulse": 50, "good_lap_ratio": 0.8,
+			"calm_fill_per_second": 2, "calm_max_impulse": 60,
+			"flame_first_good_lap": 0.02, "flame_per_extra_laps": 0.01,
+			"extra_laps_per_flame": 30, "flame_daily_cap": 0.05,
+		},
 	}

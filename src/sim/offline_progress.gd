@@ -34,4 +34,7 @@ func apply(state: GameState, now: float) -> ReturnSummary:
 	# Injuries heal on real time, also during the hours that gather no qi.
 	var healed_while_lost := _cultivation.rest(state.character, summary.seconds_lost)
 	summary.injury_ended = advanced.injury_ended or healed_while_lost
+	# The impulse of guided cultivation fades while away and gives no bonus.
+	var faded := elapsed / _rules.circulation.decay_seconds_per_point
+	state.circulation.impulse = maxf(state.circulation.impulse - faded, 0.0)
 	return summary

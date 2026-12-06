@@ -170,6 +170,28 @@ func test_an_injury_longer_than_the_absence_keeps_its_real_remainder() -> void:
 	assert_almost_eq(state.character.injury_seconds_left, 3.0 * HOUR, 0.001)
 
 
+# --- guided cultivation -----------------------------------------------------
+
+func test_the_impulse_fades_while_away_and_gives_no_bonus() -> void:
+	state.circulation.impulse = 100.0
+	var summary := offline.apply(state, SAVED_AT + 150.0)
+	assert_almost_eq(summary.qi_gained, 100.0 * 150.0 / HOUR, 0.0001, "base speed only")
+	assert_almost_eq(state.circulation.impulse, 50.0, 0.0001)
+	assert_eq(state.character.foundation(), 0.0, "qi gathered while away is never solid")
+
+
+func test_the_impulse_is_gone_after_a_long_absence() -> void:
+	state.circulation.impulse = 100.0
+	offline.apply(state, SAVED_AT + 20.0 * HOUR)
+	assert_eq(state.circulation.impulse, 0.0)
+
+
+func test_a_clock_that_went_back_does_not_touch_the_impulse() -> void:
+	state.circulation.impulse = 80.0
+	offline.apply(state, SAVED_AT - HOUR)
+	assert_eq(state.circulation.impulse, 80.0)
+
+
 # --- nothing to gather ------------------------------------------------------
 
 func test_at_the_peak_no_qi_is_gathered_but_the_absence_is_reported() -> void:

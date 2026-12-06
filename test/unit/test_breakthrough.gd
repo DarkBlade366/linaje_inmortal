@@ -53,13 +53,11 @@ func test_a_weak_flame_gives_no_bonus_and_no_penalty() -> void:
 
 func test_foundation_adds_up_to_ten_points() -> void:
 	var breakthrough := _breakthrough()
-	character.foundation = 50.0
+	_set_foundation(50.0)
 	assert_almost_eq(breakthrough.chance_for(character).foundation_bonus, 0.05, 0.0001)
-	character.foundation = 100.0
+	_set_foundation(100.0)
 	assert_almost_eq(breakthrough.chance_for(character).foundation_bonus, 0.1, 0.0001)
-	character.foundation = 250.0
-	assert_almost_eq(breakthrough.chance_for(character).foundation_bonus, 0.1, 0.0001)
-	character.foundation = -20.0
+	_set_foundation(0.0)
 	assert_eq(breakthrough.chance_for(character).foundation_bonus, 0.0)
 
 
@@ -97,7 +95,7 @@ func test_preparation_adds_the_bath_and_each_pill() -> void:
 func test_the_chance_never_goes_above_ninety_five() -> void:
 	character.talent = Character.Talent.CELESTIAL
 	character.flame = 3.0
-	character.foundation = 100.0
+	_set_foundation(100.0)
 	var prep := BreakthroughPrep.new()
 	prep.medicinal_bath = true
 	prep.support_pills = 5
@@ -143,7 +141,7 @@ func test_it_cannot_be_attempted_in_a_realm_without_content() -> void:
 # --- success ----------------------------------------------------------------
 
 func test_success_enters_the_next_realm_at_stage_one() -> void:
-	character.foundation = 40.0
+	_set_foundation(40.0)
 	character.injury_streak = 2
 	var result := _breakthrough([SUCCESS]).attempt(character)
 	assert_true(result.was_attempted())
@@ -152,7 +150,8 @@ func test_success_enters_the_next_realm_at_stage_one() -> void:
 	assert_eq(character.realm_order, 2)
 	assert_eq(character.stage, 1)
 	assert_eq(character.qi, 0.0)
-	assert_eq(character.foundation, 0.0, "the foundation starts over in each realm")
+	assert_eq(character.foundation(), 0.0, "the foundation starts over in each realm")
+	assert_eq(character.realm_qi_total, 0.0)
 	assert_eq(character.injury_streak, 0)
 	assert_false(character.is_injured())
 
@@ -212,7 +211,7 @@ func test_three_failures_in_a_row_drop_to_stage_eight() -> void:
 
 func test_a_clean_success_with_lively_flame_and_good_foundation_can_forge_the_root() -> void:
 	character.flame = 1.3
-	character.foundation = 60.0
+	_set_foundation(60.0)
 	var result := _breakthrough([SUCCESS, 0.05]).attempt(character)
 	assert_true(result.root_forged)
 	assert_eq(character.talent, Character.Talent.CLEAR)
@@ -220,7 +219,7 @@ func test_a_clean_success_with_lively_flame_and_good_foundation_can_forge_the_ro
 
 func test_the_root_forge_is_a_matter_of_chance() -> void:
 	character.flame = 1.3
-	character.foundation = 60.0
+	_set_foundation(60.0)
 	var result := _breakthrough([SUCCESS, 0.1]).attempt(character)
 	assert_false(result.root_forged)
 	assert_eq(character.talent, Character.Talent.COMMON)
@@ -228,7 +227,7 @@ func test_the_root_forge_is_a_matter_of_chance() -> void:
 
 func test_without_a_lively_flame_there_is_no_forge_and_no_roll() -> void:
 	character.flame = 1.29
-	character.foundation = 100.0
+	_set_foundation(100.0)
 	var dice := FixedDice.new([SUCCESS])
 	var result := Breakthrough.new(table, rules, dice).attempt(character)
 	assert_false(result.root_forged)
@@ -237,7 +236,7 @@ func test_without_a_lively_flame_there_is_no_forge_and_no_roll() -> void:
 
 func test_without_a_good_foundation_there_is_no_forge() -> void:
 	character.flame = 2.0
-	character.foundation = 59.0
+	_set_foundation(59.0)
 	var dice := FixedDice.new([SUCCESS])
 	assert_false(Breakthrough.new(table, rules, dice).attempt(character).root_forged)
 	assert_eq(dice.rolls_made, 1)
@@ -245,7 +244,7 @@ func test_without_a_good_foundation_there_is_no_forge() -> void:
 
 func test_a_forced_breakthrough_never_forges_the_root() -> void:
 	character.flame = 2.0
-	character.foundation = 100.0
+	_set_foundation(100.0)
 	var prep := BreakthroughPrep.new()
 	prep.support_pills = 2
 	var dice := FixedDice.new([SUCCESS])
@@ -265,7 +264,7 @@ func test_one_pill_is_not_a_forced_breakthrough() -> void:
 func test_the_best_root_cannot_be_forged_further() -> void:
 	character.talent = Character.Talent.CELESTIAL
 	character.flame = 2.0
-	character.foundation = 100.0
+	_set_foundation(100.0)
 	var dice := FixedDice.new([SUCCESS])
 	var result := Breakthrough.new(table, rules, dice).attempt(character)
 	assert_false(result.root_forged)
@@ -275,7 +274,7 @@ func test_the_best_root_cannot_be_forged_further() -> void:
 
 func test_a_failure_never_forges_the_root() -> void:
 	character.flame = 2.0
-	character.foundation = 100.0
+	_set_foundation(100.0)
 	var dice := FixedDice.new([FAILURE])
 	var result := Breakthrough.new(table, rules, dice).attempt(character)
 	assert_false(result.root_forged)
@@ -292,6 +291,11 @@ func test_real_dice_stay_from_zero_to_just_under_one() -> void:
 
 
 # --- helpers ----------------------------------------------------------------
+
+func _set_foundation(percent: float) -> void:
+	character.realm_qi_total = 1000.0
+	character.realm_qi_solid = 10.0 * percent
+
 
 func _breakthrough(rolls: Array[float] = []) -> Breakthrough:
 	return Breakthrough.new(table, rules, FixedDice.new(rolls))

@@ -1,0 +1,186 @@
+class_name Session
+extends RefCounted
+## A game being played: the one place where time passes and the player acts.
+##
+## Guided cultivation changes the qi speed continuously (the impulse fades),
+## so [method advance] cuts time at every moment the speed rule changes and
+## treats each piece exactly. One step of an hour and 3,600 steps of a second
+## give the same result.
+
+# Differences below this are rounding noise.
+const EPSILON := 0.000000001
+
+var state: GameState
+
+var _rules: GameRules
+var _table: RealmTable
+var _cultivation: Cultivation
+var _clock: Clock
+# Touches of the lap in progress. Not saved: a lap does not survive a restart.
+var _lap_touches: int = 0
+var _lap_hits: int = 0
+
+
+func _init(game_state: GameState, table: RealmTable, rules: GameRules, clock: Clock) -> void:
+	state = game_state
+	_table = table
+	_rules = rules
+	_clock = clock
+	_cultivation = Cultivation.new(table, rules)
+
+
+## Circuit of guided cultivation for the character's stage, or null when the
+## character cannot cultivate (a realm without content).
+func circuit() -> CircuitDef:
+	if _cultivation.stage_cost(state.character) == 0:
+		return null
+	return _rules.circulation.circuit_for_stage(state.character.stage)
+
+
+## Extra qi share guided cultivation is giving right now: 0.5 means +50 %.
+func bonus_now() -> float:
+	return _bonus_cap() * state.circulation.impulse / _rules.circulation.max_impulse
+
+
+func qi_per_hour() -> float:
+	return _cultivation.qi_per_hour(state.character, bonus_now())
+
+
+## Lets [param seconds] pass with the game open.
+func advance(seconds: float) -> AdvanceResult:
+	var total := AdvanceResult.new()
+	if seconds <= 0.0:
+		return total
+	_start_new_day_if_needed()
+	var rules := _rules.circulation
+	var circulation := state.circulation
+	var left := seconds
+	while left > EPSILON:
+		_snap(circulation, rules)
+		var piece := left
+		var has_impulse := circulation.impulse > 0.0
+		var is_solid := circulation.impulse > rules.solid_impulse
+		if has_impulse:
+			piece = minf(piece, circulation.impulse * rules.decay_seconds_per_point)
+			if is_solid:
+				piece = minf(piece, (circulation.impulse - rules.solid_impulse) * rules.decay_seconds_per_point)
+			if circulation.active_seconds_today < rules.full_bonus_seconds_per_day:
+				piece = minf(piece, rules.full_bonus_seconds_per_day - circulation.active_seconds_today)
+		var faded := piece / rules.decay_seconds_per_point if has_impulse else 0.0
+		var average_impulse := circulation.impulse - faded / 2.0
+		var bonus := _bonus_cap() * average_impulse / rules.max_impulse
+		var piece_result := _cultivation.advance(state.character, piece, bonus, is_solid)
+		total.qi_gained += piece_result.qi_gained
+		total.stages_gained += piece_result.stages_gained
+		total.injury_ended = total.injury_ended or piece_result.injury_ended
+		if has_impulse:
+			circulation.impulse = maxf(circulation.impulse - faded, 0.0)
+			circulation.active_seconds_today += piece
+		left -= piece
+	_snap(circulation, rules)
+	return total
+
+
+## The player touched a point of the circuit, [param offset_seconds] away
+## from the exact moment (early or late).
+func touch(offset_seconds: float) -> TouchResult:
+	var rules := _rules.circulation
+	var distance := absf(offset_seconds)
+	if distance <= rules.perfect_window_seconds:
+		return _count_touch(TouchResult.Judgment.PERFECT, rules.impulse_perfect)
+	if distance <= rules.good_window_seconds:
+		return _count_touch(TouchResult.Judgment.GOOD, rules.impulse_good)
+	return miss()
+
+
+## The pulse went through a point and the player did not touch it in time.
+func miss() -> TouchResult:
+	return _count_touch(TouchResult.Judgment.MISS, -_rules.circulation.impulse_miss)
+
+
+## Calm mode: holding the finger for [param seconds] fills the impulse up to
+## a lower ceiling, with no timing and no laps.
+func hold(seconds: float) -> void:
+	if seconds <= 0.0 or circuit() == null:
+		return
+	_start_new_day_if_needed()
+	var rules := _rules.circulation
+	var circulation := state.circulation
+	if circulation.impulse >= rules.calm_max_impulse:
+		return
+	circulation.impulse = minf(circulation.impulse + rules.calm_fill_per_second * seconds, rules.calm_max_impulse)
+
+
+## The player stopped circulating: the lap in progress is dropped.
+func stop_circulating() -> void:
+	_lap_touches = 0
+	_lap_hits = 0
+
+
+func _count_touch(judgment: TouchResult.Judgment, impulse_change: float) -> TouchResult:
+	var result := TouchResult.new()
+	var current_circuit := circuit()
+	if current_circuit == null:
+		return result
+	_start_new_day_if_needed()
+	result.judgment = judgment
+	var circulation := state.circulation
+	circulation.impulse = clampf(circulation.impulse + impulse_change, 0.0, _rules.circulation.max_impulse)
+	_lap_touches += 1
+	if judgment != TouchResult.Judgment.MISS:
+		_lap_hits += 1
+	if _lap_touches >= current_circuit.points:
+		result.lap_finished = true
+		result.lap_was_good = float(_lap_hits) / float(_lap_touches) >= _rules.circulation.good_lap_ratio - EPSILON
+		stop_circulating()
+		if result.lap_was_good:
+			result.flame_gained = _count_good_lap()
+	return result
+
+
+# Counts a good lap and returns the flame it gave: the first of the day gives
+# the most, then a little every so many laps, up to the daily cap.
+func _count_good_lap() -> float:
+	var rules := _rules.circulation
+	var circulation := state.circulation
+	circulation.good_laps_today += 1
+	var gain := 0.0
+	if circulation.good_laps_today == 1:
+		gain = rules.flame_first_good_lap
+	elif (circulation.good_laps_today - 1) % rules.extra_laps_per_flame == 0:
+		gain = rules.flame_per_extra_laps
+	gain = clampf(gain, 0.0, rules.flame_daily_cap - circulation.flame_gained_today)
+	if gain < EPSILON:
+		return 0.0
+	circulation.flame_gained_today += gain
+	state.character.flame += gain
+	return gain
+
+
+func _bonus_cap() -> float:
+	var rules := _rules.circulation
+	if state.circulation.active_seconds_today < rules.full_bonus_seconds_per_day:
+		return rules.bonus_first_hour
+	return rules.bonus_after
+
+
+func _start_new_day_if_needed() -> void:
+	var today := _clock.today()
+	var circulation := state.circulation
+	if circulation.day == today:
+		return
+	circulation.day = today
+	circulation.active_seconds_today = 0.0
+	circulation.good_laps_today = 0
+	circulation.flame_gained_today = 0.0
+
+
+# Lands exactly on the values where the rule changes, so rounding noise never
+# leaves the impulse a hair above a threshold forever.
+func _snap(circulation: CirculationState, rules: CirculationRules) -> void:
+	if circulation.impulse < EPSILON:
+		circulation.impulse = 0.0
+	elif absf(circulation.impulse - rules.solid_impulse) < EPSILON:
+		circulation.impulse = rules.solid_impulse
+	if absf(circulation.active_seconds_today - rules.full_bonus_seconds_per_day) < EPSILON:
+		circulation.active_seconds_today = rules.full_bonus_seconds_per_day
