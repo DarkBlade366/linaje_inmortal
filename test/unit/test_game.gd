@@ -527,6 +527,9 @@ func _new_game() -> Game:
 func _put_at_peak() -> void:
 	game.state.character.stage = 9
 	game.state.character.qi = 2600.0
+	# Enough for several attempts: what an attempt costs has its own tests.
+	game.state.stones = 100.0
+	game.state.roots = 9
 
 
 func _write(path: String, text: String) -> void:

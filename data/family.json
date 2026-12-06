@@ -22,6 +22,12 @@
     "max_qi_share": 0.8,
     "foundation": 50
   },
+  "report": {
+    "much_more": 1.2,
+    "more": 1.05,
+    "less": 0.95,
+    "much_less": 0.8
+  },
   "child_clear_chance": 0.7,
   "roles": {
     "great_uncle": {

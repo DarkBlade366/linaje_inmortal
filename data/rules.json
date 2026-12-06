@@ -25,6 +25,9 @@
     "support_pill_bonus": 0.1,
     "forced_from_pills": 2,
     "max_chance": 0.95,
+    "cost_stones": 20,
+    "cost_roots": 3,
+    "roots_lost_on_failure": 1,
     "root_forge": {
       "chance": 0.1,
       "min_flame": 1.3,

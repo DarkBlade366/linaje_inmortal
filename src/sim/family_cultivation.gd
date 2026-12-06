@@ -9,7 +9,8 @@ extends RefCounted
 ## herbs, roots, teaching or care for the Hall.
 ##
 ## Time is cut at every moment something changes for a relative: an injury
-## heals, a stage is completed, an hour of work is done. So one long step
+## heals, a stage is completed, an hour of work is done, a day of constancy,
+## of work, of waiting or of the progress report ends. So one long step
 ## and many short ones give the same result as long as the dice roll the same.
 
 const HOUR := 3600.0
@@ -82,8 +83,18 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		if working:
 			piece = minf(piece, HOUR - member.task_seconds)
 		# Days of constancy and of abandonment only count for those who can
-		# still advance.
-		var keeps_days := _flames != null and _cultivation.stage_cost(character) > 0
+		# still advance. At the peak of the realm what counts is the wait.
+		var at_peak := _cultivation.is_at_realm_peak(character)
+		var gathers := _cultivation.stage_cost(character) > 0 and not at_peak
+		var keeps_days := _flames != null and gathers
+		var waits := at_peak and not character.is_injured()
+		if waits:
+			piece = minf(piece, DAY - member.waiting_seconds)
+		if gathers:
+			piece = minf(piece, DAY - member.report_seconds)
+		# What moves this relative apart from their situation: the flame
+		# and the pace of the stage. The report compares against neither.
+		var drive := maxf(character.flame, Character.MIN_FLAME) * character.pace
 		if keeps_days:
 			var day_part := member.working_seconds if working else member.cultivating_seconds
 			piece = minf(piece, _flames.rules.constancy_seconds - day_part if not working else DAY - day_part)
@@ -97,6 +108,10 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		result.qi_gained += gathered.qi_gained
 		result.stages_gained += gathered.stages_gained
 		result.injury_ended = result.injury_ended or gathered.injury_ended
+		if gathers:
+			_count_report(member, piece, gathered.qi_gained, drive)
+		if waits:
+			_count_wait(member, piece, home, today, ledger)
 		for _stage in range(gathered.stages_gained):
 			character.pace = _family_rules.roll_pace(_dice)
 			if _flames != null:
@@ -145,6 +160,34 @@ func _count_day(member: FamilyMember, working: bool, seconds: float, today: Stri
 		member.working_seconds = 0.0
 		member.working_days = 0
 		_note(_flames.constancy(member, today), ledger)
+
+
+# Adds a stretch of cultivation to the day the report is counting. When the
+# day is whole, what was gathered is compared with what was expected.
+func _count_report(member: FamilyMember, seconds: float, qi: float, drive: float) -> void:
+	member.report_seconds += seconds
+	member.report_qi += qi
+	member.report_expected += qi / drive
+	if member.report_seconds >= DAY - EPSILON:
+		if member.report_expected > 0.0:
+			member.report_share = member.report_qi / member.report_expected
+		member.report_seconds = 0.0
+		member.report_qi = 0.0
+		member.report_expected = 0.0
+
+
+# Time at the peak of the realm, healthy, without the materials to break
+# through. Every whole day of it weighs on the flame.
+func _count_wait(member: FamilyMember, seconds: float, state: GameState, today: String, ledger: FamilyAdvance) -> void:
+	member.waiting_seconds += seconds
+	if member.waiting_seconds < DAY - EPSILON:
+		return
+	member.waiting_seconds = 0.0
+	member.waiting_days += 1
+	if _flames != null:
+		_note(_flames.waiting(member, today), ledger)
+	if _elders != null:
+		_elders.waited_a_day(member, state)
 
 
 func _note(change: float, ledger: FamilyAdvance) -> void:

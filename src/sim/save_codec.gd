@@ -16,7 +16,9 @@ extends RefCounted
 ## Version 5 (phase 3): the save remembers how far the player has come, so
 ## what opened stays open after dropping a stage.
 ## Version 6 (phase 4): what the family owns, and the task of each relative.
-const VERSION := 10
+## Version 11 (phase 9): the wait and the breakthroughs of the relatives,
+## and the day the progress report is counting.
+const VERSION := 11
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -35,6 +37,7 @@ var migrations: Dictionary[int, Callable] = {
 	7: _upgrade_7_to_8,
 	8: _upgrade_8_to_9,
 	9: _upgrade_9_to_10,
+	10: _upgrade_10_to_11,
 }
 
 
@@ -71,6 +74,7 @@ func encode(state: GameState) -> Dictionary:
 		"child_wait_seconds": state.child_wait_seconds,
 		"measured_child": state.measured_child,
 		"good_events": state.good_events,
+		"kin_breakthroughs": state.kin_breakthroughs,
 		"recognized_day": state.recognized_day,
 		"recognized_member": state.recognized_member,
 		"character": _encode_character(state.character),
@@ -98,6 +102,7 @@ func _encode_character(character: Character) -> Dictionary:
 		"realm_qi_solid": character.realm_qi_solid,
 		"injury_seconds_left": character.injury_seconds_left,
 		"injury_streak": character.injury_streak,
+		"weak_foundation": character.weak_foundation,
 	}
 
 
@@ -134,6 +139,14 @@ func _encode_member(member: FamilyMember) -> Dictionary:
 		"flame_day": member.flame_day,
 		"flame_up_today": member.flame_up_today,
 		"flame_down_today": member.flame_down_today,
+		"waiting_seconds": member.waiting_seconds,
+		"waiting_days": member.waiting_days,
+		"wait_demand": member.wait_demand,
+		"surpassed": member.surpassed,
+		"report_seconds": member.report_seconds,
+		"report_qi": member.report_qi,
+		"report_expected": member.report_expected,
+		"report_share": member.report_share,
 		"history": history,
 		"character": _encode_character(member.character),
 	}
@@ -187,6 +200,7 @@ func decode(data: Dictionary) -> DecodeResult:
 	state.child_wait_seconds = _number(upgraded.get("child_wait_seconds"), "child_wait_seconds", 0.0, INF, result.errors)
 	state.measured_child = _whole_in(upgraded.get("measured_child"), "measured_child", 0, 1_000_000, result.errors)
 	state.good_events = _whole_in(upgraded.get("good_events"), "good_events", 0, 1_000_000, result.errors)
+	state.kin_breakthroughs = _whole_in(upgraded.get("kin_breakthroughs"), "kin_breakthroughs", 0, 1_000_000, result.errors)
 	state.recent_events = _event_kinds(upgraded.get("recent_events"), "recent_events", result.errors)
 	state.done_events = _event_kinds(upgraded.get("done_events"), "done_events", result.errors)
 	_decode_events(upgraded.get("events"), state, result.errors)
@@ -234,6 +248,7 @@ func _decode_character(data: Dictionary, character: Character, where: String, er
 	character.realm_qi_solid = _number(data.get("realm_qi_solid"), "%s: realm_qi_solid" % where, 0.0, solid_limit, errors)
 	character.injury_seconds_left = _number(data.get("injury_seconds_left"), "%s: injury_seconds_left" % where, 0.0, INF, errors)
 	character.injury_streak = _whole_in(data.get("injury_streak"), "%s: injury_streak" % where, 0, 1_000_000, errors)
+	character.weak_foundation = _flag(data.get("weak_foundation"), "%s: 'weak_foundation'" % where, errors)
 
 
 # The relatives. A broken one is reported with its place in the list.
@@ -286,6 +301,14 @@ func _decode_member(data: Dictionary, where: String, errors: PackedStringArray) 
 		member.flame_day = data.get("flame_day")
 	member.flame_up_today = _number(data.get("flame_up_today"), "%s: flame_up_today" % where, 0.0, INF, errors)
 	member.flame_down_today = _number(data.get("flame_down_today"), "%s: flame_down_today" % where, 0.0, INF, errors)
+	member.waiting_seconds = _number(data.get("waiting_seconds"), "%s: waiting_seconds" % where, 0.0, FamilyCultivation.DAY, errors)
+	member.waiting_days = _whole_in(data.get("waiting_days"), "%s: waiting_days" % where, 0, 1_000_000, errors)
+	member.wait_demand = _number(data.get("wait_demand"), "%s: wait_demand" % where, 0.0, INF, errors)
+	member.surpassed = _flag(data.get("surpassed"), "%s: 'surpassed'" % where, errors)
+	member.report_seconds = _number(data.get("report_seconds"), "%s: report_seconds" % where, 0.0, FamilyCultivation.DAY, errors)
+	member.report_qi = _number(data.get("report_qi"), "%s: report_qi" % where, 0.0, INF, errors)
+	member.report_expected = _number(data.get("report_expected"), "%s: report_expected" % where, 0.0, INF, errors)
+	member.report_share = _number(data.get("report_share"), "%s: report_share" % where, -1.0, INF, errors)
 	_decode_history(data.get("history"), member, where, errors)
 	_decode_traits(data.get("traits"), member, where, errors)
 	var raw_character: Variant = data.get("character")
@@ -527,6 +550,30 @@ func _upgrade_9_to_10(data: Dictionary) -> Dictionary:
 	data["child_wait_seconds"] = 0.0
 	data["measured_child"] = 0
 	data["good_events"] = 0
+	return data
+
+
+# Version 10 knew nothing of relatives asking for a breakthrough, nor of the
+# progress report: nobody had waited and no day had been counted.
+func _upgrade_10_to_11(data: Dictionary) -> Dictionary:
+	data["kin_breakthroughs"] = 0
+	var character: Variant = data.get("character")
+	if typeof(character) == TYPE_DICTIONARY:
+		character["weak_foundation"] = false
+	var family: Variant = data.get("family")
+	if typeof(family) == TYPE_ARRAY:
+		for member: Variant in family:
+			if typeof(member) == TYPE_DICTIONARY:
+				member["waiting_seconds"] = 0.0
+				member["waiting_days"] = 0
+				member["wait_demand"] = 0.0
+				member["surpassed"] = false
+				member["report_seconds"] = 0.0
+				member["report_qi"] = 0.0
+				member["report_expected"] = 0.0
+				member["report_share"] = -1.0
+				if typeof(member.get("character")) == TYPE_DICTIONARY:
+					member["character"]["weak_foundation"] = false
 	return data
 
 

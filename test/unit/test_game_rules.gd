@@ -334,6 +334,7 @@ func _rules() -> Dictionary:
 			"base_chance": 0.5, "flame_bonus_per_point": 0.5, "max_flame_bonus": 0.25,
 			"max_foundation_bonus": 0.1, "max_talent_bonus": 0.05, "bath_bonus": 0.05,
 			"support_pill_bonus": 0.1, "forced_from_pills": 2, "max_chance": 0.95,
+			"cost_stones": 20, "cost_roots": 3, "roots_lost_on_failure": 1,
 			"root_forge": {"chance": 0.1, "min_flame": 1.3, "min_foundation": 60},
 		},
 		"offline": {"cap_hours": 8, "min_seconds_for_summary": 60},

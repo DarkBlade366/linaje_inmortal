@@ -10,5 +10,7 @@
   "recognition": {"gain": 0.02, "loyalty": 2},
   "abandonment": {"loss": 0.01, "from_day": 4},
   "injury": 0.01,
+  "waiting": 0.01,
+  "breakthrough_failed": 0.02,
   "traits": {"generous_gift": 0.01, "envy": 0.01, "prudent_danger": 0.02}
 }

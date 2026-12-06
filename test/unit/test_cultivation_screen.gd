@@ -387,6 +387,9 @@ func _go_to_peak() -> void:
 	screen.panel.press()
 	screen.game.state.character.stage = 9
 	screen.game.state.character.qi = 2600.0
+	# Enough for several attempts: what an attempt costs has its own tests.
+	screen.game.state.stones = 100.0
+	screen.game.state.roots = 9
 	screen._process(0.001)
 
 

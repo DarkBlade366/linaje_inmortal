@@ -115,7 +115,10 @@ func test_a_row_tells_an_injury_a_bottleneck_and_the_peak() -> void:
 	assert_string_contains(shell.family.row_text(adult.id), "Lesión: 2 h")
 	assert_string_contains(shell.family.row_text(adult.id), "Pasa por un cuello de botella")
 	assert_string_contains(shell.family.row_text(other.id), "Tuvo una iluminación")
-	assert_string_contains(shell.family.row_text(uncle.id), "En la cima del reino")
+	assert_string_contains(shell.family.row_text(uncle.id), "Pide los materiales para romper el reino")
+	uncle.character.injury_seconds_left = HOUR
+	shell.advance(0.001)
+	assert_string_contains(shell.family.row_text(uncle.id), "En la cima del reino: pedirá la ruptura cuando se cure")
 	assert_false(shell.family._row_note[family[6].id].visible and family[6].character.pace >= 0.9 and family[6].character.pace <= 1.15)
 
 

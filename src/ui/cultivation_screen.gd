@@ -49,6 +49,13 @@ var _status_label: Label
 var _breakthrough_button: Button
 var _heal_button: Button
 var _bath_button: Button
+var _prep_label: Label
+var _pill_row: HBoxContainer
+var _pill_label: Label
+var _pill_less: Button
+var _pill_more: Button
+## Support pills the player has set aside for the next attempt.
+var pills_chosen: int = 0
 var _dev_label: Label
 
 
@@ -180,8 +187,26 @@ func open_speed_breakdown() -> void:
 	panel.notice("Velocidad de cultivo", "\n".join(lines), "Cerrar")
 
 
+## Sets aside one support pill more, or one less, for the next attempt.
+func change_pills(by: int) -> void:
+	if not _can_play():
+		return
+	pills_chosen = clampi(pills_chosen + by, 0, game.state.support_pills)
+	_refresh()
+
+
+## What the breakthrough asks for and what the family has, in a few lines.
+func prep_text() -> String:
+	return _prep_label.text if _prep_label.visible else ""
+
+
+func pill_buttons() -> Array[Button]:
+	return [_pill_less, _pill_more]
+
+
 func open_breakthrough() -> void:
-	var chance := game.breakthrough_chance()
+	pills_chosen = clampi(pills_chosen, 0, game.state.support_pills)
+	var chance := game.breakthrough_chance(pills_chosen)
 	var lines: PackedStringArray = []
 	lines.append("Probabilidad de éxito: %s" % Format.percent(chance.total))
 	lines.append("")
@@ -189,27 +214,52 @@ func open_breakthrough() -> void:
 	lines.append("Llama: + %s" % Format.percent(chance.flame_bonus))
 	lines.append("Fundamento: + %s" % Format.percent(chance.foundation_bonus))
 	lines.append("Talento: + %s" % Format.percent(chance.talent_bonus))
+	if chance.preparation_bonus > 0.0:
+		lines.append("Preparación (%s): + %s" % [_preparation_words(), Format.percent(chance.preparation_bonus)])
 	lines.append("")
-	var injured := game.breakthrough_refusal() == BreakthroughResult.Refusal.INJURED
-	if injured:
+	lines.append("Cuesta %s piedras y %d raíces de niebla." % [Format.whole(game.breakthrough_cost_stones()), game.breakthrough_cost_roots()])
+	if pills_chosen >= _rules.forced_from_pills:
+		lines.append("Con %d píldoras o más la ruptura es forzada: deja un fundamento débil y nunca forja la raíz." % _rules.forced_from_pills)
+	var refusal := game.breakthrough_refusal()
+	if refusal == BreakthroughResult.Refusal.INJURED:
 		lines.append("No puedes intentarlo mientras estés lesionado.")
+	elif refusal != BreakthroughResult.Refusal.NONE:
+		lines.append(Words.breakthrough_refusal(refusal))
 	else:
-		lines.append("Si fallas, quedarás lesionado %s y cultivarás a la mitad. Tres lesiones seguidas te hacen bajar una etapa." % Format.duration(_rules.injury_duration_seconds))
-	panel.ask("Ruptura de reino", "\n".join(lines), "Intentar", _attempt_breakthrough, "Todavía no", not injured)
+		lines.append("Si fallas, se pierden las piedras y %s, quedarás lesionado %s y cultivarás a la mitad. Tres lesiones seguidas te hacen bajar una etapa." % [_roots(_rules.roots_lost_on_failure), Format.duration(_rules.injury_duration_seconds)])
+	panel.ask("Ruptura de reino", "\n".join(lines), "Intentar", _attempt_breakthrough, "Todavía no", refusal == BreakthroughResult.Refusal.NONE)
+
+
+# What the player prepared, in words: "baño medicinal y 2 píldoras".
+func _preparation_words() -> String:
+	var parts: PackedStringArray = []
+	if game.state.bath_seconds_left > 0.0:
+		parts.append("baño medicinal")
+	if pills_chosen > 0:
+		parts.append("1 píldora" if pills_chosen == 1 else "%d píldoras" % pills_chosen)
+	return " y ".join(parts)
+
+
+func _roots(count: int) -> String:
+	return "1 raíz de niebla" if count == 1 else "%d raíces de niebla" % count
 
 
 func _attempt_breakthrough() -> void:
-	var result := game.attempt_breakthrough()
+	var result := game.attempt_breakthrough(pills_chosen)
 	if not result.was_attempted():
 		return
+	pills_chosen = 0
 	runner.stop()
+	var spent := "Se gastaron %s piedras y %s." % [Format.whole(result.stones_spent), _roots(result.roots_spent)]
 	if result.success:
 		var text := "Tu cuerpo retiene el qi. Has roto el límite del reino."
 		if result.root_forged:
 			text += "\n\nTu raíz espiritual se ha forjado de nuevo: ahora es %s." % Words.talent(game.state.character.talent)
-		panel.notice("Ruptura lograda", text)
+		if result.forced:
+			text += "\n\nFue una ruptura forzada: tu nuevo reino nace con un fundamento débil."
+		panel.notice("Ruptura lograda", "%s\n\n%s" % [text, spent])
 		return
-	var text := "El qi se dispersa antes de asentarse.\n\nQuedas lesionado durante %s." % Format.duration(_rules.injury_duration_seconds)
+	var text := "El qi se dispersa antes de asentarse.\n\nQuedas lesionado durante %s.\n\n%s" % [Format.duration(_rules.injury_duration_seconds), spent]
 	if result.injury.dropped_stage:
 		text += "\n\nEs tu tercera lesión seguida: has bajado una etapa."
 	elif result.injury.lost_stage_qi:
@@ -375,8 +425,32 @@ func _refresh() -> void:
 		_bath_button.text = "Baño medicinal: queda %s (qi + %s)" % [Format.duration(game.state.bath_seconds_left), Format.percent(game.state.bath_bonus)]
 	else:
 		_bath_button.text = "Tomar un baño medicinal: %s hierbas" % Format.whole(game.bath_cost())
+	_refresh_prep()
 	if _dev_label != null:
 		_dev_label.text = "Tiempo × %d" % roundi(game.time_scale)
+
+
+# What the breakthrough asks for, shown from the stage that opens its
+# preparation until the realm is left behind.
+func _refresh_prep() -> void:
+	var open := game.is_open(Unlocks.Feature.BREAKTHROUGH_PREP) and not game.is_content_finished()
+	_prep_label.visible = open
+	pills_chosen = clampi(pills_chosen, 0, game.state.support_pills)
+	_pill_row.visible = open and game.state.support_pills > 0
+	if not open:
+		return
+	var text := "La ruptura pide %s piedras y %d raíces de niebla. Hay %s y %d." % [
+		Format.whole(game.breakthrough_cost_stones()), game.breakthrough_cost_roots(),
+		Format.whole(floorf(game.state.stones)), game.state.roots,
+	]
+	if game.state.bath_seconds_left > 0.0:
+		text += " El baño en curso le suma %s." % Format.percent(_rules.bath_bonus)
+	else:
+		text += " Intentarla durante un baño medicinal le suma %s." % Format.percent(_rules.bath_bonus)
+	_prep_label.text = text
+	_pill_label.text = "Píldoras de apoyo para la ruptura: %d de %d (+ %s cada una)" % [pills_chosen, game.state.support_pills, Format.percent(_rules.support_pill_bonus)]
+	_pill_less.disabled = pills_chosen <= 0
+	_pill_more.disabled = pills_chosen >= game.state.support_pills
 
 
 func _status_text(character: Character) -> String:
@@ -452,6 +526,19 @@ func _build() -> void:
 	_bath_button.pressed.connect(take_bath)
 	column.add_child(_bath_button)
 
+	_prep_label = _label(column, Style.SIZE_TINY, Style.INK_DIM)
+	_pill_row = HBoxContainer.new()
+	_pill_row.add_theme_constant_override("separation", 12)
+	column.add_child(_pill_row)
+	_pill_less = _pill_button("−", -1)
+	_pill_label = Label.new()
+	_pill_label.add_theme_font_size_override("font_size", Style.SIZE_TINY)
+	_pill_label.add_theme_color_override("font_color", Style.INK)
+	_pill_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pill_row.add_child(_pill_label)
+	_pill_more = _pill_button("+", 1)
+
 	_breakthrough_button = Button.new()
 	_breakthrough_button.text = "Intentar la ruptura de reino"
 	_breakthrough_button.custom_minimum_size = Vector2(0, 84)
@@ -466,6 +553,16 @@ func _build() -> void:
 	if not _embedded:
 		panel = ModalPanel.new()
 		add_child(panel)
+
+
+func _pill_button(text: String, by: int) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(64, 0)
+	button.add_theme_font_size_override("font_size", Style.SIZE_BODY)
+	button.pressed.connect(change_pills.bind(by))
+	_pill_row.add_child(button)
+	return button
 
 
 func _build_dev_tools(column: VBoxContainer) -> void:

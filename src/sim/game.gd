@@ -17,6 +17,12 @@ var event_dice: Dice:
 	set(value):
 		event_dice = value
 		_events = ValleyEvents.new(_event_rules, _flames, _injuries, _power, value)
+## Chance for the breakthroughs of the relatives: the family's own dice.
+## Tests replace it to decide them.
+var kin_dice: Dice:
+	set(value):
+		kin_dice = value
+		_kin_breakthrough = Breakthrough.new(_table, _rules, value)
 ## Development only: game time runs this many times faster than real time.
 var time_scale: float = 1.0
 
@@ -39,6 +45,7 @@ var _family_dice: Dice
 var _cultivation: Cultivation
 var _family: FamilyCultivation
 var _breakthrough: Breakthrough
+var _kin_breakthrough: Breakthrough
 var _offline: OfflineProgress
 var _blocked: bool = false
 var _seconds_since_save: float = 0.0
@@ -57,6 +64,7 @@ func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names
 	# The relatives roll dice of their own, so that a roll decided beforehand
 	# for the player (tests, development tools) is never spent on them.
 	_family_dice = family_dice if family_dice != null else Dice.new()
+	kin_dice = _family_dice
 	_tasks = task_rules
 	_buildings = building_rules
 	_flames = Flames.new(flame_rules)
@@ -168,28 +176,119 @@ func tick(real_seconds: float) -> TickReport:
 	return report
 
 
-func breakthrough_refusal() -> BreakthroughResult.Refusal:
-	return _breakthrough.refusal_for(state.character)
-
-
-func breakthrough_chance() -> BreakthroughChance:
-	return _breakthrough.chance_for(state.character)
-
-
-## Attempts the breakthrough and saves the outcome in the same instant, so
-## closing the game cannot undo it.
-func attempt_breakthrough() -> BreakthroughResult:
+## Why the player (with [constant PLAYER]) or that relative cannot attempt
+## the breakthrough right now: first what is wrong with them, then what the
+## storehouse lacks.
+func breakthrough_refusal(member_id: int = PLAYER) -> BreakthroughResult.Refusal:
 	if _blocked:
-		var refused := BreakthroughResult.new()
-		refused.refusal = BreakthroughResult.Refusal.NOT_AT_REALM_PEAK
-		return refused
-	var result := _breakthrough.attempt(state.character)
-	if result.was_attempted():
-		session.stop_circulating()
-		if result.success:
-			_flames.breakthrough_seen(state.family, _clock.today())
-		save_now()
+		return BreakthroughResult.Refusal.CLOSED
+	var who := _patient(member_id)
+	if who == null:
+		return BreakthroughResult.Refusal.NOBODY
+	var refusal := _breakthrough.refusal_for(who)
+	if refusal != BreakthroughResult.Refusal.NONE:
+		return refusal
+	if state.stones < _rules.breakthrough_cost_stones:
+		return BreakthroughResult.Refusal.NOT_ENOUGH_STONES
+	if state.roots < _rules.breakthrough_cost_roots:
+		return BreakthroughResult.Refusal.NOT_ENOUGH_ROOTS
+	return BreakthroughResult.Refusal.NONE
+
+
+## The player's chance with that many support pills. A medicinal bath still
+## running counts as preparation.
+func breakthrough_chance(pills: int = 0) -> BreakthroughChance:
+	return _breakthrough.chance_for(state.character, _preparation(pills))
+
+
+## Attempts the breakthrough with that many support pills and saves the
+## outcome in the same instant, so closing the game cannot undo it.
+func attempt_breakthrough(pills: int = 0) -> BreakthroughResult:
+	var result := BreakthroughResult.new()
+	result.refusal = breakthrough_refusal(PLAYER)
+	if not result.was_attempted():
+		return result
+	var prep := _preparation(pills)
+	result = _breakthrough.attempt(state.character, prep)
+	result.pills_spent = prep.support_pills
+	state.support_pills -= prep.support_pills
+	_pay_breakthrough(result)
+	session.stop_circulating()
+	if result.success:
+		_flames.breakthrough_seen(state.family, _clock.today())
+	save_now()
 	return result
+
+
+## True when that relative stands at the peak of the realm, healthy, and
+## asks the player for the materials to break through.
+func asks_breakthrough(member: FamilyMember) -> bool:
+	return member != null and member.cultivates and _cultivation.is_at_realm_peak(member.character) and not member.character.is_injured()
+
+
+## The relatives asking for a breakthrough right now.
+func breakthrough_requests() -> Array[FamilyMember]:
+	var asking: Array[FamilyMember] = []
+	for member in state.family:
+		if asks_breakthrough(member):
+			asking.append(member)
+	return asking
+
+
+## Gives a relative the materials: they attempt the breakthrough at once,
+## without pills or baths. Saved in the same instant.
+func grant_breakthrough(member_id: int) -> BreakthroughResult:
+	var result := BreakthroughResult.new()
+	result.refusal = breakthrough_refusal(member_id) if member_id != PLAYER else BreakthroughResult.Refusal.NOBODY
+	if not result.was_attempted():
+		return result
+	var member := state.member(member_id)
+	var today := _clock.today()
+	var obeyed := _elders.standing(member, state) == Elders.Standing.OBEYS
+	_elders.granted(member)
+	result = _kin_breakthrough.attempt(member.character)
+	_pay_breakthrough(result)
+	if result.success:
+		_elders.broke_through(member, state, obeyed)
+		_flames.breakthrough_seen(state.family, today, member)
+	else:
+		_flames.breakthrough_failed(member, today)
+	save_now()
+	return result
+
+
+## What an attempt costs: stones, and roots of mist.
+func breakthrough_cost_stones() -> float:
+	return _rules.breakthrough_cost_stones
+
+
+func breakthrough_cost_roots() -> int:
+	return _rules.breakthrough_cost_roots
+
+
+## What the progress report says of that relative's last whole day.
+func progress_verdict(member_id: int) -> FamilyRules.Verdict:
+	var member := state.member(member_id)
+	if member == null or not member.cultivates or not is_open(Unlocks.Feature.PROGRESS_REPORT):
+		return FamilyRules.Verdict.UNKNOWN
+	return _family_rules.verdict_of(member.report_share)
+
+
+# What the player prepared: the pills chosen, as far as there are, and the
+# bath if it is still running.
+func _preparation(pills: int) -> BreakthroughPrep:
+	var prep := BreakthroughPrep.new()
+	prep.support_pills = clampi(pills, 0, state.support_pills)
+	prep.medicinal_bath = state.bath_seconds_left > 0.0
+	return prep
+
+
+# The stones are spent either way; a failure spares some of the roots.
+func _pay_breakthrough(result: BreakthroughResult) -> void:
+	result.stones_spent = _rules.breakthrough_cost_stones
+	result.roots_spent = _rules.breakthrough_cost_roots if result.success else _rules.roots_lost_on_failure
+	state.stones -= result.stones_spent
+	state.roots -= result.roots_spent
 
 
 ## Gives a relative a task. Changing is immediate and costs nothing.

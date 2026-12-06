@@ -67,6 +67,28 @@ const FLAME_CAUSES: Array[String] = [
 	"se le mandó a una tarea con riesgo",
 	"le dio fuerzas lo que decidiste en un suceso del valle",
 	"le pesó lo que decidiste en un suceso del valle",
+	"lleva otro día esperando los materiales de su ruptura",
+	"su ruptura falló",
+]
+# In the order of FamilyRules.Verdict: what the progress report says.
+const VERDICTS: Array[String] = [
+	"Aún no hay un día entero de cultivo para comparar.",
+	"Avanza mucho menos de lo esperado.",
+	"Avanza menos de lo esperado.",
+	"Avanza lo esperado.",
+	"Avanza más de lo esperado.",
+	"Avanza mucho más de lo esperado.",
+]
+# In the order of BreakthroughResult.Refusal.
+const BREAKTHROUGH_REFUSALS: Array[String] = [
+	"",
+	"Todavía no ha completado la última etapa del reino.",
+	"No se puede intentar con una lesión: hay que curarla primero.",
+	"No hay un reino más allá.",
+	"",
+	"",
+	"No hay piedras suficientes.",
+	"No hay raíces de niebla suficientes.",
 ]
 # In the order of Flames.Refusal.
 const RECOGNITION_REFUSALS: Array[String] = [
@@ -157,6 +179,14 @@ static func flame_note(member: FamilyMember, note: FlameNote) -> String:
 	if note.cause == Flames.Cause.RECOGNITION and member.sex == FamilyMember.Sex.MALE:
 		cause = "lo reconociste ante la familia"
 	return "Su llama %s: %s." % ["creció" if note.rose else "se debilitó", cause]
+
+
+static func verdict(which: FamilyRules.Verdict) -> String:
+	return VERDICTS[which]
+
+
+static func breakthrough_refusal(why: BreakthroughResult.Refusal) -> String:
+	return BREAKTHROUGH_REFUSALS[why]
 
 
 static func recognition_refusal(why: Flames.Refusal) -> String:

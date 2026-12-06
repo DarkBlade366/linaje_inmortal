@@ -217,6 +217,7 @@ func _open_first_screen() -> void:
 				game.state.character.stage = arguments.stage
 			if arguments.event != "":
 				game.force_event(arguments.event)
+			_apply_dev_storehouse()
 			continue_game()
 		_:
 			show_title()
@@ -228,6 +229,21 @@ func _open_first_screen() -> void:
 			shell.family.open_member(arguments.member)
 	if arguments.start_pulse and shell != null:
 		shell.cultivation.runner.start()
+
+
+# Development only: what the storehouse holds and who asks for a breakthrough.
+func _apply_dev_storehouse() -> void:
+	if arguments.stones >= 0:
+		game.state.stones = arguments.stones
+	if arguments.roots >= 0:
+		game.state.roots = arguments.roots
+	if arguments.pills >= 0:
+		game.state.support_pills = arguments.pills
+	var asking := game.state.member(arguments.asks)
+	if asking != null and asking.cultivates and asking.character.realm_order == 1:
+		asking.character.stage = RealmDef.STAGES_PER_REALM
+		asking.character.qi = _table.realm(1).stage(RealmDef.STAGES_PER_REALM).qi_cost
+		asking.character.injury_seconds_left = 0.0
 
 
 func _take_shot_later(path: String, seconds: float) -> void:

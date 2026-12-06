@@ -7,6 +7,8 @@ extends RefCounted
 enum Lamp { DIM, STEADY, BRIGHT }
 ## What the pace of a stage looks like from outside.
 enum Mood { BOTTLENECK, NORMAL, INSIGHT }
+## What the progress report says of a relative's last whole day.
+enum Verdict { UNKNOWN, MUCH_LESS, LESS, EXPECTED, MORE, MUCH_MORE }
 
 # Chances that should add up to 1 may be off by this much.
 const CHANCE_EPSILON := 0.000001
@@ -32,6 +34,12 @@ var start_max_qi_share: float
 var start_foundation: float
 ## The child's talent is clear with this chance, pure otherwise.
 var child_clear_chance: float
+## The progress report: how the qi of a day compares with what was expected.
+## From each of these shares on, the verdict changes.
+var report_much_more: float
+var report_more: float
+var report_less: float
+var report_much_less: float
 ## In the order of [enum FamilyMember.Role].
 var roles: Array[RoleRules] = []
 var errors: PackedStringArray = []
@@ -83,6 +91,13 @@ static func from_dict(data: Dictionary) -> FamilyRules:
 		rules.errors.append("family.start: 'max_qi_share' must be below 1")
 	rules.start_foundation = rules._number_in(start, "foundation", "family.start", 0.0, Character.MAX_FOUNDATION)
 	rules.child_clear_chance = rules._fraction(data, "child_clear_chance", "family")
+	var report := rules._section(data, "report", "family")
+	rules.report_much_more = rules._positive(report, "much_more", "family.report")
+	rules.report_more = rules._positive(report, "more", "family.report")
+	rules.report_less = rules._positive(report, "less", "family.report")
+	rules.report_much_less = rules._positive(report, "much_less", "family.report")
+	if not (rules.report_much_less <= rules.report_less and rules.report_less <= rules.report_more and rules.report_more <= rules.report_much_more):
+		rules.errors.append("family.report: the shares must go up from 'much_less' to 'much_more'")
 	var raw_roles := rules._section(data, "roles", "family")
 	for key: String in FamilyMember.ROLE_KEYS:
 		rules.roles.append(rules._read_role(raw_roles, key))
@@ -115,6 +130,20 @@ func mood_of(pace: float) -> Mood:
 	if pace < bottleneck_below:
 		return Mood.BOTTLENECK
 	return Mood.INSIGHT if pace > insight_above else Mood.NORMAL
+
+
+## What the report says of a day in which a relative gathered that share of
+## the qi expected of them. Below 0: there is no whole day to speak of yet.
+func verdict_of(share: float) -> Verdict:
+	if share < 0.0:
+		return Verdict.UNKNOWN
+	if share >= report_much_more:
+		return Verdict.MUCH_MORE
+	if share > report_more:
+		return Verdict.MORE
+	if share >= report_less:
+		return Verdict.EXPECTED
+	return Verdict.LESS if share > report_much_less else Verdict.MUCH_LESS
 
 
 ## A flame under the general rule: the middle is common, the ends are rare.

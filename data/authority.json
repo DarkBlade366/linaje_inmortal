@@ -13,7 +13,8 @@
     "max_from_buildings": 8,
     "max": 25,
     "per_good_event": 1,
-    "max_from_events": 4
+    "max_from_events": 4,
+    "per_kin_breakthrough": 3
   },
   "favors": {
     "per_elder": 5,
@@ -45,7 +46,10 @@
     "shared_goal_stage": 7,
     "bond_step": 2,
     "talks_per_step": 3,
-    "bond_max": 6
+    "bond_max": 6,
+    "wait_per_day": 2,
+    "wait_max": 6,
+    "surpassed": 10
   },
   "lowest_demand": 10
 }

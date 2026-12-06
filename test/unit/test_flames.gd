@@ -11,6 +11,8 @@ const Task := FamilyMember.Task
 const Role := FamilyMember.Role
 const Cause := Flames.Cause
 const Refusal := Flames.Refusal
+# A pace so slow that nobody completes a stage within a test.
+const STILL := 0.000000001
 
 var table: RealmTable
 var rules: GameRules
@@ -65,8 +67,9 @@ func _game(seed_number: int) -> Game:
 	return Game.new(table, rules, family_rules, NameLists.load_from_file("res://data/names.json"), tasks, buildings, flame_rules, PowerRules.load_from_file("res://data/power.json"), AuthorityRules.load_from_file("res://data/authority.json"), EventRules.load_from_file("res://data/events.json"), store, clock, player_dice, SeededDice.new(seed_number))
 
 
-# A relative waiting at the peak of the realm: time passes and no stage
-# rises, so only the days count.
+# A relative stuck in a stage so slow that no stage rises while the test
+# lasts, so only the days count. (At the peak of the realm days of
+# constancy do not count: there it is the wait that weighs.)
 func _member(id: int = 1, task: FamilyMember.Task = Task.CULTIVATE, traits: Array[FamilyMember.Trait] = []) -> FamilyMember:
 	var member := FamilyMember.new()
 	member.id = id
@@ -75,7 +78,7 @@ func _member(id: int = 1, task: FamilyMember.Task = Task.CULTIVATE, traits: Arra
 	member.loyalty = 60.0
 	member.traits = traits
 	member.character.stage = 9
-	member.character.qi = cultivation.stage_cost(member.character)
+	member.character.pace = STILL
 	home.family.append(member)
 	return member
 
@@ -229,6 +232,7 @@ func test_who_cannot_advance_counts_no_days() -> void:
 	var elder := _member(1, Task.HALL)
 	elder.character.realm_order = 2
 	elder.character.stage = 1
+	elder.character.pace = 1.0
 	elder.character.qi = 0.0
 	assert_eq(cultivation.stage_cost(elder.character), 0, "a realm without content")
 	life.advance_all(home, 10.0 * DAY, "d1")
@@ -267,6 +271,7 @@ func test_rising_a_stage_feeds_the_flame_and_the_ambitious_gain_double() -> void
 	var ambitious := _member(2, Task.CULTIVATE, [Trait.AMBITIOUS, Trait.PATIENT])
 	for member: FamilyMember in [plain, ambitious]:
 		member.character.stage = 1
+		member.character.pace = 1.0
 		member.character.qi = 99.0
 	var total := life.advance_all(home, 60.0, "d1")
 	assert_eq(plain.character.stage, 2)
@@ -280,6 +285,7 @@ func test_rising_a_stage_feeds_the_flame_and_the_ambitious_gain_double() -> void
 func test_the_new_flame_speeds_up_the_rest_of_the_step() -> void:
 	var member := _member()
 	member.character.stage = 1
+	member.character.pace = 1.0
 	member.character.qi = 0.0
 	var before := cultivation.qi_per_hour(member.character)
 	life.advance(member, HOUR, home, null, "d1")
@@ -294,6 +300,7 @@ func test_a_generous_relative_lifts_the_young_when_rising() -> void:
 	youth.role = Role.YOUTH
 	var adult := _member(3)
 	generous.character.stage = 1
+	generous.character.pace = 1.0
 	generous.character.qi = 99.0
 	var total := life.advance_all(home, 60.0, "d1")
 	assert_almost_eq(youth.character.flame, 1.01, 0.000001)
@@ -309,6 +316,7 @@ func test_the_envious_resent_the_rise_of_someone_of_their_generation() -> void:
 	var envious_elder := _member(3, Task.CULTIVATE, [Trait.ENVIOUS, Trait.PATIENT])
 	envious_elder.role = Role.UNCLE
 	riser.character.stage = 1
+	riser.character.pace = 1.0
 	riser.character.qi = 99.0
 	var total := life.advance_all(home, 60.0, "d1")
 	assert_almost_eq(envious.character.flame, 0.99, 0.000001)
@@ -320,6 +328,7 @@ func test_the_envious_resent_the_rise_of_someone_of_their_generation() -> void:
 func test_the_envious_do_not_resent_their_own_rise() -> void:
 	var envious := _member(1, Task.CULTIVATE, [Trait.ENVIOUS, Trait.PATIENT])
 	envious.character.stage = 1
+	envious.character.pace = 1.0
 	envious.character.qi = 99.0
 	life.advance_all(home, 60.0, "d1")
 	assert_almost_eq(envious.character.flame, 1.02, 0.000001)
@@ -388,6 +397,7 @@ func _still_family() -> void:
 	for member in game.state.family:
 		member.character.realm_order = 2
 		member.character.stage = 1
+		member.character.pace = 1.0
 		member.character.qi = 0.0
 		member.character.flame = 1.0
 
@@ -427,6 +437,8 @@ func test_everyone_sees_the_player_break_through() -> void:
 	var player := game.state.character
 	player.stage = 9
 	player.qi = game.stage_cost()
+	game.state.stones = 100.0
+	game.state.roots = 9
 	player_dice.rolls = [0.99]
 	assert_false(game.attempt_breakthrough().success)
 	for member in game.state.family:

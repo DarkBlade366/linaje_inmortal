@@ -118,6 +118,8 @@ func advance(delta: float) -> void:
 	_keep_up_with_family()
 	var waiting := _game.events().size()
 	nav.set_title(PLACE_VALLEY, "Valle" if waiting == 0 else "Valle · %d" % waiting)
+	var asking := _game.breakthrough_requests().size()
+	nav.set_title(PLACE_FAMILY, "Familia" if asking == 0 else "Familia · %d" % asking)
 	_resources.text = Words.resources(_game.state)
 	if family.visible:
 		family.refresh()

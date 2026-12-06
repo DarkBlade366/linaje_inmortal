@@ -10,6 +10,8 @@ extends RefCounted
 ##   --member=4                        with --place=family, the sheet to open
 ##   --stage=3                         with --screen=play, put the player at that stage
 ##   --event=beast                     with --screen=play, make that event of the valley appear
+##   --asks=4                         with --screen=play, that relative asks for a breakthrough
+##   --stones=60 --roots=3 --pills=2   with --screen=play, what the storehouse holds
 ##   --skip-panels                     close the opening panels by themselves
 ##   --start-pulse                     start guided cultivation right away
 
@@ -22,6 +24,10 @@ var place: String = ""
 var member: int = 0
 var stage: int = 0
 var event: String = ""
+var asks: int = 0
+var stones: int = -1
+var roots: int = -1
+var pills: int = -1
 var skip_panels: bool = false
 var start_pulse: bool = false
 
@@ -52,6 +58,14 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.stage = clampi(argument.trim_prefix("--stage=").to_int(), 0, RealmDef.STAGES_PER_REALM)
 		elif argument.begins_with("--event="):
 			parsed.event = argument.trim_prefix("--event=")
+		elif argument.begins_with("--asks="):
+			parsed.asks = maxi(argument.trim_prefix("--asks=").to_int(), 0)
+		elif argument.begins_with("--stones="):
+			parsed.stones = maxi(argument.trim_prefix("--stones=").to_int(), 0)
+		elif argument.begins_with("--roots="):
+			parsed.roots = maxi(argument.trim_prefix("--roots=").to_int(), 0)
+		elif argument.begins_with("--pills="):
+			parsed.pills = maxi(argument.trim_prefix("--pills=").to_int(), 0)
 		elif argument == "--skip-panels":
 			parsed.skip_panels = true
 		elif argument == "--start-pulse":

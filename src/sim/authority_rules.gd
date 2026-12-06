@@ -14,6 +14,8 @@ var max_from_buildings: float
 var achievements_max: float
 var per_good_event: float
 var max_from_events: float
+## What each relative who broke through to the next realm adds to achievements.
+var per_kin_breakthrough: float
 var favor_per_elder: float
 var favors_max: float
 var broken_pact_dealing: float
@@ -36,6 +38,12 @@ var shared_goal_stage: int
 var bond_step: float
 var talks_per_step: int
 var bond_max: float
+## What an elder who does not obey demands more for each day kept waiting
+## for a breakthrough, and the most that can add up.
+var wait_per_day: float
+var wait_max: float
+## What an elder who did not obey demands more after breaking through.
+var surpassed: float
 var lowest_demand: float
 var errors: PackedStringArray = []
 
@@ -67,6 +75,7 @@ static func from_dict(data: Dictionary) -> AuthorityRules:
 	rules.achievements_max = rules._number(achievements, "max", "achievements")
 	rules.per_good_event = rules._number(achievements, "per_good_event", "achievements")
 	rules.max_from_events = rules._number(achievements, "max_from_events", "achievements")
+	rules.per_kin_breakthrough = rules._number(achievements, "per_kin_breakthrough", "achievements")
 	var favors := rules._section(data, "favors")
 	rules.favor_per_elder = rules._number(favors, "per_elder", "favors")
 	rules.favors_max = rules._number(favors, "max", "favors")
@@ -94,6 +103,9 @@ static func from_dict(data: Dictionary) -> AuthorityRules:
 	rules.bond_step = rules._number(ways, "bond_step", "ways")
 	rules.talks_per_step = int(rules._number(ways, "talks_per_step", "ways"))
 	rules.bond_max = rules._number(ways, "bond_max", "ways")
+	rules.wait_per_day = rules._number(ways, "wait_per_day", "ways")
+	rules.wait_max = rules._number(ways, "wait_max", "ways")
+	rules.surpassed = rules._number(ways, "surpassed", "ways")
 	rules.lowest_demand = rules._number({"lowest_demand": data.get("lowest_demand")}, "lowest_demand", "")
 	return rules
 

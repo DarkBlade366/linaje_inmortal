@@ -23,6 +23,7 @@ var _rows: Dictionary[int, Button] = {}
 var _row_stage: Dictionary[int, Label] = {}
 var _row_bar: Dictionary[int, ProgressBar] = {}
 var _row_note: Dictionary[int, Label] = {}
+var _row_report: Dictionary[int, Label] = {}
 var _shown_id: int = SHEET_NONE
 var _back_button: Button
 var _sheet_name: Label
@@ -49,6 +50,10 @@ var _recognize_note: Label
 var _sheet_task: Label
 var _task_buttons: Dictionary[int, Button] = {}
 var _heal_button: Button
+var _request_box: VBoxContainer
+var _request_text: Label
+var _grant_button: Button
+var _request_note: Label
 
 
 func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: FamilyRules) -> void:
@@ -113,7 +118,10 @@ func sheet_text() -> String:
 func row_text(id: int) -> String:
 	if not _rows.has(id):
 		return ""
-	return "%s\n%s\n%s" % [_rows[id].text, _row_stage[id].text, _row_note[id].text]
+	var parts: PackedStringArray = [_rows[id].text, _row_stage[id].text, _row_note[id].text]
+	if _row_report[id].visible:
+		parts.append(_row_report[id].text)
+	return "\n".join(parts)
 
 
 # --- drawing the state ------------------------------------------------------
@@ -133,6 +141,11 @@ func refresh() -> void:
 		_row_note[member.id].text = _state_text(member, " · ")
 		_row_note[member.id].visible = not _row_note[member.id].text.is_empty()
 		_fill_bar(_row_bar[member.id], member)
+		# The list only carries a report that says something; the sheet also
+		# says when there is none yet.
+		var known := _game.progress_verdict(member.id) != FamilyRules.Verdict.UNKNOWN
+		_row_report[member.id].text = _report_text(member) if known else ""
+		_row_report[member.id].visible = not _row_report[member.id].text.is_empty()
 	if _shown_id != SHEET_NONE:
 		_refresh_sheet(_game.state.member(_shown_id))
 
@@ -160,6 +173,8 @@ func _refresh_sheet(member: FamilyMember) -> void:
 		facts.append("Fundamento: %d" % roundi(character.foundation()))
 		facts.append("Poder: %s" % Words.marks(_game.power_of(member.id)))
 	facts.append("Lealtad: %d" % roundi(member.loyalty))
+	if not _report_text(member).is_empty():
+		facts.append("Informe: %s" % _report_text(member))
 	_sheet_facts.text = "\n".join(facts)
 	var traits: PackedStringArray = []
 	for one in member.traits:
@@ -167,6 +182,7 @@ func _refresh_sheet(member: FamilyMember) -> void:
 	_sheet_traits.text = "\n\n".join(traits)
 	_refresh_tasks(member)
 	_refresh_elder(member)
+	_refresh_request(member)
 	_heal_button.visible = character.is_injured()
 	_heal_button.text = "Curar su lesión con %s hierbas" % Format.whole(_game.heal_cost())
 	_heal_button.disabled = _game.heal_refusal(member.id) != TaskRules.Refusal.NONE
@@ -207,6 +223,10 @@ func _refresh_elder(member: FamilyMember) -> void:
 	if member.elder == FamilyMember.Elder.GREAT_UNCLE:
 		lines.append("Meta compartida: ve al linaje levantarse, y exige 10 menos." if _game.shares_goal(member.id) else "Meta compartida: con el Salón reparado y tú en la etapa 7, exigirá 10 menos.")
 	lines.append("Favor: te debe uno, y eso sube tu autoridad ante todos." if member.favor_owed else "Favor: si le curas una lesión con hierbas, te lo deberá.")
+	if member.wait_demand > 0.0:
+		lines.append("Espera: aguardó sus materiales sin obedecerte, y exige %d más." % roundi(member.wait_demand))
+	if member.surpassed:
+		lines.append("Rompió el reino sin obedecerte: exige 10 más.")
 	lines.append("Vínculo: %d conversaciones. Cada tres exige 2 menos, hasta 6. Ahora: %d menos." % [member.talks, roundi(_game.elder_bond(member.id))])
 	_elder_text.text = "\n".join(lines)
 	var talk := _game.talk_refusal(member.id)
@@ -220,6 +240,91 @@ func _refresh_elder(member: FamilyMember) -> void:
 			notes.append(Words.elder_refusal(why))
 	_elder_note.text = " ".join(notes)
 	_elder_note.visible = not notes.is_empty()
+
+
+# A relative at the peak of the realm asks for the materials to break through.
+func _refresh_request(member: FamilyMember) -> void:
+	_request_box.visible = _game.asks_breakthrough(member)
+	if not _request_box.visible:
+		return
+	var lines: PackedStringArray = []
+	lines.append("Completó la última etapa y te pide los materiales de la ruptura: %s piedras y %d raíces de niebla, los mismos que pide la tuya. La intentaría ahora mismo." % [Format.whole(_game.breakthrough_cost_stones()), _game.breakthrough_cost_roots()])
+	lines.append("Sus posibilidades dependen de su llama, su fundamento y su raíz. Si falla se pierden las piedras y una raíz, y se lleva una lesión.")
+	if member.waiting_days == 0:
+		lines.append("Cada día entero de espera le pesa en la llama.")
+	else:
+		lines.append("Lleva %s esperando, y cada uno le pesa en la llama." % ("1 día" if member.waiting_days == 1 else "%d días" % member.waiting_days))
+	if member.elder != FamilyMember.Elder.NONE:
+		lines.append("Dárselos es un favor que te deberá.")
+		if _game.elder_standing(member.id) != Elders.Standing.OBEYS:
+			lines.append("Como todavía no te obedece, cada día de espera exigirá 2 más, hasta 6; y si lo logra, 10 más.")
+	_request_text.text = "\n".join(lines)
+	var refusal := _game.breakthrough_refusal(member.id)
+	_grant_button.disabled = refusal != BreakthroughResult.Refusal.NONE
+	_request_note.text = Words.breakthrough_refusal(refusal)
+	_request_note.visible = not _request_note.text.is_empty()
+
+
+## Gives the relative of the open sheet the materials, asking first when
+## there is a panel to ask with.
+func grant_shown() -> void:
+	if _shown_id == SHEET_NONE or _game.breakthrough_refusal(_shown_id) != BreakthroughResult.Refusal.NONE:
+		return
+	var id := _shown_id
+	if panel == null:
+		_grant(id)
+		return
+	panel.ask("Darle los materiales", "Se gastan %s piedras y, según salga, de 1 a %d raíces de niebla. Lo intenta en este momento y no se puede deshacer." % [Format.whole(_game.breakthrough_cost_stones()), _game.breakthrough_cost_roots()], "Dárselos", _grant.bind(id), "Que espere")
+
+
+func _grant(id: int) -> void:
+	var member := _game.state.member(id)
+	var result := _game.grant_breakthrough(id)
+	refresh()
+	if not result.was_attempted() or panel == null:
+		return
+	var who := _full_name(member)
+	if result.success:
+		var text := "%s rompió el límite del reino: la familia tiene a alguien más en %s. Todos lo vieron." % [who, _realm_name(member)]
+		if result.root_forged:
+			text += "\n\nSu raíz espiritual se forjó de nuevo: ahora es %s." % Words.talent(member.character.talent)
+		panel.notice("Ruptura lograda", text, "Cerrar")
+		return
+	var text := "El qi de %s se dispersó antes de asentarse. Se perdieron las piedras y una raíz de niebla, y carga con una lesión." % who
+	if result.injury.dropped_stage:
+		text += "\n\nEra su tercera lesión seguida: bajó una etapa."
+	else:
+		text += "\n\nCuando se cure volverá a pedirlo."
+	panel.notice("Ruptura fallida", text, "Cerrar")
+
+
+func grant_button() -> Button:
+	return _grant_button
+
+
+## What the open sheet says about the breakthrough that relative asks for,
+## or "" when they ask for none.
+func request_text() -> String:
+	return _request_text.text if _request_box.visible else ""
+
+
+func request_note() -> String:
+	return _request_note.text if _request_box.visible and _request_note.visible else ""
+
+
+func _realm_name(member: FamilyMember) -> String:
+	var realm := _table.realm(member.character.realm_order)
+	return realm.name if realm != null else "el reino siguiente"
+
+
+# What the progress report says of that relative, once it is open and they
+# can still advance.
+func _report_text(member: FamilyMember) -> String:
+	if not member.cultivates or not _game.is_open(Unlocks.Feature.PROGRESS_REPORT):
+		return ""
+	if _cultivation.stage_cost(member.character) == 0 or _cultivation.is_at_realm_peak(member.character):
+		return ""
+	return Words.verdict(_game.progress_verdict(member.id))
 
 
 ## Has the day's conversation with the elder of the open sheet.
@@ -348,8 +453,10 @@ func _state_text(member: FamilyMember, separator: String) -> String:
 		return ""
 	if character.is_injured():
 		parts.append("Lesión: %s" % Format.duration(character.injury_seconds_left))
-	if _cultivation.is_at_realm_peak(character):
-		parts.append("En la cima del reino: espera la ruptura")
+	if _game.asks_breakthrough(member):
+		parts.append("Pide los materiales para romper el reino")
+	elif _cultivation.is_at_realm_peak(character):
+		parts.append("En la cima del reino: pedirá la ruptura cuando se cure")
 	elif _cultivation.stage_cost(character) > 0:
 		match _family_rules.mood_of(character.pace):
 			FamilyRules.Mood.BOTTLENECK:
@@ -402,6 +509,7 @@ func _build_row(column: VBoxContainer, member: FamilyMember) -> void:
 	_row_stage[member.id] = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 	_row_bar[member.id] = _bar(column, 5)
 	_row_note[member.id] = _label(column, Style.SIZE_TINY, Style.EMBER)
+	_row_report[member.id] = _label(column, Style.SIZE_TINY, Style.INK_DIM)
 	_space(column, 6)
 
 
@@ -426,6 +534,19 @@ func _build_sheet() -> void:
 	_heal_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
 	_heal_button.pressed.connect(heal_shown)
 	column.add_child(_heal_button)
+	_request_box = VBoxContainer.new()
+	_request_box.add_theme_constant_override("separation", 6)
+	column.add_child(_request_box)
+	_space(_request_box, 8)
+	_label(_request_box, Style.SIZE_SMALL, Style.GOLD).text = "Pide romper el reino"
+	_rule(_request_box)
+	_request_text = _label(_request_box, Style.SIZE_SMALL)
+	_grant_button = Button.new()
+	_grant_button.text = "Darle los materiales"
+	_grant_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_grant_button.pressed.connect(grant_shown)
+	_request_box.add_child(_grant_button)
+	_request_note = _label(_request_box, Style.SIZE_TINY, Style.INK_DIM)
 	_space(column, 14)
 	_sheet_facts = _label(column, Style.SIZE_BODY)
 	_space(column, 14)

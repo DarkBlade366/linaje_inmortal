@@ -11,6 +11,7 @@ extends RefCounted
 enum Cause {
 	CONSTANCY, STAGE_UP, RECOGNITION, LEADER_STAGE_UP, BREAKTHROUGH_SEEN,
 	GENEROUS_KIN, ABANDONMENT, INJURY, ENVY, SENT_TO_DANGER, EVENT_GOOD, EVENT_BAD,
+	WAITING, BREAKTHROUGH_FAILED,
 }
 ## Why somebody was not recognised.
 enum Refusal { NONE, CLOSED, NOBODY, ALREADY_TODAY, TWO_DAYS_IN_A_ROW }
@@ -18,6 +19,7 @@ enum Refusal { NONE, CLOSED, NOBODY, ALREADY_TODAY, TWO_DAYS_IN_A_ROW }
 const CAUSE_KEYS: Array[String] = [
 	"constancy", "stage_up", "recognition", "leader_stage_up", "breakthrough_seen",
 	"generous_kin", "abandonment", "injury", "envy", "sent_to_danger", "event_good", "event_bad",
+	"waiting", "breakthrough_failed",
 ]
 const SECONDS_PER_DAY := 86400.0
 # Differences below this are rounding noise.
@@ -101,10 +103,24 @@ func leader_stage_risen(family: Array[FamilyMember], today: String) -> void:
 			change(member, rules.leader_stage_up_youths, Cause.LEADER_STAGE_UP, today)
 
 
-## Someone of the family broke through to the next realm, and everyone saw.
-func breakthrough_seen(family: Array[FamilyMember], today: String) -> void:
+## Someone of the family broke through to the next realm, and everyone else
+## saw. [param who] is the relative who did it; null when it was the player.
+func breakthrough_seen(family: Array[FamilyMember], today: String, who: FamilyMember = null) -> void:
 	for member in family:
-		change(member, rules.breakthrough_seen, Cause.BREAKTHROUGH_SEEN, today)
+		if member != who:
+			change(member, rules.breakthrough_seen, Cause.BREAKTHROUGH_SEEN, today)
+
+
+## One more day at the peak of the realm without the materials to break through.
+func waiting(member: FamilyMember, today: String) -> float:
+	return change(member, -rules.waiting, Cause.WAITING, today)
+
+
+## The relative's own breakthrough failed. The patient take it in stride.
+func breakthrough_failed(member: FamilyMember, today: String) -> float:
+	if member.has_trait(FamilyMember.Trait.PATIENT):
+		return 0.0
+	return change(member, -rules.breakthrough_failed, Cause.BREAKTHROUGH_FAILED, today)
 
 
 func injured(member: FamilyMember, today: String) -> float:

@@ -42,6 +42,8 @@ var child_wait_seconds: float = 0.0
 var measured_child: int = 0
 ## Events the family remembers as well resolved.
 var good_events: int = 0
+## Relatives who have broken through to the next realm.
+var kin_breakthroughs: int = 0
 ## How fairly the player has dealt with the family. Never below 0.
 var dealing: float = 0.0
 ## Day ("YYYY-MM-DD") of the last recognition, and who received it (0: nobody).

@@ -45,7 +45,8 @@ func authority(state: GameState) -> AuthorityReport:
 	report.power = minf(rules.power_per_stage * Unlocks.progress_of(state.character), rules.power_max)
 	var built := (state.vein_level - 1) + (state.fields_level - 1) + state.meditation_level
 	var from_events := minf(rules.per_good_event * state.good_events, rules.max_from_events)
-	report.achievements = minf(minf(rules.per_building_level * built, rules.max_from_buildings) + from_events, rules.achievements_max)
+	var from_kin := rules.per_kin_breakthrough * state.kin_breakthroughs
+	report.achievements = minf(minf(rules.per_building_level * built, rules.max_from_buildings) + from_events + from_kin, rules.achievements_max)
 	var owing := 0
 	for member in state.family:
 		if member.favor_owed:
@@ -75,6 +76,9 @@ func demand(member: FamilyMember, state: GameState) -> float:
 	if shares_goal(member, state):
 		wanted -= rules.shared_goal
 	wanted -= bond(member)
+	wanted += member.wait_demand
+	if member.surpassed:
+		wanted += rules.surpassed
 	return maxf(wanted, rules.lowest_demand)
 
 
@@ -112,6 +116,30 @@ func note_demonstrations(state: GameState) -> void:
 	for member in state.family:
 		if member.role == FamilyMember.Role.UNCLE and not member.demonstrated and mine >= Unlocks.progress_of(member.character):
 			member.demonstrated = true
+
+
+## One more day that relative waited for the materials of a breakthrough. An
+## elder who does not obey takes it badly, up to a limit.
+func waited_a_day(member: FamilyMember, state: GameState) -> void:
+	if member.elder != FamilyMember.Elder.NONE and standing(member, state) != Standing.OBEYS:
+		member.wait_demand = minf(member.wait_demand + rules.wait_per_day, rules.wait_max)
+
+
+## That relative was given the materials: the wait is over and, for an
+## elder, the player has done them a favor.
+func granted(member: FamilyMember) -> void:
+	member.waiting_seconds = 0.0
+	member.waiting_days = 0
+	member.wait_demand = 0.0
+	owe_favor(member)
+
+
+## That relative broke through. An elder who did not obey when asking now
+## stands a whole realm above the player, and demands more.
+func broke_through(member: FamilyMember, state: GameState, obeyed: bool) -> void:
+	if member.elder != FamilyMember.Elder.NONE and not obeyed:
+		member.surpassed = true
+	state.kin_breakthroughs += 1
 
 
 ## The player did that elder a favor they will not forget.

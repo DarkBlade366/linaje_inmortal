@@ -31,6 +31,9 @@ var injury_seconds_left: float = 0.0
 ## Injuries suffered in a row. Rising a stage, a successful breakthrough or
 ## dropping a stage bring it back to zero; healing does not.
 var injury_streak: int = 0
+## The last breakthrough was forced with pills: the new realm stands on a
+## weak foundation. Nothing reads it until that realm has content.
+var weak_foundation: bool = false
 
 
 func is_injured() -> bool:

@@ -79,6 +79,21 @@ var working_days: int = 0
 var flame_day: String = ""
 var flame_up_today: float = 0.0
 var flame_down_today: float = 0.0
+## Time and whole days this relative has waited at the peak of the realm for
+## the materials of a breakthrough.
+var waiting_seconds: float = 0.0
+var waiting_days: int = 0
+## What this elder demands more for having been kept waiting.
+var wait_demand: float = 0.0
+## This elder broke through while not obeying the player: demands more.
+var surpassed: bool = false
+## The progress report. The day being counted: its time, the qi gathered and
+## the qi someone alike with an even flame would have gathered.
+var report_seconds: float = 0.0
+var report_qi: float = 0.0
+var report_expected: float = 0.0
+## Share of the expected qi gathered in the last whole day. Below 0: none yet.
+var report_share: float = -1.0
 ## Why their flame rose or fell, oldest first. Only the latest are kept.
 var history: Array[FlameNote] = []
 ## False while nobody knows the talent: the child's, until the stele.

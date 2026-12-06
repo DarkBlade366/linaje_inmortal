@@ -58,6 +58,7 @@ func attempt(character: Character, prep: BreakthroughPrep = null) -> Breakthroug
 	if result.success:
 		result.root_forged = _try_root_forge(character, result.forced)
 		_enter_next_realm(character)
+		character.weak_foundation = result.forced
 	else:
 		result.injury = _injuries.injure(character)
 	return result

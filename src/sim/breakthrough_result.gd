@@ -8,6 +8,10 @@ enum Refusal {
 	NOT_AT_REALM_PEAK,
 	INJURED,
 	NO_NEXT_REALM,
+	CLOSED,
+	NOBODY,
+	NOT_ENOUGH_STONES,
+	NOT_ENOUGH_ROOTS,
 }
 
 ## NONE when the attempt was made.
@@ -20,6 +24,10 @@ var forced: bool = false
 var root_forged: bool = false
 ## Set when the attempt failed.
 var injury: InjuryResult
+## What the attempt took from the storehouse.
+var stones_spent: float = 0.0
+var roots_spent: int = 0
+var pills_spent: int = 0
 
 
 func was_attempted() -> bool:
