@@ -7,6 +7,7 @@ var table: RealmTable
 var rules: GameRules
 var family_rules: FamilyRules
 var cultivation: Cultivation
+var task_rules: TaskRules
 var dice: FixedDice
 var family: FamilyCultivation
 
@@ -15,9 +16,10 @@ func before_each() -> void:
 	table = RealmTable.load_from_file("res://data/mortal_plane.json")
 	rules = GameRules.load_from_file("res://data/rules.json")
 	family_rules = FamilyRules.load_from_file("res://data/family.json")
+	task_rules = TaskRules.load_from_file("res://data/tasks.json")
 	cultivation = Cultivation.new(table, rules)
 	dice = FixedDice.new()
-	family = FamilyCultivation.new(cultivation, family_rules, dice)
+	family = FamilyCultivation.new(cultivation, family_rules, task_rules, Injuries.new(table, rules), dice)
 
 
 func _member(stage: int = 1, qi: float = 0.0) -> FamilyMember:
@@ -110,7 +112,7 @@ func test_one_long_step_equals_many_short_ones() -> void:
 		var member := _member()
 		member.character.flame = 1.1
 		var step_dice := FixedDice.new(rolls.duplicate())
-		var stepped := FamilyCultivation.new(cultivation, family_rules, step_dice)
+		var stepped := FamilyCultivation.new(cultivation, family_rules, task_rules, Injuries.new(table, rules), step_dice)
 		for _index in range(steps):
 			stepped.advance(member, 40.0 * HOUR / steps)
 		results.append(member.character)
@@ -227,25 +229,29 @@ func test_the_whole_family_advances_and_says_who_rose() -> void:
 	child.cultivates = false
 	var relatives: Array[FamilyMember] = [quick, slow, hurt, child]
 	dice.rolls = [0.5, 0.5]
-	var advance := family.advance_all(relatives, HOUR / 2.0)
+	var home := GameState.new()
+	home.family = relatives
+	var advance := family.advance_all(home, HOUR / 2.0)
 	assert_eq(advance.stages_by_member, {4: 1} as Dictionary[int, int])
 	assert_eq(advance.total_stages(), 1)
 	assert_eq(advance.injuries_ended, 1)
 	assert_true(advance.anything_happened())
 	assert_almost_eq(slow.character.qi, 50.0, 0.0001)
-	assert_false(family.advance_all(relatives, 1.0).anything_happened())
+	assert_false(family.advance_all(home, 1.0).anything_happened())
 
 
 func test_a_generated_family_lives_for_days_without_breaking_anything() -> void:
 	var names := NameLists.load_from_file("res://data/names.json")
 	var seeded := SeededDice.new(11)
 	var relatives := FamilyGenerator.new(family_rules, names, table, seeded).generate()
-	var living := FamilyCultivation.new(cultivation, family_rules, seeded)
+	var living := FamilyCultivation.new(cultivation, family_rules, task_rules, Injuries.new(table, rules), seeded)
 	var stages_before := 0
 	for member in relatives:
 		stages_before += member.character.stage
+	var home := GameState.new()
+	home.family = relatives
 	for _hour in range(200):
-		living.advance_all(relatives, HOUR)
+		living.advance_all(home, HOUR)
 	var stages_after := 0
 	for member in relatives:
 		var character := member.character

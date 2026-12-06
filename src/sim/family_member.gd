@@ -15,6 +15,8 @@ enum Trait {
 	PRUDENT, RESENTFUL,
 }
 enum Element { METAL, WOOD, WATER, FIRE, EARTH }
+## What a relative spends the day on. Without a task they cultivate.
+enum Task { CULTIVATE, VEIN, FIELDS, MOUNTAINS, GUARD, TEACH, HALL }
 
 ## Keys used in data files and saves, in the order of each enum.
 const ROLE_KEYS: Array[String] = ["great_uncle", "uncle", "adult", "youth", "child"]
@@ -24,6 +26,7 @@ const TRAIT_KEYS: Array[String] = [
 	"serene", "proud", "generous", "envious", "prudent", "resentful",
 ]
 const ELEMENT_KEYS: Array[String] = ["metal", "wood", "water", "fire", "earth"]
+const TASK_KEYS: Array[String] = ["cultivate", "vein", "fields", "mountains", "guard", "teach", "hall"]
 const TRAITS_PER_MEMBER := 2
 const MIN_SCORE := 1
 const MAX_SCORE := 10
@@ -46,6 +49,10 @@ var traits: Array[Trait] = []
 var element: Element = Element.METAL
 ## False for someone who has not started on the path, like the child.
 var cultivates: bool = true
+var task: Task = Task.CULTIVATE
+## Time worked towards the next whole hour of the task. The risks of a task
+## are rolled once for every hour worked.
+var task_seconds: float = 0.0
 ## False while nobody knows the talent: the child's, until the stele.
 var talent_known: bool = true
 
@@ -57,6 +64,10 @@ func has_trait(wanted: Trait) -> bool:
 ## The trait nobody can have together with [param of].
 static func opposite(of: Trait) -> Trait:
 	return (of ^ 1) as Trait
+
+
+func is_working() -> bool:
+	return task != Task.CULTIVATE
 
 
 ## True for the relatives the player has to win over.

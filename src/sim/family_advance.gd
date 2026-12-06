@@ -5,6 +5,12 @@ extends RefCounted
 ## Member id -> stages that relative rose. Only those who rose appear.
 var stages_by_member: Dictionary[int, int] = {}
 var injuries_ended: int = 0
+var stones: float = 0.0
+var herbs: float = 0.0
+var roots: int = 0
+## Ids of the relatives injured at work, once per injury.
+var injured: Array[int] = []
+var loyalty_gained: float = 0.0
 
 
 func total_stages() -> int:
@@ -15,4 +21,4 @@ func total_stages() -> int:
 
 
 func anything_happened() -> bool:
-	return not stages_by_member.is_empty() or injuries_ended > 0
+	return not stages_by_member.is_empty() or injuries_ended > 0 or roots > 0 or not injured.is_empty() or loyalty_gained > 0.0

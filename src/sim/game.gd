@@ -7,6 +7,8 @@ const AUTOSAVE_SECONDS := 30.0
 ## Names a game carries until the player chooses their own.
 const DEFAULT_FAMILY_NAME := "Li"
 const DEFAULT_NAME := "Wei"
+## Stands for the player where a relative's id is expected.
+const PLAYER := 0
 
 var state: GameState
 var session: Session
@@ -17,6 +19,7 @@ var _table: RealmTable
 var _rules: GameRules
 var _family_rules: FamilyRules
 var _names: NameLists
+var _tasks: TaskRules
 var _store: SaveStore
 var _clock: Clock
 var _dice: Dice
@@ -29,7 +32,7 @@ var _blocked: bool = false
 var _seconds_since_save: float = 0.0
 
 
-func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
+func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
 	_table = table
 	_rules = rules
 	_family_rules = family_rules
@@ -42,7 +45,8 @@ func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names
 	# The relatives roll dice of their own, so that a roll decided beforehand
 	# for the player (tests, development tools) is never spent on them.
 	_family_dice = family_dice if family_dice != null else Dice.new()
-	_family = FamilyCultivation.new(_cultivation, family_rules, _family_dice)
+	_tasks = task_rules
+	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice)
 	_offline = OfflineProgress.new(_cultivation, _family, rules)
 
 
@@ -132,7 +136,7 @@ func tick(real_seconds: float) -> TickReport:
 		return report
 	var game_seconds := real_seconds * maxf(time_scale, 0.0)
 	report.advance = session.advance(game_seconds)
-	report.family = _family.advance_all(state.family, game_seconds)
+	report.family = _family.advance_all(state, game_seconds)
 	_seconds_since_save += real_seconds
 	var something_happened := report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened()
 	if something_happened or _seconds_since_save >= AUTOSAVE_SECONDS:
@@ -160,6 +164,68 @@ func attempt_breakthrough() -> BreakthroughResult:
 		session.stop_circulating()
 		save_now()
 	return result
+
+
+## Gives a relative a task. Changing is immediate and costs nothing.
+func assign_task(member_id: int, task: FamilyMember.Task) -> TaskRules.Refusal:
+	if _blocked or not is_open(Unlocks.Feature.TASKS):
+		return TaskRules.Refusal.CLOSED
+	var refusal := task_refusal(member_id, task)
+	var member := state.member(member_id)
+	if refusal != TaskRules.Refusal.NONE or member.task == task:
+		return refusal
+	member.task = task
+	member.task_seconds = 0.0
+	save_now()
+	return TaskRules.Refusal.NONE
+
+
+## Why that relative cannot be given that task right now, if so. Does not
+## look at whether tasks are open yet.
+func task_refusal(member_id: int, task: FamilyMember.Task) -> TaskRules.Refusal:
+	var member := state.member(member_id)
+	if member == null:
+		return TaskRules.Refusal.NOBODY
+	if not member.cultivates:
+		return TaskRules.Refusal.CANNOT_WORK
+	if member.task == task:
+		return TaskRules.Refusal.NONE
+	var slots := _tasks.slots(task, state)
+	if slots != TaskRules.UNLIMITED and state.count_on(task) >= slots:
+		return TaskRules.Refusal.NO_SLOT
+	if task == FamilyMember.Task.TEACH and not _can_teach(member):
+		return TaskRules.Refusal.CANNOT_TEACH
+	return TaskRules.Refusal.NONE
+
+
+## Heals an injury at once with herbs: the player's with [param member_id]
+## 0, or a relative's.
+func heal(member_id: int) -> TaskRules.Refusal:
+	if _blocked:
+		return TaskRules.Refusal.CLOSED
+	var refusal := heal_refusal(member_id)
+	if refusal != TaskRules.Refusal.NONE:
+		return refusal
+	state.herbs -= _tasks.heal_cost_herbs
+	_patient(member_id).injury_seconds_left = 0.0
+	save_now()
+	return TaskRules.Refusal.NONE
+
+
+func heal_refusal(member_id: int) -> TaskRules.Refusal:
+	var patient := _patient(member_id)
+	if patient == null:
+		return TaskRules.Refusal.NOBODY
+	if not patient.is_injured():
+		return TaskRules.Refusal.NOT_INJURED
+	if state.herbs < _tasks.heal_cost_herbs:
+		return TaskRules.Refusal.NOT_ENOUGH_HERBS
+	return TaskRules.Refusal.NONE
+
+
+## How fast a relative cultivates compared with someone without a task.
+func cultivation_multiplier(member: FamilyMember) -> float:
+	return _family.cultivation_multiplier(member, state)
 
 
 ## Writes the game now. Call it when the game goes to the background or closes.
@@ -208,6 +274,24 @@ func _use(game_state: GameState) -> void:
 	_seconds_since_save = 0.0
 
 
+func _patient(member_id: int) -> Character:
+	if member_id == PLAYER:
+		return state.character
+	var member := state.member(member_id)
+	return member.character if member != null else null
+
+
+# Only elders and adults teach, and only from well above the young.
+func _can_teach(member: FamilyMember) -> bool:
+	if member.role != FamilyMember.Role.ADULT and not member.is_elder():
+		return false
+	var best_youth := 0
+	for relative in state.family:
+		if relative.role == FamilyMember.Role.YOUTH:
+			best_youth = maxi(best_youth, Unlocks.progress_of(relative.character))
+	return Unlocks.progress_of(member.character) >= best_youth + _tasks.teach_min_stages_above
+
+
 # A game that has begun always has its relatives. They are made once and
 # saved with the game.
 func _ensure_family() -> void:
@@ -221,4 +305,7 @@ func _new_state() -> GameState:
 	var fresh := GameState.new()
 	fresh.character.name = DEFAULT_NAME
 	fresh.family_name = DEFAULT_FAMILY_NAME
+	fresh.stones = _tasks.start_stones
+	fresh.vein_level = _tasks.start_vein_level
+	fresh.fields_level = _tasks.start_fields_level
 	return fresh

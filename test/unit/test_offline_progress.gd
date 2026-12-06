@@ -17,7 +17,7 @@ func before_each() -> void:
 	table = RealmTable.load_from_file("res://data/mortal_plane.json")
 	rules = GameRules.load_from_file("res://data/rules.json")
 	cultivation = Cultivation.new(table, rules)
-	var family := FamilyCultivation.new(cultivation, FamilyRules.load_from_file("res://data/family.json"), FixedDice.new())
+	var family := FamilyCultivation.new(cultivation, FamilyRules.load_from_file("res://data/family.json"), TaskRules.load_from_file("res://data/tasks.json"), Injuries.new(table, rules), FixedDice.new())
 	offline = OfflineProgress.new(cultivation, family, rules)
 	state = GameState.new()
 	state.saved_at = SAVED_AT

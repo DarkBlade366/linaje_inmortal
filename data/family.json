@@ -41,7 +41,8 @@
         60,
         80
       ],
-      "cultivates": true
+      "cultivates": true,
+      "task": "hall"
     },
     "uncle": {
       "age": [

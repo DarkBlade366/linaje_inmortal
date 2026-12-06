@@ -14,6 +14,8 @@ var flame_highest: float = 0.0
 var loyalty_lowest: float
 var loyalty_highest: float
 var cultivates: bool = true
+## What relatives of this role do when the game begins.
+var task: FamilyMember.Task = FamilyMember.Task.CULTIVATE
 
 
 func has_own_flame() -> bool:

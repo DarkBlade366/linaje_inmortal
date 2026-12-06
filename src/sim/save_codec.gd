@@ -15,7 +15,8 @@ extends RefCounted
 ## pace of its current stage.
 ## Version 5 (phase 3): the save remembers how far the player has come, so
 ## what opened stays open after dropping a stage.
-const VERSION := 5
+## Version 6 (phase 4): what the family owns, and the task of each relative.
+const VERSION := 6
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -29,6 +30,7 @@ var migrations: Dictionary[int, Callable] = {
 	2: _upgrade_2_to_3,
 	3: _upgrade_3_to_4,
 	4: _upgrade_4_to_5,
+	5: _upgrade_5_to_6,
 }
 
 
@@ -42,6 +44,12 @@ func encode(state: GameState) -> Dictionary:
 		"family_name": state.family_name,
 		"begun": state.begun,
 		"progress_peak": state.progress_peak,
+		"stones": state.stones,
+		"herbs": state.herbs,
+		"roots": state.roots,
+		"vein_level": state.vein_level,
+		"fields_level": state.fields_level,
+		"hall_care_seconds": state.hall_care_seconds,
 		"character": _encode_character(state.character),
 		"circulation": {
 			"impulse": state.circulation.impulse,
@@ -86,6 +94,8 @@ func _encode_member(member: FamilyMember) -> Dictionary:
 		"element": FamilyMember.ELEMENT_KEYS[member.element],
 		"cultivates": member.cultivates,
 		"talent_known": member.talent_known,
+		"task": FamilyMember.TASK_KEYS[member.task],
+		"task_seconds": member.task_seconds,
 		"character": _encode_character(member.character),
 	}
 
@@ -118,6 +128,12 @@ func decode(data: Dictionary) -> DecodeResult:
 	else:
 		state.begun = upgraded.get("begun")
 	state.progress_peak = _whole_in(upgraded.get("progress_peak"), "progress_peak", 1, 1_000_000, result.errors)
+	state.stones = _number(upgraded.get("stones"), "stones", 0.0, INF, result.errors)
+	state.herbs = _number(upgraded.get("herbs"), "herbs", 0.0, INF, result.errors)
+	state.roots = _whole_in(upgraded.get("roots"), "roots", 0, 1_000_000, result.errors)
+	state.vein_level = _whole_in(upgraded.get("vein_level"), "vein_level", 1, 1_000, result.errors)
+	state.fields_level = _whole_in(upgraded.get("fields_level"), "fields_level", 1, 1_000, result.errors)
+	state.hall_care_seconds = _number(upgraded.get("hall_care_seconds"), "hall_care_seconds", 0.0, INF, result.errors)
 	var raw_character: Variant = upgraded.get("character")
 	if typeof(raw_character) != TYPE_DICTIONARY:
 		result.errors.append("'character' must be an object")
@@ -189,6 +205,8 @@ func _decode_member(data: Dictionary, where: String, errors: PackedStringArray) 
 	member.loyalty = _number(data.get("loyalty"), "%s: loyalty" % where, 0.0, FamilyMember.MAX_LOYALTY, errors)
 	member.cultivates = _flag(data.get("cultivates"), "%s: 'cultivates'" % where, errors)
 	member.talent_known = _flag(data.get("talent_known"), "%s: 'talent_known'" % where, errors)
+	member.task = _key_index(data.get("task"), FamilyMember.TASK_KEYS, "%s: 'task'" % where, errors) as FamilyMember.Task
+	member.task_seconds = _number(data.get("task_seconds"), "%s: task_seconds" % where, 0.0, FamilyCultivation.HOUR, errors)
 	_decode_traits(data.get("traits"), member, where, errors)
 	var raw_character: Variant = data.get("character")
 	if typeof(raw_character) != TYPE_DICTIONARY:
@@ -296,6 +314,24 @@ func _upgrade_4_to_5(data: Dictionary) -> Dictionary:
 		var stage := _whole(character.get("stage"))
 		if realm >= 1 and stage >= 1:
 			data["progress_peak"] = (realm - 1) * RealmDef.STAGES_PER_REALM + stage
+	return data
+
+
+# Version 5 had no resources and no tasks. The family owned the 5 stones
+# every game began with, and the great-uncle already looked after the Hall.
+func _upgrade_5_to_6(data: Dictionary) -> Dictionary:
+	data["stones"] = 5.0
+	data["herbs"] = 0.0
+	data["roots"] = 0
+	data["vein_level"] = 1
+	data["fields_level"] = 1
+	data["hall_care_seconds"] = 0.0
+	var family: Variant = data.get("family")
+	if typeof(family) == TYPE_ARRAY:
+		for member: Variant in family:
+			if typeof(member) == TYPE_DICTIONARY:
+				member["task"] = "hall" if member.get("role") == "great_uncle" else "cultivate"
+				member["task_seconds"] = 0.0
 	return data
 
 

@@ -175,6 +175,12 @@ func _read_role(raw_roles: Dictionary, key: String) -> RoleRules:
 		errors.append("%s: 'cultivates' must be true or false" % where)
 	else:
 		role_rules.cultivates = data.get("cultivates")
+	if data.has("task"):
+		var task_index := FamilyMember.TASK_KEYS.find(str(data.get("task")))
+		if typeof(data.get("task")) != TYPE_STRING or task_index == -1:
+			errors.append("%s: 'task' must be one of %s" % [where, ", ".join(FamilyMember.TASK_KEYS)])
+		else:
+			role_rules.task = task_index as FamilyMember.Task
 	return role_rules
 
 

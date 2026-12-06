@@ -37,7 +37,7 @@ func apply(state: GameState, now: float) -> ReturnSummary:
 	var healed_while_lost := _cultivation.rest(state.character, summary.seconds_lost)
 	summary.injury_ended = advanced.injury_ended or healed_while_lost
 	# The relatives live under the same cap and heal on the same real time.
-	summary.family = _family.advance_all(state.family, summary.seconds_counted)
+	summary.family = _family.advance_all(state, summary.seconds_counted)
 	summary.family.injuries_ended += _family.rest_all(state.family, summary.seconds_lost)
 	# The impulse of guided cultivation fades while away and gives no bonus.
 	var faded := elapsed / _rules.circulation.decay_seconds_per_point

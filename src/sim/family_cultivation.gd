@@ -1,31 +1,41 @@
 class_name FamilyCultivation
 extends RefCounted
-## Moves time forward for the relatives, who cultivate on their own.
+## Moves time forward for the relatives: they cultivate on their own and,
+## when they have a task, they work.
 ##
 ## They follow the same rule as the player ([Cultivation]). What is theirs is
-## the pace: at every stage each one rolls how fast that stage will go. Time
-## is cut at the moment a stage is completed, so one long step and many short
-## ones give the same result as long as the dice roll the same paces.
+## the pace (at every stage each one rolls how fast that stage will go) and
+## the task: working halves their cultivation and gives the family stones,
+## herbs, roots, teaching or care for the Hall.
+##
+## Time is cut at every moment something changes for a relative: an injury
+## heals, a stage is completed, an hour of work is done. So one long step
+## and many short ones give the same result as long as the dice roll the same.
 
+const HOUR := 3600.0
 # Differences below this are rounding noise.
 const EPSILON := 0.000000001
 
 var _cultivation: Cultivation
 var _family_rules: FamilyRules
+var _tasks: TaskRules
+var _injuries: Injuries
 var _dice: Dice
 
 
-func _init(cultivation: Cultivation, family_rules: FamilyRules, dice: Dice) -> void:
+func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules, injuries: Injuries, dice: Dice) -> void:
 	_cultivation = cultivation
 	_family_rules = family_rules
+	_tasks = tasks
+	_injuries = injuries
 	_dice = dice
 
 
-## Lets [param seconds] pass for every relative.
-func advance_all(family: Array[FamilyMember], seconds: float) -> FamilyAdvance:
+## Lets [param seconds] pass for every relative of that game.
+func advance_all(state: GameState, seconds: float) -> FamilyAdvance:
 	var total := FamilyAdvance.new()
-	for member in family:
-		var result := advance(member, seconds)
+	for member in state.family:
+		var result := advance(member, seconds, state, total)
 		if result.stages_gained > 0:
 			total.stages_by_member[member.id] = result.stages_gained
 		if result.injury_ended:
@@ -33,27 +43,54 @@ func advance_all(family: Array[FamilyMember], seconds: float) -> FamilyAdvance:
 	return total
 
 
-## Lets [param seconds] pass for one relative.
-func advance(member: FamilyMember, seconds: float) -> AdvanceResult:
-	var total := AdvanceResult.new()
+## Lets [param seconds] pass for one relative. What they produce goes to
+## [param state] and is counted in [param total], when given.
+func advance(member: FamilyMember, seconds: float, state: GameState = null, total: FamilyAdvance = null) -> AdvanceResult:
+	var result := AdvanceResult.new()
 	if seconds <= 0.0 or not member.cultivates:
-		return total
+		return result
+	var home := state if state != null else GameState.new()
+	var ledger := total if total != null else FamilyAdvance.new()
 	var character := member.character
 	var left := seconds
 	while left > EPSILON:
+		var working := member.is_working()
+		var multiplier := cultivation_multiplier(member, home)
 		var piece := left
 		if character.is_injured():
 			piece = minf(piece, character.injury_seconds_left)
-		piece = minf(piece, _cultivation.seconds_to_finish_stage(character))
-		# No relative has another task yet, so all their qi builds foundation.
-		var result := _cultivation.advance(character, piece, 0.0, true)
-		total.qi_gained += result.qi_gained
-		total.stages_gained += result.stages_gained
-		total.injury_ended = total.injury_ended or result.injury_ended
-		for _stage in range(result.stages_gained):
+		piece = minf(piece, _cultivation.seconds_to_finish_stage(character, 0.0, multiplier))
+		if working:
+			piece = minf(piece, HOUR - member.task_seconds)
+		# Measured before time passes: an injury that heals at the end of
+		# this piece still slowed the whole of it.
+		var share := _tasks.yield_of(member)
+		# Only qi gathered without another task builds foundation.
+		var gathered := _cultivation.advance(character, piece, 0.0, not working, multiplier)
+		result.qi_gained += gathered.qi_gained
+		result.stages_gained += gathered.stages_gained
+		result.injury_ended = result.injury_ended or gathered.injury_ended
+		for _stage in range(gathered.stages_gained):
 			character.pace = _family_rules.roll_pace(_dice)
+		if working:
+			_produce(member, piece * share, home, ledger)
+			member.task_seconds += piece
+			if member.task_seconds >= HOUR - EPSILON:
+				member.task_seconds = 0.0
+				_finish_hour(member, home, ledger)
 		left -= piece
-	return total
+	return result
+
+
+## How much faster or slower than normal a relative cultivates: half with a
+## task, and faster for the young while someone teaches them.
+func cultivation_multiplier(member: FamilyMember, state: GameState) -> float:
+	var multiplier := 1.0
+	if member.is_working():
+		multiplier *= _tasks.working_cultivation_multiplier
+	if member.role == FamilyMember.Role.YOUTH:
+		multiplier *= 1.0 + _tasks.teach_bonus(state.count_on(FamilyMember.Task.TEACH))
+	return multiplier
 
 
 ## Lets [param seconds] pass without cultivating: only injuries heal.
@@ -63,3 +100,36 @@ func rest_all(family: Array[FamilyMember], seconds: float) -> int:
 		if _cultivation.rest(member.character, seconds):
 			healed += 1
 	return healed
+
+
+# What [param worked_seconds] of full work give the family.
+func _produce(member: FamilyMember, worked_seconds: float, state: GameState, ledger: FamilyAdvance) -> void:
+	var hours := worked_seconds / HOUR
+	match member.task:
+		FamilyMember.Task.VEIN:
+			state.stones += _tasks.vein_stones_per_hour * hours
+			ledger.stones += _tasks.vein_stones_per_hour * hours
+		FamilyMember.Task.FIELDS:
+			state.herbs += _tasks.fields_herbs_per_hour * hours
+			ledger.herbs += _tasks.fields_herbs_per_hour * hours
+		FamilyMember.Task.MOUNTAINS:
+			state.herbs += _tasks.mountains_herbs_per_hour * hours
+			ledger.herbs += _tasks.mountains_herbs_per_hour * hours
+		FamilyMember.Task.HALL:
+			state.hall_care_seconds += worked_seconds
+			while state.hall_care_seconds >= _tasks.hall_seconds_per_gain - EPSILON:
+				state.hall_care_seconds = maxf(state.hall_care_seconds - _tasks.hall_seconds_per_gain, 0.0)
+				ledger.loyalty_gained += _tasks.hall_loyalty_gain
+				for relative in state.family:
+					relative.loyalty = minf(relative.loyalty + _tasks.hall_loyalty_gain, FamilyMember.MAX_LOYALTY)
+
+
+# An hour of the task is done: its risks and its finds are rolled.
+func _finish_hour(member: FamilyMember, state: GameState, ledger: FamilyAdvance) -> void:
+	if member.task == FamilyMember.Task.MOUNTAINS and _dice.roll() < _tasks.root_chance_per_hour:
+		state.roots += 1
+		ledger.roots += 1
+	var chance := _tasks.injury_chance(member.task)
+	if chance > 0.0 and _dice.roll() < chance:
+		_injuries.injure(member.character)
+		ledger.injured.append(member.id)

@@ -1,0 +1,12 @@
+{
+  "working_cultivation_multiplier": 0.5,
+  "vein": {"stones_per_hour": 2},
+  "fields": {"herbs_per_hour": 2},
+  "mountains": {"herbs_per_hour": 1, "root_chance_per_hour": 0.08, "injury_chance_per_hour": 0.01, "slots": 3},
+  "guard": {"injury_chance_per_hour": 0.005, "slots": 2},
+  "teach": {"bonus_by_teachers": [0.2, 0.3], "min_stages_above": 2},
+  "hall": {"loyalty_gain": 1, "hours_per_gain": 8, "slots": 1},
+  "yield": {"injured": 0.5, "low_loyalty_below": 30, "low_loyalty": 0.75},
+  "heal_cost_herbs": 5,
+  "start": {"stones": 5, "vein_level": 1, "fields_level": 1}
+}

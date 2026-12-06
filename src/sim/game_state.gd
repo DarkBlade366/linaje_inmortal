@@ -8,6 +8,14 @@ var character := Character.new()
 var circulation := CirculationState.new()
 ## The player's relatives, elders first. Empty until the game begins.
 var family: Array[FamilyMember] = []
+## What the family owns. Kept with their fractions; shown rounded down.
+var stones: float = 0.0
+var herbs: float = 0.0
+var roots: int = 0
+var vein_level: int = 1
+var fields_level: int = 1
+## Time of care the Hall has received towards the next rise in loyalty.
+var hall_care_seconds: float = 0.0
 ## Surname of the player's family. The character's own name is its given name.
 var family_name: String = ""
 ## False from the moment a new game is created until the player has chosen
@@ -25,6 +33,15 @@ func member(id: int) -> FamilyMember:
 		if relative.id == id:
 			return relative
 	return null
+
+
+## How many relatives have that task.
+func count_on(task: FamilyMember.Task) -> int:
+	var count := 0
+	for relative in family:
+		if relative.task == task:
+			count += 1
+	return count
 
 
 ## The player's name as it is written: surname first.

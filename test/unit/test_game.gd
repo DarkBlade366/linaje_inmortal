@@ -8,6 +8,7 @@ var table: RealmTable
 var rules: GameRules
 var family_rules: FamilyRules
 var names: NameLists
+var task_rules: TaskRules
 var clock: FixedClock
 var dice: FixedDice
 var store: SaveStore
@@ -20,6 +21,7 @@ func before_each() -> void:
 	rules = GameRules.load_from_file("res://data/rules.json")
 	family_rules = FamilyRules.load_from_file("res://data/family.json")
 	names = NameLists.load_from_file("res://data/names.json")
+	task_rules = TaskRules.load_from_file("res://data/tasks.json")
 	clock = FixedClock.new()
 	dice = FixedDice.new()
 	store = SaveStore.new(FOLDER)
@@ -334,7 +336,7 @@ func test_rigged_dice_decide_only_the_next_roll() -> void:
 
 func test_a_forced_success_and_a_forced_failure_through_the_game() -> void:
 	var rigged := RiggedDice.new()
-	game = Game.new(table, rules, family_rules, names, store, clock, rigged, SeededDice.new(1))
+	game = Game.new(table, rules, family_rules, names, task_rules, store, clock, rigged, SeededDice.new(1))
 	game.start()
 	_put_at_peak()
 	rigged.force_next(false)
@@ -362,7 +364,7 @@ func test_the_family_is_saved_and_never_made_again() -> void:
 	for member in game.state.family:
 		names_before.append(member.character.name)
 	assert_eq(names_before.size(), 11)
-	var later := Game.new(table, rules, family_rules, names, store, clock, dice, SeededDice.new(999))
+	var later := Game.new(table, rules, family_rules, names, task_rules, store, clock, dice, SeededDice.new(999))
 	later.start()
 	var names_after: PackedStringArray = []
 	for member in later.state.family:
@@ -474,7 +476,7 @@ func test_a_blocked_game_has_nobody_and_nothing_moves() -> void:
 
 func test_a_roll_decided_for_the_player_is_never_spent_on_a_relative() -> void:
 	var rigged := RiggedDice.new()
-	game = Game.new(table, rules, family_rules, names, store, clock, rigged)
+	game = Game.new(table, rules, family_rules, names, task_rules, store, clock, rigged)
 	game.start()
 	rigged.force_next(false)
 	var youth := game.state.family[7]
@@ -515,7 +517,7 @@ func test_a_new_game_after_erasing_starts_closed_again() -> void:
 # --- helpers ----------------------------------------------------------------
 
 func _new_game() -> Game:
-	return Game.new(table, rules, family_rules, names, store, clock, dice, SeededDice.new(1))
+	return Game.new(table, rules, family_rules, names, task_rules, store, clock, dice, SeededDice.new(1))
 
 
 func _put_at_peak() -> void:

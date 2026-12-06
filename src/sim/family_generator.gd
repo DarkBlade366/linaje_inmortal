@@ -39,6 +39,7 @@ func _generate_member(role_rules: RoleRules, stage: int, used: PackedStringArray
 	var character := member.character
 	member.role = role_rules.role
 	member.cultivates = role_rules.cultivates
+	member.task = role_rules.task
 	member.sex = _pick(FamilyMember.Sex.size()) as FamilyMember.Sex
 	character.name = _free_name(member.sex, used)
 	member.age = role_rules.age_lowest + _pick(role_rules.age_highest - role_rules.age_lowest + 1)
