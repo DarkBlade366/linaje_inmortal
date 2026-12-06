@@ -164,6 +164,29 @@ func test_missing_root_forge_section_is_reported() -> void:
 	assert_string_contains(rules.errors[0], "'root_forge' must be an object")
 
 
+func test_real_offline_rules_match_the_design_document() -> void:
+	var rules := GameRules.load_from_file(REAL_RULES)
+	assert_eq(rules.offline_cap_seconds, 8.0 * 3600.0)
+	assert_eq(rules.offline_min_seconds_for_summary, 60.0)
+
+
+func test_missing_offline_section_is_reported() -> void:
+	var data := _rules()
+	data.erase("offline")
+	var rules := GameRules.from_dict(data)
+	assert_false(rules.is_valid())
+	assert_string_contains(rules.errors[0], "'offline' must be an object")
+
+
+func test_offline_cap_must_be_above_zero() -> void:
+	for bad_value: Variant in [0, -8, "8", null]:
+		var data := _rules()
+		data["offline"]["cap_hours"] = bad_value
+		var rules := GameRules.from_dict(data)
+		assert_eq(rules.errors.size(), 1, "value %s" % str(bad_value))
+		assert_string_contains(rules.errors[0], "'cap_hours' must be a number above zero")
+
+
 func _rules() -> Dictionary:
 	return {
 		"cultivation": {
@@ -177,4 +200,5 @@ func _rules() -> Dictionary:
 			"support_pill_bonus": 0.1, "forced_from_pills": 2, "max_chance": 0.95,
 			"root_forge": {"chance": 0.1, "min_flame": 1.3, "min_foundation": 60},
 		},
+		"offline": {"cap_hours": 8, "min_seconds_for_summary": 60},
 	}

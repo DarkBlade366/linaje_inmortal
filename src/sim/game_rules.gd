@@ -33,6 +33,10 @@ var max_breakthrough_chance: float
 var root_forge_chance: float
 var root_forge_min_flame: float
 var root_forge_min_foundation: float
+## Longest stretch with the game closed that still gathers qi.
+var offline_cap_seconds: float
+## Shortest absence that deserves a "while you were away" summary.
+var offline_min_seconds_for_summary: float
 var errors: PackedStringArray = []
 
 
@@ -79,6 +83,9 @@ static func from_dict(data: Dictionary) -> GameRules:
 	rules.root_forge_chance = rules._read_fraction(forge, "chance", "breakthrough.root_forge", true)
 	rules.root_forge_min_flame = rules._read_positive(forge, "min_flame", "breakthrough.root_forge")
 	rules.root_forge_min_foundation = rules._read_fraction_of_hundred(forge, "min_foundation", "breakthrough.root_forge")
+	var offline := rules._read_section(data, "offline")
+	rules.offline_cap_seconds = rules._read_positive(offline, "cap_hours", "offline") * 3600.0
+	rules.offline_min_seconds_for_summary = rules._read_positive(offline, "min_seconds_for_summary", "offline")
 	return rules
 
 

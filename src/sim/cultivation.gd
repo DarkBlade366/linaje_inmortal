@@ -62,6 +62,19 @@ func advance(character: Character, seconds: float) -> AdvanceResult:
 	return result
 
 
+## Lets [param seconds] pass without cultivating: only injuries heal. Used
+## for the part of an absence that is too long to count for qi.
+## Returns true when an injury healed.
+func rest(character: Character, seconds: float) -> bool:
+	if seconds <= 0.0 or not character.is_injured():
+		return false
+	character.injury_seconds_left -= minf(seconds, character.injury_seconds_left)
+	if character.injury_seconds_left <= INJURY_EPSILON:
+		character.injury_seconds_left = 0.0
+		return true
+	return false
+
+
 # Gathers qi at the character's current speed for a stretch of time in which
 # that speed does not change.
 func _gather(character: Character, seconds: float, result: AdvanceResult) -> void:
