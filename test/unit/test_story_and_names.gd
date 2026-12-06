@@ -51,13 +51,13 @@ func test_the_real_name_lists_are_valid() -> void:
 
 
 func test_the_dice_choose_the_suggestion() -> void:
-	var lists := NameLists.from_dict({"family": ["Li", "Zhao", "Chen"], "given": ["Wei", "Mei"]})
-	assert_eq(lists.suggest(FixedDice.new([0.0, 0.0])), PackedStringArray(["Wei", "Li"]))
-	assert_eq(lists.suggest(FixedDice.new([0.5, 0.999999])), PackedStringArray(["Mei", "Chen"]))
+	var lists := NameLists.from_dict({"family": ["Li", "Zhao", "Chen"], "given_female": ["Mei"], "given_male": ["Wei"]})
+	assert_eq(lists.suggest(FixedDice.new([0.0, 0.0])), PackedStringArray(["Mei", "Li"]))
+	assert_eq(lists.suggest(FixedDice.new([0.5, 0.999999])), PackedStringArray(["Wei", "Chen"]))
 
 
 func test_names_that_cannot_be_used_are_reported() -> void:
-	var lists := NameLists.from_dict({"family": ["Li", "L1", 7], "given": []})
+	var lists := NameLists.from_dict({"family": ["Li", "L1", 7], "given_female": [], "given_male": ["Wei"]})
 	assert_eq(lists.errors.size(), 3)
 	assert_eq(lists.family, PackedStringArray(["Li"]))
 

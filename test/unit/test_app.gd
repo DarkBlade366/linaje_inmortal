@@ -36,16 +36,16 @@ func test_the_first_launch_opens_the_title_with_one_way_in() -> void:
 func test_beginning_asks_for_the_names_with_a_suggestion() -> void:
 	app.title.main_button.pressed.emit()
 	assert_null(app.title)
-	assert_eq(app.new_game.given_field.text, "Wei")
+	assert_eq(app.new_game.given_field.text, "Mei")
 	assert_eq(app.new_game.family_field.text, "Li")
-	assert_eq(app.new_game.preview.text, "Li Wei")
+	assert_eq(app.new_game.preview.text, "Li Mei")
 	assert_false(app.new_game.begin_button.disabled)
 
 
 func test_another_suggestion_can_be_asked_for() -> void:
 	app.title.main_button.pressed.emit()
 	app.new_game.suggest()
-	assert_eq(app.new_game.preview.text, "Han Tao")
+	assert_eq(app.new_game.preview.text, "Ma Yuqing")
 
 
 func test_names_that_cannot_be_used_do_not_let_the_player_begin() -> void:

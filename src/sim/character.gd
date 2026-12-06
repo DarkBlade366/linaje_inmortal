@@ -19,6 +19,9 @@ var qi: float = 0.0
 var talent: Talent = Talent.COMMON
 ## Drive to keep going. Multiplies cultivation speed and has no upper limit.
 var flame: float = 1.0
+## How fast the current stage goes, around 1. The player always goes at 1;
+## relatives roll a new pace at every stage.
+var pace: float = 1.0
 ## Qi gathered in the current realm, and the part of it gathered with a
 ## strong impulse. Both start over in each realm.
 var realm_qi_total: float = 0.0

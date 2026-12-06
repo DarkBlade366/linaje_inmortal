@@ -4,6 +4,9 @@ extends RefCounted
 ## Loading never crashes: problems go to [member errors].
 
 var family: PackedStringArray = []
+var given_female: PackedStringArray = []
+var given_male: PackedStringArray = []
+## Every given name, the ones for women first. Used to suggest the player's.
 var given: PackedStringArray = []
 var errors: PackedStringArray = []
 
@@ -15,7 +18,7 @@ static func load_from_file(path: String) -> NameLists:
 		lists.errors.append("file not found: %s" % path)
 		return lists
 	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
-		lists.errors.append("%s must hold an object with 'family' and 'given'" % path)
+		lists.errors.append("%s must hold an object with 'family', 'given_female' and 'given_male'" % path)
 		return lists
 	return from_dict(json.data)
 
@@ -23,7 +26,9 @@ static func load_from_file(path: String) -> NameLists:
 static func from_dict(data: Dictionary) -> NameLists:
 	var lists := NameLists.new()
 	lists.family = lists._read(data, "family")
-	lists.given = lists._read(data, "given")
+	lists.given_female = lists._read(data, "given_female")
+	lists.given_male = lists._read(data, "given_male")
+	lists.given = lists.given_female + lists.given_male
 	return lists
 
 
