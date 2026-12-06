@@ -20,7 +20,7 @@ func _ready() -> void:
 	visible = false
 
 	var shade := ColorRect.new()
-	shade.color = Color(0.0, 0.0, 0.0, 0.72)
+	shade.color = Color(Style.NIGHT, 0.82)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 
@@ -30,15 +30,12 @@ func _ready() -> void:
 
 	var box := PanelContainer.new()
 	box.custom_minimum_size = Vector2(600, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.13, 0.16, 0.21)
-	style.set_corner_radius_all(14)
-	box.add_theme_stylebox_override("panel", style)
+	box.add_theme_stylebox_override("panel", Style.sheet())
 	center.add_child(box)
 
 	var margin := MarginContainer.new()
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 28)
+		margin.add_theme_constant_override("margin_" + side, 36)
 	box.add_child(margin)
 
 	var column := VBoxContainer.new()
@@ -46,12 +43,14 @@ func _ready() -> void:
 	margin.add_child(column)
 
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 34)
+	_title.add_theme_font_size_override("font_size", Style.SIZE_HEADING)
+	_title.add_theme_color_override("font_color", Style.GOLD)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_title)
 
 	_body = Label.new()
-	_body.add_theme_font_size_override("font_size", 24)
+	_body.add_theme_font_size_override("font_size", Style.SIZE_BODY)
+	_body.add_theme_constant_override("line_spacing", 8)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_body)
 
@@ -125,7 +124,7 @@ func _button(text: String, action: Callable, enabled: bool) -> Button:
 	button.text = text
 	button.disabled = not enabled
 	button.custom_minimum_size = Vector2(200, 72)
-	button.add_theme_font_size_override("font_size", 26)
+	button.add_theme_font_size_override("font_size", Style.SIZE_BODY)
 	button.pressed.connect(func() -> void:
 		if action.is_valid():
 			action.call()

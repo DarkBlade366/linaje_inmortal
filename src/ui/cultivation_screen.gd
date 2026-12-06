@@ -5,7 +5,6 @@ extends Control
 
 const REALMS_FILE := "res://data/mortal_plane.json"
 const RULES_FILE := "res://data/rules.json"
-const BACKGROUND := Color(0.07, 0.09, 0.12)
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
 var save_folder: String = "user://"
@@ -22,6 +21,7 @@ var _rules: GameRules
 var _dev_tools_visible: bool = OS.is_debug_build()
 var _end_announced: bool = false
 var _skip_panels: bool = false
+var _start_pulse: bool = false
 
 var _name_label: Label
 var _stage_label: Label
@@ -55,6 +55,8 @@ func _ready() -> void:
 	runner = CircuitRunner.new(game.session, _rules)
 	while _skip_panels and panel.is_open():
 		panel.press()
+	if _start_pulse:
+		runner.start()
 	_refresh()
 
 
@@ -91,6 +93,7 @@ func _notification(what: int) -> void:
 #   --shot=/path/file.png             save a picture of the screen and quit
 #   --shot-after=2.5                  seconds to wait before the picture
 #   --skip-panels                     close the opening panels by themselves
+#   --start-pulse                     start guided cultivation right away
 func _read_dev_arguments() -> void:
 	if not OS.is_debug_build():
 		return
@@ -105,6 +108,8 @@ func _read_dev_arguments() -> void:
 			shot_after = argument.trim_prefix("--shot-after=").to_float()
 		elif argument == "--skip-panels":
 			_skip_panels = true
+		elif argument == "--start-pulse":
+			_start_pulse = true
 	if shot_path != "":
 		_take_shot_later(shot_path, shot_after)
 
@@ -288,6 +293,7 @@ func _refresh() -> void:
 	_circuit_view.next_point = runner.next_point()
 	_circuit_view.progress = runner.progress_to_next_point()
 	_circuit_view.hint = "" if runner.is_running() or circuit == null else "Toca un punto para circular el qi"
+	_circuit_view.warmth = game.state.circulation.impulse / _rules.circulation.max_impulse
 
 	var circulation := game.state.circulation
 	_impulse_bar.max_value = _rules.circulation.max_impulse
@@ -328,30 +334,31 @@ func _talent_name(talent: Character.Talent) -> String:
 # --- building the screen ----------------------------------------------------
 
 func _build() -> void:
-	var background := ColorRect.new()
-	background.color = BACKGROUND
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
+	theme = Style.theme()
+	add_child(Backdrop.new())
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 28)
+	for side: String in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 40)
+	margin.add_theme_constant_override("margin_top", 44)
+	margin.add_theme_constant_override("margin_bottom", 28)
 	add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 10)
 	margin.add_child(column)
 
-	_name_label = _label(column, 40)
-	_stage_label = _label(column, 26)
+	_name_label = _label(column, Style.SIZE_TITLE)
+	_stage_label = _label(column, Style.SIZE_BODY, Style.GOLD)
+	_rule(column)
 
-	_qi_bar = _bar(column)
-	_qi_label = _label(column, 24)
+	_qi_label = _label(column, Style.SIZE_BODY)
+	_qi_bar = _bar(column, 10)
 	_speed_button = Button.new()
-	_speed_button.flat = true
 	_speed_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_speed_button.add_theme_font_size_override("font_size", 22)
+	_speed_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	Style.make_plain(_speed_button)
 	_speed_button.pressed.connect(open_speed_breakdown)
 	column.add_child(_speed_button)
 
@@ -362,14 +369,15 @@ func _build() -> void:
 	_circuit_view.centre_held.connect(hold_centre)
 	column.add_child(_circuit_view)
 
-	_impulse_bar = _bar(column)
-	_impulse_label = _label(column, 22)
-	_status_label = _label(column, 22)
+	_impulse_label = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+	_impulse_bar = _bar(column, 6)
+	_status_label = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 
 	_breakthrough_button = Button.new()
 	_breakthrough_button.text = "Intentar la ruptura de reino"
 	_breakthrough_button.custom_minimum_size = Vector2(0, 84)
 	_breakthrough_button.add_theme_font_size_override("font_size", 28)
+	_breakthrough_button.add_theme_color_override("font_color", Style.GOLD)
 	_breakthrough_button.pressed.connect(open_breakthrough)
 	column.add_child(_breakthrough_button)
 
@@ -381,7 +389,7 @@ func _build() -> void:
 
 
 func _build_dev_tools(column: VBoxContainer) -> void:
-	_dev_label = _label(column, 18)
+	_dev_label = _label(column, Style.SIZE_TINY, Style.INK_FAINT)
 	var row := HFlowContainer.new()
 	column.add_child(row)
 	for scale: int in [1, 60, 3600]:
@@ -396,22 +404,33 @@ func _build_dev_tools(column: VBoxContainer) -> void:
 func _dev_button(row: HFlowContainer, text: String, action: Callable) -> void:
 	var button := Button.new()
 	button.text = text
-	button.add_theme_font_size_override("font_size", 16)
+	button.add_theme_font_size_override("font_size", Style.SIZE_TINY)
+	Style.make_plain(button)
+	button.add_theme_color_override("font_color", Style.INK_FAINT)
 	button.pressed.connect(action)
 	row.add_child(button)
 
 
-func _label(column: VBoxContainer, font_size: int) -> Label:
+func _label(column: VBoxContainer, font_size: int, color: Color = Style.INK) -> Label:
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(label)
 	return label
 
 
-func _bar(column: VBoxContainer) -> ProgressBar:
+func _bar(column: VBoxContainer, height: int) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 28)
+	bar.custom_minimum_size = Vector2(0, height)
 	column.add_child(bar)
 	return bar
+
+
+# A thin brush line under the header.
+func _rule(column: VBoxContainer) -> void:
+	var line := ColorRect.new()
+	line.color = Color(Style.GOLD, 0.35)
+	line.custom_minimum_size = Vector2(0, 1)
+	column.add_child(line)

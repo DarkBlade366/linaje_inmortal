@@ -11,16 +11,12 @@ const POINT_RADIUS := 26.0
 const TOUCH_RADIUS := 52.0
 const CENTRE_RADIUS := 70.0
 const FLASH_SECONDS := 0.6
+const FLASH_LABEL_WIDTH := 200.0
 
-const COLOR_BODY := Color(0.36, 0.42, 0.50, 0.55)
-const COLOR_POINT := Color(0.55, 0.62, 0.72)
-const COLOR_NEXT := Color(0.98, 0.80, 0.35)
-const COLOR_PULSE := Color(0.55, 0.90, 1.0)
-const COLOR_TEXT := Color(0.92, 0.94, 0.97)
 const FLASH_COLORS := {
-	TouchResult.Judgment.PERFECT: Color(0.50, 0.95, 0.60),
-	TouchResult.Judgment.GOOD: Color(0.98, 0.85, 0.40),
-	TouchResult.Judgment.MISS: Color(0.95, 0.45, 0.45),
+	TouchResult.Judgment.PERFECT: Style.JADE,
+	TouchResult.Judgment.GOOD: Style.GOLD,
+	TouchResult.Judgment.MISS: Style.EMBER,
 }
 const FLASH_TEXTS := {
 	TouchResult.Judgment.PERFECT: "Perfecto",
@@ -35,8 +31,12 @@ var next_point: int = 0
 ## 0 leaving the previous point, 1 arriving at the next one.
 var progress: float = 0.0
 var hint: String = ""
+## Impulse from 0 to 1: how brightly the centre of the figure burns.
+var warmth: float = 0.0
 
 var _holding_centre: bool = false
+var _hint_label: Label
+var _flash_label: Label
 var _flash_point: int = -1
 var _flash_judgment: TouchResult.Judgment = TouchResult.Judgment.IGNORED
 var _flash_left: float = 0.0
@@ -44,10 +44,30 @@ var _flash_left: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# Texts are labels, not strings drawn by hand: a font size that is only
+	# ever drawn by hand comes out as blocks.
+	_hint_label = _text_label()
+	_hint_label.add_theme_color_override("font_color", Style.INK_DIM)
+	_hint_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_hint_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_flash_label = _text_label()
+	_flash_label.size = Vector2(FLASH_LABEL_WIDTH, 0)
+
+
+func _text_label() -> Label:
+	var label := Label.new()
+	label.add_theme_font_override("font", Style.italic())
+	label.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+	return label
 
 
 func _process(delta: float) -> void:
 	_flash_left = maxf(_flash_left - delta, 0.0)
+	_hint_label.text = hint if points > 0 else ""
+	_place_flash_label()
 	if _holding_centre:
 		centre_held.emit(delta)
 	queue_redraw()
@@ -85,50 +105,122 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	_draw_body()
+	_draw_figure()
+	_draw_centre()
 	if points == 0:
 		return
+	_draw_path()
 	for index in range(points):
-		var is_next := running and index == next_point
-		draw_arc(point_position(index), POINT_RADIUS, 0.0, TAU, 40, COLOR_NEXT if is_next else COLOR_POINT, 4.0, true)
+		_draw_lamp(point_position(index), running and index == next_point)
 	if running:
 		_draw_pulse()
 	_draw_flash()
-	if hint != "":
-		_draw_centred_text(hint, size / 2.0 + Vector2(0, CENTRE_RADIUS + 44), 22, COLOR_TEXT)
 
 
-func _draw_body() -> void:
+# A seated figure in thin ink, its belly on the centre of the control.
+func _draw_figure() -> void:
 	var centre := size / 2.0
-	var unit := size.y * 0.09
-	draw_circle(centre + Vector2(0, -unit * 2.6), unit * 0.62, COLOR_BODY)
-	draw_line(centre + Vector2(0, -unit * 1.9), centre + Vector2(0, unit * 1.0), COLOR_BODY, unit * 0.9)
-	draw_line(centre + Vector2(-unit * 1.6, -unit * 0.9), centre + Vector2(unit * 1.6, -unit * 0.9), COLOR_BODY, unit * 0.34)
-	draw_line(centre + Vector2(0, unit * 1.0), centre + Vector2(-unit * 1.1, unit * 3.0), COLOR_BODY, unit * 0.4)
-	draw_line(centre + Vector2(0, unit * 1.0), centre + Vector2(unit * 1.1, unit * 3.0), COLOR_BODY, unit * 0.4)
-	draw_arc(centre, CENTRE_RADIUS, 0.0, TAU, 48, COLOR_NEXT if _holding_centre else COLOR_BODY, 3.0, true)
+	var unit := size.y * 0.085
+	var fill := Color(Style.INK, 0.07)
+	var line := Color(Style.INK, 0.30)
+	var legs := _oval(centre + Vector2(0, unit * 1.55), unit * 2.5, unit * 0.8)
+	var torso := PackedVector2Array()
+	for corner: Vector2 in [
+		Vector2(-0.4, -2.3), Vector2(0.4, -2.3), Vector2(1.1, -2.05), Vector2(1.45, -1.6),
+		Vector2(1.3, -0.4), Vector2(1.05, 1.0), Vector2(-1.05, 1.0), Vector2(-1.3, -0.4),
+		Vector2(-1.45, -1.6), Vector2(-1.1, -2.05),
+	]:
+		torso.append(centre + corner * unit)
+	var head := _oval(centre + Vector2(0, -unit * 2.95), unit * 0.62, unit * 0.68)
+	for shape: PackedVector2Array in [legs, torso, head]:
+		draw_colored_polygon(shape, fill)
+		draw_polyline(_closed(shape), line, 2.0, true)
+	for side: float in [-1.0, 1.0]:
+		var arm := PackedVector2Array([
+			centre + Vector2(side * unit * 1.45, -unit * 1.5), centre + Vector2(side * unit * 1.95, -unit * 0.2),
+			centre + Vector2(side * unit * 1.75, unit * 0.9), centre + Vector2(side * unit * 1.35, unit * 1.3),
+		])
+		draw_polyline(arm, line, 2.0, true)
+
+
+# The place the finger rests in calm mode. It burns with the impulse.
+func _draw_centre() -> void:
+	var centre := size / 2.0
+	var breath := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1400.0)
+	Style.draw_glow(self, centre, CENTRE_RADIUS * (1.1 + 0.9 * warmth), Style.GOLD, 0.6 + 2.4 * warmth + 0.3 * breath)
+	var ring := Style.GOLD if _holding_centre else Color(Style.INK, 0.28 + 0.12 * breath)
+	draw_arc(centre, CENTRE_RADIUS, 0.0, TAU, 64, ring, 2.0, true)
+	draw_circle(centre, 5.0 + 9.0 * warmth, Color(Style.GOLD, 0.35 + 0.65 * warmth))
+
+
+# The road the pulse follows from lamp to lamp.
+func _draw_path() -> void:
+	var road := PackedVector2Array()
+	for index in range(points + 1):
+		road.append(point_position(index % points))
+	draw_polyline(road, Color(Style.INK, 0.10), 1.5, true)
+
+
+func _draw_lamp(at: Vector2, lit: bool) -> void:
+	if lit:
+		Style.draw_glow(self, at, POINT_RADIUS * 2.6, Style.GOLD, 1.6)
+	draw_arc(at, POINT_RADIUS, 0.0, TAU, 48, Style.GOLD if lit else Color(Style.INK, 0.45), 2.5 if lit else 2.0, true)
+	draw_circle(at, 5.0, Style.GOLD if lit else Color(Style.INK, 0.35))
 
 
 func _draw_pulse() -> void:
 	var previous := (next_point - 1 + points) % points
+	var from := point_position(previous)
+	var to := point_position(next_point)
 	var travelled := clampf(progress, 0.0, 1.0)
-	var position := point_position(previous).lerp(point_position(next_point), travelled)
-	draw_circle(position, 13.0, COLOR_PULSE)
-	# A ring that closes in on the next point: touch when it meets the point.
+	draw_line(from, from.lerp(to, travelled), Color(Style.GOLD, 0.35), 2.0, true)
+	for step in range(5, 0, -1):
+		var behind := maxf(travelled - step * 0.035, 0.0)
+		draw_circle(from.lerp(to, behind), 9.0 - step, Color(Style.GOLD, 0.10 * (6 - step)))
+	var position := from.lerp(to, travelled)
+	Style.draw_glow(self, position, 34.0, Style.GOLD, 2.2)
+	draw_circle(position, 9.0, Color("fff1cf"))
+	# A ring that closes in on the next lamp: touch when it meets the lamp.
 	var ring := POINT_RADIUS + (1.0 - travelled) * 46.0
-	draw_arc(point_position(next_point), ring, 0.0, TAU, 40, Color(COLOR_NEXT, 0.6), 2.0, true)
+	draw_arc(to, ring, 0.0, TAU, 48, Color(Style.GOLD, 0.25 + 0.5 * travelled), 2.0, true)
 
 
 func _draw_flash() -> void:
-	if _flash_left <= 0.0 or _flash_point < 0 or _flash_point >= points:
+	if not _is_flashing():
 		return
-	var color: Color = FLASH_COLORS.get(_flash_judgment, COLOR_TEXT)
-	color.a = _flash_left / FLASH_SECONDS
-	draw_circle(point_position(_flash_point), POINT_RADIUS - 4.0, color)
-	_draw_centred_text(FLASH_TEXTS.get(_flash_judgment, ""), point_position(_flash_point) + Vector2(0, -POINT_RADIUS - 12), 22, color)
+	var color: Color = FLASH_COLORS.get(_flash_judgment, Style.INK)
+	var fade := _flash_left / FLASH_SECONDS
+	var at := point_position(_flash_point)
+	Style.draw_glow(self, at, POINT_RADIUS * (3.2 - fade), color, 2.0 * fade)
+	draw_arc(at, POINT_RADIUS + (1.0 - fade) * 22.0, 0.0, TAU, 48, Color(color, fade), 2.5, true)
 
 
-func _draw_centred_text(text: String, position: Vector2, font_size: int, color: Color) -> void:
-	var font := get_theme_default_font()
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	draw_string(font, position - Vector2(width / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+func _is_flashing() -> bool:
+	return _flash_left > 0.0 and _flash_point >= 0 and _flash_point < points
+
+
+# The word of the judgment rises from its lamp and fades.
+func _place_flash_label() -> void:
+	_flash_label.visible = _is_flashing()
+	if not _flash_label.visible:
+		return
+	var fade := _flash_left / FLASH_SECONDS
+	var color: Color = FLASH_COLORS.get(_flash_judgment, Style.INK)
+	_flash_label.text = FLASH_TEXTS.get(_flash_judgment, "")
+	_flash_label.add_theme_color_override("font_color", Color(color, fade))
+	var above := point_position(_flash_point) + Vector2(0, -POINT_RADIUS - 44.0 - (1.0 - fade) * 10.0)
+	_flash_label.position = above - Vector2(FLASH_LABEL_WIDTH / 2.0, 0)
+
+
+func _oval(centre: Vector2, radius_x: float, radius_y: float) -> PackedVector2Array:
+	var shape := PackedVector2Array()
+	for step in range(40):
+		var angle := TAU * step / 40.0
+		shape.append(centre + Vector2(cos(angle) * radius_x, sin(angle) * radius_y))
+	return shape
+
+
+func _closed(shape: PackedVector2Array) -> PackedVector2Array:
+	var closed := shape.duplicate()
+	closed.append(shape[0])
+	return closed
