@@ -15,7 +15,7 @@ var save_folder: String = "user://"
 ## Replaced by tests to control time and chance.
 var clock: Clock
 var dice: Dice
-## Chance for the relatives. The same as [member dice] unless a test sets it.
+## Chance for the relatives. Dice of their own unless a test sets them.
 var family_dice: Dice
 ## Development only: read from the command line unless a test sets it.
 var arguments: DevArguments

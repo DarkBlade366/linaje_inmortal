@@ -39,9 +39,9 @@ func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names
 	_dice = dice
 	_cultivation = Cultivation.new(table, rules)
 	_breakthrough = Breakthrough.new(table, rules, dice)
-	# The relatives roll their own dice when a test wants to decide the
-	# player's rolls without counting theirs. The game uses one for all.
-	_family_dice = family_dice if family_dice != null else dice
+	# The relatives roll dice of their own, so that a roll decided beforehand
+	# for the player (tests, development tools) is never spent on them.
+	_family_dice = family_dice if family_dice != null else Dice.new()
 	_family = FamilyCultivation.new(_cultivation, family_rules, _family_dice)
 	_offline = OfflineProgress.new(_cultivation, _family, rules)
 

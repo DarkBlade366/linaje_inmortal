@@ -472,11 +472,24 @@ func test_a_blocked_game_has_nobody_and_nothing_moves() -> void:
 	assert_false(later.tick(HOUR).family.anything_happened())
 
 
+func test_a_roll_decided_for_the_player_is_never_spent_on_a_relative() -> void:
+	var rigged := RiggedDice.new()
+	game = Game.new(table, rules, family_rules, names, store, clock, rigged)
+	game.start()
+	rigged.force_next(false)
+	var youth := game.state.family[7]
+	youth.character.qi = 99.99
+	assert_eq(game.tick(5.0).family.stages_by_member.get(youth.id), 1, "a relative rose and rolled a pace")
+	assert_true(rigged.has_forced_roll(), "the forced roll is still waiting for the player")
+	_put_at_peak()
+	assert_false(game.attempt_breakthrough().success)
+
+
 # --- what opens ----------------------------------------------------------------
 
 func test_what_opened_stays_open_after_dropping_a_stage_and_reopening() -> void:
 	game.start()
-	assert_false(game.is_open(Unlocks.Feature.GUIDED_CULTIVATION))
+	assert_false(game.is_open(Unlocks.Feature.HALL))
 	assert_true(game.is_open(Unlocks.Feature.FAMILY))
 	game.state.character.stage = 3
 	game.save_now()
@@ -496,7 +509,7 @@ func test_a_new_game_after_erasing_starts_closed_again() -> void:
 	game.save_now()
 	game.erase_and_restart()
 	assert_eq(game.state.progress_peak, 1)
-	assert_false(game.is_open(Unlocks.Feature.GUIDED_CULTIVATION))
+	assert_false(game.is_open(Unlocks.Feature.HALL))
 
 
 # --- helpers ----------------------------------------------------------------

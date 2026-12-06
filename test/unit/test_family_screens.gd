@@ -27,6 +27,9 @@ func before_each() -> void:
 	app.panel.press()
 	shell = app.shell
 	family = app.game.state.family
+	# The Hall opens at stage 2: these tests visit it already open.
+	app.game.state.progress_peak = 2
+	shell.advance(0.001)
 
 
 func after_each() -> void:
@@ -90,7 +93,6 @@ func test_time_passes_for_the_player_whichever_place_is_shown() -> void:
 
 
 func test_the_pulse_stops_when_the_player_goes_elsewhere() -> void:
-	app.game.state.progress_peak = 2
 	shell.cultivation.tap_point(0)
 	assert_true(shell.cultivation.runner.is_running())
 	shell.nav.choose(GameShell.PLACE_FAMILY)

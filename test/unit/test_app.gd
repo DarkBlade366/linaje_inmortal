@@ -113,25 +113,46 @@ func test_the_game_is_played_inside_the_shell() -> void:
 	assert_eq(screen._qi_label.text, "50 / 100 de qi")
 
 
-func test_guided_cultivation_opens_at_the_second_stage() -> void:
+func test_guided_cultivation_is_there_from_the_start() -> void:
 	_begin_game()
 	app.panel.press()
 	var screen := app.shell.cultivation
-	screen.tap_point(0)
-	assert_false(screen.runner.is_running(), "closed at stage 1")
-	assert_string_contains(screen._circuit_view.hint, "se abre en la etapa 2")
-	screen._circuit_view._process(0.0)
-	assert_string_contains(screen._circuit_view._hint_label.text, "se abre en la etapa 2", "and it is written on screen")
-	assert_false(screen._impulse_bar.visible)
-	app.shell.advance(HOUR)
-	assert_eq(app.game.state.character.stage, 2)
-	assert_eq(app.panel.title_text(), "Etapa 2: Carne")
-	app.panel.press()
-	app.shell.advance(0.001)
 	assert_true(screen._impulse_bar.visible)
 	assert_string_contains(screen._circuit_view.hint, "Toca un punto")
 	screen.tap_point(0)
 	assert_true(screen.runner.is_running())
+
+
+func test_the_hall_opens_at_the_second_stage() -> void:
+	_begin_game()
+	app.panel.press()
+	var shell := app.shell
+	assert_true(shell.nav.is_open(GameShell.PLACE_FAMILY))
+	assert_false(shell.nav.is_open(GameShell.PLACE_HALL))
+	shell.nav.choose(GameShell.PLACE_HALL)
+	assert_eq(shell.nav.current(), GameShell.PLACE_CULTIVATION, "it stays where it was")
+	assert_eq(app.panel.title_text(), "Todavía no")
+	assert_string_contains(app.panel.body_text(), "se abre en la etapa 2")
+	app.panel.press()
+	shell.advance(HOUR)
+	assert_eq(app.game.state.character.stage, 2)
+	assert_eq(app.panel.title_text(), "Etapa 2: Carne")
+	assert_string_contains(app.panel.body_text(), "Se abre: El Salón de las Lámparas.")
+	app.panel.press()
+	assert_true(shell.nav.is_open(GameShell.PLACE_HALL))
+	shell.nav.choose(GameShell.PLACE_HALL)
+	assert_eq(shell.nav.current(), GameShell.PLACE_HALL)
+	assert_true(shell.hall.visible)
+
+
+func test_the_hall_stays_open_after_dropping_back_to_the_first_stage() -> void:
+	_begin_game()
+	app.panel.press()
+	app.shell.advance(HOUR)
+	app.panel.press()
+	app.game.state.character.stage = 1
+	app.shell.advance(1.0)
+	assert_true(app.shell.nav.is_open(GameShell.PLACE_HALL))
 
 
 func test_the_bar_moves_between_the_three_places() -> void:
@@ -146,6 +167,8 @@ func test_the_bar_moves_between_the_three_places() -> void:
 	assert_eq(shell.nav.current(), GameShell.PLACE_FAMILY)
 	assert_true(shell.family.visible)
 	assert_false(shell.cultivation.visible)
+	app.game.state.progress_peak = 2
+	shell.advance(0.001)
 	shell.nav.choose(GameShell.PLACE_HALL)
 	assert_true(shell.hall.visible)
 	assert_false(shell.family.visible)

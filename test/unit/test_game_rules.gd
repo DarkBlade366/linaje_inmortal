@@ -272,7 +272,7 @@ func test_every_circulation_number_is_required() -> void:
 func test_real_unlocks_match_the_design_document() -> void:
 	var rules := GameRules.load_from_file("res://data/rules.json")
 	assert_true(rules.is_valid(), "errors: %s" % ", ".join(rules.errors))
-	assert_eq(rules.unlock_progress, [1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9] as Array[int])
+	assert_eq(rules.unlock_progress, [1, 1, 2, 1, 3, 4, 5, 6, 7, 8, 9] as Array[int])
 
 
 func test_missing_unlocks_section_is_reported_once() -> void:

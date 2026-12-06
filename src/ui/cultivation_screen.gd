@@ -136,7 +136,7 @@ func open_speed_breakdown() -> void:
 	var character := game.state.character
 	var lines: PackedStringArray = []
 	lines.append("Base: %s de qi por hora" % Format.whole(_rules.base_qi_per_hour))
-	lines.append("Talento (raíz %s): × %s" % [_talent_name(character.talent), Format.decimal(_rules.talent_multiplier(character.talent))])
+	lines.append("Talento (raíz %s): × %s" % [Words.talent(character.talent), Format.decimal(_rules.talent_multiplier(character.talent))])
 	lines.append("Llama: × %s" % Format.decimal(maxf(character.flame, Character.MIN_FLAME)))
 	lines.append("Cultivo guiado: + %s" % Format.percent(game.session.bonus_now()))
 	if character.is_injured():
@@ -172,7 +172,7 @@ func _attempt_breakthrough() -> void:
 	if result.success:
 		var text := "Tu cuerpo retiene el qi. Has roto el límite del reino."
 		if result.root_forged:
-			text += "\n\nTu raíz espiritual se ha forjado de nuevo: ahora es %s." % _talent_name(game.state.character.talent)
+			text += "\n\nTu raíz espiritual se ha forjado de nuevo: ahora es %s." % Words.talent(game.state.character.talent)
 		panel.notice("Ruptura lograda", text)
 		return
 	var text := "El qi se dispersa antes de asentarse.\n\nQuedas lesionado durante %s." % Format.duration(_rules.injury_duration_seconds)
@@ -326,10 +326,6 @@ func _can_play() -> bool:
 func _current_stage() -> StageDef:
 	var realm := _table.realm(game.state.character.realm_order)
 	return realm.stage(game.state.character.stage) if realm != null else null
-
-
-func _talent_name(talent: Character.Talent) -> String:
-	return ["Turbia", "Común", "Clara", "Pura", "Celestial"][talent]
 
 
 # --- building the screen ----------------------------------------------------

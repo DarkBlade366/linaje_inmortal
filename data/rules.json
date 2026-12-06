@@ -75,8 +75,8 @@
   "unlocks": {
     "cultivate": 1,
     "family": 1,
-    "hall": 1,
-    "guided_cultivation": 2,
+    "hall": 2,
+    "guided_cultivation": 1,
     "tasks": 3,
     "buildings": 4,
     "elders": 5,

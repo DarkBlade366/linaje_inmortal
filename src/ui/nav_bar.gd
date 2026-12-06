@@ -34,6 +34,14 @@ func add_place(id: String, title: String, is_open: bool) -> void:
 	_paint()
 
 
+## Opens or closes a place that is already on the bar.
+func set_open(id: String, is_open_now: bool) -> void:
+	if not _buttons.has(id) or _open[id] == is_open_now:
+		return
+	_open[id] = is_open_now
+	_paint()
+
+
 func current() -> String:
 	return _current
 

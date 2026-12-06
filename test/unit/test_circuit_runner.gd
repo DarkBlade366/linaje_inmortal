@@ -14,7 +14,6 @@ func before_each() -> void:
 	var table := RealmTable.load_from_file("res://data/mortal_plane.json")
 	rules = GameRules.load_from_file("res://data/rules.json")
 	state = GameState.new()
-	state.progress_peak = rules.unlock_progress[Unlocks.Feature.GUIDED_CULTIVATION]
 	session = Session.new(state, table, rules, FixedClock.new())
 	runner = CircuitRunner.new(session, rules)
 

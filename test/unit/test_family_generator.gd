@@ -249,7 +249,8 @@ func test_relatives_start_partway_through_their_stage_with_half_a_foundation() -
 			var character := member.character
 			if not member.cultivates:
 				continue
-			assert_almost_eq(character.foundation(), 50.0, 0.0001) if character.realm_qi_total > 0.0 else pass_test("nothing gathered yet")
+			if character.realm_qi_total > 0.0:
+				assert_almost_eq(character.foundation(), 50.0, 0.0001)
 			if character.realm_order != 1:
 				assert_eq(character.qi, 0.0)
 				continue

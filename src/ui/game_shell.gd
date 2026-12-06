@@ -6,6 +6,12 @@ extends VBoxContainer
 const PLACE_CULTIVATION := "cultivation"
 const PLACE_FAMILY := "family"
 const PLACE_HALL := "hall"
+## What has to be open for each place to be visited.
+const PLACE_FEATURES: Dictionary[String, Unlocks.Feature] = {
+	PLACE_CULTIVATION: Unlocks.Feature.CULTIVATE,
+	PLACE_FAMILY: Unlocks.Feature.FAMILY,
+	PLACE_HALL: Unlocks.Feature.HALL,
+}
 
 var cultivation: CultivationScreen
 var family: FamilyScreen
@@ -48,9 +54,10 @@ func _ready() -> void:
 
 	nav = NavBar.new()
 	add_child(nav)
-	nav.add_place(PLACE_CULTIVATION, "Cultivo", _game.is_open(Unlocks.Feature.CULTIVATE))
-	nav.add_place(PLACE_FAMILY, "Familia", _game.is_open(Unlocks.Feature.FAMILY))
-	nav.add_place(PLACE_HALL, "Salón", _game.is_open(Unlocks.Feature.HALL))
+	nav.add_place(PLACE_CULTIVATION, "Cultivo", false)
+	nav.add_place(PLACE_FAMILY, "Familia", false)
+	nav.add_place(PLACE_HALL, "Salón", false)
+	_open_places()
 	nav.closed_place_touched.connect(_on_closed_place)
 	nav.place_chosen.connect(_on_place_chosen)
 	nav.choose(PLACE_CULTIVATION)
@@ -85,6 +92,7 @@ func advance(delta: float) -> void:
 	if _game.is_blocked():
 		return
 	cultivation.show_tick(_game.tick(delta), delta)
+	_open_places()
 	if family.visible:
 		family.refresh()
 	if hall.visible:
@@ -110,5 +118,12 @@ func _on_place_chosen(id: String) -> void:
 		hall.refresh()
 
 
-func _on_closed_place(_id: String) -> void:
-	_panel.notice("Todavía no", "Este lugar todavía no está abierto.", "Cerrar")
+# Places open on the bar as the player reaches the stage that opens them.
+func _open_places() -> void:
+	for place: String in PLACE_FEATURES:
+		nav.set_open(place, _game.is_open(PLACE_FEATURES[place]))
+
+
+func _on_closed_place(id: String) -> void:
+	var needed := _rules.unlock_progress[PLACE_FEATURES[id]]
+	_panel.notice("Todavía no", "Este lugar se abre en la etapa %d." % needed, "Cerrar")

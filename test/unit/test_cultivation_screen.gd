@@ -60,7 +60,7 @@ func test_rising_a_stage_announces_it() -> void:
 	screen.panel.press()
 	screen._process(HOUR)
 	assert_eq(screen.panel.title_text(), "Etapa 2: Carne")
-	assert_string_contains(screen.panel.body_text(), "Se abre: Cultivo guiado.")
+	assert_string_contains(screen.panel.body_text(), "Se abre: El Salón de las Lámparas.")
 	assert_eq(_text("_stage_label"), "Temple del Cuerpo · Etapa 2: Carne")
 
 
@@ -103,6 +103,21 @@ func test_the_circuit_view_follows_the_runner() -> void:
 	assert_true(view.running)
 	assert_eq(view.next_point, 0)
 	assert_almost_eq(view.progress, 0.5, 0.0001)
+
+
+func test_while_guided_cultivation_is_closed_the_screen_says_when_it_opens() -> void:
+	screen.panel.press()
+	screen._rules.unlock_progress[Unlocks.Feature.GUIDED_CULTIVATION] = 4
+	screen._process(0.001)
+	assert_eq(screen._circuit_view.hint, "El cultivo guiado se abre en la etapa 4")
+	assert_false(screen._impulse_bar.visible)
+	assert_false(screen._impulse_label.visible)
+	screen.tap_point(0)
+	assert_false(screen.runner.is_running())
+	screen.game.state.character.stage = 4
+	screen._process(0.001)
+	assert_true(screen._impulse_bar.visible)
+	assert_string_contains(screen._circuit_view.hint, "Toca un punto")
 
 
 func test_holding_the_centre_fills_the_impulse_calmly() -> void:
@@ -351,7 +366,7 @@ func test_erasing_the_game_starts_over() -> void:
 
 # --- helpers ----------------------------------------------------------------
 
-func _open_screen(guided_open: bool = true) -> CultivationScreen:
+func _open_screen() -> CultivationScreen:
 	var opened: CultivationScreen = load("res://src/ui/cultivation_screen.tscn").instantiate()
 	opened.save_folder = FOLDER
 	opened.clock = clock
@@ -360,11 +375,6 @@ func _open_screen(guided_open: bool = true) -> CultivationScreen:
 	opened.set_process(false)
 	add_child(opened)
 	opened.set_process(false)
-	# Guided cultivation opens at stage 2. These tests are about the screen
-	# once it is open; the game inside the shell tests the opening itself.
-	if guided_open and opened.game != null:
-		opened.game.state.progress_peak = maxi(opened.game.state.progress_peak, 2)
-		opened._refresh()
 	return opened
 
 
