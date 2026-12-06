@@ -1,0 +1,194 @@
+extends GutTest
+## Step 5: turning a game into save data and back.
+
+var codec: SaveCodec
+
+
+func before_each() -> void:
+	codec = SaveCodec.new()
+
+
+# --- round trip -------------------------------------------------------------
+
+func test_every_field_survives_the_round_trip() -> void:
+	var state := _state()
+	var decoded := codec.decode(codec.encode(state))
+	assert_true(decoded.is_ok(), "errors: %s" % ", ".join(decoded.errors))
+	_assert_same(decoded.state, state)
+
+
+func test_the_round_trip_survives_being_written_as_text() -> void:
+	var state := _state()
+	var text := JSON.stringify(codec.encode(state), "\t", false, true)
+	var decoded := codec.decode(JSON.parse_string(text))
+	assert_true(decoded.is_ok(), "errors: %s" % ", ".join(decoded.errors))
+	_assert_same(decoded.state, state)
+
+
+func test_a_new_game_survives_the_round_trip() -> void:
+	var decoded := codec.decode(codec.encode(GameState.new()))
+	assert_true(decoded.is_ok(), "errors: %s" % ", ".join(decoded.errors))
+	_assert_same(decoded.state, GameState.new())
+
+
+func test_the_save_carries_its_version() -> void:
+	assert_eq(codec.encode(GameState.new())["version"], 1)
+
+
+func test_talent_is_saved_by_name_not_by_position() -> void:
+	var state := GameState.new()
+	state.character.talent = Character.Talent.PURE
+	assert_eq(codec.encode(state)["character"]["talent"], "pure")
+
+
+# --- data that cannot be used -----------------------------------------------
+
+func test_a_save_without_version_is_rejected() -> void:
+	var data := codec.encode(_state())
+	data.erase("version")
+	var decoded := codec.decode(data)
+	assert_false(decoded.is_ok())
+	assert_false(decoded.from_newer_version)
+	assert_string_contains(decoded.errors[0], "'version'")
+
+
+func test_a_version_that_is_not_a_whole_number_above_zero_is_rejected() -> void:
+	for bad_value: Variant in [0, -1, 1.5, "1", null]:
+		var data := codec.encode(_state())
+		data["version"] = bad_value
+		assert_false(codec.decode(data).is_ok(), "value %s" % str(bad_value))
+
+
+func test_a_save_from_a_newer_version_is_flagged_not_treated_as_damaged() -> void:
+	var data := codec.encode(_state())
+	data["version"] = 2
+	var decoded := codec.decode(data)
+	assert_false(decoded.is_ok())
+	assert_true(decoded.from_newer_version)
+
+
+func test_a_save_without_character_is_rejected() -> void:
+	var data := codec.encode(_state())
+	data.erase("character")
+	var decoded := codec.decode(data)
+	assert_false(decoded.is_ok())
+	assert_string_contains(decoded.errors[0], "'character' must be an object")
+
+
+func test_impossible_character_values_are_rejected() -> void:
+	var bad_fields := {
+		"name": [5, null],
+		"realm_order": [0, -1, 1.5, "1", null],
+		"stage": [0, 10, 2.5, "3", null],
+		"qi": [-1.0, "100", null],
+		"talent": ["legendary", 2, null],
+		"flame": [0.0, 0.4, -1.0, "1", null],
+		"foundation": [-1.0, 100.5, "50", null],
+		"injury_seconds_left": [-1.0, "0", null],
+		"injury_streak": [-1, 1.5, "0", null],
+	}
+	for field: String in bad_fields:
+		for bad_value: Variant in bad_fields[field]:
+			var data := codec.encode(_state())
+			data["character"][field] = bad_value
+			var decoded := codec.decode(data)
+			assert_false(decoded.is_ok(), "%s = %s" % [field, str(bad_value)])
+			assert_eq(decoded.errors.size(), 1, "%s = %s" % [field, str(bad_value)])
+
+
+func test_a_missing_character_field_is_rejected() -> void:
+	for field: String in ["name", "realm_order", "stage", "qi", "talent", "flame", "foundation", "injury_seconds_left", "injury_streak"]:
+		var data := codec.encode(_state())
+		data["character"].erase(field)
+		assert_false(codec.decode(data).is_ok(), "without %s" % field)
+
+
+func test_a_negative_save_moment_is_rejected() -> void:
+	var data := codec.encode(_state())
+	data["saved_at"] = -5.0
+	assert_false(codec.decode(data).is_ok())
+
+
+func test_every_problem_is_reported_at_once() -> void:
+	var data := codec.encode(_state())
+	data["character"]["stage"] = 12
+	data["character"]["qi"] = -3.0
+	data["character"]["talent"] = "legendary"
+	assert_eq(codec.decode(data).errors.size(), 3)
+
+
+# --- older versions ---------------------------------------------------------
+# There is only one save version so far. These tests prove the upgrade
+# mechanism with a made-up future: a game at version 3 reading older saves.
+
+func test_an_older_save_is_upgraded_step_by_step() -> void:
+	var future := _future_codec()
+	var old_save := SaveCodec.new().encode(_state())
+	var decoded := future.decode(old_save)
+	assert_true(decoded.is_ok(), "errors: %s" % ", ".join(decoded.errors))
+	assert_eq(decoded.state.character.name, "Li Wei +1to2 +2to3")
+	assert_eq(decoded.state.character.stage, 5)
+
+
+func test_a_save_one_version_behind_only_takes_the_last_step() -> void:
+	var future := _future_codec()
+	var save := SaveCodec.new().encode(_state())
+	save["version"] = 2
+	assert_eq(future.decode(save).state.character.name, "Li Wei +2to3")
+
+
+func test_a_save_that_is_up_to_date_is_not_upgraded() -> void:
+	var future := _future_codec()
+	var decoded := future.decode(future.encode(_state()))
+	assert_eq(decoded.state.character.name, "Li Wei")
+
+
+func test_an_older_save_without_an_upgrade_step_is_rejected() -> void:
+	var future := SaveCodec.new()
+	future.current_version = 3
+	future.migrations[2] = func(data: Dictionary) -> Dictionary: return data
+	var decoded := future.decode(SaveCodec.new().encode(_state()))
+	assert_false(decoded.is_ok())
+	assert_string_contains(decoded.errors[0], "no way to upgrade a save from version 1")
+
+
+# --- helpers ----------------------------------------------------------------
+
+func _future_codec() -> SaveCodec:
+	var future := SaveCodec.new()
+	future.current_version = 3
+	future.migrations[1] = func(data: Dictionary) -> Dictionary:
+		data["character"]["name"] += " +1to2"
+		return data
+	future.migrations[2] = func(data: Dictionary) -> Dictionary:
+		data["character"]["name"] += " +2to3"
+		return data
+	return future
+
+
+func _state() -> GameState:
+	var state := GameState.new()
+	state.saved_at = 1796515200.123456
+	state.character.name = "Li Wei"
+	state.character.realm_order = 1
+	state.character.stage = 5
+	state.character.qi = 1234.56789012345
+	state.character.talent = Character.Talent.CLEAR
+	state.character.flame = 1.37
+	state.character.foundation = 62.5
+	state.character.injury_seconds_left = 5400.25
+	state.character.injury_streak = 2
+	return state
+
+
+func _assert_same(actual: GameState, expected: GameState) -> void:
+	assert_eq(actual.saved_at, expected.saved_at, "saved_at")
+	assert_eq(actual.character.name, expected.character.name, "name")
+	assert_eq(actual.character.realm_order, expected.character.realm_order, "realm_order")
+	assert_eq(actual.character.stage, expected.character.stage, "stage")
+	assert_eq(actual.character.qi, expected.character.qi, "qi")
+	assert_eq(actual.character.talent, expected.character.talent, "talent")
+	assert_eq(actual.character.flame, expected.character.flame, "flame")
+	assert_eq(actual.character.foundation, expected.character.foundation, "foundation")
+	assert_eq(actual.character.injury_seconds_left, expected.character.injury_seconds_left, "injury_seconds_left")
+	assert_eq(actual.character.injury_streak, expected.character.injury_streak, "injury_streak")
