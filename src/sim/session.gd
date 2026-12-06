@@ -17,12 +17,14 @@ var _rules: GameRules
 var _table: RealmTable
 var _cultivation: Cultivation
 var _clock: Clock
+var _buildings: BuildingRules
 # Touches of the lap in progress. Not saved: a lap does not survive a restart.
 var _lap_touches: int = 0
 var _lap_hits: int = 0
 
 
-func _init(game_state: GameState, table: RealmTable, rules: GameRules, clock: Clock) -> void:
+func _init(game_state: GameState, table: RealmTable, rules: GameRules, clock: Clock, buildings: BuildingRules = null) -> void:
+	_buildings = buildings
 	state = game_state
 	_table = table
 	_rules = rules
@@ -47,7 +49,7 @@ func bonus_now() -> float:
 
 
 func qi_per_hour() -> float:
-	return _cultivation.qi_per_hour(state.character, bonus_now())
+	return _cultivation.qi_per_hour(state.character, bonus_now(), _multiplier())
 
 
 ## Lets [param seconds] pass with the game open.
@@ -75,7 +77,7 @@ func advance(seconds: float) -> AdvanceResult:
 		var faded := piece / rules.decay_seconds_per_point if has_impulse else 0.0
 		var average_impulse := circulation.impulse - faded / 2.0
 		var bonus := _bonus_cap() * average_impulse / rules.max_impulse
-		var piece_result := _cultivation.advance(state.character, piece, bonus, is_solid)
+		var piece_result := _cultivation.advance(state.character, piece, bonus, is_solid, _multiplier())
 		total.qi_gained += piece_result.qi_gained
 		total.stages_gained += piece_result.stages_gained
 		total.injury_ended = total.injury_ended or piece_result.injury_ended
@@ -161,6 +163,11 @@ func _count_good_lap() -> float:
 	circulation.flame_gained_today += gain
 	state.character.flame += gain
 	return gain
+
+
+# What the family's buildings add to the player's qi speed.
+func _multiplier() -> float:
+	return _buildings.qi_multiplier(state) if _buildings != null else 1.0
 
 
 func _bonus_cap() -> float:

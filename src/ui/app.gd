@@ -9,6 +9,7 @@ const STORY_FILE := "res://data/story.json"
 const NAMES_FILE := "res://data/names.json"
 const FAMILY_FILE := "res://data/family.json"
 const TASKS_FILE := "res://data/tasks.json"
+const BUILDINGS_FILE := "res://data/buildings.json"
 const FADE_SECONDS := 0.4
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
@@ -33,6 +34,7 @@ var _table: RealmTable
 var _rules: GameRules
 var _family_rules: FamilyRules
 var _task_rules: TaskRules
+var _building_rules: BuildingRules
 var _story: Story
 var _names: NameLists
 var _report: StartReport
@@ -63,7 +65,8 @@ func _ready() -> void:
 	_names = NameLists.load_from_file(NAMES_FILE)
 	_family_rules = FamilyRules.load_from_file(FAMILY_FILE)
 	_task_rules = TaskRules.load_from_file(TASKS_FILE)
-	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors + _family_rules.errors + _task_rules.errors
+	_building_rules = BuildingRules.load_from_file(BUILDINGS_FILE)
+	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors + _family_rules.errors + _task_rules.errors + _building_rules.errors
 	if not data_errors.is_empty():
 		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
 		return
@@ -71,7 +74,7 @@ func _ready() -> void:
 		clock = Clock.new()
 	if dice == null:
 		dice = RiggedDice.new()
-	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, SaveStore.new(save_folder), clock, dice, family_dice)
+	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, _building_rules, SaveStore.new(save_folder), clock, dice, family_dice)
 	_report = game.start()
 	var is_fresh := _report.status == StartReport.Status.NEW_GAME or _report.status == StartReport.Status.STARTED_OVER
 	if is_fresh and game.state.begun:

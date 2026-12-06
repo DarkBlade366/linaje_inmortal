@@ -13,7 +13,7 @@
       "stages": [
         {"number": 1, "name": "Piel", "tempers": "La piel deja de romperse con el esfuerzo.", "unlocks": "Cultivar, el cultivo guiado y ver a la familia."},
         {"number": 2, "name": "Carne", "tempers": "El músculo aguanta más carga.", "unlocks": "El Salón de las Lámparas."},
-        {"number": 3, "name": "Tendones", "tempers": "El cuerpo gana fuerza de golpe.", "unlocks": "Asignar tareas a los miembros."},
+        {"number": 3, "name": "Tendones", "tempers": "El cuerpo gana fuerza de golpe.", "unlocks": "Asignar tareas a los miembros y ver el valle con su almacén."},
         {"number": 4, "name": "Huesos", "tempers": "Los huesos ya no ceden.", "unlocks": "Construir y mejorar edificios."},
         {"number": 5, "name": "Médula", "tempers": "El cuerpo se repara más rápido.", "unlocks": "Tratar con los mayores: la autoridad se hace visible."},
         {"number": 6, "name": "Sangre", "tempers": "La sangre lleva más vigor.", "unlocks": "Baños medicinales."},

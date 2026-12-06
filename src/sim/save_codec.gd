@@ -16,7 +16,7 @@ extends RefCounted
 ## Version 5 (phase 3): the save remembers how far the player has come, so
 ## what opened stays open after dropping a stage.
 ## Version 6 (phase 4): what the family owns, and the task of each relative.
-const VERSION := 6
+const VERSION := 7
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -31,6 +31,7 @@ var migrations: Dictionary[int, Callable] = {
 	3: _upgrade_3_to_4,
 	4: _upgrade_4_to_5,
 	5: _upgrade_5_to_6,
+	6: _upgrade_6_to_7,
 }
 
 
@@ -49,6 +50,8 @@ func encode(state: GameState) -> Dictionary:
 		"roots": state.roots,
 		"vein_level": state.vein_level,
 		"fields_level": state.fields_level,
+		"meditation_level": state.meditation_level,
+		"hall_repaired": state.hall_repaired,
 		"hall_care_seconds": state.hall_care_seconds,
 		"character": _encode_character(state.character),
 		"circulation": {
@@ -133,6 +136,11 @@ func decode(data: Dictionary) -> DecodeResult:
 	state.roots = _whole_in(upgraded.get("roots"), "roots", 0, 1_000_000, result.errors)
 	state.vein_level = _whole_in(upgraded.get("vein_level"), "vein_level", 1, 1_000, result.errors)
 	state.fields_level = _whole_in(upgraded.get("fields_level"), "fields_level", 1, 1_000, result.errors)
+	state.meditation_level = _whole_in(upgraded.get("meditation_level"), "meditation_level", 0, 1_000, result.errors)
+	if typeof(upgraded.get("hall_repaired")) != TYPE_BOOL:
+		result.errors.append("'hall_repaired' must be true or false")
+	else:
+		state.hall_repaired = upgraded.get("hall_repaired")
 	state.hall_care_seconds = _number(upgraded.get("hall_care_seconds"), "hall_care_seconds", 0.0, INF, result.errors)
 	var raw_character: Variant = upgraded.get("character")
 	if typeof(raw_character) != TYPE_DICTIONARY:
@@ -332,6 +340,13 @@ func _upgrade_5_to_6(data: Dictionary) -> Dictionary:
 			if typeof(member) == TYPE_DICTIONARY:
 				member["task"] = "hall" if member.get("role") == "great_uncle" else "cultivate"
 				member["task_seconds"] = 0.0
+	return data
+
+
+# Version 6 had no meditation hall, and the Hall of Lamps was never repaired.
+func _upgrade_6_to_7(data: Dictionary) -> Dictionary:
+	data["meditation_level"] = 0
+	data["hall_repaired"] = false
 	return data
 
 

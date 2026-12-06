@@ -6,16 +6,20 @@ extends VBoxContainer
 const PLACE_CULTIVATION := "cultivation"
 const PLACE_FAMILY := "family"
 const PLACE_HALL := "hall"
+const PLACE_VALLEY := "valley"
 ## What has to be open for each place to be visited.
 const PLACE_FEATURES: Dictionary[String, Unlocks.Feature] = {
 	PLACE_CULTIVATION: Unlocks.Feature.CULTIVATE,
 	PLACE_FAMILY: Unlocks.Feature.FAMILY,
 	PLACE_HALL: Unlocks.Feature.HALL,
+	# The valley opens with the tasks, when what is stored starts to matter.
+	PLACE_VALLEY: Unlocks.Feature.TASKS,
 }
 
 var cultivation: CultivationScreen
 var family: FamilyScreen
 var hall: HallScreen
+var valley: ValleyScreen
 var nav: NavBar
 
 var _game: Game
@@ -59,6 +63,9 @@ func _ready() -> void:
 	stage.add_child(cultivation)
 	cultivation.restarted.connect(_build_family_places)
 	_stage = stage
+	valley = ValleyScreen.new(_game, _rules)
+	valley.visible = false
+	stage.add_child(valley)
 	_build_family_places()
 
 	nav = NavBar.new()
@@ -66,6 +73,7 @@ func _ready() -> void:
 	nav.add_place(PLACE_CULTIVATION, "Cultivo", false)
 	nav.add_place(PLACE_FAMILY, "Familia", false)
 	nav.add_place(PLACE_HALL, "Salón", false)
+	nav.add_place(PLACE_VALLEY, "Valle", false)
 	_open_places()
 	nav.closed_place_touched.connect(_on_closed_place)
 	nav.place_chosen.connect(_on_place_chosen)
@@ -85,7 +93,7 @@ func _build_family_places() -> void:
 	hall = HallScreen.new(_game, _family_rules)
 	hall.member_chosen.connect(show_member)
 	_stage.add_child(hall)
-	_places = {PLACE_CULTIVATION: cultivation, PLACE_FAMILY: family, PLACE_HALL: hall}
+	_places = {PLACE_CULTIVATION: cultivation, PLACE_FAMILY: family, PLACE_HALL: hall, PLACE_VALLEY: valley}
 	if nav != null:
 		nav.choose(PLACE_CULTIVATION)
 	else:
@@ -108,6 +116,8 @@ func advance(delta: float) -> void:
 		family.refresh()
 	if hall.visible:
 		hall.refresh()
+	if valley.visible:
+		valley.refresh()
 
 
 ## What the family owns, as written at the top.
@@ -132,6 +142,8 @@ func _on_place_chosen(id: String) -> void:
 		family.refresh()
 	elif id == PLACE_HALL:
 		hall.refresh()
+	elif id == PLACE_VALLEY:
+		valley.refresh()
 
 
 # Places open on the bar as the player reaches the stage that opens them.

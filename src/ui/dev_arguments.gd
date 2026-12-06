@@ -6,7 +6,7 @@ extends RefCounted
 ##   --shot-after=2.5                  seconds to wait before the picture
 ##   --screen=new|story|play           open that screen instead of the title
 ##   --story-page=3                    with --screen=story, the page to show
-##   --place=family|hall               with --screen=play, the place to show
+##   --place=family|hall|valley        with --screen=play, the place to show
 ##   --member=4                        with --place=family, the sheet to open
 ##   --stage=3                         with --screen=play, put the player at that stage
 ##   --skip-panels                     close the opening panels by themselves

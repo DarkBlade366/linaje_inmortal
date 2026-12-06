@@ -150,7 +150,10 @@ func _refresh_sheet(member: FamilyMember) -> void:
 	_heal_button.visible = character.is_injured()
 	_heal_button.text = "Curar su lesión con %s hierbas" % Format.whole(_game.heal_cost())
 	_heal_button.disabled = _game.heal_refusal(member.id) != TaskRules.Refusal.NONE
-	_sheet_lamp.text = "Su lámpara arde en el Salón, pero desde aquí no se distingue cuánto."
+	if _game.state.hall_repaired:
+		_sheet_lamp.text = "Su lámpara arde %s en el Salón." % Words.lamp(_family_rules.lamp_of(character.flame)).to_lower()
+	else:
+		_sheet_lamp.text = "Su lámpara arde en el Salón, pero está en tan mal estado que no se distingue cuánto."
 
 
 func _refresh_tasks(member: FamilyMember) -> void:
@@ -308,7 +311,7 @@ func _build_sheet() -> void:
 	_rule(column)
 	_sheet_traits = _label(column, Style.SIZE_BODY)
 	_space(column, 14)
-	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Lámpara"
+	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Llama"
 	_rule(column)
 	_sheet_lamp = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 

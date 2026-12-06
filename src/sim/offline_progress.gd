@@ -8,9 +8,11 @@ extends RefCounted
 var _cultivation: Cultivation
 var _family: FamilyCultivation
 var _rules: GameRules
+var _buildings: BuildingRules
 
 
-func _init(cultivation: Cultivation, family: FamilyCultivation, rules: GameRules) -> void:
+func _init(cultivation: Cultivation, family: FamilyCultivation, rules: GameRules, buildings: BuildingRules = null) -> void:
+	_buildings = buildings
 	_cultivation = cultivation
 	_family = family
 	_rules = rules
@@ -30,7 +32,8 @@ func apply(state: GameState, now: float) -> ReturnSummary:
 	summary.seconds_counted = minf(elapsed, _rules.offline_cap_seconds)
 	summary.seconds_lost = elapsed - summary.seconds_counted
 	summary.worth_showing = elapsed >= _rules.offline_min_seconds_for_summary
-	var advanced := _cultivation.advance(state.character, summary.seconds_counted)
+	var multiplier := _buildings.qi_multiplier(state) if _buildings != null else 1.0
+	var advanced := _cultivation.advance(state.character, summary.seconds_counted, 0.0, false, multiplier)
 	summary.qi_gained = advanced.qi_gained
 	summary.stages_gained = advanced.stages_gained
 	# Injuries heal on real time, also during the hours that gather no qi.

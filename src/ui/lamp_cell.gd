@@ -7,7 +7,11 @@ const HEIGHT := 190
 ## How strongly the flame is drawn, 0 to 1.
 var burning: float = 0.4
 ## False while the Hall is too run-down to tell how this lamp burns.
-var clear: bool = false
+var clear: bool = false:
+	set(value):
+		clear = value
+		if _name_label != null:
+			_name_label.add_theme_color_override("font_color", Style.INK if clear else Style.INK_DIM)
 var owner_name: String = ""
 # Each lamp flickers on its own beat.
 var beat: float = 0.0

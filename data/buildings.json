@@ -1,0 +1,6 @@
+{
+  "vein": {"upgrade_costs": [15, 40]},
+  "fields": {"upgrade_costs": [10, 30]},
+  "meditation": {"upgrade_costs": [10, 25, 50], "qi_bonus_by_level": [0.1, 0.2, 0.3]},
+  "hall": {"repair_cost": 20}
+}

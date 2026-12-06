@@ -4,6 +4,7 @@ extends Control
 ## how bright its owner's flame burns, and nothing more exact than that.
 ##
 ## The Hall begins run-down: only the player's own lamp can be told clearly.
+## Once it is repaired, every lamp can.
 
 signal member_chosen(id: int)
 
@@ -54,7 +55,16 @@ func refresh() -> void:
 	_title.text = "Salón de las Lámparas"
 	var brightness := player_lamp()
 	_cells[PLAYER].burning = BURNING[brightness]
-	_note.text = "Tu lámpara arde %s.\n\nEl Salón está en mal estado: el humo y el polvo no dejan distinguir cómo arden las demás." % Words.lamp(brightness).to_lower()
+	var repaired := _game.state.hall_repaired
+	for member in _game.state.family:
+		var lamp := _cells[member.id]
+		lamp.clear = repaired
+		lamp.burning = BURNING[_family_rules.lamp_of(member.character.flame)] if repaired else UNCLEAR_BURNING
+	var mine := "Tu lámpara arde %s." % Words.lamp(brightness).to_lower()
+	if repaired:
+		_note.text = "%s\n\nEl Salón está reparado: se distingue cómo arde la lámpara de cada uno. Toca una para ver de quién es." % mine
+	else:
+		_note.text = "%s\n\nEl Salón está en mal estado: el humo y el polvo no dejan distinguir cómo arden las demás." % mine
 
 
 func _build() -> void:

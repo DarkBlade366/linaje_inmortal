@@ -20,6 +20,7 @@ var _rules: GameRules
 var _family_rules: FamilyRules
 var _names: NameLists
 var _tasks: TaskRules
+var _buildings: BuildingRules
 var _store: SaveStore
 var _clock: Clock
 var _dice: Dice
@@ -32,7 +33,7 @@ var _blocked: bool = false
 var _seconds_since_save: float = 0.0
 
 
-func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
+func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, building_rules: BuildingRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
 	_table = table
 	_rules = rules
 	_family_rules = family_rules
@@ -46,8 +47,9 @@ func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names
 	# for the player (tests, development tools) is never spent on them.
 	_family_dice = family_dice if family_dice != null else Dice.new()
 	_tasks = task_rules
-	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice)
-	_offline = OfflineProgress.new(_cultivation, _family, rules)
+	_buildings = building_rules
+	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice, building_rules)
+	_offline = OfflineProgress.new(_cultivation, _family, rules, building_rules)
 
 
 ## Loads the save, or begins a new game, and catches up with the time away.
@@ -237,6 +239,42 @@ func cultivation_multiplier(member: FamilyMember) -> float:
 	return _family.cultivation_multiplier(member, state)
 
 
+## Pays for the next level of a building. It is built at once.
+func improve(building: BuildingRules.Building) -> BuildingRules.Refusal:
+	if _blocked or not is_open(Unlocks.Feature.BUILDINGS):
+		return BuildingRules.Refusal.CLOSED
+	var refusal := _buildings.refusal(building, state)
+	if refusal == BuildingRules.Refusal.NONE:
+		_buildings.improve(building, state)
+		save_now()
+	return refusal
+
+
+## Why that building cannot be improved right now, if so.
+func improve_refusal(building: BuildingRules.Building) -> BuildingRules.Refusal:
+	if _blocked or not is_open(Unlocks.Feature.BUILDINGS):
+		return BuildingRules.Refusal.CLOSED
+	return _buildings.refusal(building, state)
+
+
+func building_level(building: BuildingRules.Building) -> int:
+	return _buildings.level_of(building, state)
+
+
+func building_max_level(building: BuildingRules.Building) -> int:
+	return _buildings.max_level(building)
+
+
+## Stones the next level of that building costs, or 0 when there is none.
+func building_cost(building: BuildingRules.Building) -> float:
+	return _buildings.next_cost(building, state)
+
+
+## Extra qi speed the meditation hall gives at that level: 0.1 means +10 %.
+func meditation_bonus(level: int) -> float:
+	return _buildings.meditation_bonus(level)
+
+
 ## Writes the game now. Call it when the game goes to the background or closes.
 func save_now() -> bool:
 	if _blocked:
@@ -279,7 +317,7 @@ func erase_and_restart() -> void:
 
 func _use(game_state: GameState) -> void:
 	state = game_state
-	session = Session.new(state, _table, _rules, _clock)
+	session = Session.new(state, _table, _rules, _clock, _buildings)
 	_seconds_since_save = 0.0
 
 

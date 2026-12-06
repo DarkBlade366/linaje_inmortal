@@ -14,6 +14,10 @@ var herbs: float = 0.0
 var roots: int = 0
 var vein_level: int = 1
 var fields_level: int = 1
+## 0 until the meditation hall is built.
+var meditation_level: int = 0
+## False while the Hall of Lamps is too run-down to tell the lamps apart.
+var hall_repaired: bool = false
 ## Time of care the Hall has received towards the next rise in loyalty.
 var hall_care_seconds: float = 0.0
 ## Surname of the player's family. The character's own name is its given name.

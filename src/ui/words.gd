@@ -51,6 +51,8 @@ const REFUSALS: Array[String] = [
 	"No está lesionado.",
 	"No hay hierbas suficientes.",
 ]
+# In the order of BuildingRules.Building.
+const BUILDINGS: Array[String] = ["Vena espiritual", "Campos de hierbas", "Sala de meditación", "Salón de las Lámparas"]
 const TRAIT_MEANINGS: Array[String] = [
 	"La constancia le aviva la llama el doble.",
 	"La constancia no le aviva la llama.",
@@ -105,6 +107,26 @@ static func task_meaning(which: FamilyMember.Task) -> String:
 
 static func refusal(why: TaskRules.Refusal) -> String:
 	return REFUSALS[why]
+
+
+static func building(which: BuildingRules.Building) -> String:
+	return BUILDINGS[which]
+
+
+## Where a building stands: its level, or what state it is in.
+static func building_status(which: BuildingRules.Building, level: int, highest: int) -> String:
+	if which == BuildingRules.Building.HALL:
+		return "Reparado" if level >= highest else "En mal estado"
+	if level == 0:
+		return "Sin construir"
+	return "Nivel %d de %d" % [level, highest]
+
+
+## What paying for the next level of a building is called.
+static func building_verb(which: BuildingRules.Building, level: int) -> String:
+	if which == BuildingRules.Building.HALL:
+		return "Reparar"
+	return "Construir" if level == 0 else "Mejorar"
 
 
 ## What the family owns, in one line.

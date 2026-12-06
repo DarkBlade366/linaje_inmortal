@@ -1,0 +1,197 @@
+extends GutTest
+## Phase 5: the valley on screen (storehouse and buildings) and the Hall
+## once it is repaired.
+
+const FOLDER := "user://test_building_screens/"
+const Building := BuildingRules.Building
+
+var app: App
+var clock: FixedClock
+var shell: GameShell
+var valley: ValleyScreen
+
+
+func before_each() -> void:
+	_clear()
+	clock = FixedClock.new()
+	app = load("res://src/ui/app.tscn").instantiate()
+	app.save_folder = FOLDER
+	app.clock = clock
+	app.dice = FixedDice.new([0.0, 0.0])
+	app.family_dice = SeededDice.new(21)
+	app.arguments = DevArguments.new()
+	add_child(app)
+	app.title.main_button.pressed.emit()
+	app.new_game.set_names("Mei", "Zhao")
+	app.new_game.begin_button.pressed.emit()
+	app.story.skip()
+	app.panel.press()
+	shell = app.shell
+	valley = shell.valley
+
+
+func after_each() -> void:
+	remove_child(app)
+	app.free()
+
+
+func after_all() -> void:
+	_clear()
+	DirAccess.remove_absolute(FOLDER)
+
+
+func _clear() -> void:
+	if not DirAccess.dir_exists_absolute(FOLDER):
+		return
+	for file_name in DirAccess.get_files_at(FOLDER):
+		DirAccess.remove_absolute(FOLDER + file_name)
+
+
+func _reach(stage: int, stones: float = 5.0) -> void:
+	app.game.state.character.stage = stage
+	app.game.state.stones = stones
+	shell.advance(0.001)
+	shell.nav.choose(GameShell.PLACE_VALLEY)
+
+
+# --- the place -----------------------------------------------------------------
+
+func test_the_valley_is_closed_until_the_third_stage() -> void:
+	assert_false(shell.nav.is_open(GameShell.PLACE_VALLEY))
+	shell.nav.choose(GameShell.PLACE_VALLEY)
+	assert_false(valley.visible)
+	assert_eq(app.panel.body_text(), "Este lugar se abre en la etapa 3.")
+	app.panel.press()
+	_reach(3)
+	assert_true(shell.nav.is_open(GameShell.PLACE_VALLEY))
+	assert_true(valley.visible)
+	assert_eq(shell.nav.current(), GameShell.PLACE_VALLEY)
+
+
+func test_the_storehouse_lists_what_the_family_has() -> void:
+	_reach(3)
+	app.game.state.stones = 1234.9
+	app.game.state.herbs = 7.2
+	app.game.state.roots = 2
+	shell.advance(0.001)
+	assert_eq(valley.store_text(), "Piedras espirituales: 1.234\nHierbas: 7\nRaíces de niebla: 2")
+
+
+func test_at_the_third_stage_buildings_are_shown_but_cannot_be_improved_yet() -> void:
+	_reach(3, 500.0)
+	assert_true(valley.closed_note().visible)
+	assert_eq(valley.closed_note().text, "Los edificios se podrán mejorar en la etapa 4.")
+	for building: int in Building.values():
+		assert_false(valley.improve_button(building).visible, Words.building(building))
+	assert_eq(valley.status_text(Building.VEIN), "Nivel 1 de 3")
+	assert_eq(valley.status_text(Building.MEDITATION), "Sin construir")
+	assert_eq(valley.status_text(Building.HALL), "En mal estado")
+
+
+func test_at_the_fourth_stage_each_building_says_what_it_costs() -> void:
+	_reach(4, 5.0)
+	assert_false(valley.closed_note().visible)
+	assert_eq(valley.improve_button(Building.VEIN).text, "Mejorar por 15 piedras")
+	assert_eq(valley.improve_button(Building.FIELDS).text, "Mejorar por 10 piedras")
+	assert_eq(valley.improve_button(Building.MEDITATION).text, "Construir por 10 piedras")
+	assert_eq(valley.improve_button(Building.HALL).text, "Reparar por 20 piedras")
+	for building: int in Building.values():
+		assert_true(valley.improve_button(building).visible)
+		assert_true(valley.improve_button(building).disabled, "five stones pay for nothing")
+
+
+func test_only_what_the_stones_pay_for_can_be_pressed() -> void:
+	_reach(4, 12.0)
+	assert_true(valley.improve_button(Building.VEIN).disabled)
+	assert_false(valley.improve_button(Building.FIELDS).disabled)
+	assert_false(valley.improve_button(Building.MEDITATION).disabled)
+	assert_true(valley.improve_button(Building.HALL).disabled)
+
+
+func test_pressing_pays_and_the_building_is_there_at_once() -> void:
+	_reach(4, 12.0)
+	valley.improve_button(Building.FIELDS).pressed.emit()
+	assert_eq(app.game.state.fields_level, 2)
+	assert_eq(valley.status_text(Building.FIELDS), "Nivel 2 de 3")
+	assert_eq(valley.improve_button(Building.FIELDS).text, "Mejorar por 30 piedras")
+	assert_eq(valley.store_text().get_slice("\n", 0), "Piedras espirituales: 2")
+	assert_true(valley.improve_button(Building.MEDITATION).disabled, "the stones are gone")
+	assert_string_contains(valley.gives_text(Building.FIELDS), "Puestos para trabajar los campos: 2.")
+	shell.advance(0.001)
+	assert_string_contains(shell.resources_text(), "Piedras 2 ")
+
+
+func test_a_disabled_button_spends_nothing_even_if_pressed() -> void:
+	_reach(4, 5.0)
+	valley.improve(Building.VEIN)
+	assert_eq(app.game.state.vein_level, 1)
+	assert_eq(app.game.state.stones, 5.0)
+
+
+func test_a_finished_building_has_no_button() -> void:
+	_reach(4, 1000.0)
+	for _level in range(2):
+		valley.improve_button(Building.VEIN).pressed.emit()
+	assert_eq(valley.status_text(Building.VEIN), "Nivel 3 de 3")
+	assert_false(valley.improve_button(Building.VEIN).visible)
+	valley.improve_button(Building.HALL).pressed.emit()
+	assert_eq(valley.status_text(Building.HALL), "Reparado")
+	assert_false(valley.improve_button(Building.HALL).visible)
+	assert_eq(valley.gives_text(Building.HALL), "Se distingue cómo arde la lámpara de cada uno.")
+
+
+func test_the_meditation_hall_says_what_it_gives_now_and_next() -> void:
+	_reach(4, 1000.0)
+	assert_eq(valley.gives_text(Building.MEDITATION), "Construida, todos reúnen qi un 10 % más rápido.")
+	valley.improve_button(Building.MEDITATION).pressed.emit()
+	assert_eq(valley.status_text(Building.MEDITATION), "Nivel 1 de 3")
+	assert_eq(valley.improve_button(Building.MEDITATION).text, "Mejorar por 25 piedras")
+	assert_eq(valley.gives_text(Building.MEDITATION), "Todos reúnen qi un 10 % más rápido. Con el siguiente nivel, un 20 %.")
+	valley.improve_button(Building.MEDITATION).pressed.emit()
+	valley.improve_button(Building.MEDITATION).pressed.emit()
+	assert_eq(valley.gives_text(Building.MEDITATION), "Todos reúnen qi un 30 % más rápido.")
+
+
+func test_the_valley_keeps_up_while_time_passes() -> void:
+	_reach(4, 9.9)
+	assert_true(valley.improve_button(Building.FIELDS).disabled)
+	app.game.state.stones = 10.0
+	shell.advance(0.001)
+	assert_false(valley.improve_button(Building.FIELDS).disabled)
+
+
+# --- the Hall repaired -----------------------------------------------------------
+
+func test_a_repaired_hall_shows_how_every_lamp_burns() -> void:
+	var family := app.game.state.family
+	family[0].character.flame = 0.7
+	family[1].character.flame = 1.0
+	family[2].character.flame = 1.3
+	_reach(4, 20.0)
+	shell.nav.choose(GameShell.PLACE_HALL)
+	for member in family:
+		assert_false(shell.hall.cell(member.id).clear)
+		assert_eq(shell.hall.cell(member.id).burning, HallScreen.UNCLEAR_BURNING)
+	assert_string_contains(shell.hall.note_text(), "mal estado")
+	shell.nav.choose(GameShell.PLACE_VALLEY)
+	valley.improve_button(Building.HALL).pressed.emit()
+	shell.nav.choose(GameShell.PLACE_HALL)
+	for member in family:
+		assert_true(shell.hall.cell(member.id).clear)
+	assert_eq(shell.hall.cell(family[0].id).burning, HallScreen.BURNING[FamilyRules.Lamp.DIM])
+	assert_eq(shell.hall.cell(family[1].id).burning, HallScreen.BURNING[FamilyRules.Lamp.STEADY])
+	assert_eq(shell.hall.cell(family[2].id).burning, HallScreen.BURNING[FamilyRules.Lamp.BRIGHT])
+	assert_string_contains(shell.hall.note_text(), "El Salón está reparado")
+
+
+func test_the_sheet_tells_the_lamp_only_once_the_hall_is_repaired() -> void:
+	var member := app.game.state.family[2]
+	member.character.flame = 1.3
+	_reach(4, 20.0)
+	shell.show_member(member.id)
+	assert_string_contains(shell.family.sheet_text(), "no se distingue cuánto")
+	assert_false(shell.family.sheet_text().contains("arde viva"))
+	app.game.improve(Building.HALL)
+	shell.family.refresh()
+	assert_string_contains(shell.family.sheet_text(), "Su lámpara arde viva en el Salón.")
+	assert_false(shell.family.sheet_text().contains("1,3"), "never the number")

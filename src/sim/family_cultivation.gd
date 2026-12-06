@@ -21,9 +21,11 @@ var _family_rules: FamilyRules
 var _tasks: TaskRules
 var _injuries: Injuries
 var _dice: Dice
+var _buildings: BuildingRules
 
 
-func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules, injuries: Injuries, dice: Dice) -> void:
+func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules, injuries: Injuries, dice: Dice, buildings: BuildingRules = null) -> void:
+	_buildings = buildings
 	_cultivation = cultivation
 	_family_rules = family_rules
 	_tasks = tasks
@@ -83,13 +85,16 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 
 
 ## How much faster or slower than normal a relative cultivates: half with a
-## task, and faster for the young while someone teaches them.
+## task, faster for the young while someone teaches them, and faster for
+## everyone with a meditation hall.
 func cultivation_multiplier(member: FamilyMember, state: GameState) -> float:
 	var multiplier := 1.0
 	if member.is_working():
 		multiplier *= _tasks.working_cultivation_multiplier
 	if member.role == FamilyMember.Role.YOUTH:
 		multiplier *= 1.0 + _tasks.teach_bonus(state.count_on(FamilyMember.Task.TEACH))
+	if _buildings != null:
+		multiplier *= _buildings.qi_multiplier(state)
 	return multiplier
 
 

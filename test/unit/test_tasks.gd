@@ -11,6 +11,7 @@ var table: RealmTable
 var rules: GameRules
 var family_rules: FamilyRules
 var tasks: TaskRules
+var building_rules: BuildingRules
 var names: NameLists
 var cultivation: Cultivation
 var dice: FixedDice
@@ -27,6 +28,7 @@ func before_each() -> void:
 	rules = GameRules.load_from_file("res://data/rules.json")
 	family_rules = FamilyRules.load_from_file("res://data/family.json")
 	tasks = TaskRules.load_from_file(RULES_FILE)
+	building_rules = BuildingRules.load_from_file("res://data/buildings.json")
 	names = NameLists.load_from_file("res://data/names.json")
 	cultivation = Cultivation.new(table, rules)
 	dice = FixedDice.new()
@@ -34,7 +36,7 @@ func before_each() -> void:
 	home = GameState.new()
 	clock = FixedClock.new()
 	store = SaveStore.new(FOLDER)
-	game = Game.new(table, rules, family_rules, names, tasks, store, clock, FixedDice.new(), SeededDice.new(3))
+	game = Game.new(table, rules, family_rules, names, tasks, building_rules, store, clock, FixedDice.new(), SeededDice.new(3))
 
 
 func after_all() -> void:
@@ -341,7 +343,7 @@ func test_assigning_is_saved_and_starts_the_hour_over() -> void:
 	assert_eq(game.state.family[3].task_seconds, 1000.0)
 	game.assign_task(4, Task.GUARD)
 	assert_eq(game.state.family[3].task_seconds, 0.0)
-	var later := Game.new(table, rules, family_rules, names, tasks, store, clock, FixedDice.new(), SeededDice.new(9))
+	var later := Game.new(table, rules, family_rules, names, tasks, building_rules, store, clock, FixedDice.new(), SeededDice.new(9))
 	later.start()
 	assert_eq(later.state.family[3].task, Task.GUARD)
 
@@ -410,7 +412,7 @@ func test_the_player_can_be_healed_too() -> void:
 	assert_eq(game.heal(Game.PLAYER), Refusal.NONE)
 	assert_false(game.state.character.is_injured())
 	assert_eq(game.state.herbs, 0.0)
-	var later := Game.new(table, rules, family_rules, names, tasks, store, clock, FixedDice.new(), SeededDice.new(9))
+	var later := Game.new(table, rules, family_rules, names, tasks, building_rules, store, clock, FixedDice.new(), SeededDice.new(9))
 	later.start()
 	assert_eq(later.state.herbs, 0.0, "healing is saved at once")
 
@@ -426,7 +428,7 @@ func test_the_family_works_while_the_game_is_open_and_closed() -> void:
 	assert_almost_eq(game.state.herbs, 1.0, 0.0001)
 	game.save_now()
 	clock.pass_seconds(20.0 * HOUR)
-	var later := Game.new(table, rules, family_rules, names, tasks, store, clock, FixedDice.new(), SeededDice.new(9))
+	var later := Game.new(table, rules, family_rules, names, tasks, building_rules, store, clock, FixedDice.new(), SeededDice.new(9))
 	var report := later.start()
 	assert_almost_eq(later.state.stones, 6.0 + 16.0, 0.0001, "only eight hours count")
 	assert_almost_eq(report.summary.family.stones, 16.0, 0.0001)
