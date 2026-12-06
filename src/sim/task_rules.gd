@@ -4,7 +4,7 @@ extends RefCounted
 ## Loading never crashes: problems go to [member errors].
 
 ## Why a task was not assigned or an injury was not healed.
-enum Refusal { NONE, CLOSED, NOBODY, CANNOT_WORK, NO_SLOT, CANNOT_TEACH, NOT_INJURED, NOT_ENOUGH_HERBS }
+enum Refusal { NONE, CLOSED, NOBODY, CANNOT_WORK, NO_SLOT, CANNOT_TEACH, NOT_INJURED, NOT_ENOUGH_HERBS, ELDER_REFUSES }
 
 const UNLIMITED := -1
 

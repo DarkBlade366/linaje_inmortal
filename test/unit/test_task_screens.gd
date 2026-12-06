@@ -54,6 +54,9 @@ func _clear() -> void:
 
 func _open_tasks() -> void:
 	app.game.state.character.stage = 3
+	# These tests are about tasks: the elders are taken as already obeying.
+	for member in family:
+		member.elder = FamilyMember.Elder.NONE
 	shell.advance(0.001)
 
 

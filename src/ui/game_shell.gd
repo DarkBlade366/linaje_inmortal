@@ -89,6 +89,7 @@ func _build_family_places() -> void:
 			old.visible = false
 			old.queue_free()
 	family = FamilyScreen.new(_game, _table, _rules, _family_rules)
+	family.panel = _panel
 	_stage.add_child(family)
 	hall = HallScreen.new(_game, _family_rules)
 	hall.member_chosen.connect(show_member)

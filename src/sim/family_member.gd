@@ -18,7 +18,13 @@ enum Element { METAL, WOOD, WATER, FIRE, EARTH }
 ## What a relative spends the day on. Without a task they cultivate.
 enum Task { CULTIVATE, VEIN, FIELDS, MOUNTAINS, GUARD, TEACH, HALL }
 
+## Which of the elders someone is. The player has to win them over.
+enum Elder { NONE, LOWER_UNCLE, HIGHER_UNCLE, GREAT_UNCLE }
+enum Pact { NONE, KEPT, BROKEN }
+
 ## Keys used in data files and saves, in the order of each enum.
+const ELDER_KEYS: Array[String] = ["none", "lower_uncle", "higher_uncle", "great_uncle"]
+const PACT_KEYS: Array[String] = ["none", "kept", "broken"]
 const ROLE_KEYS: Array[String] = ["great_uncle", "uncle", "adult", "youth", "child"]
 const SEX_KEYS: Array[String] = ["female", "male"]
 const TRAIT_KEYS: Array[String] = [
@@ -53,6 +59,16 @@ var task: Task = Task.CULTIVATE
 ## Time worked towards the next whole hour of the task. The risks of a task
 ## are rolled once for every hour worked.
 var task_seconds: float = 0.0
+## Which elder this is, if one. Set once, when the family is made.
+var elder: Elder = Elder.NONE
+## The player once reached this uncle's stage.
+var demonstrated: bool = false
+var pact: Pact = Pact.NONE
+## The player did this elder a favor.
+var favor_owed: bool = false
+## Conversations the player has had with this elder, and the day of the last.
+var talks: int = 0
+var talked_day: String = ""
 ## Time cultivated without another task towards the next day of constancy.
 var cultivating_seconds: float = 0.0
 ## Time worked towards the next whole day with a task.

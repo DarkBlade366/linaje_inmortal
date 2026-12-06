@@ -22,6 +22,8 @@ var _names: NameLists
 var _tasks: TaskRules
 var _buildings: BuildingRules
 var _flames: Flames
+var _power: PowerRules
+var _elders: Elders
 var _store: SaveStore
 var _clock: Clock
 var _dice: Dice
@@ -34,7 +36,7 @@ var _blocked: bool = false
 var _seconds_since_save: float = 0.0
 
 
-func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, building_rules: BuildingRules, flame_rules: FlameRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
+func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, building_rules: BuildingRules, flame_rules: FlameRules, power_rules: PowerRules, authority_rules: AuthorityRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
 	_table = table
 	_rules = rules
 	_family_rules = family_rules
@@ -50,7 +52,9 @@ func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names
 	_tasks = task_rules
 	_buildings = building_rules
 	_flames = Flames.new(flame_rules)
-	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice, building_rules, _flames)
+	_power = power_rules
+	_elders = Elders.new(authority_rules)
+	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice, building_rules, _flames, _elders)
 	_offline = OfflineProgress.new(_cultivation, _family, rules, building_rules)
 
 
@@ -142,6 +146,7 @@ func tick(real_seconds: float) -> TickReport:
 	var game_seconds := real_seconds * maxf(time_scale, 0.0)
 	report.advance = session.advance(game_seconds)
 	report.family = _family.advance_all(state, game_seconds, _clock.today())
+	_elders.note_demonstrations(state)
 	_leader_rose(report.advance.stages_gained)
 	_seconds_since_save += real_seconds
 	var something_happened := report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened()
@@ -182,6 +187,7 @@ func assign_task(member_id: int, task: FamilyMember.Task) -> TaskRules.Refusal:
 	var member := state.member(member_id)
 	if refusal != TaskRules.Refusal.NONE or member.task == task:
 		return refusal
+	_elders.before_moving(member, task, state)
 	member.task = task
 	member.task_seconds = 0.0
 	if _tasks.injury_chance(task) > 0.0:
@@ -200,6 +206,8 @@ func task_refusal(member_id: int, task: FamilyMember.Task) -> TaskRules.Refusal:
 		return TaskRules.Refusal.CANNOT_WORK
 	if member.task == task:
 		return TaskRules.Refusal.NONE
+	if _elders.standing(member, state) == Elders.Standing.REFUSES:
+		return TaskRules.Refusal.ELDER_REFUSES
 	var slots := _tasks.slots(task, state)
 	if slots != TaskRules.UNLIMITED and state.count_on(task) >= slots:
 		return TaskRules.Refusal.NO_SLOT
@@ -218,6 +226,8 @@ func heal(member_id: int) -> TaskRules.Refusal:
 		return refusal
 	state.herbs -= _tasks.heal_cost_herbs
 	_patient(member_id).injury_seconds_left = 0.0
+	if member_id != PLAYER:
+		_elders.owe_favor(state.member(member_id))
 	save_now()
 	return TaskRules.Refusal.NONE
 
@@ -262,6 +272,78 @@ func recognition_refusal(member_id: int) -> Flames.Refusal:
 	if _blocked:
 		return Flames.Refusal.CLOSED
 	return _flames.recognition_refusal(state, member_id, _clock.today())
+
+
+## The power of the player (with [constant PLAYER]) or of a relative, in marks.
+func power_of(member_id: int) -> int:
+	var who := _patient(member_id)
+	return _power.power_of(who) if who != null else 0
+
+
+func family_power() -> int:
+	return _power.family_power(state)
+
+
+## The player's authority before the family, part by part.
+func authority() -> AuthorityReport:
+	return _elders.authority(state)
+
+
+## The authority that elder demands right now. 0 for who is not an elder.
+func elder_demand(member_id: int) -> float:
+	var member := state.member(member_id)
+	return _elders.demand(member, state) if member != null else 0.0
+
+
+func elder_standing(member_id: int) -> Elders.Standing:
+	var member := state.member(member_id)
+	return _elders.standing(member, state) if member != null else Elders.Standing.OBEYS
+
+
+## What the conversations have lowered that elder's demand so far.
+func elder_bond(member_id: int) -> float:
+	var member := state.member(member_id)
+	return _elders.bond(member) if member != null else 0.0
+
+
+func shares_goal(member_id: int) -> bool:
+	var member := state.member(member_id)
+	return member != null and _elders.shares_goal(member, state)
+
+
+## A conversation with an elder: once a day with each.
+func talk(member_id: int) -> Elders.Refusal:
+	var refusal := talk_refusal(member_id)
+	if refusal == Elders.Refusal.NONE:
+		_elders.talk(state, member_id, _clock.today())
+		save_now()
+	return refusal
+
+
+func talk_refusal(member_id: int) -> Elders.Refusal:
+	if _blocked or not is_open(Unlocks.Feature.ELDERS):
+		return Elders.Refusal.CLOSED
+	return _elders.talk_refusal(state, member_id, _clock.today())
+
+
+## Agrees the pact of the vein with the uncle who wants it.
+func make_pact(member_id: int) -> Elders.Refusal:
+	var refusal := pact_refusal(member_id)
+	if refusal == Elders.Refusal.NONE:
+		_elders.make_pact(state, member_id, _tasks.slots(FamilyMember.Task.VEIN, state))
+		save_now()
+	return refusal
+
+
+func pact_refusal(member_id: int) -> Elders.Refusal:
+	if _blocked or not is_open(Unlocks.Feature.ELDERS):
+		return Elders.Refusal.CLOSED
+	return _elders.pact_refusal(state, member_id, _tasks.slots(FamilyMember.Task.VEIN, state))
+
+
+## True when giving that relative that task would break a pact.
+func would_break_pact(member_id: int, task: FamilyMember.Task) -> bool:
+	return _elders.would_break_pact(state.member(member_id), task)
 
 
 ## Pays for the next level of a building. It is built at once.
@@ -343,6 +425,7 @@ func erase_and_restart() -> void:
 
 func _use(game_state: GameState) -> void:
 	state = game_state
+	_elders.name_elders(state.family)
 	session = Session.new(state, _table, _rules, _clock, _buildings)
 	_seconds_since_save = 0.0
 
@@ -378,6 +461,7 @@ func _ensure_family() -> void:
 		return
 	var generator := FamilyGenerator.new(_family_rules, _names, _table, _family_dice)
 	state.family = generator.generate([state.character.name])
+	_elders.name_elders(state.family)
 
 
 func _new_state() -> GameState:

@@ -62,7 +62,7 @@ func _life(dice: Dice) -> FamilyCultivation:
 
 func _game(seed_number: int) -> Game:
 	var buildings := BuildingRules.load_from_file("res://data/buildings.json")
-	return Game.new(table, rules, family_rules, NameLists.load_from_file("res://data/names.json"), tasks, buildings, flame_rules, store, clock, player_dice, SeededDice.new(seed_number))
+	return Game.new(table, rules, family_rules, NameLists.load_from_file("res://data/names.json"), tasks, buildings, flame_rules, PowerRules.load_from_file("res://data/power.json"), AuthorityRules.load_from_file("res://data/authority.json"), store, clock, player_dice, SeededDice.new(seed_number))
 
 
 # A relative waiting at the peak of the realm: time passes and no stage

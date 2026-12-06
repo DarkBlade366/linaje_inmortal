@@ -16,7 +16,7 @@ extends RefCounted
 ## Version 5 (phase 3): the save remembers how far the player has come, so
 ## what opened stays open after dropping a stage.
 ## Version 6 (phase 4): what the family owns, and the task of each relative.
-const VERSION := 8
+const VERSION := 9
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -33,6 +33,7 @@ var migrations: Dictionary[int, Callable] = {
 	5: _upgrade_5_to_6,
 	6: _upgrade_6_to_7,
 	7: _upgrade_7_to_8,
+	8: _upgrade_8_to_9,
 }
 
 
@@ -54,6 +55,7 @@ func encode(state: GameState) -> Dictionary:
 		"meditation_level": state.meditation_level,
 		"hall_repaired": state.hall_repaired,
 		"hall_care_seconds": state.hall_care_seconds,
+		"dealing": state.dealing,
 		"recognized_day": state.recognized_day,
 		"recognized_member": state.recognized_member,
 		"character": _encode_character(state.character),
@@ -105,6 +107,12 @@ func _encode_member(member: FamilyMember) -> Dictionary:
 		"talent_known": member.talent_known,
 		"task": FamilyMember.TASK_KEYS[member.task],
 		"task_seconds": member.task_seconds,
+		"elder": FamilyMember.ELDER_KEYS[member.elder],
+		"demonstrated": member.demonstrated,
+		"pact": FamilyMember.PACT_KEYS[member.pact],
+		"favor_owed": member.favor_owed,
+		"talks": member.talks,
+		"talked_day": member.talked_day,
 		"cultivating_seconds": member.cultivating_seconds,
 		"working_seconds": member.working_seconds,
 		"working_days": member.working_days,
@@ -155,6 +163,7 @@ func decode(data: Dictionary) -> DecodeResult:
 	else:
 		state.hall_repaired = upgraded.get("hall_repaired")
 	state.hall_care_seconds = _number(upgraded.get("hall_care_seconds"), "hall_care_seconds", 0.0, INF, result.errors)
+	state.dealing = _number(upgraded.get("dealing"), "dealing", 0.0, INF, result.errors)
 	if typeof(upgraded.get("recognized_day")) != TYPE_STRING:
 		result.errors.append("'recognized_day' must be a text")
 	else:
@@ -233,6 +242,15 @@ func _decode_member(data: Dictionary, where: String, errors: PackedStringArray) 
 	member.talent_known = _flag(data.get("talent_known"), "%s: 'talent_known'" % where, errors)
 	member.task = _key_index(data.get("task"), FamilyMember.TASK_KEYS, "%s: 'task'" % where, errors) as FamilyMember.Task
 	member.task_seconds = _number(data.get("task_seconds"), "%s: task_seconds" % where, 0.0, FamilyCultivation.HOUR, errors)
+	member.elder = _key_index(data.get("elder"), FamilyMember.ELDER_KEYS, "%s: 'elder'" % where, errors) as FamilyMember.Elder
+	member.pact = _key_index(data.get("pact"), FamilyMember.PACT_KEYS, "%s: 'pact'" % where, errors) as FamilyMember.Pact
+	member.demonstrated = _flag(data.get("demonstrated"), "%s: 'demonstrated'" % where, errors)
+	member.favor_owed = _flag(data.get("favor_owed"), "%s: 'favor_owed'" % where, errors)
+	member.talks = _whole_in(data.get("talks"), "%s: talks" % where, 0, 1_000_000, errors)
+	if typeof(data.get("talked_day")) != TYPE_STRING:
+		errors.append("%s: 'talked_day' must be a text" % where)
+	else:
+		member.talked_day = data.get("talked_day")
 	member.cultivating_seconds = _number(data.get("cultivating_seconds"), "%s: cultivating_seconds" % where, 0.0, FamilyCultivation.DAY, errors)
 	member.working_seconds = _number(data.get("working_seconds"), "%s: working_seconds" % where, 0.0, FamilyCultivation.DAY, errors)
 	member.working_days = _whole_in(data.get("working_days"), "%s: working_days" % where, 0, 1_000_000, errors)
@@ -411,6 +429,23 @@ func _upgrade_7_to_8(data: Dictionary) -> Dictionary:
 				member["flame_up_today"] = 0.0
 				member["flame_down_today"] = 0.0
 				member["history"] = []
+	return data
+
+
+# Version 8 had no dealings with the elders. Which elder each one is gets
+# decided when the game opens the save.
+func _upgrade_8_to_9(data: Dictionary) -> Dictionary:
+	data["dealing"] = 0.0
+	var family: Variant = data.get("family")
+	if typeof(family) == TYPE_ARRAY:
+		for member: Variant in family:
+			if typeof(member) == TYPE_DICTIONARY:
+				member["elder"] = "none"
+				member["demonstrated"] = false
+				member["pact"] = "none"
+				member["favor_owed"] = false
+				member["talks"] = 0
+				member["talked_day"] = ""
 	return data
 
 

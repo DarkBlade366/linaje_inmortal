@@ -1,0 +1,196 @@
+extends GutTest
+## Phase 7: power, authority and the dealings with the elders, on screen.
+
+const FOLDER := "user://test_elder_screens/"
+const Trait := FamilyMember.Trait
+const Task := FamilyMember.Task
+const Elder := FamilyMember.Elder
+const Pact := FamilyMember.Pact
+
+var app: App
+var clock: FixedClock
+var shell: GameShell
+var screen: FamilyScreen
+var lower: FamilyMember
+var higher: FamilyMember
+var great: FamilyMember
+
+
+func before_each() -> void:
+	_clear()
+	clock = FixedClock.new()
+	app = load("res://src/ui/app.tscn").instantiate()
+	app.save_folder = FOLDER
+	app.clock = clock
+	app.dice = FixedDice.new([0.0, 0.0])
+	app.family_dice = SeededDice.new(21)
+	app.arguments = DevArguments.new()
+	add_child(app)
+	app.title.main_button.pressed.emit()
+	app.new_game.set_names("Mei", "Zhao")
+	app.new_game.begin_button.pressed.emit()
+	app.story.skip()
+	app.panel.press()
+	shell = app.shell
+	screen = shell.family
+	for member in app.game.state.family:
+		member.traits = [Trait.PATIENT, Trait.GENEROUS]
+		match member.elder:
+			Elder.LOWER_UNCLE:
+				lower = member
+			Elder.HIGHER_UNCLE:
+				higher = member
+			Elder.GREAT_UNCLE:
+				great = member
+
+
+func after_each() -> void:
+	remove_child(app)
+	app.free()
+
+
+func after_all() -> void:
+	_clear()
+	DirAccess.remove_absolute(FOLDER)
+
+
+func _clear() -> void:
+	if not DirAccess.dir_exists_absolute(FOLDER):
+		return
+	for file_name in DirAccess.get_files_at(FOLDER):
+		DirAccess.remove_absolute(FOLDER + file_name)
+
+
+func _reach(stage: int) -> void:
+	app.game.state.character.stage = stage
+	shell.advance(0.001)
+	while app.panel.is_open():
+		app.panel.press()
+
+
+func test_the_family_screen_tells_its_power_from_the_start() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	assert_eq(screen.standing_text(), "Poder de la familia: 353 marcas")
+
+
+func test_each_sheet_tells_the_power_of_its_owner_but_not_the_childs() -> void:
+	shell.show_member(great.id)
+	assert_string_contains(screen.sheet_text(), "Poder: 130 marcas")
+	for member in app.game.state.family:
+		if not member.cultivates:
+			shell.show_member(member.id)
+			assert_false(screen.sheet_text().contains("Poder:"))
+
+
+func test_authority_stays_hidden_until_the_fifth_stage() -> void:
+	_reach(4)
+	shell.show_member(great.id)
+	assert_eq(screen.elder_text(), "")
+	assert_false(screen.standing_text().contains("Autoridad"))
+	_reach(5)
+	shell.show_member(great.id)
+	assert_string_contains(screen.standing_text(), "Autoridad: 25 de 100\nLegitimidad 15 · Poder 10 · Logros 0 · Favores 0 · Trato 0")
+	assert_string_contains(screen.elder_text(), "Exige 55 de autoridad. Tienes 25.")
+
+
+func test_only_elders_have_the_dealing_section() -> void:
+	_reach(5)
+	shell.show_member(4)
+	assert_eq(screen.elder_text(), "")
+	shell.show_member(lower.id)
+	assert_ne(screen.elder_text(), "")
+
+
+func test_each_elder_shows_his_standing_and_his_own_ways() -> void:
+	_reach(5)
+	shell.show_member(lower.id)
+	assert_string_contains(screen.elder_text(), "Te obedece a medias")
+	assert_string_contains(screen.elder_text(), "Demostración: cuando alcances su etapa")
+	assert_false(screen.elder_text().contains("Pacto"))
+	assert_false(screen.elder_text().contains("Meta compartida"))
+	assert_false(screen.pact_button().visible)
+	shell.show_member(higher.id)
+	assert_string_contains(screen.elder_text(), "No acepta tus órdenes")
+	assert_string_contains(screen.elder_text(), "Pacto: quiere encargarse de la vena")
+	assert_true(screen.pact_button().visible)
+	shell.show_member(great.id)
+	assert_string_contains(screen.elder_text(), "Meta compartida: con el Salón reparado y tú en la etapa 7")
+	assert_false(screen.elder_text().contains("Demostración"))
+	assert_string_contains(screen.elder_text(), "Favor: si le curas una lesión")
+
+
+func test_an_elder_who_refuses_has_his_other_tasks_switched_off() -> void:
+	_reach(5)
+	shell.show_member(higher.id)
+	assert_true(screen.task_button(Task.FIELDS).disabled)
+	assert_eq(screen.task_button(Task.FIELDS).tooltip_text, "No acepta tus órdenes: tu autoridad todavía no le basta.")
+	shell.show_member(lower.id)
+	assert_false(screen.task_button(Task.FIELDS).disabled, "halfway, he accepts")
+
+
+func test_talking_counts_once_a_day_and_says_so() -> void:
+	_reach(5)
+	shell.show_member(great.id)
+	assert_false(screen.talk_button().disabled)
+	screen.talk_button().pressed.emit()
+	assert_eq(great.talks, 1)
+	assert_string_contains(screen.elder_text(), "Vínculo: 1 conversaciones.")
+	assert_true(screen.talk_button().disabled)
+	assert_eq(screen.elder_note(), "Ya conversaron hoy.")
+	clock.date = "2026-12-06"
+	shell.advance(0.001)
+	assert_false(screen.talk_button().disabled)
+
+
+func test_the_pact_is_made_from_the_sheet() -> void:
+	_reach(5)
+	shell.show_member(higher.id)
+	screen.pact_button().pressed.emit()
+	assert_eq(higher.pact, Pact.KEPT)
+	assert_eq(higher.task, Task.VEIN)
+	assert_false(screen.pact_button().visible)
+	assert_string_contains(screen.elder_text(), "Pacto en pie")
+	assert_string_contains(screen.elder_text(), "Exige 30 de autoridad.")
+
+
+func test_the_pact_button_says_when_the_vein_is_full() -> void:
+	_reach(5)
+	app.game.assign_task(4, Task.VEIN)
+	shell.show_member(higher.id)
+	assert_true(screen.pact_button().disabled)
+	assert_eq(screen.elder_note(), "No queda un puesto libre en la vena.")
+
+
+func test_moving_the_uncle_of_the_pact_asks_first() -> void:
+	_reach(9)
+	shell.show_member(higher.id)
+	screen.pact_button().pressed.emit()
+	screen.task_button(Task.FIELDS).pressed.emit()
+	assert_eq(app.panel.title_text(), "Romper el pacto")
+	assert_eq(higher.pact, Pact.KEPT, "nothing happens until the player answers")
+	app.panel.press(false)
+	assert_eq(higher.pact, Pact.KEPT)
+	assert_eq(higher.task, Task.VEIN)
+	screen.task_button(Task.FIELDS).pressed.emit()
+	app.panel.press(true)
+	assert_eq(higher.pact, Pact.BROKEN)
+	assert_eq(higher.task, Task.FIELDS)
+	assert_string_contains(screen.elder_text(), "Rompiste el pacto: exige 15 más.")
+
+
+func test_reaching_an_uncle_and_healing_an_elder_show_on_the_sheet() -> void:
+	_reach(7)
+	shell.show_member(lower.id)
+	assert_string_contains(screen.elder_text(), "Demostración: ya alcanzaste su etapa")
+	assert_string_contains(screen.elder_text(), "Te obedece.")
+	app.game.state.herbs = 5.0
+	lower.character.injury_seconds_left = 3600.0
+	screen.refresh()
+	screen.heal_button().pressed.emit()
+	assert_string_contains(screen.elder_text(), "Favor: te debe uno")
+	assert_string_contains(screen.standing_text(), "Favores 5")
+
+
+func test_the_words_cover_every_standing_and_refusal() -> void:
+	assert_eq(Words.STANDINGS.size(), Elders.Standing.size())
+	assert_eq(Words.ELDER_REFUSALS.size(), Elders.Refusal.size())

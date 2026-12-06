@@ -50,6 +50,7 @@ const REFUSALS: Array[String] = [
 	"Tiene que estar dos etapas por encima del joven más avanzado, y ser adulto o mayor.",
 	"No está lesionado.",
 	"No hay hierbas suficientes.",
+	"No acepta tus órdenes: tu autoridad todavía no le basta.",
 ]
 # In the order of Flames.Cause: why a flame grew or weakened.
 const FLAME_CAUSES: Array[String] = [
@@ -71,6 +72,22 @@ const RECOGNITION_REFUSALS: Array[String] = [
 	"",
 	"Hoy ya reconociste a alguien.",
 	"No se reconoce a la misma persona dos días seguidos.",
+]
+# In the order of Elders.Standing.
+const STANDINGS: Array[String] = [
+	"Te obedece.",
+	"Te obedece a medias: rinde la mitad, pero acepta cambiar de tarea.",
+	"No acepta tus órdenes: rinde la mitad y no cambia de tarea.",
+]
+# In the order of Elders.Refusal.
+const ELDER_REFUSALS: Array[String] = [
+	"",
+	"",
+	"",
+	"Ya conversaron hoy.",
+	"Conversando ya no queda más que ganar.",
+	"",
+	"No queda un puesto libre en la vena.",
 ]
 # In the order of BuildingRules.Building.
 const BUILDINGS: Array[String] = ["Vena espiritual", "Campos de hierbas", "Sala de meditación", "Salón de las Lámparas"]
@@ -141,6 +158,26 @@ static func flame_note(member: FamilyMember, note: FlameNote) -> String:
 
 static func recognition_refusal(why: Flames.Refusal) -> String:
 	return RECOGNITION_REFUSALS[why]
+
+
+static func standing(which: Elders.Standing) -> String:
+	return STANDINGS[which]
+
+
+static func elder_refusal(why: Elders.Refusal) -> String:
+	return ELDER_REFUSALS[why]
+
+
+## The player's authority, part by part, in two lines.
+static func authority(report: AuthorityReport) -> String:
+	return "Autoridad: %d de 100\nLegitimidad %d · Poder %d · Logros %d · Favores %d · Trato %d" % [
+		roundi(report.total()), roundi(report.legitimacy), roundi(report.power),
+		roundi(report.achievements), roundi(report.favors), roundi(report.dealing),
+	]
+
+
+static func marks(power: int) -> String:
+	return "%s marcas" % Format.whole(power)
 
 
 static func building(which: BuildingRules.Building) -> String:

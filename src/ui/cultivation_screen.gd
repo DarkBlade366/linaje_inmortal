@@ -13,6 +13,8 @@ const NAMES_FILE := "res://data/names.json"
 const TASKS_FILE := "res://data/tasks.json"
 const BUILDINGS_FILE := "res://data/buildings.json"
 const FLAME_FILE := "res://data/flame.json"
+const POWER_FILE := "res://data/power.json"
+const AUTHORITY_FILE := "res://data/authority.json"
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
 ## Development only: the game was erased and another one began.
@@ -72,7 +74,9 @@ func _ready() -> void:
 	var task_rules := TaskRules.load_from_file(TASKS_FILE)
 	var building_rules := BuildingRules.load_from_file(BUILDINGS_FILE)
 	var flame_rules := FlameRules.load_from_file(FLAME_FILE)
-	var data_errors := _table.errors + _rules.errors + family_rules.errors + names.errors + task_rules.errors + building_rules.errors + flame_rules.errors
+	var power_rules := PowerRules.load_from_file(POWER_FILE)
+	var authority_rules := AuthorityRules.load_from_file(AUTHORITY_FILE)
+	var data_errors := _table.errors + _rules.errors + family_rules.errors + names.errors + task_rules.errors + building_rules.errors + flame_rules.errors + power_rules.errors + authority_rules.errors
 	if not data_errors.is_empty():
 		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
 		set_process(false)
@@ -81,7 +85,7 @@ func _ready() -> void:
 		clock = Clock.new()
 	if dice == null:
 		dice = RiggedDice.new()
-	game = Game.new(_table, _rules, family_rules, names, task_rules, building_rules, flame_rules, SaveStore.new(save_folder), clock, dice, family_dice)
+	game = Game.new(_table, _rules, family_rules, names, task_rules, building_rules, flame_rules, power_rules, authority_rules, SaveStore.new(save_folder), clock, dice, family_dice)
 	announce_start(game.start())
 	runner = CircuitRunner.new(game.session, _rules)
 	_refresh()

@@ -24,11 +24,13 @@ var _injuries: Injuries
 var _dice: Dice
 var _buildings: BuildingRules
 var _flames: Flames
+var _elders: Elders
 # The day of the step in progress.
 var _today: String = ""
 
 
-func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules, injuries: Injuries, dice: Dice, buildings: BuildingRules = null, flames: Flames = null) -> void:
+func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules, injuries: Injuries, dice: Dice, buildings: BuildingRules = null, flames: Flames = null, elders: Elders = null) -> void:
+	_elders = elders
 	_flames = flames
 	_buildings = buildings
 	_cultivation = cultivation
@@ -88,6 +90,8 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		# Measured before time passes: an injury that heals at the end of
 		# this piece still slowed the whole of it.
 		var share := _tasks.yield_of(member)
+		if _elders != null:
+			share *= _elders.yield_of(member, home)
 		# Only qi gathered without another task builds foundation.
 		var gathered := _cultivation.advance(character, piece, 0.0, not working, multiplier)
 		result.qi_gained += gathered.qi_gained

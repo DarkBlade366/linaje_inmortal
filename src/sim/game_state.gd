@@ -20,6 +20,8 @@ var meditation_level: int = 0
 var hall_repaired: bool = false
 ## Time of care the Hall has received towards the next rise in loyalty.
 var hall_care_seconds: float = 0.0
+## How fairly the player has dealt with the family. Never below 0.
+var dealing: float = 0.0
 ## Day ("YYYY-MM-DD") of the last recognition, and who received it (0: nobody).
 var recognized_day: String = ""
 var recognized_member: int = 0

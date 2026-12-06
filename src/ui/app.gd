@@ -11,6 +11,8 @@ const FAMILY_FILE := "res://data/family.json"
 const TASKS_FILE := "res://data/tasks.json"
 const BUILDINGS_FILE := "res://data/buildings.json"
 const FLAME_FILE := "res://data/flame.json"
+const POWER_FILE := "res://data/power.json"
+const AUTHORITY_FILE := "res://data/authority.json"
 const FADE_SECONDS := 0.4
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
@@ -68,7 +70,9 @@ func _ready() -> void:
 	_task_rules = TaskRules.load_from_file(TASKS_FILE)
 	_building_rules = BuildingRules.load_from_file(BUILDINGS_FILE)
 	var flame_rules := FlameRules.load_from_file(FLAME_FILE)
-	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors + _family_rules.errors + _task_rules.errors + _building_rules.errors + flame_rules.errors
+	var power_rules := PowerRules.load_from_file(POWER_FILE)
+	var authority_rules := AuthorityRules.load_from_file(AUTHORITY_FILE)
+	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors + _family_rules.errors + _task_rules.errors + _building_rules.errors + flame_rules.errors + power_rules.errors + authority_rules.errors
 	if not data_errors.is_empty():
 		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
 		return
@@ -76,7 +80,7 @@ func _ready() -> void:
 		clock = Clock.new()
 	if dice == null:
 		dice = RiggedDice.new()
-	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, _building_rules, flame_rules, SaveStore.new(save_folder), clock, dice, family_dice)
+	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, _building_rules, flame_rules, power_rules, authority_rules, SaveStore.new(save_folder), clock, dice, family_dice)
 	_report = game.start()
 	var is_fresh := _report.status == StartReport.Status.NEW_GAME or _report.status == StartReport.Status.STARTED_OVER
 	if is_fresh and game.state.begun:

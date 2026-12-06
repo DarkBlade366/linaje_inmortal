@@ -18,6 +18,7 @@ var _list: ScrollContainer
 var _sheet: ScrollContainer
 var _title: Label
 var _subtitle: Label
+var _standing: Label
 var _rows: Dictionary[int, Button] = {}
 var _row_stage: Dictionary[int, Label] = {}
 var _row_bar: Dictionary[int, ProgressBar] = {}
@@ -33,6 +34,13 @@ var _sheet_state: Label
 var _sheet_facts: Label
 var _sheet_traits: Label
 var _sheet_lamp: Label
+var _elder_box: VBoxContainer
+var _elder_text: Label
+var _talk_button: Button
+var _pact_button: Button
+var _elder_note: Label
+## Set by whoever shows this screen, to ask before something that cannot be undone.
+var panel: ModalPanel
 var _sheet_history: Label
 var _recognize_button: Button
 var _recognize_note: Label
@@ -111,6 +119,9 @@ func row_text(id: int) -> String:
 func refresh() -> void:
 	_title.text = "Familia %s" % _game.state.family_name
 	_subtitle.text = "Cabeza de familia: %s · %d parientes" % [_game.state.player_full_name(), _game.state.family.size()]
+	_standing.text = "Poder de la familia: %s" % Words.marks(_game.family_power())
+	if _game.is_open(Unlocks.Feature.ELDERS):
+		_standing.text += "\n" + Words.authority(_game.authority())
 	for member in _game.state.family:
 		if not _rows.has(member.id):
 			continue
@@ -145,6 +156,7 @@ func _refresh_sheet(member: FamilyMember) -> void:
 	facts.append("Raíz espiritual: %s" % (Words.talent(character.talent) if member.talent_known else "sin revelar"))
 	if member.cultivates:
 		facts.append("Fundamento: %d" % roundi(character.foundation()))
+		facts.append("Poder: %s" % Words.marks(_game.power_of(member.id)))
 	facts.append("Lealtad: %d" % roundi(member.loyalty))
 	_sheet_facts.text = "\n".join(facts)
 	var traits: PackedStringArray = []
@@ -152,6 +164,7 @@ func _refresh_sheet(member: FamilyMember) -> void:
 		traits.append("%s. %s" % [Words.trait_name(member, one), Words.trait_meaning(one)])
 	_sheet_traits.text = "\n\n".join(traits)
 	_refresh_tasks(member)
+	_refresh_elder(member)
 	_heal_button.visible = character.is_injured()
 	_heal_button.text = "Curar su lesión con %s hierbas" % Format.whole(_game.heal_cost())
 	_heal_button.disabled = _game.heal_refusal(member.id) != TaskRules.Refusal.NONE
@@ -167,6 +180,84 @@ func _refresh_sheet(member: FamilyMember) -> void:
 	_recognize_button.disabled = refusal != Flames.Refusal.NONE
 	_recognize_note.text = Words.recognition_refusal(refusal)
 	_recognize_note.visible = not _recognize_note.text.is_empty()
+
+
+# What an elder demands and the ways to win them over. Hidden until the
+# player can deal with the elders.
+func _refresh_elder(member: FamilyMember) -> void:
+	_elder_box.visible = member.elder != FamilyMember.Elder.NONE and _game.is_open(Unlocks.Feature.ELDERS)
+	if not _elder_box.visible:
+		return
+	var lines: PackedStringArray = []
+	lines.append(Words.standing(_game.elder_standing(member.id)))
+	lines.append("Exige %d de autoridad. Tienes %d." % [roundi(_game.elder_demand(member.id)), roundi(_game.authority().total())])
+	lines.append("")
+	if member.role == FamilyMember.Role.UNCLE:
+		lines.append("Demostración: ya alcanzaste su etapa, y exige 10 menos." if member.demonstrated else "Demostración: cuando alcances su etapa exigirá 10 menos.")
+	if member.elder == FamilyMember.Elder.HIGHER_UNCLE:
+		match member.pact:
+			FamilyMember.Pact.NONE:
+				lines.append("Pacto: quiere encargarse de la vena y quedarse ahí. Mientras se cumpla exigirá 10 menos.")
+			FamilyMember.Pact.KEPT:
+				lines.append("Pacto en pie: cuida la vena y exige 10 menos. Darle otra tarea lo rompe para siempre.")
+			FamilyMember.Pact.BROKEN:
+				lines.append("Rompiste el pacto: exige 15 más.")
+	if member.elder == FamilyMember.Elder.GREAT_UNCLE:
+		lines.append("Meta compartida: ve al linaje levantarse, y exige 10 menos." if _game.shares_goal(member.id) else "Meta compartida: con el Salón reparado y tú en la etapa 7, exigirá 10 menos.")
+	lines.append("Favor: te debe uno, y eso sube tu autoridad ante todos." if member.favor_owed else "Favor: si le curas una lesión con hierbas, te lo deberá.")
+	lines.append("Vínculo: %d conversaciones. Cada tres exige 2 menos, hasta 6. Ahora: %d menos." % [member.talks, roundi(_game.elder_bond(member.id))])
+	_elder_text.text = "\n".join(lines)
+	var talk := _game.talk_refusal(member.id)
+	_talk_button.disabled = talk != Elders.Refusal.NONE
+	var pact := _game.pact_refusal(member.id)
+	_pact_button.visible = member.elder == FamilyMember.Elder.HIGHER_UNCLE and member.pact == FamilyMember.Pact.NONE
+	_pact_button.disabled = pact != Elders.Refusal.NONE
+	var notes: PackedStringArray = []
+	for why: Elders.Refusal in [talk, pact]:
+		if not Words.elder_refusal(why).is_empty():
+			notes.append(Words.elder_refusal(why))
+	_elder_note.text = " ".join(notes)
+	_elder_note.visible = not notes.is_empty()
+
+
+## Has the day's conversation with the elder of the open sheet.
+func talk_shown() -> void:
+	if _shown_id == SHEET_NONE:
+		return
+	_game.talk(_shown_id)
+	refresh()
+
+
+## Agrees the pact of the vein with the elder of the open sheet.
+func pact_shown() -> void:
+	if _shown_id == SHEET_NONE:
+		return
+	_game.make_pact(_shown_id)
+	refresh()
+
+
+func talk_button() -> Button:
+	return _talk_button
+
+
+func pact_button() -> Button:
+	return _pact_button
+
+
+## What the open sheet says about dealing with that elder, or "" when it
+## says nothing.
+func elder_text() -> String:
+	return _elder_text.text if _elder_box.visible else ""
+
+
+func elder_note() -> String:
+	return _elder_note.text if _elder_box.visible and _elder_note.visible else ""
+
+
+## The line under the title: the family's power and, once it shows, the
+## player's authority.
+func standing_text() -> String:
+	return _standing.text
 
 
 func _refresh_tasks(member: FamilyMember) -> void:
@@ -197,6 +288,12 @@ Podrás repartir las tareas en la etapa %d." % [Words.task_doing(member.task), W
 ## Gives the relative of the open sheet that task.
 func choose_task(task: FamilyMember.Task) -> void:
 	if _shown_id == SHEET_NONE:
+		return
+	if panel != null and _game.would_break_pact(_shown_id, task) and _game.task_refusal(_shown_id, task) == TaskRules.Refusal.NONE:
+		var id := _shown_id
+		panel.ask("Romper el pacto", "Tiene tu palabra de que seguiría en la vena. Si le das otra tarea, el pacto se rompe para siempre: exigirá 15 más y perderás 3 de trato.", "Darle otra tarea", func() -> void:
+			_game.assign_task(id, task)
+			refresh(), "Dejar la vena como está")
 		return
 	_game.assign_task(_shown_id, task)
 	refresh()
@@ -277,6 +374,7 @@ func _build_list() -> void:
 	var column := _column(_list)
 	_title = _label(column, Style.SIZE_TITLE)
 	_subtitle = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+	_standing = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 	var group := ""
 	for member in _game.state.family:
 		if Words.role_group(member.role) != group:
@@ -341,6 +439,24 @@ func _build_sheet() -> void:
 		column.add_child(button)
 		_task_buttons[task] = button
 	_space(column, 14)
+	_elder_box = VBoxContainer.new()
+	_elder_box.add_theme_constant_override("separation", 6)
+	column.add_child(_elder_box)
+	_label(_elder_box, Style.SIZE_SMALL, Style.GOLD).text = "Trato"
+	_rule(_elder_box)
+	_elder_text = _label(_elder_box, Style.SIZE_SMALL)
+	_talk_button = Button.new()
+	_talk_button.text = "Conversar"
+	_talk_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_talk_button.pressed.connect(talk_shown)
+	_elder_box.add_child(_talk_button)
+	_pact_button = Button.new()
+	_pact_button.text = "Proponer el pacto de la vena"
+	_pact_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_pact_button.pressed.connect(pact_shown)
+	_elder_box.add_child(_pact_button)
+	_elder_note = _label(_elder_box, Style.SIZE_TINY, Style.INK_DIM)
+	_space(_elder_box, 14)
 	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Carácter"
 	_rule(column)
 	_sheet_traits = _label(column, Style.SIZE_BODY)
