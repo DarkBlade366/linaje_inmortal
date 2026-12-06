@@ -37,6 +37,9 @@ var _resources: Label
 var _family_mark: String = ""
 # Moments of the story on their way through the panel.
 var _telling: Array[String] = []
+# Events that were waiting the last time it was looked at; -1 before the
+# first look, so that a game opened with events waiting makes no sound.
+var _events_waiting: int = -1
 
 
 func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: FamilyRules, panel: ModalPanel) -> void:
@@ -123,6 +126,9 @@ func advance(delta: float) -> void:
 	_open_places()
 	_keep_up_with_family()
 	var waiting := _game.events().size()
+	if _events_waiting >= 0 and waiting > _events_waiting:
+		SoundBoard.cue("event")
+	_events_waiting = waiting
 	nav.set_title(PLACE_VALLEY, "Valle" if waiting == 0 else "Valle · %d" % waiting)
 	_tell_moments()
 	var asking := _game.breakthrough_requests().size()
@@ -147,6 +153,7 @@ func _tell_moments() -> void:
 			_game.moment_read(id)
 			continue
 		_telling.append(id)
+		SoundBoard.cue("moment")
 		var paid: bool = id == ChapterRules.MOMENT_DEMAND and _game.duel_kind() != Chapter.Duel.FOR_THE_DEBT
 		var pages := told.pages_for(_story_names(), paid)
 		for index in range(pages.size()):

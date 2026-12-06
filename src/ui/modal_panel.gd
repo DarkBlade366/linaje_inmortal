@@ -117,6 +117,7 @@ func _show_next() -> void:
 	for button in _current_buttons:
 		_buttons.add_child(button)
 	visible = true
+	SoundBoard.cue("panel")
 
 
 func _button(text: String, action: Callable, enabled: bool) -> Button:

@@ -29,6 +29,10 @@ var arguments: DevArguments
 
 var game: Game
 var panel: ModalPanel
+## Everything that is heard, and the panel that sets how loud.
+var sound: SoundBoard
+var sound_panel: SoundPanel
+var sound_button: Button
 ## The screen being shown. Only one of these is set at a time.
 var title: TitleScreen
 var new_game: NewGameScreen
@@ -61,6 +65,7 @@ func _ready() -> void:
 		arguments = DevArguments.read()
 	if arguments.save_folder != "":
 		save_folder = arguments.save_folder
+	_build_sound()
 	if arguments.shot_path != "":
 		_take_shot_later(arguments.shot_path, arguments.shot_after)
 
@@ -92,6 +97,51 @@ func _ready() -> void:
 	if _report.status == StartReport.Status.STARTED_OVER:
 		panel.notice("No se pudo leer tu partida", "El guardado y su copia de respaldo estaban dañados. No se han borrado: quedaron apartados en la carpeta del juego.\n\nEmpieza una partida nueva.")
 	_open_first_screen()
+
+
+# --- sound --------------------------------------------------------------------
+
+func _build_sound() -> void:
+	sound = SoundBoard.new()
+	sound.settings = SoundSettings.load_from(save_folder)
+	add_child(sound)
+	# Every button of the game clicks, wherever it is made.
+	get_tree().node_added.connect(_give_click)
+
+	sound_button = Button.new()
+	sound_button.text = "Sonido"
+	sound_button.add_theme_font_size_override("font_size", Style.SIZE_TINY)
+	Style.make_plain(sound_button)
+	sound_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	sound_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	sound_button.position += Vector2(-12, 8)
+	sound_button.pressed.connect(open_sound)
+	add_child(sound_button)
+	move_child(sound_button, panel.get_index())
+
+	sound_panel = SoundPanel.new()
+	sound_panel.changed.connect(_on_sound_changed)
+	add_child(sound_panel)
+
+
+## Opens the sound settings.
+func open_sound() -> void:
+	sound_panel.open(sound.settings)
+
+
+func _on_sound_changed() -> void:
+	sound.apply(sound.settings)
+	sound.settings.save_to(save_folder)
+
+
+func _give_click(node: Node) -> void:
+	if node is BaseButton and is_ancestor_of(node):
+		(node as BaseButton).pressed.connect(sound.play.bind("button"))
+
+
+func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_give_click):
+		get_tree().node_added.disconnect(_give_click)
 
 
 func _notification(what: int) -> void:
@@ -190,6 +240,7 @@ func _show(screen: Control) -> void:
 		story = null
 	if screen != shell:
 		shell = null
+	sound.play_music("valley" if screen == shell else "title")
 	_stage.add_child(screen)
 	screen.modulate.a = 0.0
 	create_tween().tween_property(screen, "modulate:a", 1.0, FADE_SECONDS)

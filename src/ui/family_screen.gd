@@ -281,6 +281,8 @@ func _grant(id: int) -> void:
 	var member := _game.state.member(id)
 	var result := _game.grant_breakthrough(id)
 	refresh()
+	if result.was_attempted():
+		SoundBoard.cue("breakthrough_won" if result.success else "breakthrough_lost")
 	if not result.was_attempted() or panel == null:
 		return
 	var who := _full_name(member)
@@ -412,7 +414,8 @@ func choose_task(task: FamilyMember.Task) -> void:
 func heal_shown() -> void:
 	if _shown_id == SHEET_NONE:
 		return
-	_game.heal(_shown_id)
+	if _game.heal(_shown_id) == TaskRules.Refusal.NONE:
+		SoundBoard.cue("heal")
 	refresh()
 
 
@@ -420,7 +423,8 @@ func heal_shown() -> void:
 func recognize_shown() -> void:
 	if _shown_id == SHEET_NONE:
 		return
-	_game.recognize(_shown_id)
+	if _game.recognize(_shown_id) == Flames.Refusal.NONE:
+		SoundBoard.cue("recognize")
 	refresh()
 
 

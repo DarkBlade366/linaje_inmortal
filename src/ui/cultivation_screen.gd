@@ -8,6 +8,12 @@ extends Control
 
 const REALMS_FILE := "res://data/mortal_plane.json"
 const RULES_FILE := "res://data/rules.json"
+## The sound of each judgment of a touch.
+const TOUCH_CUES: Dictionary[TouchResult.Judgment, String] = {
+	TouchResult.Judgment.PERFECT: "touch_perfect",
+	TouchResult.Judgment.GOOD: "touch_good",
+	TouchResult.Judgment.MISS: "touch_miss",
+}
 const FAMILY_FILE := "res://data/family.json"
 const NAMES_FILE := "res://data/names.json"
 const TASKS_FILE := "res://data/tasks.json"
@@ -111,6 +117,7 @@ func _process(delta: float) -> void:
 ## Shows what one frame of play did, and moves the pulse.
 func show_tick(report: TickReport, delta: float) -> void:
 	if report.advance.stages_gained > 0:
+		SoundBoard.cue("stage_up")
 		announce_stage()
 	# The pulse waits while a panel is open: the player cannot touch then, so
 	# the points going by must not count as misses.
@@ -146,6 +153,9 @@ func tap_point(index: int) -> void:
 	var beat := runner.tap(index)
 	if beat != null:
 		_circuit_view.flash(beat.point_index, beat.touch.judgment)
+		SoundBoard.cue(TOUCH_CUES.get(beat.touch.judgment, ""))
+		if beat.touch.lap_finished and beat.touch.lap_was_good:
+			SoundBoard.cue("lap_good")
 
 
 func hold_centre(seconds: float) -> void:
@@ -158,7 +168,8 @@ func hold_centre(seconds: float) -> void:
 func heal() -> void:
 	if panel.is_open() or not _can_play():
 		return
-	game.heal(Game.PLAYER)
+	if game.heal(Game.PLAYER) == TaskRules.Refusal.NONE:
+		SoundBoard.cue("heal")
 	_refresh()
 
 
@@ -166,7 +177,8 @@ func heal() -> void:
 func take_bath() -> void:
 	if panel.is_open() or not _can_play():
 		return
-	game.take_bath()
+	if game.take_bath() == TaskRules.Refusal.NONE:
+		SoundBoard.cue("heal")
 	_refresh()
 
 
@@ -251,6 +263,7 @@ func _attempt_breakthrough() -> void:
 		return
 	pills_chosen = 0
 	runner.stop()
+	SoundBoard.cue("breakthrough_won" if result.success else "breakthrough_lost")
 	var spent := "Se gastaron %s piedras y %s." % [Format.whole(result.stones_spent), _roots(result.roots_spent)]
 	if result.success:
 		var text := "Tu cuerpo retiene el qi. Has roto el límite del reino."

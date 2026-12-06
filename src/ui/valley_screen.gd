@@ -73,7 +73,8 @@ func improve_button(building: BuildingRules.Building) -> Button:
 
 ## Pays for the next level of that building.
 func improve(building: BuildingRules.Building) -> void:
-	_game.improve(building)
+	if _game.improve(building) == BuildingRules.Refusal.NONE:
+		SoundBoard.cue("coins")
 	refresh()
 
 
@@ -151,6 +152,7 @@ func _refresh_shen() -> void:
 
 func pay_stream() -> void:
 	if _game.pay_stream() == Chapter.Refusal.NONE:
+		SoundBoard.cue("coins")
 		_tell("El arroyo vuelve", "Los Shen cuentan las piedras dos veces y abren el dique. El agua llega a los campos esa misma tarde.")
 	refresh()
 
@@ -181,6 +183,7 @@ func _face_shen() -> void:
 	refresh()
 	if not result.was_fought():
 		return
+	SoundBoard.cue("duel_won" if result.won else "duel_lost")
 	if result.won:
 		_tell("El arroyo vuelve", "Te plantas ante el dique y no te mueves. El capataz mira a los tuyos, mira a los suyos, y manda quitar las piedras.\n\nLa familia lo recordará: tu trato sube.")
 	else:
@@ -189,7 +192,10 @@ func _face_shen() -> void:
 
 func pay_debt(all: bool) -> void:
 	var amount := 0.0 if all else minf(_game.debt_installment(), _game.state.debt)
-	if _game.pay_debt(amount) == Chapter.Refusal.NONE and _game.state.debt <= 0.0:
+	var paid := _game.pay_debt(amount) == Chapter.Refusal.NONE
+	if paid:
+		SoundBoard.cue("coins")
+	if paid and _game.state.debt <= 0.0:
 		_tell("Deuda saldada", "Los Shen reciben la última piedra sin dar las gracias. La familia ya no les debe nada.")
 	refresh()
 
@@ -219,6 +225,7 @@ func _duel() -> void:
 	refresh()
 	if not result.was_fought():
 		return
+	SoundBoard.cue("duel_won" if result.won else "duel_lost")
 	if not result.won:
 		var lost := "%s te deja en el suelo delante de todo el valle. Quedas con una lesión." % Words.HEIR
 		if result.debt_added > 0.0:
