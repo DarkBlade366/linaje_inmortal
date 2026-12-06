@@ -1,7 +1,10 @@
 class_name CultivationScreen
 extends Control
-## The only screen of phase 1. It shows what [Game] says and forwards what the
-## player does; it holds no rules of its own.
+## Where the player cultivates. It shows what [Game] says and forwards what
+## the player does; it holds no rules of its own.
+##
+## Inside the game it is given everything through [method embed]. Opened on
+## its own, as the tests do, it makes its own game.
 
 const REALMS_FILE := "res://data/mortal_plane.json"
 const RULES_FILE := "res://data/rules.json"
@@ -20,8 +23,7 @@ var _table: RealmTable
 var _rules: GameRules
 var _dev_tools_visible: bool = OS.is_debug_build()
 var _end_announced: bool = false
-var _skip_panels: bool = false
-var _start_pulse: bool = false
+var _embedded: bool = false
 
 var _name_label: Label
 var _stage_label: Label
@@ -36,9 +38,23 @@ var _breakthrough_button: Button
 var _dev_label: Label
 
 
+## Puts this screen inside the game: it uses the game, the panel and the
+## tables it is given instead of making its own. Call it before adding the
+## screen to the tree.
+func embed(shared_game: Game, table: RealmTable, rules: GameRules, shared_panel: ModalPanel) -> void:
+	_embedded = true
+	game = shared_game
+	_table = table
+	_rules = rules
+	panel = shared_panel
+
+
 func _ready() -> void:
-	_read_dev_arguments()
 	_build()
+	if _embedded:
+		runner = CircuitRunner.new(game.session, _rules)
+		_refresh()
+		return
 	_table = RealmTable.load_from_file(REALMS_FILE)
 	_rules = GameRules.load_from_file(RULES_FILE)
 	var data_errors := _table.errors + _rules.errors
@@ -51,12 +67,8 @@ func _ready() -> void:
 	if dice == null:
 		dice = RiggedDice.new()
 	game = Game.new(_table, _rules, SaveStore.new(save_folder), clock, dice)
-	_announce_start(game.start())
+	announce_start(game.start())
 	runner = CircuitRunner.new(game.session, _rules)
-	while _skip_panels and panel.is_open():
-		panel.press()
-	if _start_pulse:
-		runner.start()
 	_refresh()
 
 
@@ -65,7 +77,7 @@ func _process(delta: float) -> void:
 		return
 	var report := game.tick(delta)
 	if report.advance.stages_gained > 0:
-		_announce_stage()
+		announce_stage()
 	# The pulse waits while a panel is open: the player cannot touch then, so
 	# the points going by must not count as misses.
 	if not panel.is_open():
@@ -86,39 +98,6 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and _can_play():
 		runner.stop()
 		_announce_absence(game.resume())
-
-
-# Development only. Arguments after "--" on the command line:
-#   --save-folder=user://somewhere/   keep this run away from the real save
-#   --shot=/path/file.png             save a picture of the screen and quit
-#   --shot-after=2.5                  seconds to wait before the picture
-#   --skip-panels                     close the opening panels by themselves
-#   --start-pulse                     start guided cultivation right away
-func _read_dev_arguments() -> void:
-	if not OS.is_debug_build():
-		return
-	var shot_path := ""
-	var shot_after := 1.0
-	for argument in OS.get_cmdline_user_args():
-		if argument.begins_with("--save-folder="):
-			save_folder = argument.trim_prefix("--save-folder=")
-		elif argument.begins_with("--shot="):
-			shot_path = argument.trim_prefix("--shot=")
-		elif argument.begins_with("--shot-after="):
-			shot_after = argument.trim_prefix("--shot-after=").to_float()
-		elif argument == "--skip-panels":
-			_skip_panels = true
-		elif argument == "--start-pulse":
-			_start_pulse = true
-	if shot_path != "":
-		_take_shot_later(shot_path, shot_after)
-
-
-func _take_shot_later(path: String, seconds: float) -> void:
-	await get_tree().create_timer(seconds).timeout
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(path)
-	get_tree().quit()
 
 
 # --- what the player does ---------------------------------------------------
@@ -216,23 +195,23 @@ func dev_erase() -> void:
 	game.erase_and_restart()
 	runner = CircuitRunner.new(game.session, _rules)
 	_end_announced = false
-	_announce_stage()
+	announce_stage()
 
 
 # --- announcements ----------------------------------------------------------
 
-func _announce_start(report: StartReport) -> void:
+func announce_start(report: StartReport) -> void:
 	match report.status:
 		StartReport.Status.BLOCKED:
 			panel.notice("Actualiza el juego", "Tu partida fue guardada con una versión más nueva del juego.\n\nPara no dañarla, esta versión no la abrirá ni la modificará. Actualiza el juego para continuar.", "Entendido")
 			return
 		StartReport.Status.STARTED_OVER:
 			panel.notice("No se pudo leer tu partida", "El guardado y su copia de respaldo estaban dañados. No se han borrado: quedaron apartados en la carpeta del juego.\n\nEmpieza una partida nueva.")
-			_announce_stage()
+			announce_stage()
 		StartReport.Status.RECOVERED:
 			panel.notice("Partida recuperada", "El guardado estaba dañado y se usó la copia de respaldo. Puede faltar el progreso de los últimos segundos.")
 		StartReport.Status.NEW_GAME:
-			_announce_stage()
+			announce_stage()
 	if report.summary != null:
 		_announce_absence(report.summary)
 
@@ -258,7 +237,7 @@ func _announce_return(summary: ReturnSummary) -> void:
 	panel.notice("Mientras no estabas", "\n".join(lines))
 
 
-func _announce_stage() -> void:
+func announce_stage() -> void:
 	var stage := _current_stage()
 	if stage == null:
 		return
@@ -271,7 +250,7 @@ func _refresh() -> void:
 	var character := game.state.character
 	var realm := _table.realm(character.realm_order)
 	var stage := _current_stage()
-	_name_label.text = character.name
+	_name_label.text = game.state.player_full_name()
 	if stage == null:
 		_stage_label.text = realm.name if realm != null else ""
 		_qi_bar.value = 0.0
@@ -335,14 +314,15 @@ func _talent_name(talent: Character.Talent) -> String:
 
 func _build() -> void:
 	theme = Style.theme()
-	add_child(Backdrop.new())
+	if not _embedded:
+		add_child(Backdrop.new())
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 40)
 	margin.add_theme_constant_override("margin_top", 44)
-	margin.add_theme_constant_override("margin_bottom", 28)
+	margin.add_theme_constant_override("margin_bottom", 12 if _embedded else 28)
 	add_child(margin)
 
 	var column := VBoxContainer.new()
@@ -384,8 +364,9 @@ func _build() -> void:
 	if _dev_tools_visible:
 		_build_dev_tools(column)
 
-	panel = ModalPanel.new()
-	add_child(panel)
+	if not _embedded:
+		panel = ModalPanel.new()
+		add_child(panel)
 
 
 func _build_dev_tools(column: VBoxContainer) -> void:

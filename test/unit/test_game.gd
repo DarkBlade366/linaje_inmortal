@@ -33,7 +33,8 @@ func test_the_first_launch_begins_a_new_game_and_saves_it() -> void:
 	var report := game.start()
 	assert_eq(report.status, StartReport.Status.NEW_GAME)
 	assert_null(report.summary)
-	assert_eq(game.state.character.name, "Li Wei")
+	assert_eq(game.state.player_full_name(), "Li Wei")
+	assert_true(game.state.begun)
 	assert_eq(game.state.character.stage, 1)
 	assert_eq(game.state.character.talent, Character.Talent.COMMON)
 	assert_eq(game.state.character.flame, 1.0)
@@ -86,6 +87,51 @@ func test_when_everything_is_damaged_a_new_game_begins_and_the_files_are_kept() 
 	assert_eq(again.state.character.stage, 1)
 	assert_eq(store.load().status, LoadResult.Status.OK, "the new game was saved")
 	assert_eq(FileAccess.get_file_as_string(report.set_aside[0]), "broken save")
+
+
+# --- beginning a new game ---------------------------------------------------
+
+func test_the_player_chooses_the_names_to_begin() -> void:
+	game.start()
+	game.wait_for_beginning()
+	assert_false(game.state.begun)
+	assert_true(game.begin("  Mei ", "Zhao"))
+	assert_true(game.state.begun)
+	assert_eq(game.state.player_full_name(), "Zhao Mei")
+	var on_disk := store.load().state
+	assert_eq(on_disk.player_full_name(), "Zhao Mei")
+	assert_true(on_disk.begun)
+
+
+func test_a_name_that_cannot_be_used_does_not_begin_the_game() -> void:
+	game.start()
+	game.wait_for_beginning()
+	for bad: Array in [["", "Zhao"], ["Mei", "   "], ["Mei2", "Zhao"], ["Mei", "UnApellidoDemasiadoLargo"], ["Me<i", "Zhao"]]:
+		assert_false(game.begin(bad[0], bad[1]), str(bad))
+	assert_false(game.state.begun)
+	assert_eq(game.state.player_full_name(), "Li Wei", "the names were not touched")
+
+
+func test_names_may_carry_accents_spaces_and_hyphens() -> void:
+	game.start()
+	assert_true(game.begin("Xiao-Mei", "Ouyáng"))
+	assert_eq(game.state.player_full_name(), "Ouyáng Xiao-Mei")
+
+
+func test_no_time_counts_before_the_game_has_begun() -> void:
+	game.start()
+	game.wait_for_beginning()
+	clock.pass_seconds(5.0 * HOUR)
+	var again := _new_game()
+	var report := again.start()
+	assert_eq(report.status, StartReport.Status.NEW_GAME, "it is still a game to begin")
+	assert_null(report.summary)
+	assert_eq(again.state.character.qi, 0.0)
+	assert_false(again.state.begun)
+	again.begin("Mei", "Zhao")
+	clock.pass_seconds(HOUR)
+	var later := _new_game()
+	assert_almost_eq(later.start().summary.qi_gained, 100.0, 0.001, "time counts from the beginning on")
 
 
 # --- a save from a newer game -----------------------------------------------

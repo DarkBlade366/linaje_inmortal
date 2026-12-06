@@ -8,7 +8,7 @@ config_version=5
 
 config/name="Linaje Inmortal"
 config/description="Idle cultivation game: a character and a sect that grow together."
-run/main_scene="res://src/ui/cultivation_screen.tscn"
+run/main_scene="res://src/ui/app.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 
 [display]

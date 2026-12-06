@@ -9,13 +9,16 @@ extends RefCounted
 
 ## Version 2 (step 7): the foundation is saved as the two amounts of qi it
 ## comes from, and guided cultivation has its own section.
-const VERSION := 2
+## Version 3 (phase 2): the family surname is saved apart from the given name,
+## and the save knows whether the game has begun.
+const VERSION := 3
 
 var current_version: int = VERSION
 ## Version number -> Callable(Dictionary) -> Dictionary that upgrades a save of
 ## that version to the next one.
 var migrations: Dictionary[int, Callable] = {
 	1: _upgrade_1_to_2,
+	2: _upgrade_2_to_3,
 }
 
 
@@ -24,6 +27,8 @@ func encode(state: GameState) -> Dictionary:
 	return {
 		"version": current_version,
 		"saved_at": state.saved_at,
+		"family_name": state.family_name,
+		"begun": state.begun,
 		"character": {
 			"name": character.name,
 			"realm_order": character.realm_order,
@@ -65,6 +70,14 @@ func decode(data: Dictionary) -> DecodeResult:
 		version += 1
 	var state := GameState.new()
 	state.saved_at = _number(upgraded.get("saved_at"), "saved_at", 0.0, INF, result.errors)
+	if typeof(upgraded.get("family_name")) != TYPE_STRING:
+		result.errors.append("'family_name' must be a text")
+	else:
+		state.family_name = upgraded.get("family_name")
+	if typeof(upgraded.get("begun")) != TYPE_BOOL:
+		result.errors.append("'begun' must be true or false")
+	else:
+		state.begun = upgraded.get("begun")
 	var raw_character: Variant = upgraded.get("character")
 	if typeof(raw_character) != TYPE_DICTIONARY:
 		result.errors.append("'character' must be an object")
@@ -133,6 +146,21 @@ func _upgrade_1_to_2(data: Dictionary) -> Dictionary:
 		"good_laps_today": 0,
 		"flame_gained_today": 0.0,
 	}
+	return data
+
+
+# Version 2 saved the whole name in one text, surname first, and every game
+# had already begun.
+func _upgrade_2_to_3(data: Dictionary) -> Dictionary:
+	data["begun"] = true
+	data["family_name"] = ""
+	var character: Variant = data.get("character")
+	if typeof(character) == TYPE_DICTIONARY and typeof(character.get("name")) == TYPE_STRING:
+		var whole_name: String = character.get("name")
+		var space := whole_name.find(" ")
+		if space > 0:
+			data["family_name"] = whole_name.substr(0, space)
+			character["name"] = whole_name.substr(space + 1)
 	return data
 
 

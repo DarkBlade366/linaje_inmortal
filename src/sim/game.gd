@@ -4,7 +4,9 @@ extends RefCounted
 ## The screen only shows what this says and forwards what the player does.
 
 const AUTOSAVE_SECONDS := 30.0
-const PLAYER_NAME := "Li Wei"
+## Names a game carries until the player chooses their own.
+const DEFAULT_FAMILY_NAME := "Li"
+const DEFAULT_NAME := "Wei"
 
 var state: GameState
 var session: Session
@@ -49,13 +51,39 @@ func start() -> StartReport:
 		var recovered := loaded.status == LoadResult.Status.RECOVERED_FROM_BACKUP
 		report.status = StartReport.Status.RECOVERED if recovered else StartReport.Status.CONTINUED
 		_use(loaded.state)
-		report.summary = _offline.apply(state, _clock.now())
+		if state.begun:
+			report.summary = _offline.apply(state, _clock.now())
+		else:
+			report.status = StartReport.Status.NEW_GAME
 	else:
 		var damaged := loaded.status == LoadResult.Status.CORRUPT
 		report.status = StartReport.Status.STARTED_OVER if damaged else StartReport.Status.NEW_GAME
 		_use(_new_state())
 	save_now()
 	return report
+
+
+## Marks the game as not begun: the player still has to choose the names and
+## see the opening. Until [method begin], closing the game loses nothing and
+## coming back counts no time.
+func wait_for_beginning() -> void:
+	if _blocked:
+		return
+	state.begun = false
+	save_now()
+
+
+## The player chose the names and the story has opened: the game begins now.
+## Returns false, changing nothing, when a name cannot be used.
+func begin(given_name: String, family_name: String) -> bool:
+	var clean_given := GameState.clean_name(given_name)
+	var clean_family := GameState.clean_name(family_name)
+	if _blocked or clean_given.is_empty() or clean_family.is_empty():
+		return false
+	state.character.name = clean_given
+	state.family_name = clean_family
+	state.begun = true
+	return save_now()
 
 
 ## True when the save belongs to a newer game: nothing is played or written.
@@ -158,5 +186,6 @@ func _use(game_state: GameState) -> void:
 
 func _new_state() -> GameState:
 	var fresh := GameState.new()
-	fresh.character.name = PLAYER_NAME
+	fresh.character.name = DEFAULT_NAME
+	fresh.family_name = DEFAULT_FAMILY_NAME
 	return fresh

@@ -1,0 +1,210 @@
+class_name App
+extends Control
+## The whole game on screen: it starts the game and takes the player from the
+## title to the place where they play.
+
+const REALMS_FILE := "res://data/mortal_plane.json"
+const RULES_FILE := "res://data/rules.json"
+const STORY_FILE := "res://data/story.json"
+const NAMES_FILE := "res://data/names.json"
+const FADE_SECONDS := 0.4
+
+## Where the save lives. Tests and screenshots point it somewhere else.
+var save_folder: String = "user://"
+## Replaced by tests to control time and chance.
+var clock: Clock
+var dice: Dice
+## Development only: read from the command line unless a test sets it.
+var arguments: DevArguments
+
+var game: Game
+var panel: ModalPanel
+## The screen being shown. Only one of these is set at a time.
+var title: TitleScreen
+var new_game: NewGameScreen
+var story: StoryScreen
+var shell: GameShell
+
+var _table: RealmTable
+var _rules: GameRules
+var _story: Story
+var _names: NameLists
+var _report: StartReport
+var _stage: Control
+var _chosen_given: String = ""
+var _chosen_family: String = ""
+
+
+func _ready() -> void:
+	theme = Style.theme()
+	add_child(Backdrop.new())
+	_stage = Control.new()
+	_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_stage)
+	panel = ModalPanel.new()
+	add_child(panel)
+
+	if arguments == null:
+		arguments = DevArguments.read()
+	if arguments.save_folder != "":
+		save_folder = arguments.save_folder
+	if arguments.shot_path != "":
+		_take_shot_later(arguments.shot_path, arguments.shot_after)
+
+	_table = RealmTable.load_from_file(REALMS_FILE)
+	_rules = GameRules.load_from_file(RULES_FILE)
+	_story = Story.load_from_file(STORY_FILE)
+	_names = NameLists.load_from_file(NAMES_FILE)
+	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors
+	if not data_errors.is_empty():
+		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
+		return
+	if clock == null:
+		clock = Clock.new()
+	if dice == null:
+		dice = RiggedDice.new()
+	game = Game.new(_table, _rules, SaveStore.new(save_folder), clock, dice)
+	_report = game.start()
+	var is_fresh := _report.status == StartReport.Status.NEW_GAME or _report.status == StartReport.Status.STARTED_OVER
+	if is_fresh and game.state.begun:
+		game.wait_for_beginning()
+	if _report.status == StartReport.Status.STARTED_OVER:
+		panel.notice("No se pudo leer tu partida", "El guardado y su copia de respaldo estaban dañados. No se han borrado: quedaron apartados en la carpeta del juego.\n\nEmpieza una partida nueva.")
+	_open_first_screen()
+
+
+func _notification(what: int) -> void:
+	var leaving := what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT
+	if leaving and game != null:
+		game.save_now()
+
+
+# --- moving between screens -------------------------------------------------
+
+func show_title() -> void:
+	title = TitleScreen.new()
+	if game.is_blocked():
+		title.mode = TitleScreen.Mode.BLOCKED
+	elif game.state.begun:
+		title.mode = TitleScreen.Mode.CONTINUE
+		title.summary = _where_the_player_is()
+	title.continue_pressed.connect(continue_game)
+	title.new_game_pressed.connect(show_new_game)
+	title.start_over_pressed.connect(ask_to_start_over)
+	_show(title)
+
+
+func show_new_game() -> void:
+	new_game = NewGameScreen.new()
+	new_game.lists = _names
+	new_game.dice = dice
+	new_game.names_chosen.connect(_on_names_chosen)
+	_show(new_game)
+
+
+func show_story(first_page: int = 1) -> void:
+	story = StoryScreen.new()
+	story.pages = _story.opening
+	story.given_name = _chosen_given
+	story.family_name = _chosen_family
+	story.first_page = first_page
+	story.finished.connect(_on_story_finished)
+	_show(story)
+
+
+## Enters the game that was already going, and tells what happened meanwhile.
+func continue_game() -> void:
+	if game.is_blocked() or not game.state.begun:
+		return
+	# The time spent on the title also counts.
+	game.resume()
+	_show_shell()
+	shell.cultivation.announce_start(_report)
+	_report.summary = null
+
+
+func ask_to_start_over() -> void:
+	panel.ask("Empezar de nuevo", "Se borrará tu partida actual, con todo su progreso. No se puede deshacer.", "Borrar y empezar", _start_over, "Conservarla")
+
+
+func _start_over() -> void:
+	game.erase_and_restart()
+	game.wait_for_beginning()
+	show_new_game()
+
+
+func _on_names_chosen(given_name: String, family_name: String) -> void:
+	_chosen_given = given_name
+	_chosen_family = family_name
+	show_story()
+
+
+# The game begins only when the opening has been seen, so leaving halfway
+# brings the player back to choosing the names, with nothing lost.
+func _on_story_finished() -> void:
+	if not game.begin(_chosen_given, _chosen_family):
+		show_new_game()
+		return
+	_show_shell()
+	shell.cultivation.announce_stage()
+
+
+func _show_shell() -> void:
+	shell = GameShell.new(game, _table, _rules, panel)
+	_show(shell)
+
+
+func _show(screen: Control) -> void:
+	# The screen being left stays hidden in the tree until the engine frees it
+	# at the end of the frame.
+	for old in _stage.get_children():
+		(old as Control).visible = false
+		old.queue_free()
+	if screen != title:
+		title = null
+	if screen != new_game:
+		new_game = null
+	if screen != story:
+		story = null
+	if screen != shell:
+		shell = null
+	_stage.add_child(screen)
+	screen.modulate.a = 0.0
+	create_tween().tween_property(screen, "modulate:a", 1.0, FADE_SECONDS)
+
+
+func _where_the_player_is() -> String:
+	var character := game.state.character
+	var realm := _table.realm(character.realm_order)
+	if realm == null:
+		return game.state.player_full_name()
+	return "%s · %s, etapa %d" % [game.state.player_full_name(), realm.name, character.stage]
+
+
+# --- development ------------------------------------------------------------
+
+func _open_first_screen() -> void:
+	match arguments.screen:
+		"new":
+			show_new_game()
+		"story":
+			_chosen_given = Game.DEFAULT_NAME
+			_chosen_family = Game.DEFAULT_FAMILY_NAME
+			show_story(arguments.story_page)
+		"play":
+			if not game.state.begun:
+				game.begin(Game.DEFAULT_NAME, Game.DEFAULT_FAMILY_NAME)
+			continue_game()
+		_:
+			show_title()
+	while arguments.skip_panels and panel.is_open():
+		panel.press()
+	if arguments.start_pulse and shell != null:
+		shell.cultivation.runner.start()
+
+
+func _take_shot_later(path: String, seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
+	get_tree().quit()

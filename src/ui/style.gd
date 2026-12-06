@@ -60,6 +60,18 @@ static func theme() -> Theme:
 	_theme.set_color("font_pressed_color", "Button", GOLD)
 	_theme.set_color("font_disabled_color", "Button", INK_FAINT)
 
+	var line := StyleBoxFlat.new()
+	line.bg_color = Color(INK, 0.04)
+	line.border_color = Color(GOLD, 0.6)
+	line.border_width_bottom = 2
+	line.content_margin_left = 12
+	line.content_margin_right = 12
+	_theme.set_stylebox("normal", "LineEdit", line)
+	_theme.set_stylebox("focus", "LineEdit", line)
+	_theme.set_color("font_color", "LineEdit", INK)
+	_theme.set_color("caret_color", "LineEdit", GOLD)
+	_theme.set_color("selection_color", "LineEdit", Color(GOLD, 0.35))
+
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color(INK, 0.09)
 	track.set_corner_radius_all(3)

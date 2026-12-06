@@ -1,0 +1,303 @@
+extends GutTest
+## Phase 2: the way into the game — title, new game, opening, and the place
+## where the player plays — driven the way a player would, without a window.
+
+const HOUR := 3600.0
+const FOLDER := "user://test_app/"
+
+var clock: FixedClock
+var dice: FixedDice
+var app: App
+
+
+func before_each() -> void:
+	_clear()
+	clock = FixedClock.new()
+	dice = FixedDice.new([0.0, 0.0, 0.5, 0.5, 0.9, 0.9, 0.0, 0.0])
+	app = _open_app()
+
+
+func after_all() -> void:
+	_clear()
+	DirAccess.remove_absolute(FOLDER)
+
+
+# --- first launch -----------------------------------------------------------
+
+func test_the_first_launch_opens_the_title_with_one_way_in() -> void:
+	assert_not_null(app.title)
+	assert_eq(app.title.mode, TitleScreen.Mode.NEW)
+	assert_eq(app.title.main_button.text, "Comenzar")
+	assert_null(app.title.start_over_button)
+	assert_false(app.panel.is_open())
+	assert_false(app.game.state.begun)
+
+
+func test_beginning_asks_for_the_names_with_a_suggestion() -> void:
+	app.title.main_button.pressed.emit()
+	assert_null(app.title)
+	assert_eq(app.new_game.given_field.text, "Wei")
+	assert_eq(app.new_game.family_field.text, "Li")
+	assert_eq(app.new_game.preview.text, "Li Wei")
+	assert_false(app.new_game.begin_button.disabled)
+
+
+func test_another_suggestion_can_be_asked_for() -> void:
+	app.title.main_button.pressed.emit()
+	app.new_game.suggest()
+	assert_eq(app.new_game.preview.text, "Han Tao")
+
+
+func test_names_that_cannot_be_used_do_not_let_the_player_begin() -> void:
+	app.title.main_button.pressed.emit()
+	for bad: Array in [["", "Zhao"], ["Mei", ""], ["M3i", "Zhao"], ["   ", "Zhao"]]:
+		app.new_game.set_names(bad[0], bad[1])
+		assert_true(app.new_game.begin_button.disabled, str(bad))
+		assert_string_contains(app.new_game.preview.text, "Solo letras")
+		app.new_game.submit()
+		assert_null(app.story, "the story did not open")
+
+
+func test_the_names_lead_to_the_opening_which_names_the_player() -> void:
+	_choose_names("Mei", "Zhao")
+	assert_not_null(app.story)
+	assert_eq(app.story.page_number(), 1)
+	assert_string_contains(app.story.page_text(), "la familia Zhao")
+	app.story.advance()
+	assert_string_contains(app.story.page_text(), "es tuyo, Mei")
+	assert_eq(app.story.next_button.text, "Seguir")
+	assert_false(app.game.state.begun, "the game has not begun yet")
+
+
+func test_the_last_page_of_the_opening_begins_the_game() -> void:
+	_choose_names("Mei", "Zhao")
+	for _page in range(5):
+		app.story.advance()
+	assert_eq(app.story.page_number(), 6)
+	assert_eq(app.story.next_button.text, "Empezar")
+	app.story.advance()
+	assert_null(app.story)
+	assert_not_null(app.shell)
+	assert_true(app.game.state.begun)
+	assert_eq(app.game.state.player_full_name(), "Zhao Mei")
+	assert_eq(app.panel.title_text(), "Etapa 1: Piel")
+	assert_eq(SaveStore.new(FOLDER).load().state.player_full_name(), "Zhao Mei")
+
+
+func test_the_opening_can_be_skipped() -> void:
+	_choose_names("Mei", "Zhao")
+	app.story.skip_button.pressed.emit()
+	assert_not_null(app.shell)
+	assert_true(app.game.state.begun)
+
+
+func test_the_lamps_follow_the_story() -> void:
+	_choose_names("Mei", "Zhao")
+	assert_eq(app.story._art.lamp, StoryPage.Lamp.OUT)
+	for _page in range(3):
+		app.story.advance()
+	assert_eq(app.story._art.lamp, StoryPage.Lamp.LIT)
+	app.story.advance()
+	assert_eq(app.story._art.old_lamp, StoryPage.OldLamp.LEANING)
+
+
+# --- playing ----------------------------------------------------------------
+
+func test_the_game_is_played_inside_the_shell() -> void:
+	_begin_game()
+	app.panel.press()
+	var screen := app.shell.cultivation
+	assert_eq(screen._name_label.text, "Zhao Mei")
+	screen._process(HOUR / 2.0)
+	assert_almost_eq(app.game.state.character.qi, 50.0, 0.001)
+	screen.tap_point(0)
+	assert_true(screen.runner.is_running())
+
+
+func test_the_bar_shows_where_the_player_is_and_what_is_not_open() -> void:
+	_begin_game()
+	app.panel.press()
+	var nav := app.shell.nav
+	assert_eq(nav.current(), GameShell.PLACE_CULTIVATION)
+	assert_false(nav.is_open(GameShell.PLACE_FAMILY))
+	nav.choose(GameShell.PLACE_FAMILY)
+	assert_eq(nav.current(), GameShell.PLACE_CULTIVATION, "it stays where it was")
+	assert_eq(app.panel.title_text(), "Todavía no")
+
+
+# --- coming back ------------------------------------------------------------
+
+func test_leaving_before_the_opening_ends_starts_from_the_names_again() -> void:
+	_choose_names("Mei", "Zhao")
+	app.story.advance()
+	_close_app()
+	clock.pass_seconds(10.0 * HOUR)
+	app = _open_app()
+	assert_eq(app.title.mode, TitleScreen.Mode.NEW)
+	assert_eq(app.game.state.character.qi, 0.0, "no time counted")
+	assert_false(app.panel.is_open())
+
+
+func test_coming_back_offers_to_continue_and_tells_what_happened() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.save_now()
+	_close_app()
+	clock.pass_seconds(2.0 * HOUR)
+	app = _open_app()
+	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE)
+	assert_eq(app.title.main_button.text, "Continuar")
+	assert_eq(app.title.summary, "Zhao Mei · Temple del Cuerpo, etapa 2")
+	assert_false(app.panel.is_open(), "nothing is told on the title")
+	app.title.main_button.pressed.emit()
+	assert_not_null(app.shell)
+	assert_eq(app.panel.title_text(), "Mientras no estabas")
+	assert_string_contains(app.panel.body_text(), "Qi reunido: 200")
+
+
+func test_the_time_spent_on_the_title_also_counts() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.save_now()
+	_close_app()
+	app = _open_app()
+	clock.pass_seconds(HOUR / 2.0)
+	app.title.main_button.pressed.emit()
+	assert_almost_eq(app.game.state.character.qi, 50.0, 0.001)
+
+
+func test_starting_over_asks_first() -> void:
+	_begin_game()
+	app.panel.press()
+	app.shell.cultivation._process(HOUR / 2.0)
+	_close_app()
+	app = _open_app()
+	app.title.start_over_button.pressed.emit()
+	assert_eq(app.panel.title_text(), "Empezar de nuevo")
+	app.panel.press(false)
+	assert_not_null(app.title, "declining changes nothing")
+	assert_almost_eq(app.game.state.character.qi, 50.0, 0.001)
+	app.title.start_over_button.pressed.emit()
+	app.panel.press()
+	assert_not_null(app.new_game)
+	assert_eq(app.game.state.character.qi, 0.0)
+	assert_false(app.game.state.begun)
+
+
+# --- problems with the save -------------------------------------------------
+
+func test_a_save_from_a_newer_game_leaves_no_way_in() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.save_now()
+	_close_app()
+	var store := SaveStore.new(FOLDER)
+	var text := FileAccess.get_file_as_string(store.save_path()).replace('"version": %d' % SaveCodec.VERSION, '"version": 99')
+	_write(store.save_path(), text)
+	app = _open_app()
+	assert_eq(app.title.mode, TitleScreen.Mode.BLOCKED)
+	assert_null(app.title.main_button)
+	app.continue_game()
+	assert_null(app.shell)
+	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	assert_eq(FileAccess.get_file_as_string(store.save_path()), text)
+
+
+func test_a_damaged_save_is_told_and_a_new_game_begins() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.save_now()
+	app.game.save_now()
+	_close_app()
+	var store := SaveStore.new(FOLDER)
+	_write(store.save_path(), "broken")
+	_write(store.backup_path(), "broken")
+	app = _open_app()
+	assert_eq(app.panel.title_text(), "No se pudo leer tu partida")
+	assert_eq(app.title.mode, TitleScreen.Mode.NEW)
+
+
+func test_a_save_recovered_from_the_backup_is_told_when_continuing() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.save_now()
+	app.game.save_now()
+	_close_app()
+	_write(SaveStore.new(FOLDER).save_path(), "broken")
+	app = _open_app()
+	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE)
+	app.title.main_button.pressed.emit()
+	assert_eq(app.panel.title_text(), "Partida recuperada")
+
+
+func test_closing_the_window_saves() -> void:
+	_begin_game()
+	app.panel.press()
+	app.shell.cultivation._process(HOUR / 2.0)
+	clock.pass_seconds(HOUR / 2.0)
+	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	assert_almost_eq(SaveStore.new(FOLDER).load().state.character.qi, 50.0, 0.001)
+
+
+# --- development arguments --------------------------------------------------
+
+func test_the_arguments_are_read_from_their_text() -> void:
+	var parsed := DevArguments.parse(["--save-folder=user://x/", "--shot=/tmp/a.png", "--shot-after=2.5", "--screen=story", "--story-page=4", "--skip-panels", "--start-pulse", "--unknown"])
+	assert_eq(parsed.save_folder, "user://x/")
+	assert_eq(parsed.shot_path, "/tmp/a.png")
+	assert_eq(parsed.shot_after, 2.5)
+	assert_eq(parsed.screen, "story")
+	assert_eq(parsed.story_page, 4)
+	assert_true(parsed.skip_panels)
+	assert_true(parsed.start_pulse)
+
+
+func test_the_game_can_be_opened_straight_into_playing() -> void:
+	_close_app()
+	app = _open_app(DevArguments.parse(["--screen=play", "--skip-panels"]))
+	assert_not_null(app.shell)
+	assert_false(app.panel.is_open())
+	assert_eq(app.game.state.player_full_name(), "Li Wei")
+
+
+# --- helpers ----------------------------------------------------------------
+
+func _choose_names(given_name: String, family_name: String) -> void:
+	app.title.main_button.pressed.emit()
+	app.new_game.set_names(given_name, family_name)
+	app.new_game.begin_button.pressed.emit()
+
+
+func _begin_game() -> void:
+	_choose_names("Mei", "Zhao")
+	app.story.skip()
+
+
+func _open_app(arguments: DevArguments = null) -> App:
+	var opened: App = load("res://src/ui/app.tscn").instantiate()
+	opened.save_folder = FOLDER
+	opened.clock = clock
+	opened.dice = dice
+	opened.arguments = arguments if arguments != null else DevArguments.new()
+	add_child(opened)
+	return opened
+
+
+func _close_app() -> void:
+	remove_child(app)
+	app.free()
+
+
+func _write(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+func _clear() -> void:
+	if is_instance_valid(app) and app.get_parent() == self:
+		_close_app()
+	if not DirAccess.dir_exists_absolute(FOLDER):
+		return
+	for file_name in DirAccess.get_files_at(FOLDER):
+		DirAccess.remove_absolute(FOLDER + file_name)

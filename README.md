@@ -9,9 +9,19 @@ Modelador app under `LinajeInmortal/`.
 
 - `data/` — content tables (realms, stages, rules). No numbers in code.
 - `src/sim/` — game rules, independent from the screen.
-- `src/ui/` — scenes and scripts for the screen.
+- `src/ui/` — the screens. `app.tscn` is the main scene; `style.gd` holds the look.
+- `assets/fonts/` — Noto Serif (SIL Open Font License).
 - `test/unit/` — GUT tests.
 - `addons/gut/` — GUT 9.7.1 (vendored).
+
+## Running the game
+
+    godot --path .
+
+Development options go after `--` (see `src/ui/dev_arguments.gd`), for example to open
+the game straight into playing with a separate save:
+
+    godot --path . -- --screen=play --save-folder=user://dev/
 
 ## Running the tests
 

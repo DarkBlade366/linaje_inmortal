@@ -1,0 +1,43 @@
+class_name DevArguments
+extends RefCounted
+## Development only. Arguments after "--" on the command line:
+##   --save-folder=user://somewhere/   keep this run away from the real save
+##   --shot=/path/file.png             save a picture of the screen and quit
+##   --shot-after=2.5                  seconds to wait before the picture
+##   --screen=new|story|play           open that screen instead of the title
+##   --story-page=3                    with --screen=story, the page to show
+##   --skip-panels                     close the opening panels by themselves
+##   --start-pulse                     start guided cultivation right away
+
+var save_folder: String = ""
+var shot_path: String = ""
+var shot_after: float = 1.0
+var screen: String = ""
+var story_page: int = 1
+var skip_panels: bool = false
+var start_pulse: bool = false
+
+
+## Reads the command line. In a released game it reads nothing.
+static func read() -> DevArguments:
+	return parse(OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray())
+
+
+static func parse(arguments: PackedStringArray) -> DevArguments:
+	var parsed := DevArguments.new()
+	for argument in arguments:
+		if argument.begins_with("--save-folder="):
+			parsed.save_folder = argument.trim_prefix("--save-folder=")
+		elif argument.begins_with("--shot="):
+			parsed.shot_path = argument.trim_prefix("--shot=")
+		elif argument.begins_with("--shot-after="):
+			parsed.shot_after = argument.trim_prefix("--shot-after=").to_float()
+		elif argument.begins_with("--screen="):
+			parsed.screen = argument.trim_prefix("--screen=")
+		elif argument.begins_with("--story-page="):
+			parsed.story_page = maxi(argument.trim_prefix("--story-page=").to_int(), 1)
+		elif argument == "--skip-panels":
+			parsed.skip_panels = true
+		elif argument == "--start-pulse":
+			parsed.start_pulse = true
+	return parsed

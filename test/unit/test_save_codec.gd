@@ -32,7 +32,7 @@ func test_a_new_game_survives_the_round_trip() -> void:
 
 
 func test_the_save_carries_its_version() -> void:
-	assert_eq(codec.encode(GameState.new())["version"], 2)
+	assert_eq(codec.encode(GameState.new())["version"], 3)
 
 
 func test_talent_is_saved_by_name_not_by_position() -> void:
@@ -151,7 +151,7 @@ func test_a_version_1_save_is_upgraded() -> void:
 	var decoded := codec.decode(_version_1_save())
 	assert_true(decoded.is_ok(), "errors: %s" % ", ".join(decoded.errors))
 	var character := decoded.state.character
-	assert_eq(character.name, "Li Wei")
+	assert_eq(decoded.state.player_full_name(), "Li Wei")
 	assert_eq(character.stage, 5)
 	assert_eq(character.qi, 321.5)
 	assert_eq(character.talent, Character.Talent.CLEAR)
@@ -173,6 +173,37 @@ func test_a_version_1_save_without_character_is_rejected_not_crashed() -> void:
 	var decoded := codec.decode(save)
 	assert_false(decoded.is_ok())
 	assert_string_contains(decoded.errors[0], "'character' must be an object")
+
+
+# --- version 2 --------------------------------------------------------------
+
+func test_a_version_2_save_splits_the_name_and_has_already_begun() -> void:
+	var decoded := codec.decode(_version_2_save("Li Wei"))
+	assert_true(decoded.is_ok(), "errors: %s" % ", ".join(decoded.errors))
+	assert_eq(decoded.state.family_name, "Li")
+	assert_eq(decoded.state.character.name, "Wei")
+	assert_true(decoded.state.begun)
+	assert_eq(decoded.state.character.stage, 4)
+	assert_eq(decoded.state.circulation.good_laps_today, 12)
+
+
+func test_a_version_2_name_of_one_word_stays_as_the_given_name() -> void:
+	var decoded := codec.decode(_version_2_save("Wei"))
+	assert_true(decoded.is_ok(), "errors: %s" % ", ".join(decoded.errors))
+	assert_eq(decoded.state.family_name, "")
+	assert_eq(decoded.state.player_full_name(), "Wei")
+
+
+func test_the_surname_and_the_beginning_must_be_in_the_save() -> void:
+	for key: String in ["family_name", "begun"]:
+		var data := codec.encode(_state())
+		data.erase(key)
+		var decoded := codec.decode(data)
+		assert_false(decoded.is_ok(), "without %s" % key)
+		assert_string_contains(decoded.errors[0], "'%s'" % key)
+	var wrong := codec.encode(_state())
+	wrong["begun"] = "yes"
+	assert_false(codec.decode(wrong).is_ok())
 
 
 # --- the upgrade mechanism --------------------------------------------------
@@ -202,7 +233,7 @@ func test_a_save_that_is_up_to_date_is_not_upgraded() -> void:
 func test_a_version_1_save_goes_through_every_step() -> void:
 	var decoded := _future_codec().decode(_version_1_save())
 	assert_true(decoded.is_ok(), "errors: %s" % ", ".join(decoded.errors))
-	assert_eq(decoded.state.character.name, "Li Wei +first +second")
+	assert_eq(decoded.state.player_full_name(), "Li Wei +first +second")
 	assert_almost_eq(decoded.state.character.foundation(), 62.5, 0.0001)
 
 
@@ -248,9 +279,38 @@ func _version_1_save() -> Dictionary:
 	}
 
 
+# A save exactly as version 2 of the game wrote it.
+func _version_2_save(whole_name: String) -> Dictionary:
+	return {
+		"version": 2,
+		"saved_at": 1796515200.0,
+		"character": {
+			"name": whole_name,
+			"realm_order": 1,
+			"stage": 4,
+			"qi": 212.0,
+			"talent": "common",
+			"flame": 1.06,
+			"realm_qi_total": 700.0,
+			"realm_qi_solid": 420.0,
+			"injury_seconds_left": 0.0,
+			"injury_streak": 0,
+		},
+		"circulation": {
+			"impulse": 78.0,
+			"day": "2026-12-05",
+			"active_seconds_today": 900.0,
+			"good_laps_today": 12,
+			"flame_gained_today": 0.02,
+		},
+	}
+
+
 func _state() -> GameState:
 	var state := GameState.new()
 	state.saved_at = 1796515200.123456
+	state.family_name = "Ouyáng"
+	state.begun = false
 	state.character.name = "Li Wei"
 	state.character.realm_order = 1
 	state.character.stage = 5
@@ -271,6 +331,8 @@ func _state() -> GameState:
 
 func _assert_same(actual: GameState, expected: GameState) -> void:
 	assert_eq(actual.saved_at, expected.saved_at, "saved_at")
+	assert_eq(actual.family_name, expected.family_name, "family_name")
+	assert_eq(actual.begun, expected.begun, "begun")
 	assert_eq(actual.character.name, expected.character.name, "name")
 	assert_eq(actual.character.realm_order, expected.character.realm_order, "realm_order")
 	assert_eq(actual.character.stage, expected.character.stage, "stage")
