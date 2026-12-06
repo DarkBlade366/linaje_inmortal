@@ -1,0 +1,33 @@
+{
+  "id": "mortal",
+  "name": "Plano Mortal",
+  "power_unit": "marcas",
+  "realms": [
+    {
+      "order": 1,
+      "id": "body_tempering",
+      "name": "Temple del Cuerpo",
+      "meaning": "Fortaleces carne y huesos para que el cuerpo soporte el qi.",
+      "base_qi_cost": 100,
+      "qi_cost_growth": 1.5,
+      "stages": [
+        {"number": 1, "name": "Piel", "tempers": "La piel deja de romperse con el esfuerzo.", "unlocks": "Cultivar, recoger lo producido, ver la familia y el Salón."},
+        {"number": 2, "name": "Carne", "tempers": "El músculo aguanta más carga.", "unlocks": "Cultivo guiado."},
+        {"number": 3, "name": "Tendones", "tempers": "El cuerpo gana fuerza de golpe.", "unlocks": "Asignar tareas a los miembros."},
+        {"number": 4, "name": "Huesos", "tempers": "Los huesos ya no ceden.", "unlocks": "Construir y mejorar edificios."},
+        {"number": 5, "name": "Médula", "tempers": "El cuerpo se repara más rápido.", "unlocks": "Tratar con los mayores: la autoridad se hace visible."},
+        {"number": 6, "name": "Sangre", "tempers": "La sangre lleva más vigor.", "unlocks": "Baños medicinales."},
+        {"number": 7, "name": "Vísceras", "tempers": "Los órganos soportan el qi.", "unlocks": "Informe de avance de la familia."},
+        {"number": 8, "name": "Meridianos", "tempers": "Se abren los cauces del qi.", "unlocks": "Preparación de la ruptura."},
+        {"number": 9, "name": "Cuerpo completo", "tempers": "El cuerpo está listo para retener qi.", "unlocks": "Ruptura hacia Condensación de Qi."}
+      ]
+    },
+    {
+      "order": 2,
+      "id": "qi_condensation",
+      "name": "Condensación de Qi",
+      "meaning": "Aprendes a reunir qi dentro del cuerpo y a moverlo a voluntad.",
+      "stages": []
+    }
+  ]
+}
