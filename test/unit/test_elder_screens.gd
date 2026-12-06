@@ -90,7 +90,7 @@ func test_authority_stays_hidden_until_the_fifth_stage() -> void:
 	_reach(5)
 	shell.show_member(great.id)
 	assert_string_contains(screen.standing_text(), "Autoridad: 25 de 100\nLegitimidad 15 · Poder 10 · Logros 0 · Favores 0 · Trato 0")
-	assert_string_contains(screen.elder_text(), "Exige 55 de autoridad. Tienes 25.")
+	assert_string_contains(screen.elder_text(), "Exige 65 de autoridad. Tienes 25.")
 
 
 func test_only_elders_have_the_dealing_section() -> void:
@@ -103,6 +103,8 @@ func test_only_elders_have_the_dealing_section() -> void:
 
 func test_each_elder_shows_his_standing_and_his_own_ways() -> void:
 	_reach(5)
+	# Authority 30: ten short of the lower uncle, twenty of the higher one.
+	app.game.state.dealing = 5.0
 	shell.show_member(lower.id)
 	assert_string_contains(screen.elder_text(), "Te obedece a medias")
 	assert_string_contains(screen.elder_text(), "Demostración: cuando alcances su etapa")
@@ -121,6 +123,7 @@ func test_each_elder_shows_his_standing_and_his_own_ways() -> void:
 
 func test_an_elder_who_refuses_has_his_other_tasks_switched_off() -> void:
 	_reach(5)
+	app.game.state.dealing = 5.0
 	shell.show_member(higher.id)
 	assert_true(screen.task_button(Task.FIELDS).disabled)
 	assert_eq(screen.task_button(Task.FIELDS).tooltip_text, "No acepta tus órdenes: tu autoridad todavía no le basta.")
@@ -150,7 +153,7 @@ func test_the_pact_is_made_from_the_sheet() -> void:
 	assert_eq(higher.task, Task.VEIN)
 	assert_false(screen.pact_button().visible)
 	assert_string_contains(screen.elder_text(), "Pacto en pie")
-	assert_string_contains(screen.elder_text(), "Exige 30 de autoridad.")
+	assert_string_contains(screen.elder_text(), "Exige 40 de autoridad.")
 
 
 func test_the_pact_button_says_when_the_vein_is_full() -> void:
@@ -179,7 +182,7 @@ func test_moving_the_uncle_of_the_pact_asks_first() -> void:
 
 
 func test_reaching_an_uncle_and_healing_an_elder_show_on_the_sheet() -> void:
-	_reach(7)
+	_reach(8)
 	shell.show_member(lower.id)
 	assert_string_contains(screen.elder_text(), "Demostración: ya alcanzaste su etapa")
 	assert_string_contains(screen.elder_text(), "Te obedece.")

@@ -21,6 +21,9 @@ func before_each() -> void:
 	table = RealmTable.load_from_file("res://data/mortal_plane.json")
 	rules = GameRules.load_from_file("res://data/rules.json")
 	family_rules = FamilyRules.load_from_file("res://data/family.json")
+	# These tests are about how the rules work: the relatives go at the plain
+	# pace here, whatever the tuning of data/family.json says.
+	family_rules.kin_speed = 1.0
 	names = NameLists.load_from_file("res://data/names.json")
 	task_rules = TaskRules.load_from_file("res://data/tasks.json")
 	building_rules = BuildingRules.load_from_file("res://data/buildings.json")

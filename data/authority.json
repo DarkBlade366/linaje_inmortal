@@ -27,9 +27,9 @@
     "max": 15
   },
   "elders": {
-    "lower_uncle": 30,
-    "higher_uncle": 40,
-    "great_uncle": 55
+    "lower_uncle": 40,
+    "higher_uncle": 50,
+    "great_uncle": 65
   },
   "traits": {
     "loyal": -10,

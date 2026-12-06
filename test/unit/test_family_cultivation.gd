@@ -16,6 +16,9 @@ func before_each() -> void:
 	table = RealmTable.load_from_file("res://data/mortal_plane.json")
 	rules = GameRules.load_from_file("res://data/rules.json")
 	family_rules = FamilyRules.load_from_file("res://data/family.json")
+	# These tests are about how the rules work: the relatives go at the plain
+	# pace here, whatever the tuning of data/family.json says.
+	family_rules.kin_speed = 1.0
 	task_rules = TaskRules.load_from_file("res://data/tasks.json")
 	cultivation = Cultivation.new(table, rules)
 	dice = FixedDice.new()
@@ -55,6 +58,35 @@ func test_the_pace_multiplies_the_speed() -> void:
 func test_the_player_goes_at_pace_one() -> void:
 	assert_eq(Character.new().pace, 1.0)
 	assert_almost_eq(cultivation.qi_per_hour(Character.new()), 100.0, 0.0001)
+
+
+func test_the_relatives_go_slower_than_the_player_in_the_real_tables() -> void:
+	var tuned := FamilyRules.load_from_file("res://data/family.json")
+	assert_eq(tuned.errors, PackedStringArray())
+	assert_eq(tuned.kin_speed, 0.6)
+	var slow := FamilyCultivation.new(cultivation, tuned, task_rules, Injuries.new(table, rules), dice)
+	var member := _member()
+	slow.advance(member, HOUR / 2.0)
+	assert_almost_eq(member.character.qi, 30.0, 0.0001, "100 an hour for the player, 60 for them")
+	assert_almost_eq(slow.cultivation_multiplier(member, GameState.new()), 0.6, 0.0001)
+
+
+func test_tables_that_do_not_say_it_leave_the_relatives_at_the_plain_pace() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/family.json"))
+	data.erase("kin_speed")
+	var plain := FamilyRules.from_dict(data)
+	assert_eq(plain.errors, PackedStringArray())
+	assert_eq(plain.kin_speed, 1.0)
+
+
+func test_a_speed_of_the_relatives_that_makes_no_sense_is_reported() -> void:
+	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/family.json"))
+	for wrong: Variant in [0, -0.5, 1.5, "fast", null]:
+		var data := good.duplicate(true)
+		data["kin_speed"] = wrong
+		var broken := FamilyRules.from_dict(data)
+		assert_eq(broken.errors.size(), 1, str(wrong))
+		assert_string_contains(broken.errors[0], "'kin_speed'")
 
 
 func test_a_relative_gathers_qi_alone() -> void:

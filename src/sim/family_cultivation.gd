@@ -143,7 +143,7 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 ## task, faster for the young while someone teaches them, and faster for
 ## everyone with a meditation hall.
 func cultivation_multiplier(member: FamilyMember, state: GameState) -> float:
-	var multiplier := 1.0
+	var multiplier := _family_rules.kin_speed
 	if member.is_working():
 		multiplier *= _tasks.working_cultivation_multiplier
 	if member.role == FamilyMember.Role.YOUTH:

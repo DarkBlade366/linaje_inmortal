@@ -29,6 +29,11 @@ func before_each() -> void:
 	rules = GameRules.load_from_file("res://data/rules.json")
 	power = PowerRules.load_from_file("res://data/power.json")
 	authority_rules = AuthorityRules.load_from_file("res://data/authority.json")
+	# These tests are about how the rules work: their stories are written for
+	# these demands, whatever the tuning of data/authority.json says.
+	authority_rules.demands[Elder.LOWER_UNCLE] = 30.0
+	authority_rules.demands[Elder.HIGHER_UNCLE] = 40.0
+	authority_rules.demands[Elder.GREAT_UNCLE] = 55.0
 	clock = FixedClock.new()
 	store = SaveStore.new(FOLDER)
 	game = _game(3)
@@ -202,6 +207,14 @@ func test_who_is_who_does_not_change_when_the_uncles_advance() -> void:
 
 
 func test_each_elder_demands_what_the_design_says() -> void:
+	var tuned := AuthorityRules.load_from_file("res://data/authority.json")
+	assert_eq(tuned.errors, PackedStringArray())
+	assert_eq(tuned.demands[Elder.LOWER_UNCLE], 40.0)
+	assert_eq(tuned.demands[Elder.HIGHER_UNCLE], 50.0)
+	assert_eq(tuned.demands[Elder.GREAT_UNCLE], 65.0)
+
+
+func test_each_elder_demands_what_the_table_gives_him() -> void:
 	assert_eq(game.elder_demand(lower.id), 30.0)
 	assert_eq(game.elder_demand(higher.id), 40.0)
 	assert_eq(game.elder_demand(great.id), 55.0)

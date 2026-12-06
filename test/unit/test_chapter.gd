@@ -124,7 +124,7 @@ func test_the_numbers_are_the_ones_of_the_design() -> void:
 	assert_eq(chapter_rules.stream_dealing_gain, 1.0)
 	assert_eq(chapter_rules.debt_installment, 10.0)
 	assert_eq(chapter_rules.heir_marks, 60.0)
-	assert_eq(chapter_rules.chance_per_percent, 0.025)
+	assert_eq(chapter_rules.chance_per_percent, 0.0125)
 	assert_eq(chapter_rules.duel_bath_power, 0.1)
 	assert_eq(chapter_rules.duel_sponsor_power, 0.1)
 	assert_eq(chapter_rules.duel_loss_debt, 20.0)
@@ -163,7 +163,7 @@ func test_broken_numbers_are_reported() -> void:
 
 
 func test_the_chance_of_a_contest_follows_the_table_of_the_design() -> void:
-	var cases: Dictionary[float, float] = {40.0: 0.0, 48.0: 0.0, 54.0: 0.25, 60.0: 0.5, 66.0: 0.75, 72.0: 1.0, 100.0: 1.0}
+	var cases: Dictionary[float, float] = {36.0: 0.0, 48.0: 0.25, 54.0: 0.375, 60.0: 0.5, 66.0: 0.625, 72.0: 0.75, 84.0: 1.0, 100.0: 1.0}
 	for mine: float in cases:
 		assert_almost_eq(chapter_rules.chance_against(mine, 60.0), cases[mine], 0.000001, "%s against 60" % str(mine))
 	assert_eq(chapter_rules.chance_against(10.0, 0.0), 1.0)
@@ -429,18 +429,18 @@ func test_standing_before_the_dam_is_a_coin_toss_that_guards_tilt() -> void:
 	assert_eq(with_one.guards, 1)
 	assert_almost_eq(with_one.guards_bonus, 0.1, 0.000001)
 	assert_almost_eq(with_one.power, 26.4, 0.000001)
-	assert_almost_eq(with_one.total, 0.75, 0.000001)
+	assert_almost_eq(with_one.total, 0.625, 0.000001)
 	other.task = Task.GUARD
-	assert_almost_eq(game.stream_chance().total, 1.0, 0.000001)
+	assert_almost_eq(game.stream_chance().total, 0.75, 0.000001, "two guards: three in four, never a sure thing")
 	state.character.injury_seconds_left = HOUR
 	var hurt := game.stream_chance()
 	assert_true(hurt.injured)
 	assert_eq(hurt.own_power, 17.0, "an injury takes thirty percent")
 	assert_almost_eq(hurt.power, 20.4, 0.000001)
-	assert_almost_eq(hurt.total, 0.125, 0.000001, "fifteen percent short of the 24 of the Shen")
+	assert_almost_eq(hurt.total, 0.3125, 0.000001, "fifteen percent short of the 24 of the Shen")
 	adult.task = Task.CULTIVATE
 	other.task = Task.CULTIVATE
-	assert_almost_eq(game.stream_chance().total, 0.0, 0.000001, "alone and injured")
+	assert_almost_eq(game.stream_chance().total, 0.5 - 0.0125 * (24.0 - 17.0) / 24.0 * 100.0, 0.000001, "alone and injured")
 
 
 func test_a_stronger_player_needs_nobody_at_the_dam() -> void:
@@ -579,15 +579,15 @@ func test_a_bath_and_an_uncle_who_obeys_tilt_the_duel() -> void:
 	state.bath_seconds_left = HOUR
 	var bathed := game.duel_chance()
 	assert_almost_eq(bathed.bath_bonus, 0.1, 0.000001)
-	assert_almost_eq(bathed.total, 0.75, 0.000001)
+	assert_almost_eq(bathed.total, 0.625, 0.000001)
 	state.bath_seconds_left = 0.0
 	_obeying_uncle()
 	var seconded := game.duel_chance()
 	assert_almost_eq(seconded.sponsor_bonus, 0.1, 0.000001)
-	assert_almost_eq(seconded.total, 0.75, 0.000001)
+	assert_almost_eq(seconded.total, 0.625, 0.000001)
 	state.bath_seconds_left = HOUR
 	assert_almost_eq(game.duel_chance().power, 72.0, 0.000001)
-	assert_almost_eq(game.duel_chance().total, 1.0, 0.000001, "with both, the duel is won")
+	assert_almost_eq(game.duel_chance().total, 0.75, 0.000001, "with both, three in four: never a sure thing")
 
 
 func test_an_adult_who_obeys_is_not_a_second() -> void:
@@ -596,13 +596,13 @@ func test_an_adult_who_obeys_is_not_a_second() -> void:
 	assert_eq(game.duel_chance().sponsor_bonus, 0.0)
 
 
-func test_going_injured_to_the_duel_loses_it() -> void:
+func test_going_injured_to_the_duel_nearly_loses_it() -> void:
 	_reach(9)
 	state.character.injury_seconds_left = HOUR
 	var chance := game.duel_chance()
 	assert_true(chance.injured)
 	assert_eq(chance.own_power, 42.0)
-	assert_almost_eq(chance.total, 0.0, 0.000001)
+	assert_almost_eq(chance.total, 0.125, 0.000001)
 
 
 func test_winning_the_duel_clears_the_debt_whatever_was_left() -> void:

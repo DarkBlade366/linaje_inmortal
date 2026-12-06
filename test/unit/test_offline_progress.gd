@@ -17,7 +17,10 @@ func before_each() -> void:
 	table = RealmTable.load_from_file("res://data/mortal_plane.json")
 	rules = GameRules.load_from_file("res://data/rules.json")
 	cultivation = Cultivation.new(table, rules)
-	var family := FamilyCultivation.new(cultivation, FamilyRules.load_from_file("res://data/family.json"), TaskRules.load_from_file("res://data/tasks.json"), Injuries.new(table, rules), FixedDice.new())
+	# The relatives go at the plain pace here, whatever the tuning says.
+	var family_rules := FamilyRules.load_from_file("res://data/family.json")
+	family_rules.kin_speed = 1.0
+	var family := FamilyCultivation.new(cultivation, family_rules, TaskRules.load_from_file("res://data/tasks.json"), Injuries.new(table, rules), FixedDice.new())
 	offline = OfflineProgress.new(cultivation, family, rules)
 	state = GameState.new()
 	state.saved_at = SAVED_AT

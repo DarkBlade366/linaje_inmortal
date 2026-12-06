@@ -251,12 +251,12 @@ func test_standing_before_the_dam_asks_first_with_the_chance_part_by_part() -> v
 	_reach(5)
 	adult.task = Task.GUARD
 	_go_to_valley()
-	assert_eq(valley.stream_buttons()[1].text, "Plantarte ante el dique  (sale bien el 75 %)")
+	assert_eq(valley.stream_buttons()[1].text, "Plantarte ante el dique  (sale bien el 63 %)")
 	_plan([])
 	valley.stream_buttons()[1].pressed.emit()
 	assert_eq(app.panel.title_text(), "Plantarte ante el dique")
 	var body := app.panel.body_text()
-	assert_string_contains(body, "Probabilidad de que cedan: 75 %")
+	assert_string_contains(body, "Probabilidad de que cedan: 63 %")
 	assert_string_contains(body, "Tu poder: 24 marcas")
 	assert_string_contains(body, "Parientes de guardia que te acompañan (1): + 10 %")
 	assert_string_contains(body, "Los hombres de los Shen: 24 marcas")
@@ -275,7 +275,7 @@ func test_winning_and_losing_at_the_dam_are_told() -> void:
 	app.panel.press()
 	assert_true(state.character.is_injured())
 	assert_true(valley.stream_buttons()[1].visible, "it can be tried again")
-	assert_eq(valley.stream_buttons()[1].text, "Plantarte ante el dique  (sale bien el 0 %)")
+	assert_eq(valley.stream_buttons()[1].text, "Plantarte ante el dique  (sale bien el 14 %)")
 	state.character.injury_seconds_left = 0.0
 	shell.advance(0.001)
 	valley.stream_buttons()[1].pressed.emit()
@@ -327,7 +327,7 @@ func test_the_duel_asks_first_with_what_tilts_it() -> void:
 	valley.duel_button().pressed.emit()
 	assert_eq(app.panel.title_text(), "Duelo con Shen Tao")
 	var body := app.panel.body_text()
-	assert_string_contains(body, "Probabilidad de ganar: 75 %")
+	assert_string_contains(body, "Probabilidad de ganar: 63 %")
 	assert_string_contains(body, "Tu poder: 60 marcas")
 	assert_string_contains(body, "Baño medicinal en curso: + 10 %")
 	assert_false(body.contains("te obedece y te acompaña"), "no uncle obeys yet")
@@ -354,7 +354,7 @@ func test_an_injury_shows_in_the_duel() -> void:
 	_go_to_valley()
 	valley.duel_button().pressed.emit()
 	assert_string_contains(app.panel.body_text(), "Tu poder: 42 marcas (con la lesión ya descontada)")
-	assert_string_contains(app.panel.body_text(), "Probabilidad de ganar: 0 %")
+	assert_string_contains(app.panel.body_text(), "Probabilidad de ganar: 13 %")
 
 
 func test_losing_and_winning_the_duel_for_the_debt_are_told() -> void:

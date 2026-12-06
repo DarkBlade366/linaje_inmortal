@@ -124,5 +124,6 @@
   "lamp": {
     "steady_from": 0.9,
     "bright_from": 1.2
-  }
+  },
+  "kin_speed": 0.6
 }

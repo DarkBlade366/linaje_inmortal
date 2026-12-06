@@ -34,6 +34,9 @@ var start_max_qi_share: float
 var start_foundation: float
 ## The child's talent is clear with this chance, pure otherwise.
 var child_clear_chance: float
+## How fast the relatives gather qi next to the player: the head of the
+## family carries the lamp and goes ahead. 1 when the tables say nothing.
+var kin_speed: float = 1.0
 ## The progress report: how the qi of a day compares with what was expected.
 ## From each of these shares on, the verdict changes.
 var report_much_more: float
@@ -98,6 +101,12 @@ static func from_dict(data: Dictionary) -> FamilyRules:
 	rules.report_much_less = rules._positive(report, "much_less", "family.report")
 	if not (rules.report_much_less <= rules.report_less and rules.report_less <= rules.report_more and rules.report_more <= rules.report_much_more):
 		rules.errors.append("family.report: the shares must go up from 'much_less' to 'much_more'")
+	if data.has("kin_speed"):
+		var speed: Variant = data["kin_speed"]
+		if (typeof(speed) != TYPE_FLOAT and typeof(speed) != TYPE_INT) or float(speed) <= 0.0 or float(speed) > 1.0:
+			rules.errors.append("family: 'kin_speed' must be a number above 0 and up to 1")
+		else:
+			rules.kin_speed = float(speed)
 	var raw_roles := rules._section(data, "roles", "family")
 	for key: String in FamilyMember.ROLE_KEYS:
 		rules.roles.append(rules._read_role(raw_roles, key))

@@ -186,7 +186,8 @@ func test_the_open_sheet_follows_the_relative() -> void:
 	shell.nav.choose(GameShell.PLACE_FAMILY)
 	shell.family.open_member(adult.id)
 	shell.advance(HOUR / 2.0)
-	assert_string_contains(shell.family.sheet_text(), "50 / 230 de qi")
+	# The real tables: a relative gathers 60 an hour where the player gathers 100.
+	assert_string_contains(shell.family.sheet_text(), "30 / 230 de qi")
 	assert_almost_eq(shell.family._sheet_bar.value, adult.character.qi, 0.01)
 
 
