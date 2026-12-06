@@ -1,0 +1,291 @@
+class_name FamilyScreen
+extends Control
+## The family: the list of relatives and, when one is chosen, their sheet.
+## The flame is never written here: it is the one thing the player has to
+## find out.
+
+const SHEET_NONE := 0
+
+var _game: Game
+var _table: RealmTable
+var _family_rules: FamilyRules
+var _cultivation: Cultivation
+
+var _list: ScrollContainer
+var _sheet: ScrollContainer
+var _title: Label
+var _subtitle: Label
+var _rows: Dictionary[int, Button] = {}
+var _row_stage: Dictionary[int, Label] = {}
+var _row_bar: Dictionary[int, ProgressBar] = {}
+var _row_note: Dictionary[int, Label] = {}
+var _shown_id: int = SHEET_NONE
+var _back_button: Button
+var _sheet_name: Label
+var _sheet_role: Label
+var _sheet_stage: Label
+var _sheet_bar: ProgressBar
+var _sheet_qi: Label
+var _sheet_state: Label
+var _sheet_facts: Label
+var _sheet_traits: Label
+var _sheet_lamp: Label
+
+
+func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: FamilyRules) -> void:
+	_game = game
+	_table = table
+	_family_rules = family_rules
+	_cultivation = Cultivation.new(table, rules)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_list()
+	_build_sheet()
+	close_member()
+	refresh()
+
+
+# --- what the player does ---------------------------------------------------
+
+## Opens the sheet of that relative. Does nothing when there is no such one.
+func open_member(id: int) -> void:
+	if _game.state.member(id) == null:
+		return
+	_shown_id = id
+	_list.visible = false
+	_sheet.visible = true
+	_sheet.scroll_vertical = 0
+	refresh()
+
+
+func close_member() -> void:
+	_shown_id = SHEET_NONE
+	_sheet.visible = false
+	_list.visible = true
+
+
+## Id of the relative whose sheet is open, or [constant SHEET_NONE].
+func shown_member() -> int:
+	return _shown_id
+
+
+func row(id: int) -> Button:
+	return _rows.get(id)
+
+
+func row_count() -> int:
+	return _rows.size()
+
+
+## Everything written on the open sheet, for whoever needs to read it whole.
+func sheet_text() -> String:
+	if _shown_id == SHEET_NONE:
+		return ""
+	var parts: PackedStringArray = []
+	for label: Label in [_sheet_name, _sheet_role, _sheet_stage, _sheet_qi, _sheet_state, _sheet_facts, _sheet_traits, _sheet_lamp]:
+		if label.visible and not label.text.is_empty():
+			parts.append(label.text)
+	return "\n".join(parts)
+
+
+func row_text(id: int) -> String:
+	if not _rows.has(id):
+		return ""
+	return "%s\n%s\n%s" % [_rows[id].text, _row_stage[id].text, _row_note[id].text]
+
+
+# --- drawing the state ------------------------------------------------------
+
+func refresh() -> void:
+	_title.text = "Familia %s" % _game.state.family_name
+	_subtitle.text = "Cabeza de familia: %s · %d parientes" % [_game.state.player_full_name(), _game.state.family.size()]
+	for member in _game.state.family:
+		if not _rows.has(member.id):
+			continue
+		_row_stage[member.id].text = Words.stage_line(member, _table)
+		_row_note[member.id].text = _state_text(member, " · ")
+		_row_note[member.id].visible = not _row_note[member.id].text.is_empty()
+		_fill_bar(_row_bar[member.id], member)
+	if _shown_id != SHEET_NONE:
+		_refresh_sheet(_game.state.member(_shown_id))
+
+
+func _refresh_sheet(member: FamilyMember) -> void:
+	if member == null:
+		close_member()
+		return
+	var character := member.character
+	_sheet_name.text = _full_name(member)
+	_sheet_role.text = "%s · %s" % [Words.role(member), Words.years(member.age)]
+	_sheet_stage.text = Words.stage_line(member, _table)
+	_fill_bar(_sheet_bar, member)
+	var cost := _cultivation.stage_cost(character)
+	_sheet_qi.visible = member.cultivates
+	if cost > 0:
+		_sheet_qi.text = "%s / %s de qi" % [Format.whole(floorf(character.qi)), Format.whole(cost)]
+	else:
+		_sheet_qi.text = "Ya no avanza."
+	_sheet_state.text = _state_text(member, "\n")
+	_sheet_state.visible = not _sheet_state.text.is_empty()
+	var facts: PackedStringArray = []
+	facts.append("Raíz espiritual: %s" % (Words.talent(character.talent) if member.talent_known else "sin revelar"))
+	if member.cultivates:
+		facts.append("Fundamento: %d" % roundi(character.foundation()))
+	facts.append("Lealtad: %d" % roundi(member.loyalty))
+	_sheet_facts.text = "\n".join(facts)
+	var traits: PackedStringArray = []
+	for one in member.traits:
+		traits.append("%s. %s" % [Words.trait_name(member, one), Words.trait_meaning(one)])
+	_sheet_traits.text = "\n\n".join(traits)
+	_sheet_lamp.text = "Su lámpara arde en el Salón, pero desde aquí no se distingue cuánto."
+
+
+# What is happening to a relative right now, when it is worth telling.
+func _state_text(member: FamilyMember, separator: String) -> String:
+	var parts: PackedStringArray = []
+	var character := member.character
+	if not member.cultivates:
+		return ""
+	if character.is_injured():
+		parts.append("Lesión: %s" % Format.duration(character.injury_seconds_left))
+	if _cultivation.is_at_realm_peak(character):
+		parts.append("En la cima del reino: espera la ruptura")
+	elif _cultivation.stage_cost(character) > 0:
+		match _family_rules.mood_of(character.pace):
+			FamilyRules.Mood.BOTTLENECK:
+				parts.append("Pasa por un cuello de botella")
+			FamilyRules.Mood.INSIGHT:
+				parts.append("Tuvo una iluminación")
+	return separator.join(parts)
+
+
+func _fill_bar(bar: ProgressBar, member: FamilyMember) -> void:
+	var cost := _cultivation.stage_cost(member.character)
+	bar.visible = member.cultivates and cost > 0
+	if bar.visible:
+		bar.max_value = cost
+		bar.value = member.character.qi
+
+
+func _full_name(member: FamilyMember) -> String:
+	return ("%s %s" % [_game.state.family_name, member.character.name]).strip_edges()
+
+
+# --- building the screen ----------------------------------------------------
+
+func _build_list() -> void:
+	_list = _scroll()
+	var column := _column(_list)
+	_title = _label(column, Style.SIZE_TITLE)
+	_subtitle = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+	var group := ""
+	for member in _game.state.family:
+		if Words.role_group(member.role) != group:
+			group = Words.role_group(member.role)
+			_space(column, 10)
+			_label(column, Style.SIZE_SMALL, Style.GOLD).text = group
+			_rule(column)
+		_build_row(column, member)
+
+
+func _build_row(column: VBoxContainer, member: FamilyMember) -> void:
+	var button := Button.new()
+	button.text = "%s  ·  %s, %s  ›" % [_full_name(member), Words.role(member).to_lower(), Words.years(member.age)]
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.add_theme_font_size_override("font_size", Style.SIZE_BODY)
+	Style.make_plain(button)
+	button.add_theme_color_override("font_color", Style.INK)
+	button.pressed.connect(open_member.bind(member.id))
+	column.add_child(button)
+	_rows[member.id] = button
+	_row_stage[member.id] = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+	_row_bar[member.id] = _bar(column, 5)
+	_row_note[member.id] = _label(column, Style.SIZE_TINY, Style.EMBER)
+	_space(column, 6)
+
+
+func _build_sheet() -> void:
+	_sheet = _scroll()
+	var column := _column(_sheet)
+	_back_button = Button.new()
+	_back_button.text = "‹  Familia"
+	_back_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_back_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	Style.make_plain(_back_button)
+	_back_button.pressed.connect(close_member)
+	column.add_child(_back_button)
+	_sheet_name = _label(column, Style.SIZE_TITLE)
+	_sheet_role = _label(column, Style.SIZE_BODY, Style.GOLD)
+	_rule(column)
+	_sheet_stage = _label(column, Style.SIZE_BODY)
+	_sheet_bar = _bar(column, 10)
+	_sheet_qi = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+	_sheet_state = _label(column, Style.SIZE_SMALL, Style.EMBER)
+	_space(column, 14)
+	_sheet_facts = _label(column, Style.SIZE_BODY)
+	_space(column, 14)
+	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Carácter"
+	_rule(column)
+	_sheet_traits = _label(column, Style.SIZE_BODY)
+	_space(column, 14)
+	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Lámpara"
+	_rule(column)
+	_sheet_lamp = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+
+
+func back_button() -> Button:
+	return _back_button
+
+
+func _scroll() -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	return scroll
+
+
+func _column(scroll: ScrollContainer) -> VBoxContainer:
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side: String in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 40)
+	margin.add_theme_constant_override("margin_top", 44)
+	margin.add_theme_constant_override("margin_bottom", 24)
+	scroll.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	margin.add_child(column)
+	return column
+
+
+func _label(column: VBoxContainer, font_size: int, color: Color = Style.INK) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(label)
+	return label
+
+
+func _bar(column: VBoxContainer, height: int) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, height)
+	column.add_child(bar)
+	return bar
+
+
+func _rule(column: VBoxContainer) -> void:
+	var line := ColorRect.new()
+	line.color = Color(Style.GOLD, 0.35)
+	line.custom_minimum_size = Vector2(0, 1)
+	column.add_child(line)
+
+
+func _space(column: VBoxContainer, height: int) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, height)
+	column.add_child(gap)

@@ -136,3 +136,30 @@ static func _glow_texture() -> GradientTexture2D:
 	_glow.width = 128
 	_glow.height = 128
 	return _glow
+
+
+## A lamp: a bowl on a stem, and its flame when [param burning] is above 0.
+static func draw_lamp(canvas: CanvasItem, base: Vector2, scale_by: float, burning: float, color: Color, lean: float, seconds: float, ink: float) -> void:
+	var unit := 26.0 * scale_by
+	var line := Color(INK, 0.5 * ink)
+	canvas.draw_line(base, base + Vector2(0, -unit * 1.2), line, 2.0, true)
+	canvas.draw_line(base + Vector2(-unit * 0.6, 0), base + Vector2(unit * 0.6, 0), line, 2.0, true)
+	canvas.draw_arc(base + Vector2(0, -unit * 1.2), unit * 0.7, 0.0, PI, 24, line, 2.0, true)
+	if burning <= 0.0:
+		return
+	var flicker := 1.0 + 0.06 * sin(seconds * 5.3) + 0.04 * sin(seconds * 8.9)
+	var root := base + Vector2(0, -unit * 1.25)
+	var height := unit * 1.5 * flicker * burning
+	var tip := root + Vector2(lean * height + sin(seconds * 3.1) * unit * 0.05, -height)
+	draw_glow(canvas, root.lerp(tip, 0.45), unit * 3.4, color, 1.5 * burning)
+	var flame := PackedVector2Array()
+	for step in range(21):
+		var along := step / 20.0
+		var width := unit * 0.34 * sin(along * PI) * (1.0 - along * 0.35) * burning
+		flame.append(root.lerp(tip, along) + Vector2(-width, 0))
+	for step in range(20, -1, -1):
+		var along := step / 20.0
+		var width := unit * 0.34 * sin(along * PI) * (1.0 - along * 0.35) * burning
+		flame.append(root.lerp(tip, along) + Vector2(width, 0))
+	canvas.draw_colored_polygon(flame, Color(color, 0.9 * burning))
+	canvas.draw_circle(root.lerp(tip, 0.3), unit * 0.13 * burning, Color("fff6dc", burning))

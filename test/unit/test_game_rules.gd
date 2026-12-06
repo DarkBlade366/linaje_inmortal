@@ -267,8 +267,64 @@ func test_every_circulation_number_is_required() -> void:
 		assert_string_contains(rules.errors[0], "'%s'" % key)
 
 
+# --- unlocks ------------------------------------------------------------------
+
+func test_real_unlocks_match_the_design_document() -> void:
+	var rules := GameRules.load_from_file("res://data/rules.json")
+	assert_true(rules.is_valid(), "errors: %s" % ", ".join(rules.errors))
+	assert_eq(rules.unlock_progress, [1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9] as Array[int])
+
+
+func test_missing_unlocks_section_is_reported_once() -> void:
+	var data := _rules()
+	data.erase("unlocks")
+	var rules := GameRules.from_dict(data)
+	assert_eq(rules.errors.size(), 1)
+	assert_string_contains(rules.errors[0], "'unlocks' must be an object")
+	assert_eq(rules.unlock_progress.size(), Unlocks.KEYS.size())
+
+
+func test_every_feature_needs_the_stage_that_opens_it() -> void:
+	for broken: Variant in [0, -1, 2.5, "two", null]:
+		var data := _rules()
+		data["unlocks"]["tasks"] = broken
+		var rules := GameRules.from_dict(data)
+		assert_eq(rules.errors.size(), 1, "value %s" % str(broken))
+		assert_string_contains(rules.errors[0], "unlocks: 'tasks'")
+
+
+func test_features_open_with_progress_and_never_close_again() -> void:
+	var rules := GameRules.from_dict(_rules())
+	var state := GameState.new()
+	assert_true(rules.is_open(Unlocks.Feature.FAMILY, state))
+	assert_true(rules.is_open(Unlocks.Feature.HALL, state))
+	assert_false(rules.is_open(Unlocks.Feature.GUIDED_CULTIVATION, state))
+	state.character.stage = 3
+	assert_true(rules.is_open(Unlocks.Feature.GUIDED_CULTIVATION, state))
+	assert_true(rules.is_open(Unlocks.Feature.TASKS, state))
+	assert_false(rules.is_open(Unlocks.Feature.BUILDINGS, state))
+	Unlocks.note(state)
+	state.character.stage = 2
+	assert_true(rules.is_open(Unlocks.Feature.TASKS, state), "dropping a stage closes nothing")
+	assert_eq(state.progress_peak, 3)
+
+
+func test_a_later_realm_has_everything_of_the_first_open() -> void:
+	var rules := GameRules.from_dict(_rules())
+	var state := GameState.new()
+	state.character.realm_order = 2
+	state.character.stage = 1
+	assert_eq(Unlocks.progress_of(state.character), 10)
+	for feature in range(Unlocks.Feature.size()):
+		assert_true(rules.is_open(feature as Unlocks.Feature, state))
+
+
 func _rules() -> Dictionary:
 	return {
+		"unlocks": {
+			"cultivate": 1, "family": 1, "hall": 1, "guided_cultivation": 2, "tasks": 3, "buildings": 4,
+			"elders": 5, "baths": 6, "progress_report": 7, "breakthrough_prep": 8, "breakthrough": 9,
+		},
 		"cultivation": {
 			"base_qi_per_hour": 100,
 			"talent_multipliers": {"turbid": 0.8, "common": 1.0, "clear": 1.15, "pure": 1.3, "celestial": 1.5},

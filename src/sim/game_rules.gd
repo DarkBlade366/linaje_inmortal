@@ -38,6 +38,9 @@ var offline_cap_seconds: float
 ## Shortest absence that deserves a "while you were away" summary.
 var offline_min_seconds_for_summary: float
 var circulation := CirculationRules.new()
+## Progress on the path that opens each feature, indexed by
+## [enum Unlocks.Feature].
+var unlock_progress: Array[int] = []
 var errors: PackedStringArray = []
 
 
@@ -88,6 +91,10 @@ static func from_dict(data: Dictionary) -> GameRules:
 	rules.offline_cap_seconds = rules._read_positive(offline, "cap_hours", "offline") * 3600.0
 	rules.offline_min_seconds_for_summary = rules._read_positive(offline, "min_seconds_for_summary", "offline")
 	rules._read_circulation(rules._read_section(data, "circulation"))
+	var unlocks := rules._read_section(data, "unlocks")
+	for key: String in Unlocks.KEYS:
+		# A missing section is reported once, not once per feature.
+		rules.unlock_progress.append(rules._read_whole(unlocks, key, "unlocks") if not unlocks.is_empty() else 1)
 	return rules
 
 
@@ -144,6 +151,11 @@ func _read_circuits(raw: Variant) -> void:
 
 func is_valid() -> bool:
 	return errors.is_empty()
+
+
+## True when the player has come far enough for that feature.
+func is_open(feature: Unlocks.Feature, state: GameState) -> bool:
+	return Unlocks.peak_of(state) >= unlock_progress[feature]
 
 
 func talent_multiplier(talent: Character.Talent) -> float:

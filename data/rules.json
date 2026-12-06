@@ -71,5 +71,18 @@
     "flame_per_extra_laps": 0.01,
     "extra_laps_per_flame": 30,
     "flame_daily_cap": 0.05
+  },
+  "unlocks": {
+    "cultivate": 1,
+    "family": 1,
+    "hall": 1,
+    "guided_cultivation": 2,
+    "tasks": 3,
+    "buildings": 4,
+    "elders": 5,
+    "baths": 6,
+    "progress_report": 7,
+    "breakthrough_prep": 8,
+    "breakthrough": 9
   }
 }

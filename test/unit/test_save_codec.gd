@@ -32,7 +32,7 @@ func test_a_new_game_survives_the_round_trip() -> void:
 
 
 func test_the_save_carries_its_version() -> void:
-	assert_eq(codec.encode(GameState.new())["version"], 4)
+	assert_eq(codec.encode(GameState.new())["version"], SaveCodec.VERSION)
 
 
 func test_talent_is_saved_by_name_not_by_position() -> void:
@@ -338,6 +338,30 @@ func test_traits_and_roles_are_saved_by_name_not_by_position() -> void:
 	assert_eq(saved["traits"], ["proud", "resentful"])
 
 
+# --- version 5: how far the player has come -------------------------------------
+
+func test_a_version_4_save_remembers_where_the_character_stands() -> void:
+	var old := codec.encode(_state())
+	old["version"] = 4
+	old.erase("progress_peak")
+	old["character"]["stage"] = 5
+	var decoded := codec.decode(old)
+	assert_true(decoded.is_ok(), "errors: %s" % ", ".join(decoded.errors))
+	assert_eq(decoded.state.progress_peak, 5)
+	old["character"]["realm_order"] = 2
+	old["character"]["stage"] = 1
+	assert_eq(codec.decode(old).state.progress_peak, 10)
+
+
+func test_the_progress_must_be_a_whole_number_above_zero() -> void:
+	for broken: Variant in [0, -3, 2.5, "far", null]:
+		var data := codec.encode(_state())
+		data["progress_peak"] = broken
+		var decoded := codec.decode(data)
+		assert_false(decoded.is_ok(), str(broken))
+		assert_string_contains(decoded.errors[0], "'progress_peak'")
+
+
 # --- helpers ----------------------------------------------------------------
 
 func _future_codec() -> SaveCodec:
@@ -403,6 +427,7 @@ func _state() -> GameState:
 	state.saved_at = 1796515200.123456
 	state.family_name = "Ouyáng"
 	state.begun = false
+	state.progress_peak = 7
 	state.character.name = "Li Wei"
 	state.character.realm_order = 1
 	state.character.stage = 5
@@ -459,6 +484,7 @@ func _assert_same(actual: GameState, expected: GameState) -> void:
 	assert_eq(actual.saved_at, expected.saved_at, "saved_at")
 	assert_eq(actual.family_name, expected.family_name, "family_name")
 	assert_eq(actual.begun, expected.begun, "begun")
+	assert_eq(actual.progress_peak, expected.progress_peak, "progress_peak")
 	assert_eq(actual.character.name, expected.character.name, "name")
 	assert_eq(actual.character.realm_order, expected.character.realm_order, "realm_order")
 	assert_eq(actual.character.stage, expected.character.stage, "stage")

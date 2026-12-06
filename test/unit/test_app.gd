@@ -108,21 +108,48 @@ func test_the_game_is_played_inside_the_shell() -> void:
 	app.panel.press()
 	var screen := app.shell.cultivation
 	assert_eq(screen._name_label.text, "Zhao Mei")
-	screen._process(HOUR / 2.0)
+	app.shell.advance(HOUR / 2.0)
 	assert_almost_eq(app.game.state.character.qi, 50.0, 0.001)
+	assert_eq(screen._qi_label.text, "50 / 100 de qi")
+
+
+func test_guided_cultivation_opens_at_the_second_stage() -> void:
+	_begin_game()
+	app.panel.press()
+	var screen := app.shell.cultivation
+	screen.tap_point(0)
+	assert_false(screen.runner.is_running(), "closed at stage 1")
+	assert_string_contains(screen._circuit_view.hint, "se abre en la etapa 2")
+	screen._circuit_view._process(0.0)
+	assert_string_contains(screen._circuit_view._hint_label.text, "se abre en la etapa 2", "and it is written on screen")
+	assert_false(screen._impulse_bar.visible)
+	app.shell.advance(HOUR)
+	assert_eq(app.game.state.character.stage, 2)
+	assert_eq(app.panel.title_text(), "Etapa 2: Carne")
+	app.panel.press()
+	app.shell.advance(0.001)
+	assert_true(screen._impulse_bar.visible)
+	assert_string_contains(screen._circuit_view.hint, "Toca un punto")
 	screen.tap_point(0)
 	assert_true(screen.runner.is_running())
 
 
-func test_the_bar_shows_where_the_player_is_and_what_is_not_open() -> void:
+func test_the_bar_moves_between_the_three_places() -> void:
 	_begin_game()
 	app.panel.press()
-	var nav := app.shell.nav
-	assert_eq(nav.current(), GameShell.PLACE_CULTIVATION)
-	assert_false(nav.is_open(GameShell.PLACE_FAMILY))
-	nav.choose(GameShell.PLACE_FAMILY)
-	assert_eq(nav.current(), GameShell.PLACE_CULTIVATION, "it stays where it was")
-	assert_eq(app.panel.title_text(), "Todavía no")
+	var shell := app.shell
+	assert_eq(shell.nav.current(), GameShell.PLACE_CULTIVATION)
+	assert_true(shell.cultivation.visible)
+	assert_false(shell.family.visible)
+	assert_false(shell.hall.visible)
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	assert_eq(shell.nav.current(), GameShell.PLACE_FAMILY)
+	assert_true(shell.family.visible)
+	assert_false(shell.cultivation.visible)
+	shell.nav.choose(GameShell.PLACE_HALL)
+	assert_true(shell.hall.visible)
+	assert_false(shell.family.visible)
+	assert_false(app.panel.is_open())
 
 
 # --- coming back ------------------------------------------------------------
@@ -169,7 +196,7 @@ func test_the_time_spent_on_the_title_also_counts() -> void:
 func test_starting_over_asks_first() -> void:
 	_begin_game()
 	app.panel.press()
-	app.shell.cultivation._process(HOUR / 2.0)
+	app.shell.advance(HOUR / 2.0)
 	_close_app()
 	app = _open_app()
 	app.title.start_over_button.pressed.emit()
@@ -233,7 +260,7 @@ func test_a_save_recovered_from_the_backup_is_told_when_continuing() -> void:
 func test_closing_the_window_saves() -> void:
 	_begin_game()
 	app.panel.press()
-	app.shell.cultivation._process(HOUR / 2.0)
+	app.shell.advance(HOUR / 2.0)
 	clock.pass_seconds(HOUR / 2.0)
 	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	assert_almost_eq(SaveStore.new(FOLDER).load().state.character.qi, 50.0, 0.001)
@@ -250,6 +277,19 @@ func test_the_arguments_are_read_from_their_text() -> void:
 	assert_eq(parsed.story_page, 4)
 	assert_true(parsed.skip_panels)
 	assert_true(parsed.start_pulse)
+
+
+func test_the_game_can_be_opened_on_a_place_and_a_sheet() -> void:
+	var parsed := DevArguments.parse(["--screen=play", "--skip-panels", "--place=family", "--member=4"])
+	assert_eq(parsed.place, "family")
+	assert_eq(parsed.member, 4)
+	_close_app()
+	app = _open_app(parsed)
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_FAMILY)
+	assert_eq(app.shell.family.shown_member(), 4)
+	_close_app()
+	app = _open_app(DevArguments.parse(["--screen=play", "--skip-panels", "--place=nowhere"]))
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION, "an unknown place is ignored")
 
 
 func test_the_game_can_be_opened_straight_into_playing() -> void:

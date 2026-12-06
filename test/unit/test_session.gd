@@ -18,6 +18,9 @@ func before_each() -> void:
 	rules = GameRules.load_from_file("res://data/rules.json")
 	clock = FixedClock.new()
 	state = GameState.new()
+	# Guided cultivation opens at stage 2; these tests are about what it does
+	# once open, at any stage.
+	state.progress_peak = rules.unlock_progress[Unlocks.Feature.GUIDED_CULTIVATION]
 	session = Session.new(state, table, rules, clock)
 
 
@@ -374,3 +377,19 @@ func _lap(hits: int, misses: int) -> TouchResult:
 func _laps(count: int) -> void:
 	for _i in range(count):
 		_lap(6, 0)
+
+
+# --- opening --------------------------------------------------------------------
+
+func test_guided_cultivation_is_closed_until_its_stage() -> void:
+	state.progress_peak = 1
+	assert_null(session.circuit())
+	assert_eq(session.touch(0.0).judgment, TouchResult.Judgment.IGNORED)
+	session.hold(10.0)
+	assert_eq(state.circulation.impulse, 0.0)
+	assert_eq(session.bonus_now(), 0.0)
+	state.character.stage = 2
+	assert_not_null(session.circuit(), "it opens the moment the stage is reached")
+	state.character.stage = 1
+	state.progress_peak = 2
+	assert_not_null(session.circuit(), "and stays open after dropping back")

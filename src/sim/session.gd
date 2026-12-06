@@ -30,9 +30,12 @@ func _init(game_state: GameState, table: RealmTable, rules: GameRules, clock: Cl
 	_cultivation = Cultivation.new(table, rules)
 
 
-## Circuit of guided cultivation for the character's stage, or null when the
-## character cannot cultivate (a realm without content).
+## Circuit of guided cultivation for the character's stage, or null when
+## there is none: guided cultivation has not opened yet, or the character
+## cannot cultivate (a realm without content).
 func circuit() -> CircuitDef:
+	if not _rules.is_open(Unlocks.Feature.GUIDED_CULTIVATION, state):
+		return null
 	if _cultivation.stage_cost(state.character) == 0:
 		return null
 	return _rules.circulation.circuit_for_stage(state.character.stage)

@@ -106,6 +106,11 @@ func is_blocked() -> bool:
 	return _blocked
 
 
+## True when the player has come far enough for that feature.
+func is_open(feature: Unlocks.Feature) -> bool:
+	return _rules.is_open(feature, state)
+
+
 ## True when the character reached a realm that has no content yet.
 func is_content_finished() -> bool:
 	return _cultivation.stage_cost(state.character) == 0
@@ -162,6 +167,7 @@ func save_now() -> bool:
 	if _blocked:
 		return false
 	state.saved_at = _clock.now()
+	Unlocks.note(state)
 	_seconds_since_save = 0.0
 	return _store.save(state)
 

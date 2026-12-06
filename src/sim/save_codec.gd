@@ -13,7 +13,9 @@ extends RefCounted
 ## and the save knows whether the game has begun.
 ## Version 4 (phase 3): the relatives are saved, and every character saves the
 ## pace of its current stage.
-const VERSION := 4
+## Version 5 (phase 3): the save remembers how far the player has come, so
+## what opened stays open after dropping a stage.
+const VERSION := 5
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -26,6 +28,7 @@ var migrations: Dictionary[int, Callable] = {
 	1: _upgrade_1_to_2,
 	2: _upgrade_2_to_3,
 	3: _upgrade_3_to_4,
+	4: _upgrade_4_to_5,
 }
 
 
@@ -38,6 +41,7 @@ func encode(state: GameState) -> Dictionary:
 		"saved_at": state.saved_at,
 		"family_name": state.family_name,
 		"begun": state.begun,
+		"progress_peak": state.progress_peak,
 		"character": _encode_character(state.character),
 		"circulation": {
 			"impulse": state.circulation.impulse,
@@ -113,6 +117,7 @@ func decode(data: Dictionary) -> DecodeResult:
 		result.errors.append("'begun' must be true or false")
 	else:
 		state.begun = upgraded.get("begun")
+	state.progress_peak = _whole_in(upgraded.get("progress_peak"), "progress_peak", 1, 1_000_000, result.errors)
 	var raw_character: Variant = upgraded.get("character")
 	if typeof(raw_character) != TYPE_DICTIONARY:
 		result.errors.append("'character' must be an object")
@@ -278,6 +283,19 @@ func _upgrade_3_to_4(data: Dictionary) -> Dictionary:
 	var character: Variant = data.get("character")
 	if typeof(character) == TYPE_DICTIONARY:
 		character["pace"] = 1.0
+	return data
+
+
+# Version 4 did not remember how far the player had come: it is where the
+# character stands now.
+func _upgrade_4_to_5(data: Dictionary) -> Dictionary:
+	data["progress_peak"] = 1
+	var character: Variant = data.get("character")
+	if typeof(character) == TYPE_DICTIONARY:
+		var realm := _whole(character.get("realm_order"))
+		var stage := _whole(character.get("stage"))
+		if realm >= 1 and stage >= 1:
+			data["progress_peak"] = (realm - 1) * RealmDef.STAGES_PER_REALM + stage
 	return data
 
 

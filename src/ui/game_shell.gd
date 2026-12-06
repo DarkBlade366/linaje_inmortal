@@ -1,25 +1,31 @@
 class_name GameShell
 extends VBoxContainer
 ## The game being played: the place the player is in, and the bar that moves
-## between places.
+## between places. Time passes here, whichever place is on screen.
 
 const PLACE_CULTIVATION := "cultivation"
 const PLACE_FAMILY := "family"
 const PLACE_HALL := "hall"
 
 var cultivation: CultivationScreen
+var family: FamilyScreen
+var hall: HallScreen
 var nav: NavBar
 
 var _game: Game
 var _table: RealmTable
 var _rules: GameRules
+var _family_rules: FamilyRules
 var _panel: ModalPanel
+var _places: Dictionary[String, Control] = {}
+var _stage: Control
 
 
-func _init(game: Game, table: RealmTable, rules: GameRules, panel: ModalPanel) -> void:
+func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: FamilyRules, panel: ModalPanel) -> void:
 	_game = game
 	_table = table
 	_rules = rules
+	_family_rules = family_rules
 	_panel = panel
 
 
@@ -27,19 +33,82 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_theme_constant_override("separation", 0)
 
+	var stage := Control.new()
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage.clip_contents = true
+	add_child(stage)
+
 	cultivation = CultivationScreen.new()
 	cultivation.embed(_game, _table, _rules, _panel)
-	cultivation.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(cultivation)
+	cultivation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stage.add_child(cultivation)
+	cultivation.restarted.connect(_build_family_places)
+	_stage = stage
+	_build_family_places()
 
 	nav = NavBar.new()
 	add_child(nav)
-	nav.add_place(PLACE_CULTIVATION, "Cultivo", true)
-	nav.add_place(PLACE_FAMILY, "Familia", false)
-	nav.add_place(PLACE_HALL, "Salón", false)
+	nav.add_place(PLACE_CULTIVATION, "Cultivo", _game.is_open(Unlocks.Feature.CULTIVATE))
+	nav.add_place(PLACE_FAMILY, "Familia", _game.is_open(Unlocks.Feature.FAMILY))
+	nav.add_place(PLACE_HALL, "Salón", _game.is_open(Unlocks.Feature.HALL))
 	nav.closed_place_touched.connect(_on_closed_place)
+	nav.place_chosen.connect(_on_place_chosen)
 	nav.choose(PLACE_CULTIVATION)
 
 
+# The places that show the relatives are built for the family of the game.
+# When another game begins (development only) they are built again.
+func _build_family_places() -> void:
+	for old: Control in [family, hall]:
+		if old != null:
+			old.visible = false
+			old.queue_free()
+	family = FamilyScreen.new(_game, _table, _rules, _family_rules)
+	_stage.add_child(family)
+	hall = HallScreen.new(_game, _family_rules)
+	hall.member_chosen.connect(show_member)
+	_stage.add_child(hall)
+	_places = {PLACE_CULTIVATION: cultivation, PLACE_FAMILY: family, PLACE_HALL: hall}
+	if nav != null:
+		nav.choose(PLACE_CULTIVATION)
+	else:
+		family.visible = false
+		hall.visible = false
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+## One frame of play: time passes for everyone and the place on screen shows it.
+func advance(delta: float) -> void:
+	if _game.is_blocked():
+		return
+	cultivation.show_tick(_game.tick(delta), delta)
+	if family.visible:
+		family.refresh()
+	if hall.visible:
+		hall.refresh()
+
+
+## Goes to the family and opens the sheet of that relative.
+func show_member(id: int) -> void:
+	nav.choose(PLACE_FAMILY)
+	family.open_member(id)
+
+
+func _on_place_chosen(id: String) -> void:
+	for place: String in _places:
+		_places[place].visible = place == id
+	# The pulse does not go on by itself while the player looks elsewhere.
+	if id != PLACE_CULTIVATION and cultivation.runner != null:
+		cultivation.runner.stop()
+	if id == PLACE_FAMILY:
+		family.close_member()
+		family.refresh()
+	elif id == PLACE_HALL:
+		hall.refresh()
+
+
 func _on_closed_place(_id: String) -> void:
-	_panel.notice("Todavía no", "Este lugar todavía no está disponible en esta versión del juego.", "Cerrar")
+	_panel.notice("Todavía no", "Este lugar todavía no está abierto.", "Cerrar")

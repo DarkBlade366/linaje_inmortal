@@ -43,38 +43,11 @@ func _draw() -> void:
 	# The old lamp, at the back: higher, larger, a paler flame.
 	if _old_shown > 0.0:
 		var back := Vector2(size.x * 0.5, floor_y - size.y * 0.22)
-		_draw_lamp(back, 1.5, _old_shown, Color("ffe9b8"), -_lean * 0.55, seconds * 0.7, _old_shown)
+		Style.draw_lamp(self, back, 1.5, _old_shown, Color("ffe9b8"), -_lean * 0.55, seconds * 0.7, _old_shown)
 	for index in range(SMALL_LAMPS):
 		var share := (index + 0.5) / SMALL_LAMPS
 		var at := Vector2(size.x * (0.12 + 0.76 * share), floor_y)
-		_draw_lamp(at, 0.62, 1.0 if BURNING[index] else 0.0, Style.GOLD, 0.0, seconds + index * 1.7, 0.55)
+		Style.draw_lamp(self, at, 0.62, 1.0 if BURNING[index] else 0.0, Style.GOLD, 0.0, seconds + index * 1.7, 0.55)
 	# The lamp of the head of the family, in front and to one side, so the old
 	# flame has somewhere to lean towards.
-	_draw_lamp(Vector2(size.x * 0.30, size.y * 0.97), 1.15, _lit, Style.GOLD, 0.0, seconds * 1.3, 1.0)
-
-
-# A lamp: a bowl on a stem, and its flame when [param burning] is above 0.
-func _draw_lamp(base: Vector2, scale_by: float, burning: float, color: Color, lean: float, seconds: float, ink: float) -> void:
-	var unit := 26.0 * scale_by
-	var line := Color(Style.INK, 0.5 * ink)
-	draw_line(base, base + Vector2(0, -unit * 1.2), line, 2.0, true)
-	draw_line(base + Vector2(-unit * 0.6, 0), base + Vector2(unit * 0.6, 0), line, 2.0, true)
-	draw_arc(base + Vector2(0, -unit * 1.2), unit * 0.7, 0.0, PI, 24, line, 2.0, true)
-	if burning <= 0.0:
-		return
-	var flicker := 1.0 + 0.06 * sin(seconds * 5.3) + 0.04 * sin(seconds * 8.9)
-	var root := base + Vector2(0, -unit * 1.25)
-	var height := unit * 1.5 * flicker * burning
-	var tip := root + Vector2(lean * height + sin(seconds * 3.1) * unit * 0.05, -height)
-	Style.draw_glow(self, root.lerp(tip, 0.45), unit * 3.4, color, 1.5 * burning)
-	var flame := PackedVector2Array()
-	for step in range(21):
-		var along := step / 20.0
-		var width := unit * 0.34 * sin(along * PI) * (1.0 - along * 0.35) * burning
-		flame.append(root.lerp(tip, along) + Vector2(-width, 0))
-	for step in range(20, -1, -1):
-		var along := step / 20.0
-		var width := unit * 0.34 * sin(along * PI) * (1.0 - along * 0.35) * burning
-		flame.append(root.lerp(tip, along) + Vector2(width, 0))
-	draw_colored_polygon(flame, Color(color, 0.9 * burning))
-	draw_circle(root.lerp(tip, 0.3), unit * 0.13 * burning, Color("fff6dc", burning))
+	Style.draw_lamp(self, Vector2(size.x * 0.30, size.y * 0.97), 1.15, _lit, Style.GOLD, 0.0, seconds * 1.3, 1.0)

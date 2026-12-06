@@ -351,7 +351,7 @@ func test_erasing_the_game_starts_over() -> void:
 
 # --- helpers ----------------------------------------------------------------
 
-func _open_screen() -> CultivationScreen:
+func _open_screen(guided_open: bool = true) -> CultivationScreen:
 	var opened: CultivationScreen = load("res://src/ui/cultivation_screen.tscn").instantiate()
 	opened.save_folder = FOLDER
 	opened.clock = clock
@@ -360,6 +360,11 @@ func _open_screen() -> CultivationScreen:
 	opened.set_process(false)
 	add_child(opened)
 	opened.set_process(false)
+	# Guided cultivation opens at stage 2. These tests are about the screen
+	# once it is open; the game inside the shell tests the opening itself.
+	if guided_open and opened.game != null:
+		opened.game.state.progress_peak = maxi(opened.game.state.progress_peak, 2)
+		opened._refresh()
 	return opened
 
 

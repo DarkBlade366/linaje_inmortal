@@ -14,7 +14,9 @@
   },
   "pace": {
     "lowest": 0.8,
-    "highest": 1.25
+    "highest": 1.25,
+    "bottleneck_below": 0.9,
+    "insight_above": 1.15
   },
   "start": {
     "max_qi_share": 0.8,
@@ -23,41 +25,97 @@
   "child_clear_chance": 0.7,
   "roles": {
     "great_uncle": {
-      "age": [70, 85],
+      "age": [
+        70,
+        85
+      ],
       "realm": 2,
-      "stages": [2],
-      "flame": [0.6, 0.8],
-      "loyalty": [60, 80],
+      "stages": [
+        2
+      ],
+      "flame": [
+        0.6,
+        0.8
+      ],
+      "loyalty": [
+        60,
+        80
+      ],
       "cultivates": true
     },
     "uncle": {
-      "age": [45, 60],
+      "age": [
+        45,
+        60
+      ],
       "realm": 1,
-      "stages": [7, 8],
-      "flame": [0.9, 1.1],
-      "loyalty": [35, 55],
+      "stages": [
+        7,
+        8
+      ],
+      "flame": [
+        0.9,
+        1.1
+      ],
+      "loyalty": [
+        35,
+        55
+      ],
       "cultivates": true
     },
     "adult": {
-      "age": [25, 45],
+      "age": [
+        25,
+        45
+      ],
       "realm": 1,
-      "stages": [3, 4, 5, 6],
-      "loyalty": [50, 80],
+      "stages": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "loyalty": [
+        50,
+        80
+      ],
       "cultivates": true
     },
     "youth": {
-      "age": [12, 18],
+      "age": [
+        12,
+        18
+      ],
       "realm": 1,
-      "stages": [1, 2, 2],
-      "loyalty": [50, 80],
+      "stages": [
+        1,
+        2,
+        2
+      ],
+      "loyalty": [
+        50,
+        80
+      ],
       "cultivates": true
     },
     "child": {
-      "age": [6, 6],
+      "age": [
+        6,
+        6
+      ],
       "realm": 1,
-      "stages": [1],
-      "loyalty": [50, 80],
+      "stages": [
+        1
+      ],
+      "loyalty": [
+        50,
+        80
+      ],
       "cultivates": false
     }
+  },
+  "lamp": {
+    "steady_from": 0.9,
+    "bright_from": 1.2
   }
 }

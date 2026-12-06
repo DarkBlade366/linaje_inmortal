@@ -22,6 +22,7 @@ Development options go after `--` (see `src/ui/dev_arguments.gd`), for example t
 the game straight into playing with a separate save:
 
     godot --path . -- --screen=play --save-folder=user://dev/
+    godot --path . -- --screen=play --skip-panels --place=family --member=2
 
 ## Running the tests
 

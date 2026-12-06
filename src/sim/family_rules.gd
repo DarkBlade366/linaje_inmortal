@@ -3,6 +3,11 @@ extends RefCounted
 ## Numbers that make the starting family, read from data/family.json.
 ## Loading never crashes: problems go to [member errors].
 
+## How bright a lamp of the Hall burns: all the player ever sees of a flame.
+enum Lamp { DIM, STEADY, BRIGHT }
+## What the pace of a stage looks like from outside.
+enum Mood { BOTTLENECK, NORMAL, INSIGHT }
+
 # Chances that should add up to 1 may be off by this much.
 const CHANCE_EPSILON := 0.000001
 
@@ -15,6 +20,13 @@ var hidden_gem_from: float
 var hidden_gem_flame: float
 var pace_lowest: float
 var pace_highest: float
+## A stage slower than this reads as a bottleneck; faster than the other, as
+## an insight.
+var bottleneck_below: float
+var insight_above: float
+## Flames from which a lamp burns steady, and bright.
+var lamp_steady_from: float
+var lamp_bright_from: float
 ## Relatives start with their stage filled up to this share, at random.
 var start_max_qi_share: float
 var start_foundation: float
@@ -56,6 +68,15 @@ static func from_dict(data: Dictionary) -> FamilyRules:
 	rules.pace_highest = rules._positive(pace, "highest", "family.pace")
 	if rules.pace_lowest > 1.0 or (rules.pace_highest > 0.0 and rules.pace_highest < 1.0):
 		rules.errors.append("family.pace: 'lowest' cannot be above 1 and 'highest' cannot be below 1")
+	rules.bottleneck_below = rules._positive(pace, "bottleneck_below", "family.pace")
+	rules.insight_above = rules._positive(pace, "insight_above", "family.pace")
+	if rules.bottleneck_below > 1.0 or (rules.insight_above > 0.0 and rules.insight_above < 1.0):
+		rules.errors.append("family.pace: 'bottleneck_below' cannot be above 1 and 'insight_above' cannot be below 1")
+	var lamp := rules._section(data, "lamp", "family")
+	rules.lamp_steady_from = rules._positive(lamp, "steady_from", "family.lamp")
+	rules.lamp_bright_from = rules._positive(lamp, "bright_from", "family.lamp")
+	if rules.lamp_steady_from > rules.lamp_bright_from:
+		rules.errors.append("family.lamp: 'steady_from' cannot be above 'bright_from'")
 	var start := rules._section(data, "start", "family")
 	rules.start_max_qi_share = rules._fraction(start, "max_qi_share", "family.start")
 	if rules.start_max_qi_share >= 1.0:
@@ -82,6 +103,18 @@ func family_size() -> int:
 	for role_rules in roles:
 		total += role_rules.stages.size()
 	return total
+
+
+func lamp_of(flame: float) -> Lamp:
+	if flame >= lamp_bright_from:
+		return Lamp.BRIGHT
+	return Lamp.STEADY if flame >= lamp_steady_from else Lamp.DIM
+
+
+func mood_of(pace: float) -> Mood:
+	if pace < bottleneck_below:
+		return Mood.BOTTLENECK
+	return Mood.INSIGHT if pace > insight_above else Mood.NORMAL
 
 
 ## A flame under the general rule: the middle is common, the ends are rare.

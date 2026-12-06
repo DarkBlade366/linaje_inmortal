@@ -155,7 +155,7 @@ func _on_story_finished() -> void:
 
 
 func _show_shell() -> void:
-	shell = GameShell.new(game, _table, _rules, panel)
+	shell = GameShell.new(game, _table, _rules, _family_rules, panel)
 	_show(shell)
 
 
@@ -204,6 +204,10 @@ func _open_first_screen() -> void:
 			show_title()
 	while arguments.skip_panels and panel.is_open():
 		panel.press()
+	if shell != null and arguments.place != "":
+		shell.nav.choose(arguments.place)
+		if arguments.member > 0:
+			shell.family.open_member(arguments.member)
 	if arguments.start_pulse and shell != null:
 		shell.cultivation.runner.start()
 

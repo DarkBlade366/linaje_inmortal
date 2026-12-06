@@ -13,6 +13,8 @@ var family_name: String = ""
 ## False from the moment a new game is created until the player has chosen
 ## the names and seen the opening of the story. No time passes before that.
 var begun: bool = true
+## The highest point of the path the player has reached (see [Unlocks]).
+var progress_peak: int = 1
 ## Moment of the last save, in seconds since 1970 (UTC). 0 for a new game.
 var saved_at: float = 0.0
 

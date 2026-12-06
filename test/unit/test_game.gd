@@ -472,6 +472,33 @@ func test_a_blocked_game_has_nobody_and_nothing_moves() -> void:
 	assert_false(later.tick(HOUR).family.anything_happened())
 
 
+# --- what opens ----------------------------------------------------------------
+
+func test_what_opened_stays_open_after_dropping_a_stage_and_reopening() -> void:
+	game.start()
+	assert_false(game.is_open(Unlocks.Feature.GUIDED_CULTIVATION))
+	assert_true(game.is_open(Unlocks.Feature.FAMILY))
+	game.state.character.stage = 3
+	game.save_now()
+	game.state.character.stage = 1
+	game.save_now()
+	var later := _new_game()
+	later.start()
+	assert_eq(later.state.character.stage, 1)
+	assert_eq(later.state.progress_peak, 3)
+	assert_true(later.is_open(Unlocks.Feature.TASKS))
+	assert_false(later.is_open(Unlocks.Feature.BUILDINGS))
+
+
+func test_a_new_game_after_erasing_starts_closed_again() -> void:
+	game.start()
+	game.state.character.stage = 5
+	game.save_now()
+	game.erase_and_restart()
+	assert_eq(game.state.progress_peak, 1)
+	assert_false(game.is_open(Unlocks.Feature.GUIDED_CULTIVATION))
+
+
 # --- helpers ----------------------------------------------------------------
 
 func _new_game() -> Game:

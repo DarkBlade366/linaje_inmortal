@@ -12,6 +12,9 @@ const FAMILY_FILE := "res://data/family.json"
 const NAMES_FILE := "res://data/names.json"
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
+## Development only: the game was erased and another one began.
+signal restarted
+
 var save_folder: String = "user://"
 ## Replaced by tests to control time and chance.
 var clock: Clock
@@ -78,9 +81,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if game == null or game.is_blocked():
+	# Inside the game the shell passes the time, whichever place is shown.
+	if _embedded or game == null or game.is_blocked():
 		return
-	var report := game.tick(delta)
+	show_tick(game.tick(delta), delta)
+
+
+## Shows what one frame of play did, and moves the pulse.
+func show_tick(report: TickReport, delta: float) -> void:
 	if report.advance.stages_gained > 0:
 		announce_stage()
 	# The pulse waits while a panel is open: the player cannot touch then, so
@@ -200,6 +208,7 @@ func dev_erase() -> void:
 	game.erase_and_restart()
 	runner = CircuitRunner.new(game.session, _rules)
 	_end_announced = false
+	restarted.emit()
 	announce_stage()
 
 
@@ -239,6 +248,8 @@ func _announce_return(summary: ReturnSummary) -> void:
 		lines.append("Etapas subidas: %d" % summary.stages_gained)
 	if summary.injury_ended:
 		lines.append("Tu lesión se ha curado.")
+	if summary.family.total_stages() > 0:
+		lines.append("Etapas subidas por tu familia: %d" % summary.family.total_stages())
 	panel.notice("Mientras no estabas", "\n".join(lines))
 
 
@@ -276,7 +287,13 @@ func _refresh() -> void:
 	_circuit_view.running = runner.is_running()
 	_circuit_view.next_point = runner.next_point()
 	_circuit_view.progress = runner.progress_to_next_point()
-	_circuit_view.hint = "" if runner.is_running() or circuit == null else "Toca un punto para circular el qi"
+	var guided_open := game.is_open(Unlocks.Feature.GUIDED_CULTIVATION)
+	if not guided_open:
+		_circuit_view.hint = "El cultivo guiado se abre en la etapa %d" % _rules.unlock_progress[Unlocks.Feature.GUIDED_CULTIVATION]
+	else:
+		_circuit_view.hint = "" if runner.is_running() or circuit == null else "Toca un punto para circular el qi"
+	_impulse_label.visible = guided_open
+	_impulse_bar.visible = guided_open
 	_circuit_view.warmth = game.state.circulation.impulse / _rules.circulation.max_impulse
 
 	var circulation := game.state.circulation

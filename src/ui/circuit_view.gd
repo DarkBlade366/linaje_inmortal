@@ -66,7 +66,7 @@ func _text_label() -> Label:
 
 func _process(delta: float) -> void:
 	_flash_left = maxf(_flash_left - delta, 0.0)
-	_hint_label.text = hint if points > 0 else ""
+	_hint_label.text = hint
 	_place_flash_label()
 	if _holding_centre:
 		centre_held.emit(delta)

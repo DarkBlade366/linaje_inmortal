@@ -1,0 +1,80 @@
+class_name Words
+extends RefCounted
+## How the game names things in Spanish: roles, talents, traits, lamps.
+
+const TALENTS: Array[String] = ["Turbia", "Común", "Clara", "Pura", "Celestial"]
+const LAMPS: Array[String] = ["Tenue", "Firme", "Viva"]
+# Each role for a woman and for a man, in the order of FamilyMember.Role.
+const ROLES: Array[Array] = [
+	["Tía abuela", "Tío abuelo"],
+	["Tía", "Tío"],
+	["Adulta", "Adulto"],
+	["Joven", "Joven"],
+	["Niña", "Niño"],
+]
+const ROLE_GROUPS: Array[String] = ["Mayores", "Mayores", "Adultos", "Jóvenes", "Los más pequeños"]
+# Each trait for a woman and for a man, in the order of FamilyMember.Trait.
+const TRAITS: Array[Array] = [
+	["Disciplinada", "Disciplinado"], ["Perezosa", "Perezoso"],
+	["Paciente", "Paciente"], ["Temeraria", "Temerario"],
+	["Leal", "Leal"], ["Ambiciosa", "Ambicioso"],
+	["Serena", "Sereno"], ["Orgullosa", "Orgulloso"],
+	["Generosa", "Generoso"], ["Envidiosa", "Envidioso"],
+	["Prudente", "Prudente"], ["Rencorosa", "Rencoroso"],
+]
+const TRAIT_MEANINGS: Array[String] = [
+	"La constancia le aviva la llama el doble.",
+	"La constancia no le aviva la llama.",
+	"Un fracaso no le apaga la llama.",
+	"Se lesiona el doble, pero una lesión no le apaga la llama.",
+	"Su lealtad nunca cae demasiado.",
+	"Subir de etapa le aviva la llama el doble. Como mayor, exige más.",
+	"Lo que pasa en el valle le afecta la mitad.",
+	"El reconocimiento y la humillación le pesan el doble.",
+	"Cuando sube de etapa, anima a los jóvenes.",
+	"Le duele que otro de su edad avance y no hacerlo.",
+	"Se lesiona la mitad, y no le gusta que le obliguen a arriesgarse.",
+	"No olvida una decisión injusta.",
+]
+
+
+static func talent(grade: Character.Talent) -> String:
+	return TALENTS[grade]
+
+
+static func lamp(brightness: FamilyRules.Lamp) -> String:
+	return LAMPS[brightness]
+
+
+static func role(member: FamilyMember) -> String:
+	return ROLES[member.role][member.sex]
+
+
+static func role_group(member_role: FamilyMember.Role) -> String:
+	return ROLE_GROUPS[member_role]
+
+
+static func trait_name(member: FamilyMember, which: FamilyMember.Trait) -> String:
+	return TRAITS[which][member.sex]
+
+
+static func trait_meaning(which: FamilyMember.Trait) -> String:
+	return TRAIT_MEANINGS[which]
+
+
+static func years(age: int) -> String:
+	return "1 año" if age == 1 else "%d años" % age
+
+
+## Where a relative stands on the path, in one line.
+static func stage_line(member: FamilyMember, table: RealmTable) -> String:
+	if not member.cultivates:
+		return "Aún no ha empezado a cultivar"
+	var character := member.character
+	var realm := table.realm(character.realm_order)
+	if realm == null:
+		return "Etapa %d" % character.stage
+	var stage := realm.stage(character.stage)
+	if stage == null:
+		return "%s · Etapa %d" % [realm.name, character.stage]
+	return "%s · Etapa %d: %s" % [realm.name, stage.number, stage.name]
