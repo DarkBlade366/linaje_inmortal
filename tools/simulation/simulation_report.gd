@@ -66,6 +66,8 @@ static func of(results: Array[PlaythroughResult]) -> SimulationReport:
 	report._line("Relatives asking to break through (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return float(r.kin_requests)), 2))
 	report._line("Relatives who broke through (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return float(r.kin_breakthroughs)), 2))
 	report._line("Elders obeying at the end (mean of 3)", _number(_mean(results, func(r: PlaythroughResult) -> float: return float(r.elders_obeying)), 2))
+	for count in [1, 2, 3]:
+		report._line("Days until %d elders obey (median)" % count, _days(_median(results, func(r: PlaythroughResult) -> float: return r.obeyed_hours.get(count, -1.0))))
 	report._line("Authority at the end (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return r.authority)))
 	report._line("Family flame, start -> end (mean)", "%s -> %s" % [_number(_mean(results, func(r: PlaythroughResult) -> float: return r.flame_start), 3), _number(_mean(results, func(r: PlaythroughResult) -> float: return r.flame_end), 3)])
 	report._line("Player flame at the end (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return r.player_flame), 3))

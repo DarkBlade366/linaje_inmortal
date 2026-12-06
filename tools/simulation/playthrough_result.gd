@@ -46,6 +46,8 @@ var duel_chance: float = 0.0
 var kin_requests: int = 0
 var kin_breakthroughs: int = 0
 var elders_obeying: int = 0
+## When that many elders first obeyed at once: count -> hours.
+var obeyed_hours: Dictionary[int, float] = {}
 var authority: float = 0.0
 ## Mean flame of the relatives who cultivate, at the start and at the end.
 var flame_start: float = 0.0
@@ -59,3 +61,30 @@ var kin_at_peak: int = 0
 
 func days(hours: float) -> float:
 	return hours / 24.0
+
+
+## Everything above as plain data, to write one game on one line.
+func to_dict() -> Dictionary:
+	var data := {}
+	for property in get_property_list():
+		if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			data[property.name] = get(property.name)
+	return data
+
+
+static func from_dict(data: Dictionary) -> PlaythroughResult:
+	var result := PlaythroughResult.new()
+	for property in result.get_property_list():
+		if not (property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE) or not data.has(property.name):
+			continue
+		var value: Variant = data[property.name]
+		if property.type == TYPE_DICTIONARY:
+			# JSON turns the keys into text: they are whole numbers here.
+			var target: Dictionary = result.get(property.name)
+			for key: Variant in value:
+				target[int(key)] = float(value[key])
+		elif property.type == TYPE_INT:
+			result.set(property.name, int(value))
+		else:
+			result.set(property.name, value)
+	return result

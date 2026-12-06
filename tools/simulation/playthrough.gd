@@ -47,8 +47,7 @@ func run(max_days: float = 30.0) -> PlaythroughResult:
 ## The player opens the game, plays for as long as the profile says, and
 ## closes it.
 func play_session() -> void:
-	player.decide()
-	_note()
+	_decide()
 	var total := _profile.session_minutes * 60.0
 	var guided := minf(_profile.guided_minutes * 60.0, total) if _profile.guided != PlayerProfile.Guided.NONE else 0.0
 	var played := 0.0
@@ -66,11 +65,9 @@ func play_session() -> void:
 		since_decision += step
 		if since_decision >= DECIDE_EVERY:
 			since_decision = 0.0
-			player.decide()
-			_note()
+			_decide()
 	game.session.stop_circulating()
-	player.decide()
-	_note()
+	_decide()
 	game.save_now()
 
 
@@ -100,6 +97,16 @@ func _count(family: FamilyAdvance) -> void:
 	result.herbs_earned += family.herbs
 	result.roots_found += family.roots
 	result.injuries += family.injured.size()
+
+
+# The player looks at the game and acts; what the elders think is written
+# down here, where it can change, and not at every instant.
+func _decide() -> void:
+	player.decide()
+	_note()
+	for count in range(1, _obeying() + 1):
+		if not result.obeyed_hours.has(count):
+			result.obeyed_hours[count] = _hours()
 
 
 # Writes down the moments the game reaches for the first time.
@@ -136,11 +143,17 @@ func _close() -> void:
 	result.stones_left = state.stones
 	result.herbs_left = state.herbs
 	result.authority = game.authority().total()
-	for member in state.family:
-		if member.is_elder() and game.elder_standing(member.id) == Elders.Standing.OBEYS:
-			result.elders_obeying += 1
+	result.elders_obeying = _obeying()
 	result.flame_end = _mean_flame()
 	result.player_flame = state.character.flame
+
+
+func _obeying() -> int:
+	var count := 0
+	for member in game.state.family:
+		if member.is_elder() and game.elder_standing(member.id) == Elders.Standing.OBEYS:
+			count += 1
+	return count
 
 
 func _mean_flame() -> float:

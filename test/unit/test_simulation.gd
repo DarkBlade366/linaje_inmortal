@@ -359,6 +359,9 @@ func test_a_whole_game_reaches_the_end_of_the_chapter() -> void:
 	assert_gte(played.closed_hours, played.breakthrough_hours)
 	assert_gte(played.closed_hours, played.settled_hours)
 	assert_gte(played.hours_elapsed, played.closed_hours)
+	assert_gte(played.obeyed_hours.size(), played.elders_obeying)
+	for count: int in played.obeyed_hours:
+		assert_lte(played.obeyed_hours[count], played.hours_elapsed)
 	assert_gte(played.stones_left, 0.0)
 	assert_gte(played.herbs_left, 0.0)
 	var last := -1.0
@@ -442,3 +445,18 @@ func _uncle_at_the_peak() -> FamilyMember:
 			assert_true(game.asks_breakthrough(member))
 			return member
 	return null
+
+
+func test_a_result_survives_being_written_down() -> void:
+	var played := Playthrough.new(book, PlayerProfile.occasional(), 3).run(30.0)
+	var text := JSON.stringify(played.to_dict())
+	var back := PlaythroughResult.from_dict(JSON.parse_string(text))
+	assert_eq(back.profile, played.profile)
+	assert_eq(back.seed_number, played.seed_number)
+	assert_eq(back.finished, played.finished)
+	assert_eq(back.attempts, played.attempts)
+	assert_almost_eq(back.closed_hours, played.closed_hours, 0.000001)
+	assert_almost_eq(back.stones_earned, played.stones_earned, 0.000001)
+	assert_eq(back.stage_hours.size(), played.stage_hours.size())
+	assert_almost_eq(back.stage_hours[9], played.stage_hours[9], 0.000001)
+	assert_eq(back.obeyed_hours.size(), played.obeyed_hours.size())
