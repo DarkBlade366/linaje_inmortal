@@ -103,6 +103,8 @@ func test_a_save_from_a_newer_game_blocks_playing_and_is_never_overwritten() -> 
 	assert_false(blocked.save_now())
 	assert_false(blocked.attempt_breakthrough().was_attempted())
 	assert_eq(blocked.simulate_absence(HOUR).qi_gained, 0.0)
+	clock.pass_seconds(HOUR)
+	assert_eq(blocked.resume().qi_gained, 0.0)
 	assert_eq(FileAccess.get_file_as_string(store.save_path()), newer_text, "the newer save is intact")
 
 
@@ -233,6 +235,25 @@ func test_simulating_an_absence_behaves_like_closing_the_game() -> void:
 	assert_eq(summary.seconds_lost, 12.0 * HOUR)
 	assert_eq(game.state.circulation.impulse, 0.0)
 	assert_eq(store.load().state.character.stage, game.state.character.stage)
+
+
+func test_coming_back_from_the_background_counts_the_time_away() -> void:
+	game.start()
+	clock.pass_seconds(2.0 * HOUR)
+	var summary := game.resume()
+	assert_almost_eq(summary.qi_gained, 200.0, 0.001)
+	assert_eq(summary.stages_gained, 1)
+	assert_eq(game.state.character.stage, 2)
+	assert_eq(store.load().state.saved_at, clock.now(), "the caught up game was saved")
+
+
+func test_coming_back_twice_does_not_count_the_time_twice() -> void:
+	game.start()
+	clock.pass_seconds(HOUR / 2.0)
+	game.resume()
+	var again := game.resume()
+	assert_eq(again.qi_gained, 0.0)
+	assert_almost_eq(game.state.character.qi, 50.0, 0.001)
 
 
 func test_erasing_begins_a_new_game() -> void:

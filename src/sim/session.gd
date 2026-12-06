@@ -3,8 +3,9 @@ extends RefCounted
 ## A game being played: the one place where time passes and the player acts.
 ##
 ## Guided cultivation changes the qi speed continuously (the impulse fades),
-## so [method advance] cuts time at every moment the speed rule changes and
-## treats each piece exactly. One step of an hour and 3,600 steps of a second
+## so [method advance] cuts time at every moment the speed rule changes (the
+## impulse runs out or stops being strong, the full bonus of the day is used
+## up, an injury heals) and treats each piece exactly. One step of an hour and 3,600 steps of a second
 ## give the same result.
 
 # Differences below this are rounding noise.
@@ -58,6 +59,8 @@ func advance(seconds: float) -> AdvanceResult:
 	while left > EPSILON:
 		_snap(circulation, rules)
 		var piece := left
+		if state.character.is_injured():
+			piece = minf(piece, state.character.injury_seconds_left)
 		var has_impulse := circulation.impulse > 0.0
 		var is_solid := circulation.impulse > rules.solid_impulse
 		if has_impulse:

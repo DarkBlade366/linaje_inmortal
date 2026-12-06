@@ -118,6 +118,21 @@ func test_taps_are_ignored_while_a_panel_is_open() -> void:
 	assert_eq(screen.game.state.circulation.impulse, 0.0)
 
 
+func test_the_pulse_waits_while_a_panel_is_open() -> void:
+	screen.panel.press()
+	screen.game.state.circulation.impulse = 50.0
+	screen.tap_point(0)
+	screen.panel.notice("Aviso", "Algo que leer")
+	screen._process(5.0)
+	assert_true(screen.runner.is_running())
+	assert_eq(screen.runner.next_point(), 0, "no point was left behind")
+	assert_almost_eq(screen.game.state.circulation.impulse, 50.0 - 5.0 / 3.0, 0.0001, "it only faded: no misses")
+	screen.panel.press()
+	screen._process(1.2)
+	screen.tap_point(0)
+	assert_eq(screen.runner.next_point(), 1, "the pulse went on from where it was")
+
+
 # --- breakthrough -----------------------------------------------------------
 
 func test_at_the_peak_the_button_appears_and_explains_the_chance() -> void:
@@ -247,6 +262,41 @@ func test_coming_back_right_away_shows_no_panel() -> void:
 	assert_false(screen.panel.is_open())
 
 
+func test_coming_back_from_the_background_tells_what_happened() -> void:
+	screen.panel.press()
+	screen.tap_point(0)
+	screen.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	clock.pass_seconds(2.0 * HOUR)
+	screen.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	assert_eq(screen.panel.title_text(), "Mientras no estabas")
+	assert_string_contains(screen.panel.body_text(), "Qi reunido: 200")
+	assert_false(screen.runner.is_running(), "the lap does not survive the pause")
+	assert_eq(screen.game.state.character.stage, 2)
+
+
+func test_a_short_trip_to_the_background_shows_no_panel() -> void:
+	screen.panel.press()
+	screen.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	clock.pass_seconds(20.0)
+	screen.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	assert_false(screen.panel.is_open())
+
+
+func test_when_the_save_could_not_be_read_the_new_game_still_welcomes() -> void:
+	screen.game.save_now()
+	screen.game.save_now()
+	_close_screen()
+	var store := SaveStore.new(FOLDER)
+	for path: String in [store.save_path(), store.backup_path()]:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string("broken")
+		file.close()
+	screen = _open_screen()
+	assert_eq(screen.panel.title_text(), "No se pudo leer tu partida")
+	screen.panel.press()
+	assert_string_contains(screen.panel.title_text(), "Etapa 1")
+
+
 func test_closing_the_window_saves() -> void:
 	screen.panel.press()
 	screen._process(HOUR / 2.0)
@@ -271,6 +321,11 @@ func test_a_save_from_a_newer_game_blocks_the_screen() -> void:
 	screen._process(HOUR)
 	screen.tap_point(0)
 	assert_false(screen.runner.is_running())
+	screen.dev_skip_time(8)
+	assert_false(screen.panel.is_open(), "the development tools do nothing either")
+	screen.dev_erase()
+	screen.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	screen.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	assert_eq(FileAccess.get_file_as_string(store.save_path()), text)
 
 
@@ -278,9 +333,20 @@ func test_a_save_from_a_newer_game_blocks_the_screen() -> void:
 
 func test_skipping_time_shows_the_return_panel() -> void:
 	screen.panel.press()
-	screen._announce_return(screen.game.simulate_absence(8.0 * HOUR))
+	screen.dev_skip_time(8)
 	assert_eq(screen.panel.title_text(), "Mientras no estabas")
 	assert_string_contains(screen.panel.body_text(), "Qi reunido: 800")
+
+
+func test_erasing_the_game_starts_over() -> void:
+	screen.panel.press()
+	screen._process(2.0 * HOUR)
+	screen.panel.press()
+	screen.tap_point(0)
+	screen.dev_erase()
+	assert_eq(screen.game.state.character.stage, 1)
+	assert_eq(screen.game.state.character.qi, 0.0)
+	assert_false(screen.runner.is_running())
 
 
 # --- helpers ----------------------------------------------------------------

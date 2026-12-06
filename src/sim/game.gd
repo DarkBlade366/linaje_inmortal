@@ -121,14 +121,25 @@ func save_now() -> bool:
 	return _store.save(state)
 
 
+## The game came back from the background, where phones stop it: catches up
+## with the time since the last save, the same way a fresh start does. Call
+## it only after a pause that saved; while the game runs that time is already
+## counted by [method tick].
+func resume() -> ReturnSummary:
+	if _blocked:
+		return ReturnSummary.new()
+	var summary := _offline.apply(state, _clock.now())
+	session.stop_circulating()
+	save_now()
+	return summary
+
+
 ## Development only: behaves as if the game had been closed for that long.
 func simulate_absence(seconds: float) -> ReturnSummary:
 	if _blocked or seconds <= 0.0:
 		return ReturnSummary.new()
 	state.saved_at = _clock.now() - seconds
-	var summary := _offline.apply(state, _clock.now())
-	save_now()
-	return summary
+	return resume()
 
 
 ## Development only: deletes the save and begins a new game.

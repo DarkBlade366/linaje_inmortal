@@ -210,6 +210,20 @@ func test_many_small_steps_equal_one_big_step_with_impulse() -> void:
 	assert_almost_eq(other.circulation.active_seconds_today, state.circulation.active_seconds_today, 0.0001)
 
 
+func test_many_small_steps_equal_one_big_step_when_an_injury_heals_midway() -> void:
+	state.circulation.impulse = 100.0
+	state.character.injury_seconds_left = 100.0
+	var other := GameState.new()
+	other.circulation.impulse = 100.0
+	other.character.injury_seconds_left = 100.0
+	var stepped := Session.new(other, table, rules, clock)
+	for _i in range(600):
+		stepped.advance(1.0)
+	session.advance(600.0)
+	assert_almost_eq(other.character.qi, state.character.qi, 0.0001)
+	assert_false(state.character.is_injured())
+
+
 func test_active_time_only_counts_while_there_is_impulse() -> void:
 	state.circulation.impulse = 10.0
 	session.advance(100.0)

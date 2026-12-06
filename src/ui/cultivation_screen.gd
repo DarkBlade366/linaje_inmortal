@@ -64,8 +64,11 @@ func _process(delta: float) -> void:
 	var report := game.tick(delta)
 	if report.advance.stages_gained > 0:
 		_announce_stage()
-	for missed in runner.update(delta):
-		_circuit_view.flash(missed.point_index, missed.touch.judgment)
+	# The pulse waits while a panel is open: the player cannot touch then, so
+	# the points going by must not count as misses.
+	if not panel.is_open():
+		for missed in runner.update(delta):
+			_circuit_view.flash(missed.point_index, missed.touch.judgment)
 	if game.is_content_finished() and not _end_announced:
 		_end_announced = true
 		runner.stop()
@@ -77,6 +80,10 @@ func _notification(what: int) -> void:
 	var leaving := what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT
 	if leaving and game != null:
 		game.save_now()
+	# Phones stop the game in the background; the time away is caught up here.
+	if what == NOTIFICATION_APPLICATION_RESUMED and _can_play():
+		runner.stop()
+		_announce_absence(game.resume())
 
 
 # Development only. Arguments after "--" on the command line:
@@ -112,7 +119,7 @@ func _take_shot_later(path: String, seconds: float) -> void:
 # --- what the player does ---------------------------------------------------
 
 func tap_point(index: int) -> void:
-	if panel.is_open() or game.is_blocked():
+	if panel.is_open() or not _can_play():
 		return
 	if not runner.is_running():
 		runner.start()
@@ -123,7 +130,7 @@ func tap_point(index: int) -> void:
 
 
 func hold_centre(seconds: float) -> void:
-	if panel.is_open() or game.is_blocked():
+	if panel.is_open() or not _can_play():
 		return
 	game.session.hold(seconds)
 
@@ -179,6 +186,34 @@ func _attempt_breakthrough() -> void:
 	panel.notice("Ruptura fallida", text)
 
 
+# --- development tools ------------------------------------------------------
+
+func dev_set_time_scale(scale: float) -> void:
+	if _can_play():
+		game.time_scale = scale
+
+
+func dev_skip_time(hours: float) -> void:
+	if _can_play():
+		runner.stop()
+		_announce_return(game.simulate_absence(hours * 3600.0))
+
+
+func dev_force_roll(success: bool) -> void:
+	var rigged := dice as RiggedDice
+	if rigged != null:
+		rigged.force_next(success)
+
+
+func dev_erase() -> void:
+	if not _can_play():
+		return
+	game.erase_and_restart()
+	runner = CircuitRunner.new(game.session, _rules)
+	_end_announced = false
+	_announce_stage()
+
+
 # --- announcements ----------------------------------------------------------
 
 func _announce_start(report: StartReport) -> void:
@@ -188,13 +223,16 @@ func _announce_start(report: StartReport) -> void:
 			return
 		StartReport.Status.STARTED_OVER:
 			panel.notice("No se pudo leer tu partida", "El guardado y su copia de respaldo estaban dañados. No se han borrado: quedaron apartados en la carpeta del juego.\n\nEmpieza una partida nueva.")
+			_announce_stage()
 		StartReport.Status.RECOVERED:
 			panel.notice("Partida recuperada", "El guardado estaba dañado y se usó la copia de respaldo. Puede faltar el progreso de los últimos segundos.")
 		StartReport.Status.NEW_GAME:
 			_announce_stage()
-	var summary := report.summary
-	if summary == null:
-		return
+	if report.summary != null:
+		_announce_absence(report.summary)
+
+
+func _announce_absence(summary: ReturnSummary) -> void:
 	if summary.clock_went_back:
 		panel.notice("Reloj del dispositivo", "La hora del dispositivo es anterior a la de tu última sesión. No se ha contado tiempo de ausencia.")
 	elif summary.worth_showing:
@@ -272,6 +310,12 @@ func _status_text(character: Character) -> String:
 	return "   ·   ".join(parts)
 
 
+# False when there is no game to act on: the data tables are broken, or the
+# save belongs to a newer game and must not be touched.
+func _can_play() -> bool:
+	return game != null and not game.is_blocked()
+
+
 func _current_stage() -> StageDef:
 	var realm := _table.realm(game.state.character.realm_order)
 	return realm.stage(game.state.character.stage) if realm != null else null
@@ -341,22 +385,12 @@ func _build_dev_tools(column: VBoxContainer) -> void:
 	var row := HFlowContainer.new()
 	column.add_child(row)
 	for scale: int in [1, 60, 3600]:
-		_dev_button(row, "×%d" % scale, func() -> void: game.time_scale = scale)
+		_dev_button(row, "×%d" % scale, dev_set_time_scale.bind(scale))
 	for hours: int in [1, 8, 24]:
-		_dev_button(row, "+%d h" % hours, func() -> void: _announce_return(game.simulate_absence(hours * 3600.0)))
-	_dev_button(row, "Forzar éxito", func() -> void: _force_roll(true))
-	_dev_button(row, "Forzar fallo", func() -> void: _force_roll(false))
-	_dev_button(row, "Borrar partida", func() -> void:
-		game.erase_and_restart()
-		runner = CircuitRunner.new(game.session, _rules)
-		_end_announced = false
-	)
-
-
-func _force_roll(success: bool) -> void:
-	var rigged := dice as RiggedDice
-	if rigged != null:
-		rigged.force_next(success)
+		_dev_button(row, "+%d h" % hours, dev_skip_time.bind(hours))
+	_dev_button(row, "Forzar éxito", dev_force_roll.bind(true))
+	_dev_button(row, "Forzar fallo", dev_force_roll.bind(false))
+	_dev_button(row, "Borrar partida", dev_erase)
 
 
 func _dev_button(row: HFlowContainer, text: String, action: Callable) -> void:
