@@ -1,0 +1,10 @@
+# Godot 4
+.godot/
+*.translation
+export_presets.cfg
+# Builds
+/build/
+*.apk
+*.aab
+# OS
+.DS_Store
