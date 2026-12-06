@@ -24,6 +24,9 @@ var bonus_after: float
 var full_bonus_seconds_per_day: float
 ## Qi gathered with more impulse than this counts for the foundation.
 var solid_impulse: float
+## Share of the qi of a realm that, gathered with a strong impulse, makes
+## the player's foundation whole. Most qi comes with the game closed.
+var full_foundation_share: float
 ## Share of touches that must not be misses for a lap to be a good lap.
 var good_lap_ratio: float
 ## Impulse per second gained by holding the finger in calm mode.

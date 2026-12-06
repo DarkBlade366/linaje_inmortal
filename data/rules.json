@@ -64,6 +64,7 @@
     "bonus_after": 0.5,
     "full_bonus_seconds_per_day": 3600,
     "solid_impulse": 50,
+    "full_foundation_share": 0.1,
     "good_lap_ratio": 0.8,
     "calm_fill_per_second": 2,
     "calm_max_impulse": 60,

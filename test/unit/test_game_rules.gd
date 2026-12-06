@@ -346,7 +346,7 @@ func _rules() -> Dictionary:
 			"impulse_perfect": 4, "impulse_good": 2, "impulse_miss": 4,
 			"max_impulse": 100, "decay_seconds_per_point": 3,
 			"bonus_first_hour": 1.0, "bonus_after": 0.5, "full_bonus_seconds_per_day": 3600,
-			"solid_impulse": 50, "good_lap_ratio": 0.8,
+			"solid_impulse": 50, "full_foundation_share": 0.1, "good_lap_ratio": 0.8,
 			"calm_fill_per_second": 2, "calm_max_impulse": 60,
 			"flame_first_good_lap": 0.02, "flame_per_extra_laps": 0.01,
 			"extra_laps_per_flame": 30, "flame_daily_cap": 0.05,

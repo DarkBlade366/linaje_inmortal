@@ -34,6 +34,10 @@ var injury_streak: int = 0
 ## The last breakthrough was forced with pills: the new realm stands on a
 ## weak foundation. Nothing reads it until that realm has content.
 var weak_foundation: bool = false
+## How many times its weight solid qi counts for the foundation. 1 for the
+## relatives; more for the player, whose qi mostly comes with the game
+## closed. Not saved: the session sets it from the rules.
+var solid_worth: float = 1.0
 
 
 func is_injured() -> bool:
@@ -45,8 +49,9 @@ func has_best_talent() -> bool:
 
 
 ## How solidly the current realm was cultivated, 0 to 100: the share of its
-## qi that was gathered with a strong impulse.
+## qi that was gathered solidly, each part of it counting [member solid_worth]
+## times.
 func foundation() -> float:
 	if realm_qi_total <= 0.0:
 		return 0.0
-	return clampf(MAX_FOUNDATION * realm_qi_solid / realm_qi_total, 0.0, MAX_FOUNDATION)
+	return clampf(MAX_FOUNDATION * realm_qi_solid * solid_worth / realm_qi_total, 0.0, MAX_FOUNDATION)

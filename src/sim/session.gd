@@ -30,6 +30,8 @@ func _init(game_state: GameState, table: RealmTable, rules: GameRules, clock: Cl
 	_rules = rules
 	_clock = clock
 	_cultivation = Cultivation.new(table, rules)
+	if rules.circulation.full_foundation_share > 0.0:
+		state.character.solid_worth = 1.0 / rules.circulation.full_foundation_share
 
 
 ## Circuit of guided cultivation for the character's stage, or null when

@@ -524,6 +524,22 @@ func test_a_new_game_after_erasing_starts_closed_again() -> void:
 	assert_false(game.is_open(Unlocks.Feature.HALL))
 
 
+func test_the_players_foundation_keeps_its_scale_after_loading() -> void:
+	game = _new_game()
+	game.start()
+	game.state.character.realm_qi_total = 1000.0
+	game.state.character.realm_qi_solid = 40.0
+	assert_almost_eq(game.state.character.foundation(), 40.0, 0.000001)
+	for member in game.state.family:
+		assert_eq(member.character.solid_worth, 1.0, "the relatives keep the plain share")
+	game.save_now()
+	var later := _new_game()
+	later.start()
+	assert_almost_eq(later.state.character.foundation(), 40.0, 0.000001)
+	later.erase_and_restart()
+	assert_almost_eq(later.state.character.solid_worth, 10.0, 0.000001, "a new game has it too")
+
+
 # --- helpers ----------------------------------------------------------------
 
 func _new_game() -> Game:

@@ -115,6 +115,7 @@ func _read_circulation(data: Dictionary) -> void:
 	c.bonus_after = _read_positive(data, "bonus_after", where)
 	c.full_bonus_seconds_per_day = _read_positive(data, "full_bonus_seconds_per_day", where)
 	c.solid_impulse = _read_positive(data, "solid_impulse", where)
+	c.full_foundation_share = _read_fraction(data, "full_foundation_share", where, false)
 	c.good_lap_ratio = _read_fraction(data, "good_lap_ratio", where, false)
 	c.calm_fill_per_second = _read_positive(data, "calm_fill_per_second", where)
 	c.calm_max_impulse = _read_positive(data, "calm_max_impulse", where)

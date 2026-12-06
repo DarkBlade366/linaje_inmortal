@@ -305,7 +305,34 @@ func test_only_the_qi_gathered_above_half_impulse_counts() -> void:
 	# 150 s above 50 (average 75): 7.2917 qi. 150 s below (average 25): 5.2083 qi.
 	assert_almost_eq(state.character.realm_qi_solid, 7.291667, 0.0001)
 	assert_almost_eq(state.character.realm_qi_total, 12.5, 0.0001)
-	assert_almost_eq(state.character.foundation(), 58.3333, 0.001)
+	assert_almost_eq(state.character.foundation(), 100.0, 0.001, "far more than the tenth that makes it whole")
+
+
+func test_a_tenth_of_the_qi_gathered_solidly_makes_the_foundation_whole() -> void:
+	assert_eq(rules.circulation.full_foundation_share, 0.1)
+	assert_almost_eq(state.character.solid_worth, 10.0, 0.000001)
+	state.character.realm_qi_total = 1000.0
+	var cases: Dictionary[float, float] = {0.0: 0.0, 10.0: 10.0, 40.0: 40.0, 60.0: 60.0, 100.0: 100.0, 180.0: 100.0, 1000.0: 100.0}
+	for solid: float in cases:
+		state.character.realm_qi_solid = solid
+		assert_almost_eq(state.character.foundation(), cases[solid], 0.000001, "%s solid of 1000" % str(solid))
+
+
+func test_the_foundation_of_a_relative_is_the_plain_share() -> void:
+	var relative := Character.new()
+	relative.realm_qi_total = 1000.0
+	relative.realm_qi_solid = 100.0
+	assert_almost_eq(relative.foundation(), 10.0, 0.000001, "only the player's solid qi counts tenfold")
+
+
+func test_a_share_for_the_foundation_that_makes_no_sense_is_reported() -> void:
+	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	for wrong: Variant in [0, -0.1, 1.5, "all", null]:
+		var data := good.duplicate(true)
+		data["circulation"]["full_foundation_share"] = wrong
+		var broken := GameRules.from_dict(data)
+		assert_false(broken.errors.is_empty(), str(wrong))
+		assert_string_contains("\n".join(broken.errors), "'full_foundation_share'")
 
 
 func test_impulse_of_exactly_fifty_is_not_strong_enough() -> void:
