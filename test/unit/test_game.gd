@@ -1,0 +1,294 @@
+extends GutTest
+## Step 8 (no screen): starting the game, passing time, acting and saving.
+
+const HOUR := 3600.0
+const FOLDER := "user://test_game/"
+
+var table: RealmTable
+var rules: GameRules
+var clock: FixedClock
+var dice: FixedDice
+var store: SaveStore
+var game: Game
+
+
+func before_each() -> void:
+	_clear()
+	table = RealmTable.load_from_file("res://data/mortal_plane.json")
+	rules = GameRules.load_from_file("res://data/rules.json")
+	clock = FixedClock.new()
+	dice = FixedDice.new()
+	store = SaveStore.new(FOLDER)
+	game = _new_game()
+
+
+func after_all() -> void:
+	_clear()
+	DirAccess.remove_absolute(FOLDER)
+
+
+# --- starting ---------------------------------------------------------------
+
+func test_the_first_launch_begins_a_new_game_and_saves_it() -> void:
+	var report := game.start()
+	assert_eq(report.status, StartReport.Status.NEW_GAME)
+	assert_null(report.summary)
+	assert_eq(game.state.character.name, "Li Wei")
+	assert_eq(game.state.character.stage, 1)
+	assert_eq(game.state.character.talent, Character.Talent.COMMON)
+	assert_eq(game.state.character.flame, 1.0)
+	assert_eq(store.load().status, LoadResult.Status.OK)
+
+
+func test_closing_and_coming_back_continues_with_the_time_away() -> void:
+	game.start()
+	game.tick(HOUR / 2.0)
+	game.save_now()
+	clock.pass_seconds(HOUR)
+	var later := _new_game()
+	var report := later.start()
+	assert_eq(report.status, StartReport.Status.CONTINUED)
+	assert_almost_eq(report.summary.qi_gained, 100.0, 0.001)
+	assert_eq(later.state.character.stage, 2)
+	assert_almost_eq(later.state.character.qi, 50.0, 0.001, "50 played + 100 away pays the first stage (100)")
+
+
+func test_starting_saves_the_caught_up_game() -> void:
+	game.start()
+	clock.pass_seconds(2.0 * HOUR)
+	_new_game().start()
+	var on_disk := store.load().state
+	assert_eq(on_disk.saved_at, clock.now())
+	assert_eq(on_disk.character.stage, 2)
+
+
+func test_a_damaged_save_with_a_good_backup_is_recovered() -> void:
+	game.start()
+	game.tick(HOUR)
+	game.save_now()
+	_write(store.save_path(), "broken")
+	var report := _new_game().start()
+	assert_eq(report.status, StartReport.Status.RECOVERED)
+	assert_not_null(report.summary)
+	assert_eq(report.set_aside.size(), 1)
+	assert_eq(report.problems.size(), 1)
+
+
+func test_when_everything_is_damaged_a_new_game_begins_and_the_files_are_kept() -> void:
+	game.start()
+	game.save_now()
+	_write(store.save_path(), "broken save")
+	_write(store.backup_path(), "broken backup")
+	var again := _new_game()
+	var report := again.start()
+	assert_eq(report.status, StartReport.Status.STARTED_OVER)
+	assert_eq(report.set_aside.size(), 2)
+	assert_eq(again.state.character.stage, 1)
+	assert_eq(store.load().status, LoadResult.Status.OK, "the new game was saved")
+	assert_eq(FileAccess.get_file_as_string(report.set_aside[0]), "broken save")
+
+
+# --- a save from a newer game -----------------------------------------------
+
+func test_a_save_from_a_newer_game_blocks_playing_and_is_never_overwritten() -> void:
+	game.start()
+	var newer_text := FileAccess.get_file_as_string(store.save_path()).replace('"version": %d' % SaveCodec.VERSION, '"version": 99')
+	_write(store.save_path(), newer_text)
+	var blocked := _new_game()
+	var report := blocked.start()
+	assert_eq(report.status, StartReport.Status.BLOCKED)
+	assert_true(blocked.is_blocked())
+	blocked.tick(HOUR)
+	assert_eq(blocked.state.character.qi, 0.0, "nothing is played")
+	assert_false(blocked.save_now())
+	assert_false(blocked.attempt_breakthrough().was_attempted())
+	assert_eq(blocked.simulate_absence(HOUR).qi_gained, 0.0)
+	assert_eq(FileAccess.get_file_as_string(store.save_path()), newer_text, "the newer save is intact")
+
+
+# --- passing time -----------------------------------------------------------
+
+func test_a_tick_passes_time() -> void:
+	game.start()
+	var report := game.tick(HOUR / 2.0)
+	assert_almost_eq(game.state.character.qi, 50.0, 0.001)
+	assert_almost_eq(report.advance.qi_gained, 50.0, 0.001)
+
+
+func test_the_game_saves_itself_every_thirty_seconds() -> void:
+	game.start()
+	var started_at := clock.now()
+	for _i in range(29):
+		clock.pass_seconds(1.0)
+		assert_false(game.tick(1.0).saved)
+	assert_eq(store.load().state.saved_at, started_at)
+	clock.pass_seconds(1.0)
+	assert_true(game.tick(1.0).saved)
+	assert_eq(store.load().state.saved_at, started_at + 30.0)
+	clock.pass_seconds(1.0)
+	assert_false(game.tick(1.0).saved, "the count starts again after saving")
+
+
+func test_rising_a_stage_saves_right_away() -> void:
+	game.start()
+	game.state.character.qi = 99.99
+	var report := game.tick(1.0)
+	assert_eq(report.advance.stages_gained, 1)
+	assert_true(report.saved)
+	assert_eq(store.load().state.character.stage, 2)
+
+
+func test_an_injury_healing_saves_right_away() -> void:
+	game.start()
+	game.state.character.injury_seconds_left = 0.5
+	var report := game.tick(1.0)
+	assert_true(report.advance.injury_ended)
+	assert_true(report.saved)
+
+
+func test_zero_or_negative_time_does_nothing() -> void:
+	game.start()
+	assert_false(game.tick(0.0).saved)
+	assert_false(game.tick(-5.0).saved)
+	assert_eq(game.state.character.qi, 0.0)
+
+
+func test_accelerated_time_speeds_up_the_game_but_not_the_autosave() -> void:
+	game.start()
+	game.time_scale = 3600.0
+	var report := game.tick(1.0)
+	assert_eq(game.state.character.stage, 2, "one real second was one game hour")
+	assert_true(report.saved, "because a stage rose")
+	game.state.character.stage = 9
+	for _i in range(28):
+		assert_false(game.tick(1.0).saved, "autosave still counts real seconds")
+
+
+# --- breakthrough -----------------------------------------------------------
+
+func test_a_successful_breakthrough_is_saved_in_the_same_instant() -> void:
+	game.start()
+	_put_at_peak()
+	dice.rolls = [0.0]
+	var result := game.attempt_breakthrough()
+	assert_true(result.success)
+	assert_eq(store.load().state.character.realm_order, 2)
+	assert_true(game.is_content_finished())
+
+
+func test_a_failed_breakthrough_is_saved_in_the_same_instant() -> void:
+	game.start()
+	_put_at_peak()
+	dice.rolls = [0.99]
+	var result := game.attempt_breakthrough()
+	assert_false(result.success)
+	var on_disk := store.load().state.character
+	assert_true(on_disk.is_injured(), "closing the game cannot undo the failure")
+	assert_eq(on_disk.injury_streak, 1)
+
+
+func test_a_breakthrough_that_cannot_be_attempted_changes_nothing() -> void:
+	game.start()
+	var result := game.attempt_breakthrough()
+	assert_false(result.was_attempted())
+	assert_eq(game.breakthrough_refusal(), BreakthroughResult.Refusal.NOT_AT_REALM_PEAK)
+	assert_eq(dice.rolls_made, 0)
+
+
+func test_the_chance_shown_is_the_chance_rolled() -> void:
+	game.start()
+	_put_at_peak()
+	dice.rolls = [0.0]
+	var shown := game.breakthrough_chance().total
+	assert_almost_eq(game.attempt_breakthrough().chance.total, shown, 0.000001)
+
+
+func test_after_the_last_realm_with_content_nothing_more_is_gathered() -> void:
+	game.start()
+	_put_at_peak()
+	dice.rolls = [0.0]
+	game.attempt_breakthrough()
+	game.tick(HOUR)
+	assert_eq(game.state.character.qi, 0.0)
+	assert_false(game.is_at_realm_peak())
+	assert_eq(game.stage_cost(), 0)
+
+
+func test_the_peak_is_reported() -> void:
+	game.start()
+	assert_false(game.is_at_realm_peak())
+	assert_false(game.is_content_finished())
+	_put_at_peak()
+	assert_true(game.is_at_realm_peak())
+	assert_eq(game.stage_cost(), 2600)
+
+
+# --- development tools ------------------------------------------------------
+
+func test_simulating_an_absence_behaves_like_closing_the_game() -> void:
+	game.start()
+	game.state.circulation.impulse = 100.0
+	var summary := game.simulate_absence(20.0 * HOUR)
+	assert_almost_eq(summary.qi_gained, 800.0, 0.001, "the cap applies")
+	assert_eq(summary.seconds_lost, 12.0 * HOUR)
+	assert_eq(game.state.circulation.impulse, 0.0)
+	assert_eq(store.load().state.character.stage, game.state.character.stage)
+
+
+func test_erasing_begins_a_new_game() -> void:
+	game.start()
+	game.tick(5.0 * HOUR)
+	game.save_now()
+	game.erase_and_restart()
+	assert_eq(game.state.character.stage, 1)
+	assert_eq(game.state.character.qi, 0.0)
+	assert_eq(store.load().state.character.stage, 1)
+	assert_false(FileAccess.file_exists(store.backup_path()))
+
+
+func test_rigged_dice_decide_only_the_next_roll() -> void:
+	var rigged := RiggedDice.new()
+	assert_false(rigged.has_forced_roll())
+	rigged.force_next(true)
+	assert_true(rigged.has_forced_roll())
+	assert_eq(rigged.roll(), 0.0)
+	assert_false(rigged.has_forced_roll())
+	rigged.force_next(false)
+	assert_eq(rigged.roll(), 0.999999)
+	assert_between(rigged.roll(), 0.0, 0.999999)
+
+
+func test_a_forced_success_and_a_forced_failure_through_the_game() -> void:
+	var rigged := RiggedDice.new()
+	game = Game.new(table, rules, store, clock, rigged)
+	game.start()
+	_put_at_peak()
+	rigged.force_next(false)
+	assert_false(game.attempt_breakthrough().success)
+	game.tick(6.0 * HOUR)
+	rigged.force_next(true)
+	assert_true(game.attempt_breakthrough().success)
+
+
+# --- helpers ----------------------------------------------------------------
+
+func _new_game() -> Game:
+	return Game.new(table, rules, store, clock, dice)
+
+
+func _put_at_peak() -> void:
+	game.state.character.stage = 9
+	game.state.character.qi = 2600.0
+
+
+func _write(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+func _clear() -> void:
+	if not DirAccess.dir_exists_absolute(FOLDER):
+		return
+	for file_name in DirAccess.get_files_at(FOLDER):
+		DirAccess.remove_absolute(FOLDER + file_name)

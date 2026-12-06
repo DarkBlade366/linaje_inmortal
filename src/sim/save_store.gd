@@ -52,6 +52,14 @@ func save(state: GameState) -> bool:
 	return DirAccess.rename_absolute(temp_path(), save_path()) == OK
 
 
+## Deletes the save, its backup and any leftover temporary file. Files that
+## were set aside as damaged are kept.
+func erase() -> void:
+	for path: String in [save_path(), backup_path(), temp_path()]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+
+
 ## Reads the game: the save first, the backup if the save cannot be used.
 func load() -> LoadResult:
 	var result := LoadResult.new()

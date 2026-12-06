@@ -71,6 +71,23 @@ func test_a_leftover_temporary_file_is_ignored_and_replaced() -> void:
 	assert_false(FileAccess.file_exists(store.temp_path()))
 
 
+func test_erasing_removes_save_backup_and_leftovers_but_keeps_damaged_files() -> void:
+	_write(store.save_path(), "broken")
+	var set_aside := store.load().set_aside[0]
+	store.save(_state(1, 10.0))
+	store.save(_state(2, 20.0))
+	_write(store.temp_path(), "leftover")
+	store.erase()
+	assert_eq(store.load().status, LoadResult.Status.NOT_FOUND)
+	assert_false(FileAccess.file_exists(store.temp_path()))
+	assert_true(FileAccess.file_exists(set_aside))
+
+
+func test_erasing_with_nothing_to_erase_is_harmless() -> void:
+	store.erase()
+	assert_eq(store.load().status, LoadResult.Status.NOT_FOUND)
+
+
 # --- damaged save -----------------------------------------------------------
 
 func test_a_damaged_save_falls_back_to_the_backup() -> void:
