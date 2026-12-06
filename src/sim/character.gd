@@ -18,3 +18,12 @@ var qi: float = 0.0
 var talent: Talent = Talent.COMMON
 ## Drive to keep going. Multiplies cultivation speed and has no upper limit.
 var flame: float = 1.0
+## Time left until the current injury heals. 0 means not injured.
+var injury_seconds_left: float = 0.0
+## Injuries suffered in a row. Rising a stage, a successful breakthrough or
+## dropping a stage bring it back to zero; healing does not.
+var injury_streak: int = 0
+
+
+func is_injured() -> bool:
+	return injury_seconds_left > 0.0

@@ -6,6 +6,8 @@ extends RefCounted
 ## closed, so playing and coming back can never disagree.
 
 const SECONDS_PER_HOUR := 3600.0
+# Leftover injury time below this is rounding noise, not a real injury.
+const INJURY_EPSILON := 0.000001
 
 var _table: RealmTable
 var _rules: GameRules
@@ -16,10 +18,13 @@ func _init(table: RealmTable, rules: GameRules) -> void:
 	_rules = rules
 
 
-## Qi the character gathers per hour right now.
+## Qi the character gathers per hour right now. Halved while injured.
 func qi_per_hour(character: Character) -> float:
 	var flame := maxf(character.flame, Character.MIN_FLAME)
-	return _rules.base_qi_per_hour * _rules.talent_multiplier(character.talent) * flame
+	var speed := _rules.base_qi_per_hour * _rules.talent_multiplier(character.talent) * flame
+	if character.is_injured():
+		speed *= _rules.injury_speed_multiplier
+	return speed
 
 
 ## Qi needed to complete the character's current stage. 0 when the realm has
@@ -37,11 +42,31 @@ func is_at_realm_peak(character: Character) -> bool:
 
 
 ## Lets [param seconds] pass: gathers qi and rises every stage it pays for.
-## Leftover qi carries into the next stage. Zero or negative time does nothing.
+## Leftover qi carries into the next stage. An injury slows only the part of
+## the time it lasts, and keeps healing even when no qi can be gathered.
+## Zero or negative time does nothing.
 func advance(character: Character, seconds: float) -> AdvanceResult:
 	var result := AdvanceResult.new()
-	if seconds <= 0.0 or stage_cost(character) == 0:
+	if seconds <= 0.0:
 		return result
+	var injured_time := minf(seconds, character.injury_seconds_left)
+	if injured_time > 0.0:
+		_gather(character, injured_time, result)
+		character.injury_seconds_left -= injured_time
+		if character.injury_seconds_left <= INJURY_EPSILON:
+			character.injury_seconds_left = 0.0
+			result.injury_ended = true
+	var healthy_time := seconds - injured_time
+	if healthy_time > 0.0:
+		_gather(character, healthy_time, result)
+	return result
+
+
+# Gathers qi at the character's current speed for a stretch of time in which
+# that speed does not change.
+func _gather(character: Character, seconds: float, result: AdvanceResult) -> void:
+	if stage_cost(character) == 0:
+		return
 	var qi_before := character.qi
 	var spent_on_stages := 0.0
 	character.qi += qi_per_hour(character) * seconds / SECONDS_PER_HOUR
@@ -53,9 +78,9 @@ func advance(character: Character, seconds: float) -> AdvanceResult:
 		character.qi -= cost
 		spent_on_stages += cost
 		character.stage += 1
+		character.injury_streak = 0
 		result.stages_gained += 1
-	result.qi_gained = character.qi + spent_on_stages - qi_before
-	return result
+	result.qi_gained += character.qi + spent_on_stages - qi_before
 
 
 func _current_stage(character: Character) -> StageDef:

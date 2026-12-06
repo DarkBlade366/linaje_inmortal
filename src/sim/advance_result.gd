@@ -5,3 +5,5 @@ extends RefCounted
 ## Qi actually gathered. Excludes qi that had nowhere to go.
 var qi_gained: float = 0.0
 var stages_gained: int = 0
+## True when an injury healed during this stretch of time.
+var injury_ended: bool = false

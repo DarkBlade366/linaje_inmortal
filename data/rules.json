@@ -8,5 +8,11 @@
       "pure": 1.3,
       "celestial": 1.5
     }
+  },
+  "injury": {
+    "speed_multiplier": 0.5,
+    "duration_hours": 6,
+    "streak_to_drop_stage": 3,
+    "qi_kept_after_drop": 0.0
   }
 }
