@@ -73,6 +73,8 @@ func _read_realm(raw: Variant, expected_order: int) -> void:
 		if not (raw_stages as Array).is_empty():
 			_read_cost_formula(data, realm_def, where)
 		_read_stages(raw_stages, realm_def, where)
+	if data.has("breakthrough"):
+		_read_breakthrough(data.get("breakthrough"), realm_def, where)
 	realms.append(realm_def)
 
 
@@ -101,6 +103,19 @@ func _read_stages(raw_stages: Array, realm_def: RealmDef, where: String) -> void
 			errors.append("%s: its qi cost (%d) does not grow over the previous stage; raise 'base_qi_cost' or 'qi_cost_growth'" % [stage_where, stage_def.qi_cost])
 		previous_cost = stage_def.qi_cost
 		realm_def.stages.append(stage_def)
+
+
+# What breaking through out of this realm costs.
+func _read_breakthrough(raw: Variant, realm_def: RealmDef, where: String) -> void:
+	if typeof(raw) != TYPE_DICTIONARY:
+		errors.append("%s: 'breakthrough' must be an object" % where)
+		return
+	var place := "%s, breakthrough" % where
+	realm_def.breakthrough_stones = _read_whole(raw, "stones", place)
+	realm_def.breakthrough_roots = _read_whole(raw, "roots", place)
+	realm_def.roots_lost_on_failure = _read_whole(raw, "roots_lost_on_failure", place)
+	if realm_def.roots_lost_on_failure > realm_def.breakthrough_roots:
+		errors.append("%s: 'roots_lost_on_failure' cannot be above 'roots'" % place)
 
 
 # Reads the cost formula of a realm that has stages.

@@ -127,9 +127,10 @@ func _causes(member: FamilyMember) -> Array[int]:
 
 func test_the_numbers_are_the_ones_of_the_design() -> void:
 	assert_eq(rules.errors, PackedStringArray())
-	assert_eq(rules.breakthrough_cost_stones, 20.0)
-	assert_eq(rules.breakthrough_cost_roots, 3)
-	assert_eq(rules.roots_lost_on_failure, 1)
+	assert_eq(table.errors, PackedStringArray())
+	assert_eq(table.realm(1).breakthrough_stones, 20.0)
+	assert_eq(table.realm(1).breakthrough_roots, 3)
+	assert_eq(table.realm(1).roots_lost_on_failure, 1)
 	assert_eq(flame_rules.errors, PackedStringArray())
 	assert_eq(flame_rules.waiting, 0.01)
 	assert_eq(flame_rules.breakthrough_failed, 0.02)
@@ -148,17 +149,64 @@ func test_the_numbers_are_the_ones_of_the_design() -> void:
 
 
 func test_broken_costs_are_reported() -> void:
-	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
-	for key: String in ["cost_stones", "cost_roots", "roots_lost_on_failure"]:
-		for wrong: Variant in [0, -1, "x", null]:
+	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/mortal_plane.json"))
+	for key: String in ["stones", "roots", "roots_lost_on_failure"]:
+		for wrong: Variant in [0, -1, 2.5, "x", null]:
 			var data := good.duplicate(true)
-			data["breakthrough"][key] = wrong
-			var broken := GameRules.from_dict(data)
+			data["realms"][0]["breakthrough"][key] = wrong
+			var broken := RealmTable.from_dict(data)
 			assert_false(broken.errors.is_empty(), "%s = %s" % [key, str(wrong)])
-			assert_string_contains(broken.errors[0], key)
+			assert_string_contains(broken.errors[0], "realm 1, breakthrough: '%s'" % key)
 	var too_many := good.duplicate(true)
-	too_many["breakthrough"]["roots_lost_on_failure"] = 4
-	assert_string_contains(GameRules.from_dict(too_many).errors[0], "'roots_lost_on_failure' cannot be above 'cost_roots'")
+	too_many["realms"][0]["breakthrough"]["roots_lost_on_failure"] = 4
+	assert_string_contains(RealmTable.from_dict(too_many).errors[0], "'roots_lost_on_failure' cannot be above 'roots'")
+	var not_an_object := good.duplicate(true)
+	not_an_object["realms"][0]["breakthrough"] = 20
+	assert_string_contains(RealmTable.from_dict(not_an_object).errors[0], "'breakthrough' must be an object")
+
+
+func test_each_realm_sets_its_own_cost() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/mortal_plane.json"))
+	data["realms"][0]["breakthrough"] = {"stones": 50, "roots": 6, "roots_lost_on_failure": 2}
+	table = RealmTable.from_dict(data)
+	assert_eq(table.errors, PackedStringArray())
+	game = _game(5)
+	game.start()
+	game.kin_dice = kin_dice
+	adult = game.state.family[4]
+	_peak(game.state.character)
+	_peak(adult.character)
+	assert_eq(game.breakthrough_cost_stones(), 50.0)
+	assert_eq(game.breakthrough_cost_roots(adult.id), 6)
+	assert_eq(game.breakthrough_roots_lost(), 2)
+	_stock(49.0, 6)
+	assert_eq(game.breakthrough_refusal(), Refusal.NOT_ENOUGH_STONES)
+	_stock(120.0, 8)
+	player_dice.rolls = [0.99]
+	var failed := game.attempt_breakthrough()
+	assert_eq(failed.stones_spent, 50.0)
+	assert_eq(failed.roots_spent, 2)
+	kin_dice.rolls = [0.0]
+	var won := game.grant_breakthrough(adult.id)
+	assert_true(won.success)
+	assert_eq(won.stones_spent, 50.0)
+	assert_eq(won.roots_spent, 6, "what the realm they left asks, not the one they entered")
+	assert_eq(game.state.stones, 20.0)
+	assert_eq(game.state.roots, 0)
+
+
+func test_a_realm_that_says_nothing_asks_for_nothing() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/mortal_plane.json"))
+	data["realms"][0].erase("breakthrough")
+	table = RealmTable.from_dict(data)
+	assert_eq(table.errors, PackedStringArray())
+	game = _game(5)
+	game.start()
+	_peak(game.state.character)
+	_stock(0.0, 0)
+	assert_eq(game.breakthrough_refusal(), Refusal.NONE)
+	assert_eq(game.breakthrough_cost_stones(), 0.0)
+	assert_eq(game.breakthrough_cost_stones(999), 0.0, "nobody pays nothing")
 
 
 func test_broken_numbers_of_the_wait_and_the_report_are_reported() -> void:

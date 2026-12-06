@@ -226,7 +226,7 @@ func open_breakthrough() -> void:
 	elif refusal != BreakthroughResult.Refusal.NONE:
 		lines.append(Words.breakthrough_refusal(refusal))
 	else:
-		lines.append("Si fallas, se pierden las piedras y %s, quedarás lesionado %s y cultivarás a la mitad. Tres lesiones seguidas te hacen bajar una etapa." % [_roots(_rules.roots_lost_on_failure), Format.duration(_rules.injury_duration_seconds)])
+		lines.append("Si fallas, se pierden las piedras y %s, quedarás lesionado %s y cultivarás a la mitad. Tres lesiones seguidas te hacen bajar una etapa." % [_roots(game.breakthrough_roots_lost()), Format.duration(_rules.injury_duration_seconds)])
 	panel.ask("Ruptura de reino", "\n".join(lines), "Intentar", _attempt_breakthrough, "Todavía no", refusal == BreakthroughResult.Refusal.NONE)
 
 

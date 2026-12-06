@@ -13,6 +13,13 @@ var base_qi_cost: int
 ## How many times more each stage costs than the previous one, before rounding.
 var qi_cost_growth: float
 var stages: Array[StageDef] = []
+## What every attempt to break through out of this realm costs: each realm
+## asks for more than the one before. The stones are always spent; of the
+## roots, all on a success and only some on a failure. All zero when the
+## table says nothing.
+var breakthrough_stones: float = 0.0
+var breakthrough_roots: int = 0
+var roots_lost_on_failure: int = 0
 
 
 ## A realm without stages exists in the story but has no playable content yet.

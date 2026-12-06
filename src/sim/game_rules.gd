@@ -29,11 +29,6 @@ var support_pill_bonus: float
 ## Support pills in one attempt that make the breakthrough "forced".
 var forced_from_pills: int
 var max_breakthrough_chance: float
-## What every attempt costs. The stones are always spent; of the roots, all
-## on a success and only some on a failure.
-var breakthrough_cost_stones: float
-var breakthrough_cost_roots: int
-var roots_lost_on_failure: int
 ## Root forge: chance to raise the talent one grade on a clean success.
 var root_forge_chance: float
 var root_forge_min_flame: float
@@ -86,11 +81,6 @@ static func from_dict(data: Dictionary) -> GameRules:
 	rules.support_pill_bonus = rules._read_fraction(breakthrough, "support_pill_bonus", "breakthrough", true)
 	rules.forced_from_pills = rules._read_whole(breakthrough, "forced_from_pills", "breakthrough")
 	rules.max_breakthrough_chance = rules._read_fraction(breakthrough, "max_chance", "breakthrough", false)
-	rules.breakthrough_cost_stones = rules._read_positive(breakthrough, "cost_stones", "breakthrough")
-	rules.breakthrough_cost_roots = rules._read_whole(breakthrough, "cost_roots", "breakthrough")
-	rules.roots_lost_on_failure = rules._read_whole(breakthrough, "roots_lost_on_failure", "breakthrough")
-	if rules.roots_lost_on_failure > rules.breakthrough_cost_roots:
-		rules.errors.append("breakthrough: 'roots_lost_on_failure' cannot be above 'cost_roots'")
 	if rules.max_breakthrough_chance > 0.0 and rules.breakthrough_base_chance > rules.max_breakthrough_chance:
 		rules.errors.append("breakthrough: 'base_chance' cannot be above 'max_chance'")
 	var forge := rules._read_section(breakthrough, "root_forge", "breakthrough")

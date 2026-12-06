@@ -248,8 +248,8 @@ func _refresh_request(member: FamilyMember) -> void:
 	if not _request_box.visible:
 		return
 	var lines: PackedStringArray = []
-	lines.append("Completó la última etapa y te pide los materiales de la ruptura: %s piedras y %d raíces de niebla, los mismos que pide la tuya. La intentaría ahora mismo." % [Format.whole(_game.breakthrough_cost_stones()), _game.breakthrough_cost_roots()])
-	lines.append("Sus posibilidades dependen de su llama, su fundamento y su raíz. Si falla se pierden las piedras y una raíz, y se lleva una lesión.")
+	lines.append("Completó la última etapa y te pide los materiales de la ruptura: %s piedras y %d raíces de niebla, los mismos que pide la tuya. La intentaría ahora mismo." % [Format.whole(_game.breakthrough_cost_stones(member.id)), _game.breakthrough_cost_roots(member.id)])
+	lines.append("Sus posibilidades dependen de su llama, su fundamento y su raíz. Si falla se pierden las piedras y %d de las raíces, y se lleva una lesión." % _game.breakthrough_roots_lost(member.id))
 	if member.waiting_days == 0:
 		lines.append("Cada día entero de espera le pesa en la llama.")
 	else:
@@ -274,7 +274,7 @@ func grant_shown() -> void:
 	if panel == null:
 		_grant(id)
 		return
-	panel.ask("Darle los materiales", "Se gastan %s piedras y, según salga, de 1 a %d raíces de niebla. Lo intenta en este momento y no se puede deshacer." % [Format.whole(_game.breakthrough_cost_stones()), _game.breakthrough_cost_roots()], "Dárselos", _grant.bind(id), "Que espere")
+	panel.ask("Darle los materiales", "Se gastan %s piedras y, según salga, de %d a %d raíces de niebla. Lo intenta en este momento y no se puede deshacer." % [Format.whole(_game.breakthrough_cost_stones(id)), _game.breakthrough_roots_lost(id), _game.breakthrough_cost_roots(id)], "Dárselos", _grant.bind(id), "Que espere")
 
 
 func _grant(id: int) -> void:
@@ -290,7 +290,7 @@ func _grant(id: int) -> void:
 			text += "\n\nSu raíz espiritual se forjó de nuevo: ahora es %s." % Words.talent(member.character.talent)
 		panel.notice("Ruptura lograda", text, "Cerrar")
 		return
-	var text := "El qi de %s se dispersó antes de asentarse. Se perdieron las piedras y una raíz de niebla, y carga con una lesión." % who
+	var text := "El qi de %s se dispersó antes de asentarse. Se perdieron %s piedras y %d de las raíces de niebla, y carga con una lesión." % [who, Format.whole(result.stones_spent), result.roots_spent]
 	if result.injury.dropped_stage:
 		text += "\n\nEra su tercera lesión seguida: bajó una etapa."
 	else:

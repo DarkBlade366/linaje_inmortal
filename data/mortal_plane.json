@@ -10,6 +10,7 @@
       "meaning": "Fortaleces carne y huesos para que el cuerpo soporte el qi.",
       "base_qi_cost": 100,
       "qi_cost_growth": 1.5,
+      "breakthrough": {"stones": 20, "roots": 3, "roots_lost_on_failure": 1},
       "stages": [
         {"number": 1, "name": "Piel", "tempers": "La piel deja de romperse con el esfuerzo.", "unlocks": "Cultivar, el cultivo guiado y ver a la familia."},
         {"number": 2, "name": "Carne", "tempers": "El músculo aguanta más carga.", "unlocks": "El Salón de las Lámparas y el valle, con sus sucesos."},

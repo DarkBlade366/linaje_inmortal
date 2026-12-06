@@ -188,9 +188,9 @@ func breakthrough_refusal(member_id: int = PLAYER) -> BreakthroughResult.Refusal
 	var refusal := _breakthrough.refusal_for(who)
 	if refusal != BreakthroughResult.Refusal.NONE:
 		return refusal
-	if state.stones < _rules.breakthrough_cost_stones:
+	if state.stones < breakthrough_cost_stones(member_id):
 		return BreakthroughResult.Refusal.NOT_ENOUGH_STONES
-	if state.roots < _rules.breakthrough_cost_roots:
+	if state.roots < breakthrough_cost_roots(member_id):
 		return BreakthroughResult.Refusal.NOT_ENOUGH_ROOTS
 	return BreakthroughResult.Refusal.NONE
 
@@ -209,10 +209,11 @@ func attempt_breakthrough(pills: int = 0) -> BreakthroughResult:
 	if not result.was_attempted():
 		return result
 	var prep := _preparation(pills)
+	var realm := _realm_of(PLAYER)
 	result = _breakthrough.attempt(state.character, prep)
 	result.pills_spent = prep.support_pills
 	state.support_pills -= prep.support_pills
-	_pay_breakthrough(result)
+	_pay_breakthrough(result, realm)
 	session.stop_circulating()
 	if result.success:
 		_flames.breakthrough_seen(state.family, _clock.today())
@@ -246,8 +247,9 @@ func grant_breakthrough(member_id: int) -> BreakthroughResult:
 	var today := _clock.today()
 	var obeyed := _elders.standing(member, state) == Elders.Standing.OBEYS
 	_elders.granted(member)
+	var realm := _realm_of(member_id)
 	result = _kin_breakthrough.attempt(member.character)
-	_pay_breakthrough(result)
+	_pay_breakthrough(result, realm)
 	if result.success:
 		_elders.broke_through(member, state, obeyed)
 		_flames.breakthrough_seen(state.family, today, member)
@@ -257,13 +259,23 @@ func grant_breakthrough(member_id: int) -> BreakthroughResult:
 	return result
 
 
-## What an attempt costs: stones, and roots of mist.
-func breakthrough_cost_stones() -> float:
-	return _rules.breakthrough_cost_stones
+## What an attempt costs the player (with [constant PLAYER]) or that
+## relative: stones, and roots of mist. It depends on the realm they are
+## breaking out of.
+func breakthrough_cost_stones(member_id: int = PLAYER) -> float:
+	var realm := _realm_of(member_id)
+	return realm.breakthrough_stones if realm != null else 0.0
 
 
-func breakthrough_cost_roots() -> int:
-	return _rules.breakthrough_cost_roots
+func breakthrough_cost_roots(member_id: int = PLAYER) -> int:
+	var realm := _realm_of(member_id)
+	return realm.breakthrough_roots if realm != null else 0
+
+
+## Roots of mist a failed attempt takes.
+func breakthrough_roots_lost(member_id: int = PLAYER) -> int:
+	var realm := _realm_of(member_id)
+	return realm.roots_lost_on_failure if realm != null else 0
 
 
 ## What the progress report says of that relative's last whole day.
@@ -283,10 +295,17 @@ func _preparation(pills: int) -> BreakthroughPrep:
 	return prep
 
 
+# The realm that character stands in now, or null.
+func _realm_of(member_id: int) -> RealmDef:
+	var who := _patient(member_id)
+	return _table.realm(who.realm_order) if who != null else null
+
+
 # The stones are spent either way; a failure spares some of the roots.
-func _pay_breakthrough(result: BreakthroughResult) -> void:
-	result.stones_spent = _rules.breakthrough_cost_stones
-	result.roots_spent = _rules.breakthrough_cost_roots if result.success else _rules.roots_lost_on_failure
+# [param realm] is the one the attempt started from.
+func _pay_breakthrough(result: BreakthroughResult, realm: RealmDef) -> void:
+	result.stones_spent = realm.breakthrough_stones
+	result.roots_spent = realm.breakthrough_roots if result.success else realm.roots_lost_on_failure
 	state.stones -= result.stones_spent
 	state.roots -= result.roots_spent
 
