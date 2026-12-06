@@ -20,7 +20,7 @@ func _init(cultivation: Cultivation, family: FamilyCultivation, rules: GameRules
 
 ## Applies the time between the last save and [param now] to the game, and
 ## moves the save moment to [param now] so the same time is never counted twice.
-func apply(state: GameState, now: float) -> ReturnSummary:
+func apply(state: GameState, now: float, today: String = "") -> ReturnSummary:
 	var summary := ReturnSummary.new()
 	var is_new_game := state.saved_at <= 0.0
 	var elapsed := 0.0 if is_new_game else now - state.saved_at
@@ -40,7 +40,7 @@ func apply(state: GameState, now: float) -> ReturnSummary:
 	var healed_while_lost := _cultivation.rest(state.character, summary.seconds_lost)
 	summary.injury_ended = advanced.injury_ended or healed_while_lost
 	# The relatives live under the same cap and heal on the same real time.
-	summary.family = _family.advance_all(state, summary.seconds_counted)
+	summary.family = _family.advance_all(state, summary.seconds_counted, today)
 	summary.family.injuries_ended += _family.rest_all(state.family, summary.seconds_lost)
 	# The impulse of guided cultivation fades while away and gives no bonus.
 	var faded := elapsed / _rules.circulation.decay_seconds_per_point

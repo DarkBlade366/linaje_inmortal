@@ -1,0 +1,14 @@
+{
+  "lowest": 0.5,
+  "daily_cap_up": 0.05,
+  "daily_cap_down": 0.05,
+  "history_size": 20,
+  "constancy": {"gain": 0.01, "hours": 24},
+  "stage_up": 0.02,
+  "leader_stage_up_youths": 0.01,
+  "breakthrough_seen": 0.03,
+  "recognition": {"gain": 0.02, "loyalty": 2},
+  "abandonment": {"loss": 0.01, "from_day": 4},
+  "injury": 0.01,
+  "traits": {"generous_gift": 0.01, "envy": 0.01, "prudent_danger": 0.02}
+}

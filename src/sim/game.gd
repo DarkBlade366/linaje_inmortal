@@ -21,6 +21,7 @@ var _family_rules: FamilyRules
 var _names: NameLists
 var _tasks: TaskRules
 var _buildings: BuildingRules
+var _flames: Flames
 var _store: SaveStore
 var _clock: Clock
 var _dice: Dice
@@ -33,7 +34,7 @@ var _blocked: bool = false
 var _seconds_since_save: float = 0.0
 
 
-func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, building_rules: BuildingRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
+func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, building_rules: BuildingRules, flame_rules: FlameRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
 	_table = table
 	_rules = rules
 	_family_rules = family_rules
@@ -48,7 +49,8 @@ func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names
 	_family_dice = family_dice if family_dice != null else Dice.new()
 	_tasks = task_rules
 	_buildings = building_rules
-	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice, building_rules)
+	_flames = Flames.new(flame_rules)
+	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice, building_rules, _flames)
 	_offline = OfflineProgress.new(_cultivation, _family, rules, building_rules)
 
 
@@ -70,7 +72,8 @@ func start() -> StartReport:
 		if state.begun:
 			# Games begun before relatives existed get theirs now.
 			_ensure_family()
-			report.summary = _offline.apply(state, _clock.now())
+			report.summary = _offline.apply(state, _clock.now(), _clock.today())
+			_leader_rose(report.summary.stages_gained)
 		else:
 			report.status = StartReport.Status.NEW_GAME
 	else:
@@ -138,7 +141,8 @@ func tick(real_seconds: float) -> TickReport:
 		return report
 	var game_seconds := real_seconds * maxf(time_scale, 0.0)
 	report.advance = session.advance(game_seconds)
-	report.family = _family.advance_all(state, game_seconds)
+	report.family = _family.advance_all(state, game_seconds, _clock.today())
+	_leader_rose(report.advance.stages_gained)
 	_seconds_since_save += real_seconds
 	var something_happened := report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened()
 	if something_happened or _seconds_since_save >= AUTOSAVE_SECONDS:
@@ -164,6 +168,8 @@ func attempt_breakthrough() -> BreakthroughResult:
 	var result := _breakthrough.attempt(state.character)
 	if result.was_attempted():
 		session.stop_circulating()
+		if result.success:
+			_flames.breakthrough_seen(state.family, _clock.today())
 		save_now()
 	return result
 
@@ -178,6 +184,8 @@ func assign_task(member_id: int, task: FamilyMember.Task) -> TaskRules.Refusal:
 		return refusal
 	member.task = task
 	member.task_seconds = 0.0
+	if _tasks.injury_chance(task) > 0.0:
+		_flames.sent_to_danger(member, _clock.today())
 	save_now()
 	return TaskRules.Refusal.NONE
 
@@ -239,6 +247,23 @@ func cultivation_multiplier(member: FamilyMember) -> float:
 	return _family.cultivation_multiplier(member, state)
 
 
+## Recognises a relative before the family: their flame and their loyalty
+## rise. Once a day, and never the same one two days in a row.
+func recognize(member_id: int) -> Flames.Refusal:
+	if _blocked:
+		return Flames.Refusal.CLOSED
+	var refusal := _flames.recognize(state, member_id, _clock.today())
+	if refusal == Flames.Refusal.NONE:
+		save_now()
+	return refusal
+
+
+func recognition_refusal(member_id: int) -> Flames.Refusal:
+	if _blocked:
+		return Flames.Refusal.CLOSED
+	return _flames.recognition_refusal(state, member_id, _clock.today())
+
+
 ## Pays for the next level of a building. It is built at once.
 func improve(building: BuildingRules.Building) -> BuildingRules.Refusal:
 	if _blocked or not is_open(Unlocks.Feature.BUILDINGS):
@@ -292,7 +317,8 @@ func save_now() -> bool:
 func resume() -> ReturnSummary:
 	if _blocked:
 		return ReturnSummary.new()
-	var summary := _offline.apply(state, _clock.now())
+	var summary := _offline.apply(state, _clock.now(), _clock.today())
+	_leader_rose(summary.stages_gained)
 	session.stop_circulating()
 	save_now()
 	return summary
@@ -319,6 +345,12 @@ func _use(game_state: GameState) -> void:
 	state = game_state
 	session = Session.new(state, _table, _rules, _clock, _buildings)
 	_seconds_since_save = 0.0
+
+
+# The young take heart every time the player rises a stage.
+func _leader_rose(stages: int) -> void:
+	for _stage in range(stages):
+		_flames.leader_stage_risen(state.family, _clock.today())
 
 
 func _patient(member_id: int) -> Character:

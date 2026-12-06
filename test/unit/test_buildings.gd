@@ -45,7 +45,7 @@ func _clear() -> void:
 
 
 func _game(seed_number: int) -> Game:
-	return Game.new(table, rules, family_rules, names, tasks, buildings, store, clock, FixedDice.new(), SeededDice.new(seed_number))
+	return Game.new(table, rules, family_rules, names, tasks, buildings, FlameRules.load_from_file("res://data/flame.json"), store, clock, FixedDice.new(), SeededDice.new(seed_number))
 
 
 func _start_with_buildings_open(stones: float = 0.0) -> void:

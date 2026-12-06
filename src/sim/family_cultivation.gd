@@ -13,6 +13,7 @@ extends RefCounted
 ## and many short ones give the same result as long as the dice roll the same.
 
 const HOUR := 3600.0
+const DAY := 86400.0
 # Differences below this are rounding noise.
 const EPSILON := 0.000000001
 
@@ -22,9 +23,13 @@ var _tasks: TaskRules
 var _injuries: Injuries
 var _dice: Dice
 var _buildings: BuildingRules
+var _flames: Flames
+# The day of the step in progress.
+var _today: String = ""
 
 
-func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules, injuries: Injuries, dice: Dice, buildings: BuildingRules = null) -> void:
+func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules, injuries: Injuries, dice: Dice, buildings: BuildingRules = null, flames: Flames = null) -> void:
+	_flames = flames
 	_buildings = buildings
 	_cultivation = cultivation
 	_family_rules = family_rules
@@ -33,21 +38,30 @@ func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules
 	_dice = dice
 
 
-## Lets [param seconds] pass for every relative of that game.
-func advance_all(state: GameState, seconds: float) -> FamilyAdvance:
+## Lets [param seconds] pass for every relative of that game. [param today]
+## is the day the changes of flame count for.
+func advance_all(state: GameState, seconds: float, today: String = "") -> FamilyAdvance:
 	var total := FamilyAdvance.new()
 	for member in state.family:
-		var result := advance(member, seconds, state, total)
+		var result := advance(member, seconds, state, total, today)
 		if result.stages_gained > 0:
 			total.stages_by_member[member.id] = result.stages_gained
 		if result.injury_ended:
 			total.injuries_ended += 1
+	# What one relative's rise does to the others is settled when the step
+	# ends, once everyone has lived through it.
+	if _flames != null:
+		for member in state.family:
+			for _stage in range(total.stages_by_member.get(member.id, 0)):
+				var before := _flame_marks(state.family)
+				_flames.stage_witnessed(member, state.family, today)
+				_count_marks(before, state.family, total)
 	return total
 
 
 ## Lets [param seconds] pass for one relative. What they produce goes to
 ## [param state] and is counted in [param total], when given.
-func advance(member: FamilyMember, seconds: float, state: GameState = null, total: FamilyAdvance = null) -> AdvanceResult:
+func advance(member: FamilyMember, seconds: float, state: GameState = null, total: FamilyAdvance = null, today: String = "") -> AdvanceResult:
 	var result := AdvanceResult.new()
 	if seconds <= 0.0 or not member.cultivates:
 		return result
@@ -55,6 +69,7 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 	var ledger := total if total != null else FamilyAdvance.new()
 	var character := member.character
 	var left := seconds
+	_today = today
 	while left > EPSILON:
 		var working := member.is_working()
 		var multiplier := cultivation_multiplier(member, home)
@@ -64,6 +79,12 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		piece = minf(piece, _cultivation.seconds_to_finish_stage(character, 0.0, multiplier))
 		if working:
 			piece = minf(piece, HOUR - member.task_seconds)
+		# Days of constancy and of abandonment only count for those who can
+		# still advance.
+		var keeps_days := _flames != null and _cultivation.stage_cost(character) > 0
+		if keeps_days:
+			var day_part := member.working_seconds if working else member.cultivating_seconds
+			piece = minf(piece, _flames.rules.constancy_seconds - day_part if not working else DAY - day_part)
 		# Measured before time passes: an injury that heals at the end of
 		# this piece still slowed the whole of it.
 		var share := _tasks.yield_of(member)
@@ -74,6 +95,10 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		result.injury_ended = result.injury_ended or gathered.injury_ended
 		for _stage in range(gathered.stages_gained):
 			character.pace = _family_rules.roll_pace(_dice)
+			if _flames != null:
+				_note(_flames.stage_risen(member, today), ledger)
+		if keeps_days:
+			_count_day(member, working, piece, today, ledger)
 		if working:
 			_produce(member, piece * share, home, ledger)
 			member.task_seconds += piece
@@ -96,6 +121,45 @@ func cultivation_multiplier(member: FamilyMember, state: GameState) -> float:
 	if _buildings != null:
 		multiplier *= _buildings.qi_multiplier(state)
 	return multiplier
+
+
+# Adds the time lived to the day in progress. A whole day of cultivating
+# feeds the flame and ends any run of days at work; from a certain day in a
+# row at work, each one more weakens it.
+func _count_day(member: FamilyMember, working: bool, seconds: float, today: String, ledger: FamilyAdvance) -> void:
+	if working:
+		member.working_seconds += seconds
+		if member.working_seconds >= DAY - EPSILON:
+			member.working_seconds = 0.0
+			member.working_days += 1
+			if member.working_days >= _flames.rules.abandonment_from_day:
+				_note(_flames.abandonment(member, today), ledger)
+		return
+	member.cultivating_seconds += seconds
+	if member.cultivating_seconds >= _flames.rules.constancy_seconds - EPSILON:
+		member.cultivating_seconds = 0.0
+		member.working_seconds = 0.0
+		member.working_days = 0
+		_note(_flames.constancy(member, today), ledger)
+
+
+func _note(change: float, ledger: FamilyAdvance) -> void:
+	if change > 0.0:
+		ledger.flames_rose += 1
+	elif change < 0.0:
+		ledger.flames_fell += 1
+
+
+func _flame_marks(family: Array[FamilyMember]) -> Array[float]:
+	var marks: Array[float] = []
+	for member in family:
+		marks.append(member.character.flame)
+	return marks
+
+
+func _count_marks(before: Array[float], family: Array[FamilyMember], ledger: FamilyAdvance) -> void:
+	for index in range(family.size()):
+		_note(family[index].character.flame - before[index], ledger)
 
 
 ## Lets [param seconds] pass without cultivating: only injuries heal.
@@ -138,3 +202,5 @@ func _finish_hour(member: FamilyMember, state: GameState, ledger: FamilyAdvance)
 	if chance > 0.0 and _dice.roll() < chance:
 		_injuries.injure(member.character)
 		ledger.injured.append(member.id)
+		if _flames != null:
+			_note(_flames.injured(member, _today), ledger)

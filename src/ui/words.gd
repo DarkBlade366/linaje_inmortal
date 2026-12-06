@@ -51,6 +51,27 @@ const REFUSALS: Array[String] = [
 	"No está lesionado.",
 	"No hay hierbas suficientes.",
 ]
+# In the order of Flames.Cause: why a flame grew or weakened.
+const FLAME_CAUSES: Array[String] = [
+	"cultivó un día entero sin otra tarea",
+	"subió de etapa",
+	"la reconociste ante la familia",
+	"te vio subir de etapa",
+	"vio una ruptura lograda",
+	"un pariente generoso subió de etapa",
+	"lleva demasiados días seguidos sin cultivar",
+	"se lesionó",
+	"otro de su generación subió de etapa",
+	"se le mandó a una tarea con riesgo",
+]
+# In the order of Flames.Refusal.
+const RECOGNITION_REFUSALS: Array[String] = [
+	"",
+	"",
+	"",
+	"Hoy ya reconociste a alguien.",
+	"No se reconoce a la misma persona dos días seguidos.",
+]
 # In the order of BuildingRules.Building.
 const BUILDINGS: Array[String] = ["Vena espiritual", "Campos de hierbas", "Sala de meditación", "Salón de las Lámparas"]
 const TRAIT_MEANINGS: Array[String] = [
@@ -107,6 +128,19 @@ static func task_meaning(which: FamilyMember.Task) -> String:
 
 static func refusal(why: TaskRules.Refusal) -> String:
 	return REFUSALS[why]
+
+
+## One line of a relative's history: never the number, only the direction
+## and the cause.
+static func flame_note(member: FamilyMember, note: FlameNote) -> String:
+	var cause := FLAME_CAUSES[note.cause]
+	if note.cause == Flames.Cause.RECOGNITION and member.sex == FamilyMember.Sex.MALE:
+		cause = "lo reconociste ante la familia"
+	return "Su llama %s: %s." % ["creció" if note.rose else "se debilitó", cause]
+
+
+static func recognition_refusal(why: Flames.Refusal) -> String:
+	return RECOGNITION_REFUSALS[why]
 
 
 static func building(which: BuildingRules.Building) -> String:

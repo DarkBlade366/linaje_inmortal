@@ -12,6 +12,7 @@ const FAMILY_FILE := "res://data/family.json"
 const NAMES_FILE := "res://data/names.json"
 const TASKS_FILE := "res://data/tasks.json"
 const BUILDINGS_FILE := "res://data/buildings.json"
+const FLAME_FILE := "res://data/flame.json"
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
 ## Development only: the game was erased and another one began.
@@ -70,7 +71,8 @@ func _ready() -> void:
 	var names := NameLists.load_from_file(NAMES_FILE)
 	var task_rules := TaskRules.load_from_file(TASKS_FILE)
 	var building_rules := BuildingRules.load_from_file(BUILDINGS_FILE)
-	var data_errors := _table.errors + _rules.errors + family_rules.errors + names.errors + task_rules.errors + building_rules.errors
+	var flame_rules := FlameRules.load_from_file(FLAME_FILE)
+	var data_errors := _table.errors + _rules.errors + family_rules.errors + names.errors + task_rules.errors + building_rules.errors + flame_rules.errors
 	if not data_errors.is_empty():
 		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
 		set_process(false)
@@ -79,7 +81,7 @@ func _ready() -> void:
 		clock = Clock.new()
 	if dice == null:
 		dice = RiggedDice.new()
-	game = Game.new(_table, _rules, family_rules, names, task_rules, building_rules, SaveStore.new(save_folder), clock, dice, family_dice)
+	game = Game.new(_table, _rules, family_rules, names, task_rules, building_rules, flame_rules, SaveStore.new(save_folder), clock, dice, family_dice)
 	announce_start(game.start())
 	runner = CircuitRunner.new(game.session, _rules)
 	_refresh()
@@ -282,6 +284,13 @@ func _announce_return(summary: ReturnSummary) -> void:
 		lines.append("Se lesionaron trabajando: %s" % ", ".join(hurt))
 	if family.loyalty_gained > 0.0:
 		lines.append("El cuidado del Salón subió la lealtad de todos: + %d" % roundi(family.loyalty_gained))
+	if family.flames_rose > 0 or family.flames_fell > 0:
+		var changes: PackedStringArray = []
+		if family.flames_rose > 0:
+			changes.append("%d crecieron" % family.flames_rose if family.flames_rose > 1 else "1 creció")
+		if family.flames_fell > 0:
+			changes.append("%d se debilitaron" % family.flames_fell if family.flames_fell > 1 else "1 se debilitó")
+		lines.append("Llamas de tu familia: %s. El porqué está en la ficha de cada uno." % " y ".join(changes))
 	panel.notice("Mientras no estabas", "\n".join(lines))
 
 

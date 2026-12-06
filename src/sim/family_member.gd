@@ -53,6 +53,18 @@ var task: Task = Task.CULTIVATE
 ## Time worked towards the next whole hour of the task. The risks of a task
 ## are rolled once for every hour worked.
 var task_seconds: float = 0.0
+## Time cultivated without another task towards the next day of constancy.
+var cultivating_seconds: float = 0.0
+## Time worked towards the next whole day with a task.
+var working_seconds: float = 0.0
+## Whole days in a row with a task. A whole day of cultivating clears it.
+var working_days: int = 0
+## The day [member flame_up_today] and [member flame_down_today] count for.
+var flame_day: String = ""
+var flame_up_today: float = 0.0
+var flame_down_today: float = 0.0
+## Why their flame rose or fell, oldest first. Only the latest are kept.
+var history: Array[FlameNote] = []
 ## False while nobody knows the talent: the child's, until the stele.
 var talent_known: bool = true
 

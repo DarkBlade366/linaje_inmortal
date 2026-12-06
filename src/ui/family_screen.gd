@@ -5,6 +5,8 @@ extends Control
 ## find out.
 
 const SHEET_NONE := 0
+## How many lines of history the sheet shows.
+const HISTORY_SHOWN := 6
 
 var _game: Game
 var _table: RealmTable
@@ -31,6 +33,9 @@ var _sheet_state: Label
 var _sheet_facts: Label
 var _sheet_traits: Label
 var _sheet_lamp: Label
+var _sheet_history: Label
+var _recognize_button: Button
+var _recognize_note: Label
 var _sheet_task: Label
 var _task_buttons: Dictionary[int, Button] = {}
 var _heal_button: Button
@@ -89,7 +94,7 @@ func sheet_text() -> String:
 	if _shown_id == SHEET_NONE:
 		return ""
 	var parts: PackedStringArray = []
-	for label: Label in [_sheet_name, _sheet_role, _sheet_stage, _sheet_qi, _sheet_state, _sheet_facts, _sheet_task, _sheet_traits, _sheet_lamp]:
+	for label: Label in [_sheet_name, _sheet_role, _sheet_stage, _sheet_qi, _sheet_state, _sheet_facts, _sheet_task, _sheet_traits, _sheet_lamp, _sheet_history]:
 		if label.visible and not label.text.is_empty():
 			parts.append(label.text)
 	return "\n".join(parts)
@@ -154,6 +159,14 @@ func _refresh_sheet(member: FamilyMember) -> void:
 		_sheet_lamp.text = "Su lámpara arde %s en el Salón." % Words.lamp(_family_rules.lamp_of(character.flame)).to_lower()
 	else:
 		_sheet_lamp.text = "Su lámpara arde en el Salón, pero está en tan mal estado que no se distingue cuánto."
+	var lines: PackedStringArray = []
+	for index in range(member.history.size() - 1, maxi(member.history.size() - 1 - HISTORY_SHOWN, -1), -1):
+		lines.append(Words.flame_note(member, member.history[index]))
+	_sheet_history.text = "\n".join(lines) if not lines.is_empty() else "Todavía no ha pasado nada que la cambie."
+	var refusal := _game.recognition_refusal(member.id)
+	_recognize_button.disabled = refusal != Flames.Refusal.NONE
+	_recognize_note.text = Words.recognition_refusal(refusal)
+	_recognize_note.visible = not _recognize_note.text.is_empty()
 
 
 func _refresh_tasks(member: FamilyMember) -> void:
@@ -195,6 +208,27 @@ func heal_shown() -> void:
 		return
 	_game.heal(_shown_id)
 	refresh()
+
+
+## Recognises the relative of the open sheet before the family.
+func recognize_shown() -> void:
+	if _shown_id == SHEET_NONE:
+		return
+	_game.recognize(_shown_id)
+	refresh()
+
+
+func recognize_button() -> Button:
+	return _recognize_button
+
+
+func recognize_note() -> String:
+	return _recognize_note.text if _recognize_note.visible else ""
+
+
+## The lines of history written on the open sheet, latest first.
+func history_text() -> String:
+	return _sheet_history.text
 
 
 func task_button(task: FamilyMember.Task) -> Button:
@@ -314,6 +348,14 @@ func _build_sheet() -> void:
 	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Llama"
 	_rule(column)
 	_sheet_lamp = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+	_sheet_history = _label(column, Style.SIZE_SMALL)
+	_space(column, 6)
+	_recognize_button = Button.new()
+	_recognize_button.text = "Reconocer ante la familia"
+	_recognize_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_recognize_button.pressed.connect(recognize_shown)
+	column.add_child(_recognize_button)
+	_recognize_note = _label(column, Style.SIZE_TINY, Style.INK_DIM)
 
 
 func back_button() -> Button:

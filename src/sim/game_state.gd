@@ -20,6 +20,9 @@ var meditation_level: int = 0
 var hall_repaired: bool = false
 ## Time of care the Hall has received towards the next rise in loyalty.
 var hall_care_seconds: float = 0.0
+## Day ("YYYY-MM-DD") of the last recognition, and who received it (0: nobody).
+var recognized_day: String = ""
+var recognized_member: int = 0
 ## Surname of the player's family. The character's own name is its given name.
 var family_name: String = ""
 ## False from the moment a new game is created until the player has chosen

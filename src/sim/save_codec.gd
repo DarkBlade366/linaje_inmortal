@@ -16,7 +16,7 @@ extends RefCounted
 ## Version 5 (phase 3): the save remembers how far the player has come, so
 ## what opened stays open after dropping a stage.
 ## Version 6 (phase 4): what the family owns, and the task of each relative.
-const VERSION := 7
+const VERSION := 8
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -32,6 +32,7 @@ var migrations: Dictionary[int, Callable] = {
 	4: _upgrade_4_to_5,
 	5: _upgrade_5_to_6,
 	6: _upgrade_6_to_7,
+	7: _upgrade_7_to_8,
 }
 
 
@@ -53,6 +54,8 @@ func encode(state: GameState) -> Dictionary:
 		"meditation_level": state.meditation_level,
 		"hall_repaired": state.hall_repaired,
 		"hall_care_seconds": state.hall_care_seconds,
+		"recognized_day": state.recognized_day,
+		"recognized_member": state.recognized_member,
 		"character": _encode_character(state.character),
 		"circulation": {
 			"impulse": state.circulation.impulse,
@@ -85,6 +88,9 @@ func _encode_member(member: FamilyMember) -> Dictionary:
 	var traits: Array[String] = []
 	for one in member.traits:
 		traits.append(FamilyMember.TRAIT_KEYS[one])
+	var history: Array[Dictionary] = []
+	for note in member.history:
+		history.append({"cause": Flames.CAUSE_KEYS[note.cause], "rose": note.rose})
 	return {
 		"id": member.id,
 		"role": FamilyMember.ROLE_KEYS[member.role],
@@ -99,6 +105,13 @@ func _encode_member(member: FamilyMember) -> Dictionary:
 		"talent_known": member.talent_known,
 		"task": FamilyMember.TASK_KEYS[member.task],
 		"task_seconds": member.task_seconds,
+		"cultivating_seconds": member.cultivating_seconds,
+		"working_seconds": member.working_seconds,
+		"working_days": member.working_days,
+		"flame_day": member.flame_day,
+		"flame_up_today": member.flame_up_today,
+		"flame_down_today": member.flame_down_today,
+		"history": history,
 		"character": _encode_character(member.character),
 	}
 
@@ -142,6 +155,11 @@ func decode(data: Dictionary) -> DecodeResult:
 	else:
 		state.hall_repaired = upgraded.get("hall_repaired")
 	state.hall_care_seconds = _number(upgraded.get("hall_care_seconds"), "hall_care_seconds", 0.0, INF, result.errors)
+	if typeof(upgraded.get("recognized_day")) != TYPE_STRING:
+		result.errors.append("'recognized_day' must be a text")
+	else:
+		state.recognized_day = upgraded.get("recognized_day")
+	state.recognized_member = _whole_in(upgraded.get("recognized_member"), "recognized_member", 0, 1_000_000, result.errors)
 	var raw_character: Variant = upgraded.get("character")
 	if typeof(raw_character) != TYPE_DICTIONARY:
 		result.errors.append("'character' must be an object")
@@ -215,6 +233,16 @@ func _decode_member(data: Dictionary, where: String, errors: PackedStringArray) 
 	member.talent_known = _flag(data.get("talent_known"), "%s: 'talent_known'" % where, errors)
 	member.task = _key_index(data.get("task"), FamilyMember.TASK_KEYS, "%s: 'task'" % where, errors) as FamilyMember.Task
 	member.task_seconds = _number(data.get("task_seconds"), "%s: task_seconds" % where, 0.0, FamilyCultivation.HOUR, errors)
+	member.cultivating_seconds = _number(data.get("cultivating_seconds"), "%s: cultivating_seconds" % where, 0.0, FamilyCultivation.DAY, errors)
+	member.working_seconds = _number(data.get("working_seconds"), "%s: working_seconds" % where, 0.0, FamilyCultivation.DAY, errors)
+	member.working_days = _whole_in(data.get("working_days"), "%s: working_days" % where, 0, 1_000_000, errors)
+	if typeof(data.get("flame_day")) != TYPE_STRING:
+		errors.append("%s: 'flame_day' must be a text" % where)
+	else:
+		member.flame_day = data.get("flame_day")
+	member.flame_up_today = _number(data.get("flame_up_today"), "%s: flame_up_today" % where, 0.0, INF, errors)
+	member.flame_down_today = _number(data.get("flame_down_today"), "%s: flame_down_today" % where, 0.0, INF, errors)
+	_decode_history(data.get("history"), member, where, errors)
 	_decode_traits(data.get("traits"), member, where, errors)
 	var raw_character: Variant = data.get("character")
 	if typeof(raw_character) != TYPE_DICTIONARY:
@@ -222,6 +250,23 @@ func _decode_member(data: Dictionary, where: String, errors: PackedStringArray) 
 	else:
 		_decode_character(raw_character, member.character, "%s.character" % where, errors)
 	return member
+
+
+func _decode_history(raw: Variant, member: FamilyMember, where: String, errors: PackedStringArray) -> void:
+	if typeof(raw) != TYPE_ARRAY:
+		errors.append("%s: 'history' must be a list" % where)
+		return
+	for entry: Variant in raw:
+		var is_note := typeof(entry) == TYPE_DICTIONARY
+		var cause := Flames.CAUSE_KEYS.find(str(entry.get("cause"))) if is_note else -1
+		if cause == -1 or typeof(entry.get("cause")) != TYPE_STRING or typeof(entry.get("rose")) != TYPE_BOOL:
+			member.history.clear()
+			errors.append("%s: 'history' must hold entries with a 'cause' out of %s and 'rose' true or false" % [where, ", ".join(Flames.CAUSE_KEYS)])
+			return
+		var note := FlameNote.new()
+		note.cause = cause as Flames.Cause
+		note.rose = entry.get("rose")
+		member.history.append(note)
 
 
 func _decode_traits(raw: Variant, member: FamilyMember, where: String, errors: PackedStringArray) -> void:
@@ -347,6 +392,25 @@ func _upgrade_5_to_6(data: Dictionary) -> Dictionary:
 func _upgrade_6_to_7(data: Dictionary) -> Dictionary:
 	data["meditation_level"] = 0
 	data["hall_repaired"] = false
+	return data
+
+
+# Version 7 did not follow the relatives' flame: no days counted, no history,
+# and nobody recognised yet.
+func _upgrade_7_to_8(data: Dictionary) -> Dictionary:
+	data["recognized_day"] = ""
+	data["recognized_member"] = 0
+	var family: Variant = data.get("family")
+	if typeof(family) == TYPE_ARRAY:
+		for member: Variant in family:
+			if typeof(member) == TYPE_DICTIONARY:
+				member["cultivating_seconds"] = 0.0
+				member["working_seconds"] = 0.0
+				member["working_days"] = 0
+				member["flame_day"] = ""
+				member["flame_up_today"] = 0.0
+				member["flame_down_today"] = 0.0
+				member["history"] = []
 	return data
 
 
