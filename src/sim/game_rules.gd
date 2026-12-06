@@ -15,6 +15,24 @@ var injury_streak_to_drop_stage: int
 ## Fraction of the lower stage's cost the character keeps as qi after dropping:
 ## 0 lands at the start of that stage, 1 lands with it complete.
 var qi_kept_after_drop: float
+## Breakthrough: chance with no bonus at all.
+var breakthrough_base_chance: float
+## Chance gained per whole point of flame above 1.
+var flame_bonus_per_point: float
+var max_flame_bonus: float
+## Chance gained with a foundation of 100.
+var max_foundation_bonus: float
+## Chance gained by the best talent grade; lower grades get a share.
+var max_talent_bonus: float
+var bath_bonus: float
+var support_pill_bonus: float
+## Support pills in one attempt that make the breakthrough "forced".
+var forced_from_pills: int
+var max_breakthrough_chance: float
+## Root forge: chance to raise the talent one grade on a clean success.
+var root_forge_chance: float
+var root_forge_min_flame: float
+var root_forge_min_foundation: float
 var errors: PackedStringArray = []
 
 
@@ -45,6 +63,22 @@ static func from_dict(data: Dictionary) -> GameRules:
 	rules.injury_duration_seconds = rules._read_positive(injury, "duration_hours", "injury") * 3600.0
 	rules.injury_streak_to_drop_stage = rules._read_whole(injury, "streak_to_drop_stage", "injury")
 	rules.qi_kept_after_drop = rules._read_fraction(injury, "qi_kept_after_drop", "injury", true)
+	var breakthrough := rules._read_section(data, "breakthrough")
+	rules.breakthrough_base_chance = rules._read_fraction(breakthrough, "base_chance", "breakthrough", false)
+	rules.flame_bonus_per_point = rules._read_positive(breakthrough, "flame_bonus_per_point", "breakthrough")
+	rules.max_flame_bonus = rules._read_fraction(breakthrough, "max_flame_bonus", "breakthrough", true)
+	rules.max_foundation_bonus = rules._read_fraction(breakthrough, "max_foundation_bonus", "breakthrough", true)
+	rules.max_talent_bonus = rules._read_fraction(breakthrough, "max_talent_bonus", "breakthrough", true)
+	rules.bath_bonus = rules._read_fraction(breakthrough, "bath_bonus", "breakthrough", true)
+	rules.support_pill_bonus = rules._read_fraction(breakthrough, "support_pill_bonus", "breakthrough", true)
+	rules.forced_from_pills = rules._read_whole(breakthrough, "forced_from_pills", "breakthrough")
+	rules.max_breakthrough_chance = rules._read_fraction(breakthrough, "max_chance", "breakthrough", false)
+	if rules.max_breakthrough_chance > 0.0 and rules.breakthrough_base_chance > rules.max_breakthrough_chance:
+		rules.errors.append("breakthrough: 'base_chance' cannot be above 'max_chance'")
+	var forge := rules._read_section(breakthrough, "root_forge", "breakthrough")
+	rules.root_forge_chance = rules._read_fraction(forge, "chance", "breakthrough.root_forge", true)
+	rules.root_forge_min_flame = rules._read_positive(forge, "min_flame", "breakthrough.root_forge")
+	rules.root_forge_min_foundation = rules._read_fraction_of_hundred(forge, "min_foundation", "breakthrough.root_forge")
 	return rules
 
 
@@ -81,6 +115,16 @@ func _read_fraction(data: Dictionary, key: String, where: String, allow_zero: bo
 	if not lowest_ok or float(value) > 1.0:
 		var range_text := "between 0 and 1" if allow_zero else "above 0 and up to 1"
 		errors.append("%s'%s' must be a number %s" % [_prefix(where), key, range_text])
+		return 0.0
+	return float(value)
+
+
+# Reads a number between 0 and 100, the scale of the foundation.
+func _read_fraction_of_hundred(data: Dictionary, key: String, where: String) -> float:
+	var value: Variant = data.get(key)
+	var is_number := typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT
+	if not is_number or float(value) < 0.0 or float(value) > Character.MAX_FOUNDATION:
+		errors.append("%s'%s' must be a number between 0 and 100" % [_prefix(where), key])
 		return 0.0
 	return float(value)
 

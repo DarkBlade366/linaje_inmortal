@@ -13,8 +13,9 @@ func _init(table: RealmTable, rules: GameRules) -> void:
 
 
 ## Injures the character. A new injury restarts the healing time; it does not
-## pile up on top of an old one. The third injury in a row drops one stage,
-## except in the first stage of a realm: a realm is never lost.
+## pile up on top of an old one. The third injury in a row drops one stage.
+## In the first stage of a realm there is nothing to drop to (a realm is never
+## lost), so the qi of that stage starts over instead.
 func injure(character: Character) -> InjuryResult:
 	var result := InjuryResult.new()
 	character.injury_seconds_left = _rules.injury_duration_seconds
@@ -24,6 +25,9 @@ func injure(character: Character) -> InjuryResult:
 		if character.stage > 1:
 			_drop_one_stage(character)
 			result.dropped_stage = true
+		else:
+			character.qi = 0.0
+			result.lost_stage_qi = true
 	result.streak = character.injury_streak
 	return result
 

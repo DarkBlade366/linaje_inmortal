@@ -125,8 +125,9 @@ func test_the_third_injury_in_a_row_drops_one_stage() -> void:
 	injuries.injure(character)
 	var result := injuries.injure(character)
 	assert_eq(character.stage, 4)
-	assert_eq(character.qi, 0.0, "lands at the start of the lower stage")
+	assert_almost_eq(character.qi, 170.0, 0.001, "keeps half of the 340 qi of stage 4")
 	assert_true(result.dropped_stage)
+	assert_false(result.lost_stage_qi)
 	assert_true(character.is_injured())
 
 
@@ -146,6 +147,7 @@ func test_six_injuries_in_a_row_drop_two_stages() -> void:
 	for _i in range(6):
 		injuries.injure(character)
 	assert_eq(character.stage, 3)
+	assert_almost_eq(character.qi, 115.0, 0.001, "half of the 230 qi of stage 3")
 
 
 func test_the_first_stage_of_a_realm_is_never_lost() -> void:
@@ -155,8 +157,9 @@ func test_the_first_stage_of_a_realm_is_never_lost() -> void:
 	var result := injuries.injure(character)
 	assert_eq(character.stage, 1)
 	assert_eq(character.realm_order, 1)
-	assert_eq(character.qi, 40.0, "qi is kept when there is nothing to drop")
+	assert_eq(character.qi, 0.0, "the qi of the stage starts over instead")
 	assert_false(result.dropped_stage)
+	assert_true(result.lost_stage_qi)
 	assert_eq(character.injury_streak, 0)
 
 
@@ -165,6 +168,7 @@ func test_dropping_from_the_peak_leaves_the_peak() -> void:
 	for _i in range(3):
 		injuries.injure(character)
 	assert_eq(character.stage, 8)
+	assert_almost_eq(character.qi, 850.0, 0.001, "half of the 1,700 qi of stage 8")
 	assert_false(cultivation.is_at_realm_peak(character))
 
 
@@ -193,12 +197,17 @@ func test_healing_does_not_bring_the_streak_back_to_zero() -> void:
 
 
 func test_qi_kept_after_dropping_follows_the_rules() -> void:
-	rules.qi_kept_after_drop = 0.5
+	rules.qi_kept_after_drop = 0.0
 	_at(5, 200.0)
 	for _i in range(3):
 		injuries.injure(character)
 	assert_eq(character.stage, 4)
-	assert_almost_eq(character.qi, 170.0, 0.001, "half of the 340 qi of stage 4")
+	assert_eq(character.qi, 0.0)
+	rules.qi_kept_after_drop = 1.0
+	for _i in range(3):
+		injuries.injure(character)
+	assert_eq(character.stage, 3)
+	assert_almost_eq(character.qi, 230.0, 0.001, "the whole 230 qi of stage 3")
 
 
 func test_the_streak_length_follows_the_rules() -> void:

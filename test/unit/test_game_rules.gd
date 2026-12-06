@@ -59,7 +59,7 @@ func test_real_injury_rules_match_the_design_document() -> void:
 	assert_eq(rules.injury_speed_multiplier, 0.5)
 	assert_eq(rules.injury_duration_seconds, 6.0 * 3600.0)
 	assert_eq(rules.injury_streak_to_drop_stage, 3)
-	assert_eq(rules.qi_kept_after_drop, 0.0)
+	assert_eq(rules.qi_kept_after_drop, 0.5)
 
 
 func test_missing_injury_section_is_reported() -> void:
@@ -107,6 +107,63 @@ func test_qi_kept_after_drop_must_be_between_zero_and_one() -> void:
 		assert_string_contains(rules.errors[0], "'qi_kept_after_drop' must be a number between 0 and 1")
 
 
+func test_real_breakthrough_rules_match_the_design_document() -> void:
+	var rules := GameRules.load_from_file(REAL_RULES)
+	assert_eq(rules.breakthrough_base_chance, 0.5)
+	assert_eq(rules.max_flame_bonus, 0.25)
+	assert_eq(rules.max_foundation_bonus, 0.1)
+	assert_eq(rules.max_talent_bonus, 0.05)
+	assert_eq(rules.bath_bonus, 0.05)
+	assert_eq(rules.support_pill_bonus, 0.1)
+	assert_eq(rules.forced_from_pills, 2)
+	assert_eq(rules.max_breakthrough_chance, 0.95)
+	assert_eq(rules.root_forge_chance, 0.1)
+
+
+func test_missing_breakthrough_section_is_reported() -> void:
+	var data := _rules()
+	data.erase("breakthrough")
+	var rules := GameRules.from_dict(data)
+	assert_false(rules.is_valid())
+	assert_string_contains(rules.errors[0], "'breakthrough' must be an object")
+
+
+func test_breakthrough_chances_must_be_fractions() -> void:
+	for key: String in ["base_chance", "max_chance"]:
+		for bad_value: Variant in [0, 1.2, -0.1, "0.5", null]:
+			var data := _rules()
+			data["breakthrough"][key] = bad_value
+			var rules := GameRules.from_dict(data)
+			assert_false(rules.is_valid(), "%s = %s" % [key, str(bad_value)])
+			assert_string_contains(rules.errors[0], "'%s'" % key)
+
+
+func test_base_chance_cannot_be_above_the_maximum() -> void:
+	var data := _rules()
+	data["breakthrough"]["base_chance"] = 0.9
+	data["breakthrough"]["max_chance"] = 0.8
+	var rules := GameRules.from_dict(data)
+	assert_eq(rules.errors.size(), 1)
+	assert_string_contains(rules.errors[0], "'base_chance' cannot be above 'max_chance'")
+
+
+func test_root_forge_foundation_must_be_between_zero_and_a_hundred() -> void:
+	for bad_value: Variant in [-1, 101, "60", null]:
+		var data := _rules()
+		data["breakthrough"]["root_forge"]["min_foundation"] = bad_value
+		var rules := GameRules.from_dict(data)
+		assert_eq(rules.errors.size(), 1, "value %s" % str(bad_value))
+		assert_string_contains(rules.errors[0], "'min_foundation' must be a number between 0 and 100")
+
+
+func test_missing_root_forge_section_is_reported() -> void:
+	var data := _rules()
+	data["breakthrough"].erase("root_forge")
+	var rules := GameRules.from_dict(data)
+	assert_false(rules.is_valid())
+	assert_string_contains(rules.errors[0], "'root_forge' must be an object")
+
+
 func _rules() -> Dictionary:
 	return {
 		"cultivation": {
@@ -114,4 +171,10 @@ func _rules() -> Dictionary:
 			"talent_multipliers": {"turbid": 0.8, "common": 1.0, "clear": 1.15, "pure": 1.3, "celestial": 1.5},
 		},
 		"injury": {"speed_multiplier": 0.5, "duration_hours": 6, "streak_to_drop_stage": 3, "qi_kept_after_drop": 0.0},
+		"breakthrough": {
+			"base_chance": 0.5, "flame_bonus_per_point": 0.5, "max_flame_bonus": 0.25,
+			"max_foundation_bonus": 0.1, "max_talent_bonus": 0.05, "bath_bonus": 0.05,
+			"support_pill_bonus": 0.1, "forced_from_pills": 2, "max_chance": 0.95,
+			"root_forge": {"chance": 0.1, "min_flame": 1.3, "min_foundation": 60},
+		},
 	}
