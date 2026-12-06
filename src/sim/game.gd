@@ -36,6 +36,7 @@ var _flames: Flames
 var _power: PowerRules
 var _elders: Elders
 var _events: ValleyEvents
+var _chapter: Chapter
 var _event_rules: EventRules
 var _injuries: Injuries
 var _store: SaveStore
@@ -51,7 +52,7 @@ var _blocked: bool = false
 var _seconds_since_save: float = 0.0
 
 
-func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, building_rules: BuildingRules, flame_rules: FlameRules, power_rules: PowerRules, authority_rules: AuthorityRules, event_rules: EventRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
+func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, building_rules: BuildingRules, flame_rules: FlameRules, power_rules: PowerRules, authority_rules: AuthorityRules, event_rules: EventRules, chapter_rules: ChapterRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
 	_table = table
 	_rules = rules
 	_family_rules = family_rules
@@ -71,7 +72,8 @@ func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names
 	_injuries = Injuries.new(table, rules)
 	_power = power_rules
 	_elders = Elders.new(authority_rules)
-	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice, building_rules, _flames, _elders)
+	_chapter = Chapter.new(chapter_rules, power_rules, _elders, _injuries)
+	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice, building_rules, _flames, _elders, chapter_rules)
 	_offline = OfflineProgress.new(_cultivation, _family, rules, building_rules)
 	_event_rules = event_rules
 	# Events roll dice of their own, like the relatives.
@@ -169,6 +171,8 @@ func tick(real_seconds: float) -> TickReport:
 	_elders.note_demonstrations(state)
 	var appeared := _events.advance(state, game_seconds, is_open(Unlocks.Feature.EVENTS))
 	_leader_rose(report.advance.stages_gained)
+	_chapter.advance_dig(state, game_seconds)
+	appeared += _chapter.advance(state)
 	_seconds_since_save += real_seconds
 	var something_happened := report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened() or appeared > 0
 	if something_happened or _seconds_since_save >= AUTOSAVE_SECONDS:
@@ -217,6 +221,7 @@ func attempt_breakthrough(pills: int = 0) -> BreakthroughResult:
 	session.stop_circulating()
 	if result.success:
 		_flames.breakthrough_seen(state.family, _clock.today())
+		_chapter.advance(state)
 	save_now()
 	return result
 
@@ -501,6 +506,9 @@ func choose_event(index: int, option: int) -> String:
 		return ""
 	var outcome := _events.choose(state, index, option, _clock.today())
 	if not outcome.is_empty():
+		# An event can clear what was left of the debt.
+		_chapter.settle_if_paid(state)
+		_chapter.advance(state)
 		save_now()
 	return outcome
 
@@ -508,6 +516,114 @@ func choose_event(index: int, option: int) -> String:
 ## Development and tests: makes that event appear now, if it can.
 func force_event(kind: String) -> bool:
 	return _events.force(state, kind)
+
+
+## Moments of the story that came and the screen has not told yet.
+func unread_moments() -> Array[String]:
+	return state.story_unread
+
+
+## The screen told that moment: it will not come up again.
+func moment_read(id: String) -> void:
+	if _blocked or not state.story_unread.has(id):
+		return
+	_chapter.read(state, id)
+	save_now()
+
+
+func stream() -> ChapterRules.Stream:
+	return state.stream
+
+
+## Share of their normal output the fields give right now.
+func fields_share() -> float:
+	return _chapter.rules.stream_fields_share if _chapter.stream_is_cut(state) else 1.0
+
+
+func stream_refusal() -> Chapter.Refusal:
+	return Chapter.Refusal.CLOSED if _blocked else _chapter.stream_refusal(state)
+
+
+func stream_pay_cost() -> float:
+	return _chapter.rules.stream_pay_stones
+
+
+## Pays the Shen to open the dam.
+func pay_stream() -> Chapter.Refusal:
+	return _settled(Chapter.Refusal.CLOSED if _blocked else _chapter.pay_stream(state))
+
+
+## Starts digging another channel.
+func dig_stream() -> Chapter.Refusal:
+	return _settled(Chapter.Refusal.CLOSED if _blocked else _chapter.dig_stream(state))
+
+
+func stream_chance() -> DuelChance:
+	return _chapter.stream_chance(state)
+
+
+## Stands before the dam of the Shen, with the player's own dice.
+func face_shen() -> DuelResult:
+	return _fought(_chapter.face_shen(state, _dice) if not _blocked else null)
+
+
+## Stones the debt grows by when the duel for it is lost.
+func duel_loss_debt() -> float:
+	return _chapter.rules.duel_loss_debt
+
+
+func debt_installment() -> float:
+	return _chapter.rules.debt_installment
+
+
+## Why that many stones cannot be paid towards the debt. Zero asks for all.
+func debt_refusal(amount: float = 0.0) -> Chapter.Refusal:
+	return Chapter.Refusal.CLOSED if _blocked else _chapter.debt_refusal(state, amount)
+
+
+## Pays that many stones towards the debt with the Shen. Zero pays it all.
+func pay_debt(amount: float = 0.0) -> Chapter.Refusal:
+	return _settled(Chapter.Refusal.CLOSED if _blocked else _chapter.pay_debt(state, amount))
+
+
+## The duel the player can ask of the heir of the Shen right now.
+func duel_kind() -> Chapter.Duel:
+	return Chapter.Duel.NONE if _blocked else _chapter.duel_kind(state)
+
+
+func duel_chance() -> DuelChance:
+	return _chapter.duel_chance(state)
+
+
+## Fights the heir of the Shen, with the player's own dice.
+func duel() -> DuelResult:
+	return _fought(_chapter.duel(state, _dice) if not _blocked else null)
+
+
+func is_chapter_closed() -> bool:
+	return _chapter.is_closed(state)
+
+
+# Something of the chapter was done: what follows from it comes, and it is
+# saved in the same instant.
+func _settled(refusal: Chapter.Refusal) -> Chapter.Refusal:
+	if refusal == Chapter.Refusal.NONE:
+		_chapter.advance(state)
+		save_now()
+	return refusal
+
+
+# [param result] is null when the game cannot be played.
+func _fought(result: DuelResult) -> DuelResult:
+	if result == null:
+		result = DuelResult.new()
+		result.refusal = Chapter.Refusal.CLOSED
+		return result
+	if result.was_fought():
+		session.stop_circulating()
+		_chapter.advance(state)
+		save_now()
+	return result
 
 
 ## A medicinal bath: for a while the player gathers qi faster.
@@ -626,6 +742,8 @@ func _after_absence(summary: ReturnSummary) -> void:
 	_leader_rose(summary.stages_gained)
 	_elders.note_demonstrations(state)
 	summary.events_appeared = _events.advance(state, summary.seconds_counted, is_open(Unlocks.Feature.EVENTS))
+	_chapter.advance_dig(state, summary.seconds_counted)
+	_chapter.advance(state)
 
 
 # The young take heart every time the player rises a stage.

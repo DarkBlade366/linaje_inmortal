@@ -46,6 +46,10 @@ func authority(state: GameState) -> AuthorityReport:
 	var built := (state.vein_level - 1) + (state.fields_level - 1) + state.meditation_level
 	var from_events := minf(rules.per_good_event * state.good_events, rules.max_from_events)
 	var from_kin := rules.per_kin_breakthrough * state.kin_breakthroughs
+	if state.stream == ChapterRules.Stream.RESOLVED:
+		from_kin += rules.stream_resolved
+	if state.shen_settled:
+		from_kin += rules.shen_settled
 	report.achievements = minf(minf(rules.per_building_level * built, rules.max_from_buildings) + from_events + from_kin, rules.achievements_max)
 	var owing := 0
 	for member in state.family:

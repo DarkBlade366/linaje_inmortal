@@ -30,5 +30,52 @@
       "old_lamp": "leaning",
       "text": "A la mañana siguiente llega un mensajero de los Shen, la otra familia del valle. No trae el pésame: trae la cuenta.\n\nSesenta piedras espirituales. Tu familia tiene cinco.\n\nEmpieza por lo único que depende solo de ti: cultivar."
     }
-  ]
+  ],
+  "moments": {
+    "uncles_challenge": {
+      "title": "La voz de los mayores",
+      "pages": [
+        "La familia se reúne en el patio para repartir el trabajo de la temporada. Empiezas a hablar y {mayor_vena} te corta delante de todos.\n\n«¿Y quién eres tú para decirme dónde paso el día? Cuando yo templaba los tendones, tú no habías nacido.»",
+        "{Mayor_otro} no dice nada, pero tampoco baja la mirada. Los jóvenes esperan a ver qué haces.\n\n{Mayor_abuelo} golpea el suelo con el bastón. «La lámpara del cabeza de familia la encendió {nombre}. Eso no se discute.»\n\nY luego, más bajo, solo para ti: «Lo demás tendrás que ganártelo.»",
+        "Tienes el puesto, pero no la obediencia. Tus mayores harán lo que les pidas cuando tu autoridad les baste: quién eres, lo que puedes, lo que has hecho por la familia y cómo la tratas.\n\nDesde ahora puedes repartir las tareas. Con ellos, de momento, no cuentes."
+      ]
+    },
+    "stream": {
+      "title": "El arroyo",
+      "pages": [
+        "Una mañana los campos de hierbas amanecen secos. El arroyo que baja de la sierra ya no llega: alguien ha levantado un dique de piedra más arriba, en la linde de los Shen.",
+        "Su capataz ni se molesta en negarlo.\n\n«El agua pasa por nuestra tierra antes que por la vuestra. Y los {apellido} nos debéis piedras. Cuando paguéis, hablamos del agua.»\n\nMientras el arroyo siga desviado, los campos dan la mitad.",
+        "Puedes pagarles para que abran el dique, plantarte ante él con los tuyos, o abrir otro cauce desde el manantial alto, que lleva su tiempo.\n\nLo decides en el Valle."
+      ]
+    },
+    "tale": {
+      "title": "La lámpara antigua",
+      "pages": [
+        "{Mayor_abuelo} te espera en el Salón al caer la tarde, limpiando la lámpara del fondo, la que nadie sabe de quién es.\n\n«Te has fijado en ella. No lo niegues: te vi la noche del funeral.»",
+        "«Cuando yo era criatura ya ardía. Mi abuelo decía lo mismo de cuando lo era él. Nadie le ha puesto aceite nunca, y mírala.»\n\n«No sé de quién es. Sé que no es de un muerto: las de los muertos se apagan. Y sé que en toda mi vida no la había visto moverse hasta que tú encendiste la tuya.»",
+        "«No se lo cuentes a tus tíos. Todavía no.»\n\nVuelve a su trapo y a su lámpara. Pero desde esa tarde te habla de otra manera."
+      ]
+    },
+    "shen_demand": {
+      "title": "El heredero de los Shen",
+      "pages": [
+        "Shen Tao, el heredero de los Shen, cruza el valle a pie y sin escolta. Ha completado el Temple del Cuerpo, igual que tú, y quiere que se vea.\n\nSe planta ante la puerta de los {apellido}.",
+        "«Se acabó el plazo, {nombre}. Las piedras que debéis, hoy. O la vena.»\n\nLa vena es lo que mantiene viva a tu familia. No vas a dársela.",
+        "Te quedan dos caminos: pagar lo que falta, o retarlo. Si le ganas un duelo delante del valle, la deuda queda saldada. Si pierdes, saldrás con una lesión y deberás más.\n\nLo decides en el Valle."
+      ],
+      "pages_paid": [
+        "Shen Tao, el heredero de los Shen, cruza el valle a pie y sin escolta. Ha completado el Temple del Cuerpo, igual que tú, y quiere que se vea.\n\nSe planta ante la puerta de los {apellido}.",
+        "«He venido por la deuda», dice. Y calla, porque sabe que está saldada.\n\n«Así que era verdad. Los {apellido} pagan.» No suena a elogio.",
+        "No le debes nada. Pero esas piedras salieron de la vena de tu familia por una deuda que nadie recuerda haber firmado.\n\nSi quieres, puedes retarlo y recuperar lo que pagaste. Lo decides en el Valle."
+      ]
+    },
+    "chapter_end": {
+      "title": "Fin del capítulo 1: El valle",
+      "pages": [
+        "El valle de Niebla Quieta amanece como siempre. Pero los Shen ya no miran hacia la vena, y en el Salón las lámparas de los vivos arden un poco más altas.",
+        "Has roto el límite del cuerpo. El qi ya no se te escapa: se queda, se reúne, obedece.\n\nAl fondo del Salón, la lámpara antigua vuelve a inclinarse hacia la tuya. Esta vez {mayor_abuelo} también lo ve.",
+        "Más allá de la sierra está el distrito de Río Frío, y en él gente que nunca ha oído hablar de los {apellido}.\n\nEso va a cambiar."
+      ]
+    }
+  }
 }

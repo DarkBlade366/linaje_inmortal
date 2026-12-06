@@ -95,7 +95,7 @@ func _clear() -> void:
 
 
 func _game(seed_number: int) -> Game:
-	return Game.new(table, rules, family_rules, NameLists.load_from_file("res://data/names.json"), TaskRules.load_from_file("res://data/tasks.json"), BuildingRules.load_from_file("res://data/buildings.json"), flame_rules, PowerRules.load_from_file("res://data/power.json"), authority_rules, EventRules.load_from_file("res://data/events.json"), store, clock, player_dice, SeededDice.new(seed_number))
+	return Game.new(table, rules, family_rules, NameLists.load_from_file("res://data/names.json"), TaskRules.load_from_file("res://data/tasks.json"), BuildingRules.load_from_file("res://data/buildings.json"), flame_rules, PowerRules.load_from_file("res://data/power.json"), authority_rules, EventRules.load_from_file("res://data/events.json"), ChapterRules.load_from_file("res://data/chapter.json"), store, clock, player_dice, SeededDice.new(seed_number))
 
 
 func _peak(character: Character) -> void:

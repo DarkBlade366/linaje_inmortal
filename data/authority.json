@@ -14,7 +14,9 @@
     "max": 25,
     "per_good_event": 1,
     "max_from_events": 4,
-    "per_kin_breakthrough": 3
+    "per_kin_breakthrough": 3,
+    "stream_resolved": 3,
+    "shen_settled": 8
   },
   "favors": {
     "per_elder": 5,

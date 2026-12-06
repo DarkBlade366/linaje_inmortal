@@ -95,7 +95,7 @@ func _ready() -> void:
 		clock = Clock.new()
 	if dice == null:
 		dice = RiggedDice.new()
-	game = Game.new(_table, _rules, family_rules, names, task_rules, building_rules, flame_rules, power_rules, authority_rules, event_rules, SaveStore.new(save_folder), clock, dice, family_dice)
+	game = Game.new(_table, _rules, family_rules, names, task_rules, building_rules, flame_rules, power_rules, authority_rules, event_rules, ChapterRules.load_from_file("res://data/chapter.json"), SaveStore.new(save_folder), clock, dice, family_dice)
 	announce_start(game.start())
 	runner = CircuitRunner.new(game.session, _rules)
 	_refresh()
@@ -120,7 +120,8 @@ func show_tick(report: TickReport, delta: float) -> void:
 	if game.is_content_finished() and not _end_announced:
 		_end_announced = true
 		runner.stop()
-		panel.notice("Condensación de Qi", "Has entrado en un reino nuevo.\n\nEl contenido de este reino todavía no está disponible. Tu progreso queda guardado.")
+		var pending := "" if game.is_chapter_closed() else "\n\nEl asunto de los Shen sigue pendiente: el capítulo no se cierra hasta resolverlo, en el Valle."
+		panel.notice("Condensación de Qi", "Has entrado en un reino nuevo.\n\nEl contenido de este reino todavía no está disponible. Tu progreso queda guardado.%s" % pending)
 	_refresh()
 
 

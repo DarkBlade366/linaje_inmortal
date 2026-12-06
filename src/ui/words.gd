@@ -2,6 +2,8 @@ class_name Words
 extends RefCounted
 ## How the game names things in Spanish: roles, talents, traits, lamps.
 
+## The heir of the other family of the valley.
+const HEIR := "Shen Tao"
 const TALENTS: Array[String] = ["Turbia", "Común", "Clara", "Pura", "Celestial"]
 const LAMPS: Array[String] = ["Tenue", "Firme", "Viva"]
 # Each role for a woman and for a man, in the order of FamilyMember.Role.
@@ -187,6 +189,27 @@ static func verdict(which: FamilyRules.Verdict) -> String:
 
 static func breakthrough_refusal(why: BreakthroughResult.Refusal) -> String:
 	return BREAKTHROUGH_REFUSALS[why]
+
+
+## A relative as the story names them: "tu tía Ai".
+static func kin(member: FamilyMember) -> String:
+	if member == null:
+		return "uno de tus mayores"
+	return "tu %s %s" % [role(member).to_lower(), member.character.name]
+
+
+## A contest of power, part by part, for the panel that asks before it.
+static func contest(chance: DuelChance, rival: String) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	lines.append("Tu poder: %s%s" % [marks(roundi(chance.own_power)), " (con la lesión ya descontada)" if chance.injured else ""])
+	if chance.guards_bonus > 0.0:
+		lines.append("Parientes de guardia que te acompañan (%d): + %s" % [chance.guards, Format.percent(chance.guards_bonus)])
+	if chance.bath_bonus > 0.0:
+		lines.append("Baño medicinal en curso: + %s" % Format.percent(chance.bath_bonus))
+	if chance.sponsor_bonus > 0.0:
+		lines.append("Alguien de tus tíos te obedece y te acompaña: + %s" % Format.percent(chance.sponsor_bonus))
+	lines.append("%s: %s" % [rival, marks(roundi(chance.rival_power))])
+	return lines
 
 
 static func recognition_refusal(why: Flames.Refusal) -> String:

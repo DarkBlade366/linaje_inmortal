@@ -42,6 +42,21 @@ var child_wait_seconds: float = 0.0
 var measured_child: int = 0
 ## Events the family remembers as well resolved.
 var good_events: int = 0
+## Moments of the story that already came, and those of them the screen
+## has not told yet, oldest first.
+var story_seen: Array[String] = []
+var story_unread: Array[String] = []
+## Where the matter of the stream stands, and the counted time left to dig
+## another channel.
+var stream: ChapterRules.Stream = ChapterRules.Stream.NONE
+var stream_seconds_left: float = 0.0
+## The matter of the Shen is over: the debt was paid, or the duel won.
+var shen_settled: bool = false
+## Stones paid towards the debt so far.
+var debt_paid: float = 0.0
+## The duel for the debt was won; the duel of revenge was won.
+var duel_won: bool = false
+var revenge_won: bool = false
 ## Relatives who have broken through to the next realm.
 var kin_breakthroughs: int = 0
 ## How fairly the player has dealt with the family. Never below 0.

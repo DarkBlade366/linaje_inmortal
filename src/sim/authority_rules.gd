@@ -16,6 +16,9 @@ var per_good_event: float
 var max_from_events: float
 ## What each relative who broke through to the next realm adds to achievements.
 var per_kin_breakthrough: float
+## What the story adds to achievements: the stream back, and the Shen settled.
+var stream_resolved: float
+var shen_settled: float
 var favor_per_elder: float
 var favors_max: float
 var broken_pact_dealing: float
@@ -76,6 +79,8 @@ static func from_dict(data: Dictionary) -> AuthorityRules:
 	rules.per_good_event = rules._number(achievements, "per_good_event", "achievements")
 	rules.max_from_events = rules._number(achievements, "max_from_events", "achievements")
 	rules.per_kin_breakthrough = rules._number(achievements, "per_kin_breakthrough", "achievements")
+	rules.stream_resolved = rules._number(achievements, "stream_resolved", "achievements")
+	rules.shen_settled = rules._number(achievements, "shen_settled", "achievements")
 	var favors := rules._section(data, "favors")
 	rules.favor_per_elder = rules._number(favors, "per_elder", "favors")
 	rules.favors_max = rules._number(favors, "max", "favors")

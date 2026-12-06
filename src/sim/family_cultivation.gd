@@ -26,11 +26,13 @@ var _dice: Dice
 var _buildings: BuildingRules
 var _flames: Flames
 var _elders: Elders
+var _chapter: ChapterRules
 # The day of the step in progress.
 var _today: String = ""
 
 
-func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules, injuries: Injuries, dice: Dice, buildings: BuildingRules = null, flames: Flames = null, elders: Elders = null) -> void:
+func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules, injuries: Injuries, dice: Dice, buildings: BuildingRules = null, flames: Flames = null, elders: Elders = null, chapter: ChapterRules = null) -> void:
+	_chapter = chapter
 	_elders = elders
 	_flames = flames
 	_buildings = buildings
@@ -73,6 +75,9 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 	var character := member.character
 	var left := seconds
 	_today = today
+	# While another channel is dug the fields give less; the step is cut at
+	# the moment the water comes back.
+	var digging := home.stream == ChapterRules.Stream.DIGGING
 	while left > EPSILON:
 		var working := member.is_working()
 		var multiplier := cultivation_multiplier(member, home)
@@ -82,6 +87,10 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		piece = minf(piece, _cultivation.seconds_to_finish_stage(character, 0.0, multiplier))
 		if working:
 			piece = minf(piece, HOUR - member.task_seconds)
+		var elapsed := seconds - left
+		var dry := home.stream == ChapterRules.Stream.DIVERTED or (digging and elapsed < home.stream_seconds_left - EPSILON)
+		if digging and dry:
+			piece = minf(piece, home.stream_seconds_left - elapsed)
 		# Days of constancy and of abandonment only count for those who can
 		# still advance. At the peak of the realm what counts is the wait.
 		var at_peak := _cultivation.is_at_realm_peak(character)
@@ -103,6 +112,8 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		var share := _tasks.yield_of(member)
 		if _elders != null:
 			share *= _elders.yield_of(member, home)
+		if dry and _chapter != null and member.task == FamilyMember.Task.FIELDS:
+			share *= _chapter.stream_fields_share
 		# Only qi gathered without another task builds foundation.
 		var gathered := _cultivation.advance(character, piece, 0.0, not working, multiplier)
 		result.qi_gained += gathered.qi_gained

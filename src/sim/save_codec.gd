@@ -18,7 +18,9 @@ extends RefCounted
 ## Version 6 (phase 4): what the family owns, and the task of each relative.
 ## Version 11 (phase 9): the wait and the breakthroughs of the relatives,
 ## and the day the progress report is counting.
-const VERSION := 11
+## Version 12 (phase 10): the moments of the story, the stream, and how the
+## matter of the Shen was settled.
+const VERSION := 12
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -38,6 +40,7 @@ var migrations: Dictionary[int, Callable] = {
 	8: _upgrade_8_to_9,
 	9: _upgrade_9_to_10,
 	10: _upgrade_10_to_11,
+	11: _upgrade_11_to_12,
 }
 
 
@@ -75,6 +78,14 @@ func encode(state: GameState) -> Dictionary:
 		"measured_child": state.measured_child,
 		"good_events": state.good_events,
 		"kin_breakthroughs": state.kin_breakthroughs,
+		"story_seen": state.story_seen,
+		"story_unread": state.story_unread,
+		"stream": ChapterRules.STREAM_KEYS[state.stream],
+		"stream_seconds_left": state.stream_seconds_left,
+		"shen_settled": state.shen_settled,
+		"debt_paid": state.debt_paid,
+		"duel_won": state.duel_won,
+		"revenge_won": state.revenge_won,
 		"recognized_day": state.recognized_day,
 		"recognized_member": state.recognized_member,
 		"character": _encode_character(state.character),
@@ -201,6 +212,18 @@ func decode(data: Dictionary) -> DecodeResult:
 	state.measured_child = _whole_in(upgraded.get("measured_child"), "measured_child", 0, 1_000_000, result.errors)
 	state.good_events = _whole_in(upgraded.get("good_events"), "good_events", 0, 1_000_000, result.errors)
 	state.kin_breakthroughs = _whole_in(upgraded.get("kin_breakthroughs"), "kin_breakthroughs", 0, 1_000_000, result.errors)
+	state.story_seen = _moments(upgraded.get("story_seen"), "story_seen", result.errors)
+	state.story_unread = _moments(upgraded.get("story_unread"), "story_unread", result.errors)
+	for id in state.story_unread:
+		if not state.story_seen.has(id):
+			result.errors.append("'story_unread' cannot hold a moment that 'story_seen' does not")
+			break
+	state.stream = _key_index(upgraded.get("stream"), ChapterRules.STREAM_KEYS, "'stream'", result.errors) as ChapterRules.Stream
+	state.stream_seconds_left = _number(upgraded.get("stream_seconds_left"), "stream_seconds_left", 0.0, INF, result.errors)
+	state.shen_settled = _flag(upgraded.get("shen_settled"), "'shen_settled'", result.errors)
+	state.debt_paid = _number(upgraded.get("debt_paid"), "debt_paid", 0.0, INF, result.errors)
+	state.duel_won = _flag(upgraded.get("duel_won"), "'duel_won'", result.errors)
+	state.revenge_won = _flag(upgraded.get("revenge_won"), "'revenge_won'", result.errors)
 	state.recent_events = _event_kinds(upgraded.get("recent_events"), "recent_events", result.errors)
 	state.done_events = _event_kinds(upgraded.get("done_events"), "done_events", result.errors)
 	_decode_events(upgraded.get("events"), state, result.errors)
@@ -249,6 +272,20 @@ func _decode_character(data: Dictionary, character: Character, where: String, er
 	character.injury_seconds_left = _number(data.get("injury_seconds_left"), "%s: injury_seconds_left" % where, 0.0, INF, errors)
 	character.injury_streak = _whole_in(data.get("injury_streak"), "%s: injury_streak" % where, 0, 1_000_000, errors)
 	character.weak_foundation = _flag(data.get("weak_foundation"), "%s: 'weak_foundation'" % where, errors)
+
+
+# A list of moments of the story the game knows, none of them twice.
+func _moments(raw: Variant, key: String, errors: PackedStringArray) -> Array[String]:
+	var ids: Array[String] = []
+	if typeof(raw) != TYPE_ARRAY:
+		errors.append("'%s' must be a list" % key)
+		return ids
+	for entry: Variant in raw:
+		if typeof(entry) != TYPE_STRING or not ChapterRules.MOMENTS.has(entry) or ids.has(entry):
+			errors.append("'%s' must hold moments out of %s, each once" % [key, ", ".join(ChapterRules.MOMENTS)])
+			return []
+		ids.append(entry)
+	return ids
 
 
 # The relatives. A broken one is reported with its place in the list.
@@ -574,6 +611,21 @@ func _upgrade_10_to_11(data: Dictionary) -> Dictionary:
 				member["report_share"] = -1.0
 				if typeof(member.get("character")) == TYPE_DICTIONARY:
 					member["character"]["weak_foundation"] = false
+	return data
+
+
+# Version 11 knew nothing of the story beyond its opening: no moment had
+# come, the stream ran, and the Shen were owed whatever the debt said. The
+# moments of the stages already reached come when the game opens the save.
+func _upgrade_11_to_12(data: Dictionary) -> Dictionary:
+	data["story_seen"] = []
+	data["story_unread"] = []
+	data["stream"] = "none"
+	data["stream_seconds_left"] = 0.0
+	data["shen_settled"] = false
+	data["debt_paid"] = 0.0
+	data["duel_won"] = false
+	data["revenge_won"] = false
 	return data
 
 

@@ -25,6 +25,17 @@ var _closed_note: Label
 var _status: Dictionary[int, Label] = {}
 var _gives: Dictionary[int, Label] = {}
 var _buttons: Dictionary[int, Button] = {}
+var _shen_box: VBoxContainer
+var _shen_text: Label
+var _stream_pay: Button
+var _stream_face: Button
+var _stream_dig: Button
+var _debt_part: Button
+var _debt_all: Button
+var _duel_button: Button
+## Set by whoever shows this screen, to ask before what cannot be undone
+## and to tell how it went.
+var panel: ModalPanel
 
 
 func _init(game: Game, rules: GameRules) -> void:
@@ -70,6 +81,7 @@ func refresh() -> void:
 	var state := _game.state
 	_store.text = "Piedras espirituales: %s\nHierbas: %s\nRaíces de niebla: %d\nPíldoras de apoyo: %d\nDeuda con los Shen: %s piedras" % [Format.whole(floorf(state.stones)), Format.whole(floorf(state.herbs)), state.roots, state.support_pills, Format.whole(state.debt)]
 	_refresh_events()
+	_refresh_shen()
 	var open := _game.is_open(Unlocks.Feature.BUILDINGS)
 	_closed_note.visible = not open
 	_closed_note.text = "Los edificios se podrán mejorar en la etapa %d." % _rules.unlock_progress[Unlocks.Feature.BUILDINGS]
@@ -85,12 +97,153 @@ func refresh() -> void:
 		button.disabled = _game.improve_refusal(which) != BuildingRules.Refusal.NONE
 
 
+# --- the Shen: the stream, the debt and the duel -------------------------------
+
+## What the valley says about the Shen, or "" when there is nothing to say.
+func shen_text() -> String:
+	return _shen_text.text if _shen_box.visible else ""
+
+
+func stream_buttons() -> Array[Button]:
+	return [_stream_pay, _stream_face, _stream_dig]
+
+
+func debt_buttons() -> Array[Button]:
+	return [_debt_part, _debt_all]
+
+
+func duel_button() -> Button:
+	return _duel_button
+
+
+func _refresh_shen() -> void:
+	var state := _game.state
+	var stream := _game.stream()
+	var duel := _game.duel_kind()
+	var lines: PackedStringArray = []
+	if stream == ChapterRules.Stream.DIVERTED:
+		lines.append("Los Shen tienen desviado el arroyo: los campos dan la mitad hasta que el agua vuelva.")
+	elif stream == ChapterRules.Stream.DIGGING:
+		lines.append("Se abre otro cauce desde el manantial alto: faltan %s. Hasta entonces los campos dan la mitad." % Format.duration(state.stream_seconds_left))
+	if state.debt > 0.0:
+		lines.append("Les debes %s piedras.%s" % [Format.whole(state.debt), " %s exige el pago o la vena." % Words.HEIR if duel == Chapter.Duel.FOR_THE_DEBT else ""])
+	elif duel == Chapter.Duel.REVENGE:
+		lines.append("La deuda está saldada: les pagaste %s piedras. Puedes retar a %s para recuperarlas." % [Format.whole(state.debt_paid), Words.HEIR])
+	_shen_box.visible = not lines.is_empty()
+	_shen_text.text = "\n".join(lines)
+	var diverted := stream == ChapterRules.Stream.DIVERTED
+	for button in stream_buttons():
+		button.visible = diverted
+	_stream_pay.text = "Pagarles %s piedras para que abran el dique" % Format.whole(_game.stream_pay_cost())
+	_stream_pay.disabled = state.stones < _game.stream_pay_cost()
+	_stream_face.text = "Plantarte ante el dique  (sale bien el %s)" % Format.percent(_game.stream_chance().total)
+	_stream_dig.text = "Abrir otro cauce: sin gasto ni riesgo, tarda 24 h de juego"
+	var installment := minf(_game.debt_installment(), state.debt)
+	_debt_part.visible = state.debt > installment
+	_debt_part.text = "Abonar %s piedras" % Format.whole(installment)
+	_debt_part.disabled = _game.debt_refusal(installment) != Chapter.Refusal.NONE
+	_debt_all.visible = state.debt > 0.0
+	_debt_all.text = "Pagar las %s piedras que faltan" % Format.whole(state.debt)
+	_debt_all.disabled = _game.debt_refusal() != Chapter.Refusal.NONE
+	_duel_button.visible = duel != Chapter.Duel.NONE
+	_duel_button.text = ("Retar a %s por la deuda" if duel == Chapter.Duel.FOR_THE_DEBT else "Retar a %s para recuperar lo pagado") % Words.HEIR
+
+
+func pay_stream() -> void:
+	if _game.pay_stream() == Chapter.Refusal.NONE:
+		_tell("El arroyo vuelve", "Los Shen cuentan las piedras dos veces y abren el dique. El agua llega a los campos esa misma tarde.")
+	refresh()
+
+
+func dig_stream() -> void:
+	if _game.dig_stream() == Chapter.Refusal.NONE:
+		_tell("Otro cauce", "La familia sube al manantial alto con palas y cuerdas. El agua nueva tardará en llegar, pero no le deberá nada a nadie.")
+	refresh()
+
+
+## Stands before the dam, asking first when there is a panel to ask with.
+func face_shen() -> void:
+	if _game.stream_refusal() != Chapter.Refusal.NONE:
+		return
+	if panel == null:
+		_face_shen()
+		return
+	var chance := _game.stream_chance()
+	var lines: PackedStringArray = ["Probabilidad de que cedan: %s" % Format.percent(chance.total), ""]
+	lines.append_array(Words.contest(chance, "Los hombres de los Shen"))
+	lines.append("")
+	lines.append("Cada pariente con la tarea de guardar el valle te suma fuerza. Si sale mal, quedarás con una lesión y el dique seguirá ahí.")
+	panel.ask("Plantarte ante el dique", "\n".join(lines), "Ir", _face_shen, "Todavía no")
+
+
+func _face_shen() -> void:
+	var result := _game.face_shen()
+	refresh()
+	if not result.was_fought():
+		return
+	if result.won:
+		_tell("El arroyo vuelve", "Te plantas ante el dique y no te mueves. El capataz mira a los tuyos, mira a los suyos, y manda quitar las piedras.\n\nLa familia lo recordará: tu trato sube.")
+	else:
+		_tell("El dique sigue ahí", "No ceden, y la cosa acaba a golpes. Vuelves con una lesión y el arroyo sigue desviado.\n\nPuedes volver a intentarlo.")
+
+
+func pay_debt(all: bool) -> void:
+	var amount := 0.0 if all else minf(_game.debt_installment(), _game.state.debt)
+	if _game.pay_debt(amount) == Chapter.Refusal.NONE and _game.state.debt <= 0.0:
+		_tell("Deuda saldada", "Los Shen reciben la última piedra sin dar las gracias. La familia ya no les debe nada.")
+	refresh()
+
+
+## Asks the heir for a duel, asking the player first when there is a panel.
+func duel() -> void:
+	var kind := _game.duel_kind()
+	if kind == Chapter.Duel.NONE:
+		return
+	if panel == null:
+		_duel()
+		return
+	var chance := _game.duel_chance()
+	var lines: PackedStringArray = ["Probabilidad de ganar: %s" % Format.percent(chance.total), ""]
+	lines.append_array(Words.contest(chance, Words.HEIR))
+	lines.append("")
+	if kind == Chapter.Duel.FOR_THE_DEBT:
+		lines.append("Si ganas, la deuda queda saldada. Si pierdes, quedarás con una lesión y la deuda subirá %s piedras. Podrás volver a retarlo." % Format.whole(_game.duel_loss_debt()))
+	else:
+		lines.append("Si ganas, recuperas las %s piedras que pagaste. Si pierdes, quedarás con una lesión. Podrás volver a retarlo." % Format.whole(_game.state.debt_paid))
+	lines.append("Un baño medicinal en curso y alguien de tus tíos que te obedezca te dan ventaja.")
+	panel.ask("Duelo con %s" % Words.HEIR, "\n".join(lines), "Retarlo", _duel, "Todavía no")
+
+
+func _duel() -> void:
+	var result := _game.duel()
+	refresh()
+	if not result.was_fought():
+		return
+	if not result.won:
+		var lost := "%s te deja en el suelo delante de todo el valle. Quedas con una lesión." % Words.HEIR
+		if result.debt_added > 0.0:
+			lost += "\n\nLa deuda sube %s piedras." % Format.whole(result.debt_added)
+		if result.injury.dropped_stage:
+			lost += "\n\nEs tu tercera lesión seguida: has bajado una etapa."
+		_tell("Duelo perdido", lost)
+	elif result.kind == Chapter.Duel.FOR_THE_DEBT:
+		_tell("Duelo ganado", "%s cae de rodillas delante de todo el valle. Se levanta, se sacude el polvo y dice lo que tiene que decir: los %s ya no deben nada." % [Words.HEIR, _game.state.family_name])
+	else:
+		_tell("Duelo ganado", "%s cae de rodillas delante de todo el valle. Esa tarde un criado de los Shen deja en tu puerta %s piedras, sin una palabra." % [Words.HEIR, Format.whole(result.stones_back)])
+
+
+func _tell(title: String, body: String) -> void:
+	if panel != null:
+		panel.notice(title, body)
+
+
 func _gives_line(building: BuildingRules.Building, level: int) -> String:
 	match building:
 		Building.VEIN:
 			return "Puestos para cuidar la vena: %d. Cada nivel da uno más." % _game.task_slots(FamilyMember.Task.VEIN)
 		Building.FIELDS:
-			return "Puestos para trabajar los campos: %d. Cada nivel da uno más." % _game.task_slots(FamilyMember.Task.FIELDS)
+			var dry := " Sin el arroyo dan la mitad." if _game.fields_share() < 1.0 else ""
+			return "Puestos para trabajar los campos: %d. Cada nivel da uno más.%s" % [_game.task_slots(FamilyMember.Task.FIELDS), dry]
 		Building.MEDITATION:
 			if level == 0:
 				return "Construida, todos reúnen qi un %s más rápido." % Format.percent(_game.meditation_bonus(1))
@@ -115,6 +268,19 @@ func _build() -> void:
 	_events_box = VBoxContainer.new()
 	_events_box.add_theme_constant_override("separation", 6)
 	column.add_child(_events_box)
+	_shen_box = VBoxContainer.new()
+	_shen_box.add_theme_constant_override("separation", 6)
+	column.add_child(_shen_box)
+	_space(_shen_box, 14)
+	_label(_shen_box, Style.SIZE_SMALL, Style.GOLD).text = "Los Shen"
+	_rule(_shen_box)
+	_shen_text = _label(_shen_box, Style.SIZE_SMALL)
+	_stream_pay = _shen_button(pay_stream)
+	_stream_face = _shen_button(face_shen)
+	_stream_dig = _shen_button(dig_stream)
+	_debt_part = _shen_button(pay_debt.bind(false))
+	_debt_all = _shen_button(pay_debt.bind(true))
+	_duel_button = _shen_button(duel)
 	_space(column, 14)
 	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Almacén"
 	_rule(column)
@@ -280,6 +446,15 @@ func _refresh_events() -> void:
 		button.pressed.connect(open_event.bind(index))
 		_events_box.add_child(button)
 		_event_buttons.append(button)
+
+
+func _shen_button(action: Callable) -> Button:
+	var button := Button.new()
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	button.pressed.connect(action)
+	_shen_box.add_child(button)
+	return button
 
 
 func _scroll() -> ScrollContainer:

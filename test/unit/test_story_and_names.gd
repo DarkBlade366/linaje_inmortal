@@ -31,7 +31,8 @@ func test_a_story_without_opening_is_reported() -> void:
 
 
 func test_a_broken_page_is_reported_with_its_place() -> void:
-	var story := Story.from_dict({"opening": [
+	var real: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/story.json"))
+	var story := Story.from_dict({"moments": real["moments"], "opening": [
 		{"text": "Bien", "lamp": "out", "old_lamp": "hidden"},
 		{"text": "  ", "lamp": "bright", "old_lamp": 3},
 		"not a page",

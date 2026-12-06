@@ -5,6 +5,8 @@ extends RefCounted
 
 ## Pages shown once, when a new game begins.
 var opening: Array[StoryPage] = []
+## The moments told while playing, by their id (see [ChapterRules]).
+var moments: Dictionary[String, StoryMoment] = {}
 var errors: PackedStringArray = []
 
 
@@ -28,7 +30,50 @@ static func from_dict(data: Dictionary) -> Story:
 		return story
 	for index in range((raw as Array).size()):
 		story._read_page(raw[index], "story.opening[%d]" % index)
+	story._read_moments(data.get("moments"))
 	return story
+
+
+## The moment with that id, or null.
+func moment(id: String) -> StoryMoment:
+	return moments.get(id)
+
+
+# Every moment the game can bring needs its title and its pages.
+func _read_moments(raw: Variant) -> void:
+	if typeof(raw) != TYPE_DICTIONARY:
+		errors.append("story: 'moments' must be an object")
+		return
+	for id in ChapterRules.MOMENTS:
+		var where := "story.moments.%s" % id
+		var entry: Variant = raw.get(id)
+		if typeof(entry) != TYPE_DICTIONARY:
+			errors.append("%s: must be an object" % where)
+			continue
+		var told := StoryMoment.new()
+		told.id = id
+		var title: Variant = entry.get("title")
+		if typeof(title) != TYPE_STRING or (title as String).strip_edges().is_empty():
+			errors.append("%s: 'title' must be a non-empty text" % where)
+		else:
+			told.title = title
+		told.pages = _read_texts(entry.get("pages"), "%s: 'pages'" % where, true)
+		if entry.has("pages_paid"):
+			told.pages_paid = _read_texts(entry.get("pages_paid"), "%s: 'pages_paid'" % where, true)
+		moments[id] = told
+
+
+func _read_texts(raw: Variant, where: String, required: bool) -> Array[String]:
+	var texts: Array[String] = []
+	if typeof(raw) != TYPE_ARRAY or (required and (raw as Array).is_empty()):
+		errors.append("%s must be a non-empty list of texts" % where)
+		return texts
+	for entry: Variant in raw:
+		if typeof(entry) != TYPE_STRING or (entry as String).strip_edges().is_empty():
+			errors.append("%s must be a non-empty list of texts" % where)
+			return []
+		texts.append(entry)
+	return texts
 
 
 func _read_page(raw: Variant, where: String) -> void:

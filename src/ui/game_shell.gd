@@ -21,6 +21,9 @@ var family: FamilyScreen
 var hall: HallScreen
 var valley: ValleyScreen
 var nav: NavBar
+## The written story. Set by whoever makes the shell; without it the
+## moments of the story come without being told.
+var story: Story
 
 var _game: Game
 var _table: RealmTable
@@ -32,6 +35,8 @@ var _stage: Control
 var _resources: Label
 # Who is in the family and as what: when it changes, its places are built again.
 var _family_mark: String = ""
+# Moments of the story on their way through the panel.
+var _telling: Array[String] = []
 
 
 func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: FamilyRules, panel: ModalPanel) -> void:
@@ -66,6 +71,7 @@ func _ready() -> void:
 	cultivation.restarted.connect(_build_family_places)
 	_stage = stage
 	valley = ValleyScreen.new(_game, _rules)
+	valley.panel = _panel
 	valley.visible = false
 	stage.add_child(valley)
 	_build_family_places()
@@ -118,6 +124,7 @@ func advance(delta: float) -> void:
 	_keep_up_with_family()
 	var waiting := _game.events().size()
 	nav.set_title(PLACE_VALLEY, "Valle" if waiting == 0 else "Valle · %d" % waiting)
+	_tell_moments()
 	var asking := _game.breakthrough_requests().size()
 	nav.set_title(PLACE_FAMILY, "Familia" if asking == 0 else "Familia · %d" % asking)
 	_resources.text = Words.resources(_game.state)
@@ -127,6 +134,47 @@ func advance(delta: float) -> void:
 		hall.refresh()
 	if valley.visible:
 		valley.refresh()
+
+
+# Tells the moments of the story that came, page by page. A moment counts
+# as read when its last page is closed.
+func _tell_moments() -> void:
+	for id in _game.unread_moments().duplicate():
+		if _telling.has(id):
+			continue
+		var told := story.moment(id) if story != null else null
+		if told == null:
+			_game.moment_read(id)
+			continue
+		_telling.append(id)
+		var paid: bool = id == ChapterRules.MOMENT_DEMAND and _game.duel_kind() != Chapter.Duel.FOR_THE_DEBT
+		var pages := told.pages_for(_story_names(), paid)
+		for index in range(pages.size()):
+			var last := index == pages.size() - 1
+			_panel.ask(told.title, pages[index], "Continuar", _moment_told.bind(id) if last else Callable())
+
+
+func _moment_told(id: String) -> void:
+	_telling.erase(id)
+	_game.moment_read(id)
+
+
+# The names the story writes in.
+func _story_names() -> Dictionary[String, String]:
+	var names: Dictionary[String, String] = {
+		"nombre": _game.state.character.name,
+		"apellido": _game.state.family_name,
+		"mayor_vena": Words.kin(null), "mayor_otro": Words.kin(null), "mayor_abuelo": Words.kin(null),
+	}
+	for member in _game.state.family:
+		match member.elder:
+			FamilyMember.Elder.HIGHER_UNCLE:
+				names["mayor_vena"] = Words.kin(member)
+			FamilyMember.Elder.LOWER_UNCLE:
+				names["mayor_otro"] = Words.kin(member)
+			FamilyMember.Elder.GREAT_UNCLE:
+				names["mayor_abuelo"] = Words.kin(member)
+	return names
 
 
 # A relative who joins the path or leaves the family changes the lists.

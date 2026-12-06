@@ -14,6 +14,7 @@ const FLAME_FILE := "res://data/flame.json"
 const POWER_FILE := "res://data/power.json"
 const AUTHORITY_FILE := "res://data/authority.json"
 const EVENTS_FILE := "res://data/events.json"
+const CHAPTER_FILE := "res://data/chapter.json"
 const FADE_SECONDS := 0.4
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
@@ -74,7 +75,8 @@ func _ready() -> void:
 	var power_rules := PowerRules.load_from_file(POWER_FILE)
 	var authority_rules := AuthorityRules.load_from_file(AUTHORITY_FILE)
 	var event_rules := EventRules.load_from_file(EVENTS_FILE)
-	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors + _family_rules.errors + _task_rules.errors + _building_rules.errors + flame_rules.errors + power_rules.errors + authority_rules.errors + event_rules.errors
+	var chapter_rules := ChapterRules.load_from_file(CHAPTER_FILE)
+	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors + _family_rules.errors + _task_rules.errors + _building_rules.errors + flame_rules.errors + power_rules.errors + authority_rules.errors + event_rules.errors + chapter_rules.errors
 	if not data_errors.is_empty():
 		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
 		return
@@ -82,7 +84,7 @@ func _ready() -> void:
 		clock = Clock.new()
 	if dice == null:
 		dice = RiggedDice.new()
-	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, _building_rules, flame_rules, power_rules, authority_rules, event_rules, SaveStore.new(save_folder), clock, dice, family_dice)
+	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, _building_rules, flame_rules, power_rules, authority_rules, event_rules, chapter_rules, SaveStore.new(save_folder), clock, dice, family_dice)
 	_report = game.start()
 	var is_fresh := _report.status == StartReport.Status.NEW_GAME or _report.status == StartReport.Status.STARTED_OVER
 	if is_fresh and game.state.begun:
@@ -170,6 +172,7 @@ func _on_story_finished() -> void:
 
 func _show_shell() -> void:
 	shell = GameShell.new(game, _table, _rules, _family_rules, panel)
+	shell.story = _story
 	_show(shell)
 
 
@@ -218,6 +221,12 @@ func _open_first_screen() -> void:
 			if arguments.event != "":
 				game.force_event(arguments.event)
 			_apply_dev_storehouse()
+			if arguments.skip_panels:
+				# The moments of the story that the stage brings are taken
+				# as read, so the screen asked for is seen.
+				game.tick(0.001)
+				for id in game.unread_moments().duplicate():
+					game.moment_read(id)
 			continue_game()
 		_:
 			show_title()

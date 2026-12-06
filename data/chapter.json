@@ -1,0 +1,26 @@
+{
+  "moments": {
+    "uncles_challenge": 3,
+    "stream": 5,
+    "tale": 7,
+    "shen_demand": 9
+  },
+  "stream": {
+    "pay_stones": 15,
+    "shen_marks": 24,
+    "guard_power": 0.1,
+    "dig_hours": 24,
+    "fields_share": 0.5,
+    "dealing_gain": 1
+  },
+  "debt": {
+    "installment": 10
+  },
+  "duel": {
+    "heir_marks": 60,
+    "chance_per_percent": 0.025,
+    "bath_power": 0.1,
+    "sponsor_power": 0.1,
+    "loss_debt": 20
+  }
+}
