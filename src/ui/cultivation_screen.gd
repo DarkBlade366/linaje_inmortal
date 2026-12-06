@@ -1,0 +1,383 @@
+class_name CultivationScreen
+extends Control
+## The only screen of phase 1. It shows what [Game] says and forwards what the
+## player does; it holds no rules of its own.
+
+const REALMS_FILE := "res://data/mortal_plane.json"
+const RULES_FILE := "res://data/rules.json"
+const BACKGROUND := Color(0.07, 0.09, 0.12)
+
+## Where the save lives. Tests and screenshots point it somewhere else.
+var save_folder: String = "user://"
+## Replaced by tests to control time and chance.
+var clock: Clock
+var dice: Dice
+
+var game: Game
+var runner: CircuitRunner
+var panel: ModalPanel
+
+var _table: RealmTable
+var _rules: GameRules
+var _dev_tools_visible: bool = OS.is_debug_build()
+var _end_announced: bool = false
+var _skip_panels: bool = false
+
+var _name_label: Label
+var _stage_label: Label
+var _qi_bar: ProgressBar
+var _qi_label: Label
+var _speed_button: Button
+var _circuit_view: CircuitView
+var _impulse_bar: ProgressBar
+var _impulse_label: Label
+var _status_label: Label
+var _breakthrough_button: Button
+var _dev_label: Label
+
+
+func _ready() -> void:
+	_read_dev_arguments()
+	_build()
+	_table = RealmTable.load_from_file(REALMS_FILE)
+	_rules = GameRules.load_from_file(RULES_FILE)
+	var data_errors := _table.errors + _rules.errors
+	if not data_errors.is_empty():
+		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
+		set_process(false)
+		return
+	if clock == null:
+		clock = Clock.new()
+	if dice == null:
+		dice = RiggedDice.new()
+	game = Game.new(_table, _rules, SaveStore.new(save_folder), clock, dice)
+	_announce_start(game.start())
+	runner = CircuitRunner.new(game.session, _rules)
+	while _skip_panels and panel.is_open():
+		panel.press()
+	_refresh()
+
+
+func _process(delta: float) -> void:
+	if game == null or game.is_blocked():
+		return
+	var report := game.tick(delta)
+	if report.advance.stages_gained > 0:
+		_announce_stage()
+	for missed in runner.update(delta):
+		_circuit_view.flash(missed.point_index, missed.touch.judgment)
+	if game.is_content_finished() and not _end_announced:
+		_end_announced = true
+		runner.stop()
+		panel.notice("Condensación de Qi", "Has entrado en un reino nuevo.\n\nEl contenido de este reino todavía no está disponible. Tu progreso queda guardado.")
+	_refresh()
+
+
+func _notification(what: int) -> void:
+	var leaving := what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT
+	if leaving and game != null:
+		game.save_now()
+
+
+# Development only. Arguments after "--" on the command line:
+#   --save-folder=user://somewhere/   keep this run away from the real save
+#   --shot=/path/file.png             save a picture of the screen and quit
+#   --shot-after=2.5                  seconds to wait before the picture
+#   --skip-panels                     close the opening panels by themselves
+func _read_dev_arguments() -> void:
+	if not OS.is_debug_build():
+		return
+	var shot_path := ""
+	var shot_after := 1.0
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--save-folder="):
+			save_folder = argument.trim_prefix("--save-folder=")
+		elif argument.begins_with("--shot="):
+			shot_path = argument.trim_prefix("--shot=")
+		elif argument.begins_with("--shot-after="):
+			shot_after = argument.trim_prefix("--shot-after=").to_float()
+		elif argument == "--skip-panels":
+			_skip_panels = true
+	if shot_path != "":
+		_take_shot_later(shot_path, shot_after)
+
+
+func _take_shot_later(path: String, seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
+	get_tree().quit()
+
+
+# --- what the player does ---------------------------------------------------
+
+func tap_point(index: int) -> void:
+	if panel.is_open() or game.is_blocked():
+		return
+	if not runner.is_running():
+		runner.start()
+		return
+	var beat := runner.tap(index)
+	if beat != null:
+		_circuit_view.flash(beat.point_index, beat.touch.judgment)
+
+
+func hold_centre(seconds: float) -> void:
+	if panel.is_open() or game.is_blocked():
+		return
+	game.session.hold(seconds)
+
+
+func open_speed_breakdown() -> void:
+	var character := game.state.character
+	var lines: PackedStringArray = []
+	lines.append("Base: %s de qi por hora" % Format.whole(_rules.base_qi_per_hour))
+	lines.append("Talento (raíz %s): × %s" % [_talent_name(character.talent), Format.decimal(_rules.talent_multiplier(character.talent))])
+	lines.append("Llama: × %s" % Format.decimal(maxf(character.flame, Character.MIN_FLAME)))
+	lines.append("Cultivo guiado: + %s" % Format.percent(game.session.bonus_now()))
+	if character.is_injured():
+		lines.append("Lesión: × %s" % Format.decimal(_rules.injury_speed_multiplier))
+	lines.append("")
+	lines.append("Total: %s de qi por hora" % Format.whole(ClosedNumbers.round_closed(game.session.qi_per_hour())))
+	panel.notice("Velocidad de cultivo", "\n".join(lines), "Cerrar")
+
+
+func open_breakthrough() -> void:
+	var chance := game.breakthrough_chance()
+	var lines: PackedStringArray = []
+	lines.append("Probabilidad de éxito: %s" % Format.percent(chance.total))
+	lines.append("")
+	lines.append("Base: %s" % Format.percent(chance.base))
+	lines.append("Llama: + %s" % Format.percent(chance.flame_bonus))
+	lines.append("Fundamento: + %s" % Format.percent(chance.foundation_bonus))
+	lines.append("Talento: + %s" % Format.percent(chance.talent_bonus))
+	lines.append("")
+	var injured := game.breakthrough_refusal() == BreakthroughResult.Refusal.INJURED
+	if injured:
+		lines.append("No puedes intentarlo mientras estés lesionado.")
+	else:
+		lines.append("Si fallas, quedarás lesionado %s y cultivarás a la mitad. Tres lesiones seguidas te hacen bajar una etapa." % Format.duration(_rules.injury_duration_seconds))
+	panel.ask("Ruptura de reino", "\n".join(lines), "Intentar", _attempt_breakthrough, "Todavía no", not injured)
+
+
+func _attempt_breakthrough() -> void:
+	var result := game.attempt_breakthrough()
+	if not result.was_attempted():
+		return
+	runner.stop()
+	if result.success:
+		var text := "Tu cuerpo retiene el qi. Has roto el límite del reino."
+		if result.root_forged:
+			text += "\n\nTu raíz espiritual se ha forjado de nuevo: ahora es %s." % _talent_name(game.state.character.talent)
+		panel.notice("Ruptura lograda", text)
+		return
+	var text := "El qi se dispersa antes de asentarse.\n\nQuedas lesionado durante %s." % Format.duration(_rules.injury_duration_seconds)
+	if result.injury.dropped_stage:
+		text += "\n\nEs tu tercera lesión seguida: has bajado una etapa."
+	elif result.injury.lost_stage_qi:
+		text += "\n\nEs tu tercera lesión seguida: el qi de esta etapa vuelve a cero."
+	panel.notice("Ruptura fallida", text)
+
+
+# --- announcements ----------------------------------------------------------
+
+func _announce_start(report: StartReport) -> void:
+	match report.status:
+		StartReport.Status.BLOCKED:
+			panel.notice("Actualiza el juego", "Tu partida fue guardada con una versión más nueva del juego.\n\nPara no dañarla, esta versión no la abrirá ni la modificará. Actualiza el juego para continuar.", "Entendido")
+			return
+		StartReport.Status.STARTED_OVER:
+			panel.notice("No se pudo leer tu partida", "El guardado y su copia de respaldo estaban dañados. No se han borrado: quedaron apartados en la carpeta del juego.\n\nEmpieza una partida nueva.")
+		StartReport.Status.RECOVERED:
+			panel.notice("Partida recuperada", "El guardado estaba dañado y se usó la copia de respaldo. Puede faltar el progreso de los últimos segundos.")
+		StartReport.Status.NEW_GAME:
+			_announce_stage()
+	var summary := report.summary
+	if summary == null:
+		return
+	if summary.clock_went_back:
+		panel.notice("Reloj del dispositivo", "La hora del dispositivo es anterior a la de tu última sesión. No se ha contado tiempo de ausencia.")
+	elif summary.worth_showing:
+		_announce_return(summary)
+
+
+func _announce_return(summary: ReturnSummary) -> void:
+	var lines: PackedStringArray = []
+	lines.append("Estuviste fuera %s." % Format.duration(summary.seconds_away))
+	if summary.seconds_lost > 0.0:
+		lines.append("Solo cuentan %s; el resto no se acumula." % Format.duration(summary.seconds_counted))
+	lines.append("")
+	lines.append("Qi reunido: %s" % Format.whole(summary.qi_gained))
+	if summary.stages_gained > 0:
+		lines.append("Etapas subidas: %d" % summary.stages_gained)
+	if summary.injury_ended:
+		lines.append("Tu lesión se ha curado.")
+	panel.notice("Mientras no estabas", "\n".join(lines))
+
+
+func _announce_stage() -> void:
+	var stage := _current_stage()
+	if stage == null:
+		return
+	panel.notice("Etapa %d: %s" % [stage.number, stage.name], "%s\n\nSe abre: %s" % [stage.tempers, stage.unlocks])
+
+
+# --- drawing the state ------------------------------------------------------
+
+func _refresh() -> void:
+	var character := game.state.character
+	var realm := _table.realm(character.realm_order)
+	var stage := _current_stage()
+	_name_label.text = character.name
+	if stage == null:
+		_stage_label.text = realm.name if realm != null else ""
+		_qi_bar.value = 0.0
+		_qi_label.text = "Reino sin contenido todavía"
+		_speed_button.text = ""
+	else:
+		_stage_label.text = "%s · Etapa %d: %s" % [realm.name, stage.number, stage.name]
+		_qi_bar.max_value = stage.qi_cost
+		_qi_bar.value = character.qi
+		_qi_label.text = "%s / %s de qi" % [Format.whole(floorf(character.qi)), Format.whole(stage.qi_cost)]
+		if game.is_at_realm_peak():
+			_speed_button.text = "El qi ya no puede crecer: falta la ruptura  ›"
+		else:
+			_speed_button.text = "%s de qi por hora  ›" % Format.whole(ClosedNumbers.round_closed(game.session.qi_per_hour()))
+
+	var circuit := game.session.circuit()
+	_circuit_view.points = circuit.points if circuit != null else 0
+	_circuit_view.running = runner.is_running()
+	_circuit_view.next_point = runner.next_point()
+	_circuit_view.progress = runner.progress_to_next_point()
+	_circuit_view.hint = "" if runner.is_running() or circuit == null else "Toca un punto para circular el qi"
+
+	var circulation := game.state.circulation
+	_impulse_bar.max_value = _rules.circulation.max_impulse
+	_impulse_bar.value = circulation.impulse
+	_impulse_label.text = "Impulso %d · qi extra + %s · activo hoy %s" % [roundi(circulation.impulse), Format.percent(game.session.bonus_now()), Format.duration(circulation.active_seconds_today)]
+
+	_status_label.text = _status_text(character)
+	_breakthrough_button.visible = game.is_at_realm_peak()
+	if _dev_label != null:
+		_dev_label.text = "Tiempo × %d" % roundi(game.time_scale)
+
+
+func _status_text(character: Character) -> String:
+	var parts: PackedStringArray = []
+	if character.is_injured():
+		parts.append("Lesionado: %s" % Format.duration(character.injury_seconds_left))
+	if character.injury_streak > 0:
+		parts.append("Lesiones seguidas: %d de %d" % [character.injury_streak, _rules.injury_streak_to_drop_stage])
+	parts.append("Llama %s · Fundamento %d" % [Format.decimal(character.flame), roundi(character.foundation())])
+	return "   ·   ".join(parts)
+
+
+func _current_stage() -> StageDef:
+	var realm := _table.realm(game.state.character.realm_order)
+	return realm.stage(game.state.character.stage) if realm != null else null
+
+
+func _talent_name(talent: Character.Talent) -> String:
+	return ["Turbia", "Común", "Clara", "Pura", "Celestial"][talent]
+
+
+# --- building the screen ----------------------------------------------------
+
+func _build() -> void:
+	var background := ColorRect.new()
+	background.color = BACKGROUND
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 28)
+	add_child(margin)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	margin.add_child(column)
+
+	_name_label = _label(column, 40)
+	_stage_label = _label(column, 26)
+
+	_qi_bar = _bar(column)
+	_qi_label = _label(column, 24)
+	_speed_button = Button.new()
+	_speed_button.flat = true
+	_speed_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_speed_button.add_theme_font_size_override("font_size", 22)
+	_speed_button.pressed.connect(open_speed_breakdown)
+	column.add_child(_speed_button)
+
+	_circuit_view = CircuitView.new()
+	_circuit_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_circuit_view.custom_minimum_size = Vector2(0, 420)
+	_circuit_view.point_tapped.connect(tap_point)
+	_circuit_view.centre_held.connect(hold_centre)
+	column.add_child(_circuit_view)
+
+	_impulse_bar = _bar(column)
+	_impulse_label = _label(column, 22)
+	_status_label = _label(column, 22)
+
+	_breakthrough_button = Button.new()
+	_breakthrough_button.text = "Intentar la ruptura de reino"
+	_breakthrough_button.custom_minimum_size = Vector2(0, 84)
+	_breakthrough_button.add_theme_font_size_override("font_size", 28)
+	_breakthrough_button.pressed.connect(open_breakthrough)
+	column.add_child(_breakthrough_button)
+
+	if _dev_tools_visible:
+		_build_dev_tools(column)
+
+	panel = ModalPanel.new()
+	add_child(panel)
+
+
+func _build_dev_tools(column: VBoxContainer) -> void:
+	_dev_label = _label(column, 18)
+	var row := HFlowContainer.new()
+	column.add_child(row)
+	for scale: int in [1, 60, 3600]:
+		_dev_button(row, "×%d" % scale, func() -> void: game.time_scale = scale)
+	for hours: int in [1, 8, 24]:
+		_dev_button(row, "+%d h" % hours, func() -> void: _announce_return(game.simulate_absence(hours * 3600.0)))
+	_dev_button(row, "Forzar éxito", func() -> void: _force_roll(true))
+	_dev_button(row, "Forzar fallo", func() -> void: _force_roll(false))
+	_dev_button(row, "Borrar partida", func() -> void:
+		game.erase_and_restart()
+		runner = CircuitRunner.new(game.session, _rules)
+		_end_announced = false
+	)
+
+
+func _force_roll(success: bool) -> void:
+	var rigged := dice as RiggedDice
+	if rigged != null:
+		rigged.force_next(success)
+
+
+func _dev_button(row: HFlowContainer, text: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.add_theme_font_size_override("font_size", 16)
+	button.pressed.connect(action)
+	row.add_child(button)
+
+
+func _label(column: VBoxContainer, font_size: int) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", font_size)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(label)
+	return label
+
+
+func _bar(column: VBoxContainer) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 28)
+	column.add_child(bar)
+	return bar

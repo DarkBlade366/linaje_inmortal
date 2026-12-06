@@ -1,0 +1,325 @@
+extends GutTest
+## Step 8: the screen, driven the way a player would, without a window.
+
+const HOUR := 3600.0
+const FOLDER := "user://test_screen/"
+
+var clock: FixedClock
+var dice: FixedDice
+var screen: CultivationScreen
+
+
+func before_each() -> void:
+	_clear()
+	clock = FixedClock.new()
+	dice = FixedDice.new()
+	screen = _open_screen()
+
+
+func after_all() -> void:
+	_clear()
+	DirAccess.remove_absolute(FOLDER)
+
+
+# --- first launch -----------------------------------------------------------
+
+func test_a_new_game_welcomes_with_the_first_stage() -> void:
+	assert_true(screen.panel.is_open())
+	assert_eq(screen.panel.title_text(), "Etapa 1: Piel")
+	assert_string_contains(screen.panel.body_text(), "La piel deja de romperse")
+
+
+func test_the_header_shows_who_and_where() -> void:
+	screen.panel.press()
+	assert_eq(_text("_name_label"), "Li Wei")
+	assert_eq(_text("_stage_label"), "Temple del Cuerpo · Etapa 1: Piel")
+	assert_eq(_text("_qi_label"), "0 / 100 de qi")
+	assert_eq(_text("_speed_button"), "100 de qi por hora  ›")
+
+
+func test_a_panel_covers_the_whole_screen() -> void:
+	assert_gt(screen.size.x, 0.0)
+	assert_eq(screen.panel.size, screen.size)
+	assert_eq(screen.panel.position, Vector2.ZERO)
+
+
+func test_the_breakthrough_button_is_hidden_until_the_peak() -> void:
+	assert_false(_node("_breakthrough_button").visible)
+
+
+# --- time passing -----------------------------------------------------------
+
+func test_qi_grows_on_screen_as_time_passes() -> void:
+	screen.panel.press()
+	screen._process(HOUR / 2.0)
+	assert_eq(_text("_qi_label"), "50 / 100 de qi")
+	assert_eq(_node("_qi_bar").value, 50.0)
+
+
+func test_rising_a_stage_announces_it() -> void:
+	screen.panel.press()
+	screen._process(HOUR)
+	assert_eq(screen.panel.title_text(), "Etapa 2: Carne")
+	assert_string_contains(screen.panel.body_text(), "Se abre: Cultivo guiado.")
+	assert_eq(_text("_stage_label"), "Temple del Cuerpo · Etapa 2: Carne")
+
+
+func test_big_numbers_are_shown_with_dots() -> void:
+	screen.panel.press()
+	screen.game.state.character.stage = 9
+	screen.game.state.character.qi = 1234.7
+	screen._process(0.001)
+	assert_eq(_text("_qi_label"), "1.234 / 2.600 de qi")
+
+
+# --- guided cultivation -----------------------------------------------------
+
+func test_the_first_tap_starts_the_pulse() -> void:
+	screen.panel.press()
+	assert_false(screen.runner.is_running())
+	screen.tap_point(0)
+	assert_true(screen.runner.is_running())
+	assert_eq(screen.game.state.circulation.impulse, 0.0, "the tap that starts it is not judged")
+
+
+func test_touching_in_time_builds_impulse_and_speed() -> void:
+	screen.panel.press()
+	screen.tap_point(0)
+	for point in range(6):
+		screen._process(1.2)
+		screen.tap_point(point)
+	assert_almost_eq(screen.game.state.circulation.impulse, 22.0, 0.0001, "six perfect touches (24), minus 0.4 faded before each of the last five")
+	screen._process(0.001)
+	assert_string_contains(_text("_impulse_label"), "Impulso 22")
+	assert_eq(screen.game.state.circulation.good_laps_today, 1)
+
+
+func test_the_circuit_view_follows_the_runner() -> void:
+	screen.panel.press()
+	screen.tap_point(0)
+	screen._process(0.6)
+	var view := _node("_circuit_view") as CircuitView
+	assert_eq(view.points, 6)
+	assert_true(view.running)
+	assert_eq(view.next_point, 0)
+	assert_almost_eq(view.progress, 0.5, 0.0001)
+
+
+func test_holding_the_centre_fills_the_impulse_calmly() -> void:
+	screen.panel.press()
+	screen.hold_centre(10.0)
+	assert_almost_eq(screen.game.state.circulation.impulse, 20.0, 0.0001)
+
+
+func test_taps_are_ignored_while_a_panel_is_open() -> void:
+	screen.tap_point(0)
+	screen.hold_centre(10.0)
+	assert_false(screen.runner.is_running())
+	assert_eq(screen.game.state.circulation.impulse, 0.0)
+
+
+# --- breakthrough -----------------------------------------------------------
+
+func test_at_the_peak_the_button_appears_and_explains_the_chance() -> void:
+	_go_to_peak()
+	assert_true(_node("_breakthrough_button").visible)
+	assert_eq(_text("_speed_button"), "El qi ya no puede crecer: falta la ruptura  ›")
+	screen.open_breakthrough()
+	assert_eq(screen.panel.title_text(), "Ruptura de reino")
+	assert_string_contains(screen.panel.body_text(), "Probabilidad de éxito: 51 %")
+	assert_string_contains(screen.panel.body_text(), "quedarás lesionado 6 h")
+
+
+func test_declining_the_breakthrough_changes_nothing() -> void:
+	_go_to_peak()
+	screen.open_breakthrough()
+	screen.panel.press(false)
+	assert_false(screen.panel.is_open())
+	assert_eq(screen.game.state.character.realm_order, 1)
+	assert_eq(dice.rolls_made, 0)
+
+
+func test_a_successful_breakthrough_ends_the_available_content() -> void:
+	_go_to_peak()
+	dice.rolls = [0.0]
+	screen.open_breakthrough()
+	screen.panel.press()
+	assert_eq(screen.panel.title_text(), "Ruptura lograda")
+	screen.panel.press()
+	screen._process(0.1)
+	assert_eq(screen.panel.title_text(), "Condensación de Qi")
+	assert_eq(_text("_stage_label"), "Condensación de Qi")
+	assert_eq(_text("_qi_label"), "Reino sin contenido todavía")
+	assert_false(_node("_breakthrough_button").visible)
+	assert_eq((_node("_circuit_view") as CircuitView).points, 0)
+
+
+func test_the_end_of_content_is_announced_only_once() -> void:
+	_go_to_peak()
+	dice.rolls = [0.0]
+	screen.open_breakthrough()
+	screen.panel.press()
+	screen.panel.press()
+	screen._process(0.1)
+	screen.panel.press()
+	screen._process(0.1)
+	assert_false(screen.panel.is_open())
+
+
+func test_a_failed_breakthrough_shows_the_injury() -> void:
+	_go_to_peak()
+	dice.rolls = [0.99]
+	screen.open_breakthrough()
+	screen.panel.press()
+	assert_eq(screen.panel.title_text(), "Ruptura fallida")
+	screen.panel.press()
+	screen._process(0.001)
+	assert_string_contains(_text("_status_label"), "Lesionado: 6 h")
+	assert_string_contains(_text("_status_label"), "Lesiones seguidas: 1 de 3")
+	screen.open_speed_breakdown()
+	assert_string_contains(screen.panel.body_text(), "Lesión: × 0,50")
+	assert_string_contains(screen.panel.body_text(), "Total: 50 de qi por hora")
+
+
+func test_the_breakthrough_cannot_be_confirmed_while_injured() -> void:
+	_go_to_peak()
+	dice.rolls = [0.99]
+	screen.open_breakthrough()
+	screen.panel.press()
+	screen.panel.press()
+	screen.open_breakthrough()
+	assert_string_contains(screen.panel.body_text(), "No puedes intentarlo mientras estés lesionado.")
+	screen.panel.press()
+	assert_true(screen.panel.is_open(), "the main button is disabled")
+	assert_eq(dice.rolls_made, 1)
+
+
+func test_the_third_failure_in_a_row_says_a_stage_was_lost() -> void:
+	_go_to_peak()
+	dice.rolls = [0.99, 0.99, 0.99]
+	for attempt in range(3):
+		screen.open_breakthrough()
+		screen.panel.press()
+		if attempt < 2:
+			screen.panel.press()
+			screen._process(6.0 * HOUR)
+	assert_string_contains(screen.panel.body_text(), "has bajado una etapa")
+	screen.panel.press()
+	screen._process(0.001)
+	assert_eq(_text("_stage_label"), "Temple del Cuerpo · Etapa 8: Meridianos")
+
+
+# --- the speed breakdown ----------------------------------------------------
+
+func test_the_speed_breakdown_adds_up() -> void:
+	screen.panel.press()
+	screen.game.state.circulation.impulse = 100.0
+	screen.open_speed_breakdown()
+	var body := screen.panel.body_text()
+	assert_string_contains(body, "Base: 100 de qi por hora")
+	assert_string_contains(body, "Talento (raíz Común): × 1,00")
+	assert_string_contains(body, "Cultivo guiado: + 100 %")
+	assert_string_contains(body, "Total: 200 de qi por hora")
+
+
+# --- coming back ------------------------------------------------------------
+
+func test_coming_back_after_hours_tells_what_happened() -> void:
+	screen.panel.press()
+	screen.game.save_now()
+	_close_screen()
+	clock.pass_seconds(20.0 * HOUR)
+	screen = _open_screen()
+	assert_eq(screen.panel.title_text(), "Mientras no estabas")
+	var body := screen.panel.body_text()
+	assert_string_contains(body, "Estuviste fuera 20 h.")
+	assert_string_contains(body, "Solo cuentan 8 h")
+	assert_string_contains(body, "Qi reunido: 800")
+	assert_string_contains(body, "Etapas subidas: 3")
+
+
+func test_coming_back_right_away_shows_no_panel() -> void:
+	screen.panel.press()
+	screen.game.save_now()
+	_close_screen()
+	clock.pass_seconds(20.0)
+	screen = _open_screen()
+	assert_false(screen.panel.is_open())
+
+
+func test_closing_the_window_saves() -> void:
+	screen.panel.press()
+	screen._process(HOUR / 2.0)
+	clock.pass_seconds(HOUR / 2.0)
+	screen.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	var on_disk := SaveStore.new(FOLDER).load().state
+	assert_almost_eq(on_disk.character.qi, 50.0, 0.001)
+	assert_eq(on_disk.saved_at, clock.now())
+
+
+func test_a_save_from_a_newer_game_blocks_the_screen() -> void:
+	screen.game.save_now()
+	_close_screen()
+	var store := SaveStore.new(FOLDER)
+	var text := FileAccess.get_file_as_string(store.save_path()).replace('"version": %d' % SaveCodec.VERSION, '"version": 99')
+	var file := FileAccess.open(store.save_path(), FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	screen = _open_screen()
+	assert_eq(screen.panel.title_text(), "Actualiza el juego")
+	screen.panel.press()
+	screen._process(HOUR)
+	screen.tap_point(0)
+	assert_false(screen.runner.is_running())
+	assert_eq(FileAccess.get_file_as_string(store.save_path()), text)
+
+
+# --- development tools ------------------------------------------------------
+
+func test_skipping_time_shows_the_return_panel() -> void:
+	screen.panel.press()
+	screen._announce_return(screen.game.simulate_absence(8.0 * HOUR))
+	assert_eq(screen.panel.title_text(), "Mientras no estabas")
+	assert_string_contains(screen.panel.body_text(), "Qi reunido: 800")
+
+
+# --- helpers ----------------------------------------------------------------
+
+func _open_screen() -> CultivationScreen:
+	var opened: CultivationScreen = load("res://src/ui/cultivation_screen.tscn").instantiate()
+	opened.save_folder = FOLDER
+	opened.clock = clock
+	opened.dice = dice
+	opened.set_process(false)
+	add_child(opened)
+	opened.set_process(false)
+	return opened
+
+
+func _close_screen() -> void:
+	remove_child(screen)
+	screen.free()
+
+
+func _go_to_peak() -> void:
+	screen.panel.press()
+	screen.game.state.character.stage = 9
+	screen.game.state.character.qi = 2600.0
+	screen._process(0.001)
+
+
+func _node(property: String) -> Control:
+	return screen.get(property)
+
+
+func _text(property: String) -> String:
+	return screen.get(property).text
+
+
+func _clear() -> void:
+	if is_instance_valid(screen):
+		_close_screen()
+	if not DirAccess.dir_exists_absolute(FOLDER):
+		return
+	for file_name in DirAccess.get_files_at(FOLDER):
+		DirAccess.remove_absolute(FOLDER + file_name)
