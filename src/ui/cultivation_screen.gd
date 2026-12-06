@@ -15,6 +15,7 @@ const BUILDINGS_FILE := "res://data/buildings.json"
 const FLAME_FILE := "res://data/flame.json"
 const POWER_FILE := "res://data/power.json"
 const AUTHORITY_FILE := "res://data/authority.json"
+const EVENTS_FILE := "res://data/events.json"
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
 ## Development only: the game was erased and another one began.
@@ -47,6 +48,7 @@ var _impulse_label: Label
 var _status_label: Label
 var _breakthrough_button: Button
 var _heal_button: Button
+var _bath_button: Button
 var _dev_label: Label
 
 
@@ -76,7 +78,8 @@ func _ready() -> void:
 	var flame_rules := FlameRules.load_from_file(FLAME_FILE)
 	var power_rules := PowerRules.load_from_file(POWER_FILE)
 	var authority_rules := AuthorityRules.load_from_file(AUTHORITY_FILE)
-	var data_errors := _table.errors + _rules.errors + family_rules.errors + names.errors + task_rules.errors + building_rules.errors + flame_rules.errors + power_rules.errors + authority_rules.errors
+	var event_rules := EventRules.load_from_file(EVENTS_FILE)
+	var data_errors := _table.errors + _rules.errors + family_rules.errors + names.errors + task_rules.errors + building_rules.errors + flame_rules.errors + power_rules.errors + authority_rules.errors + event_rules.errors
 	if not data_errors.is_empty():
 		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
 		set_process(false)
@@ -85,7 +88,7 @@ func _ready() -> void:
 		clock = Clock.new()
 	if dice == null:
 		dice = RiggedDice.new()
-	game = Game.new(_table, _rules, family_rules, names, task_rules, building_rules, flame_rules, power_rules, authority_rules, SaveStore.new(save_folder), clock, dice, family_dice)
+	game = Game.new(_table, _rules, family_rules, names, task_rules, building_rules, flame_rules, power_rules, authority_rules, event_rules, SaveStore.new(save_folder), clock, dice, family_dice)
 	announce_start(game.start())
 	runner = CircuitRunner.new(game.session, _rules)
 	_refresh()
@@ -149,6 +152,18 @@ func heal() -> void:
 		return
 	game.heal(Game.PLAYER)
 	_refresh()
+
+
+## Takes a medicinal bath with herbs.
+func take_bath() -> void:
+	if panel.is_open() or not _can_play():
+		return
+	game.take_bath()
+	_refresh()
+
+
+func bath_button() -> Button:
+	return _bath_button
 
 
 func open_speed_breakdown() -> void:
@@ -295,6 +310,8 @@ func _announce_return(summary: ReturnSummary) -> void:
 		if family.flames_fell > 0:
 			changes.append("%d se debilitaron" % family.flames_fell if family.flames_fell > 1 else "1 se debilitó")
 		lines.append("Llamas de tu familia: %s. El porqué está en la ficha de cada uno." % " y ".join(changes))
+	if summary.events_appeared > 0:
+		lines.append("Algo pide tu atención en el valle.")
 	panel.notice("Mientras no estabas", "\n".join(lines))
 
 
@@ -351,6 +368,13 @@ func _refresh() -> void:
 	_heal_button.visible = character.is_injured()
 	_heal_button.text = "Curar tu lesión con %s hierbas" % Format.whole(game.heal_cost())
 	_heal_button.disabled = game.heal_refusal(Game.PLAYER) != TaskRules.Refusal.NONE
+	_bath_button.visible = game.is_open(Unlocks.Feature.BATHS)
+	var bathing := game.state.bath_seconds_left > 0.0
+	_bath_button.disabled = game.bath_refusal() != TaskRules.Refusal.NONE
+	if bathing:
+		_bath_button.text = "Baño medicinal: queda %s (qi + %s)" % [Format.duration(game.state.bath_seconds_left), Format.percent(game.state.bath_bonus)]
+	else:
+		_bath_button.text = "Tomar un baño medicinal: %s hierbas" % Format.whole(game.bath_cost())
 	if _dev_label != null:
 		_dev_label.text = "Tiempo × %d" % roundi(game.time_scale)
 
@@ -423,6 +447,10 @@ func _build() -> void:
 	_heal_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
 	_heal_button.pressed.connect(heal)
 	column.add_child(_heal_button)
+	_bath_button = Button.new()
+	_bath_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_bath_button.pressed.connect(take_bath)
+	column.add_child(_bath_button)
 
 	_breakthrough_button = Button.new()
 	_breakthrough_button.text = "Intentar la ruptura de reino"

@@ -17,3 +17,5 @@ var family := FamilyAdvance.new()
 var clock_went_back: bool = false
 ## False for absences too short to be worth telling the player about.
 var worth_showing: bool = false
+## Events of the valley that appeared while away.
+var events_appeared: int = 0

@@ -272,7 +272,7 @@ func test_every_circulation_number_is_required() -> void:
 func test_real_unlocks_match_the_design_document() -> void:
 	var rules := GameRules.load_from_file("res://data/rules.json")
 	assert_true(rules.is_valid(), "errors: %s" % ", ".join(rules.errors))
-	assert_eq(rules.unlock_progress, [1, 1, 2, 1, 3, 4, 5, 6, 7, 8, 9] as Array[int])
+	assert_eq(rules.unlock_progress, [1, 1, 2, 1, 3, 4, 5, 6, 7, 8, 9, 2] as Array[int])
 
 
 func test_missing_unlocks_section_is_reported_once() -> void:
@@ -323,7 +323,7 @@ func _rules() -> Dictionary:
 	return {
 		"unlocks": {
 			"cultivate": 1, "family": 1, "hall": 1, "guided_cultivation": 2, "tasks": 3, "buildings": 4,
-			"elders": 5, "baths": 6, "progress_report": 7, "breakthrough_prep": 8, "breakthrough": 9,
+			"elders": 5, "baths": 6, "progress_report": 7, "breakthrough_prep": 8, "breakthrough": 9, "events": 2,
 		},
 		"cultivation": {
 			"base_qi_per_hour": 100,

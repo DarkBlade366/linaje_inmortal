@@ -137,7 +137,7 @@ func test_the_hall_opens_at_the_second_stage() -> void:
 	shell.advance(HOUR)
 	assert_eq(app.game.state.character.stage, 2)
 	assert_eq(app.panel.title_text(), "Etapa 2: Carne")
-	assert_string_contains(app.panel.body_text(), "Se abre: El Salón de las Lámparas.")
+	assert_string_contains(app.panel.body_text(), "Se abre: El Salón de las Lámparas y el valle, con sus sucesos.")
 	app.panel.press()
 	assert_true(shell.nav.is_open(GameShell.PLACE_HALL))
 	shell.nav.choose(GameShell.PLACE_HALL)

@@ -42,6 +42,16 @@ func set_open(id: String, is_open_now: bool) -> void:
 	_paint()
 
 
+## Changes what a place is called on the bar.
+func set_title(id: String, title: String) -> void:
+	if _buttons.has(id) and _buttons[id].text != title:
+		_buttons[id].text = title
+
+
+func title(id: String) -> String:
+	return _buttons[id].text if _buttons.has(id) else ""
+
+
 func current() -> String:
 	return _current
 

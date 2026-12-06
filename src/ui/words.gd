@@ -51,6 +51,7 @@ const REFUSALS: Array[String] = [
 	"No está lesionado.",
 	"No hay hierbas suficientes.",
 	"No acepta tus órdenes: tu autoridad todavía no le basta.",
+	"Ya hay un baño en curso.",
 ]
 # In the order of Flames.Cause: why a flame grew or weakened.
 const FLAME_CAUSES: Array[String] = [
@@ -64,6 +65,8 @@ const FLAME_CAUSES: Array[String] = [
 	"se lesionó",
 	"otro de su generación subió de etapa",
 	"se le mandó a una tarea con riesgo",
+	"le dio fuerzas lo que decidiste en un suceso del valle",
+	"le pesó lo que decidiste en un suceso del valle",
 ]
 # In the order of Flames.Refusal.
 const RECOGNITION_REFUSALS: Array[String] = [

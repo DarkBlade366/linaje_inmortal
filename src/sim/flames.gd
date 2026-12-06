@@ -10,14 +10,14 @@ extends RefCounted
 ## Why a flame changed. Saved by its key, never by its position.
 enum Cause {
 	CONSTANCY, STAGE_UP, RECOGNITION, LEADER_STAGE_UP, BREAKTHROUGH_SEEN,
-	GENEROUS_KIN, ABANDONMENT, INJURY, ENVY, SENT_TO_DANGER,
+	GENEROUS_KIN, ABANDONMENT, INJURY, ENVY, SENT_TO_DANGER, EVENT_GOOD, EVENT_BAD,
 }
 ## Why somebody was not recognised.
 enum Refusal { NONE, CLOSED, NOBODY, ALREADY_TODAY, TWO_DAYS_IN_A_ROW }
 
 const CAUSE_KEYS: Array[String] = [
 	"constancy", "stage_up", "recognition", "leader_stage_up", "breakthrough_seen",
-	"generous_kin", "abandonment", "injury", "envy", "sent_to_danger",
+	"generous_kin", "abandonment", "injury", "envy", "sent_to_danger", "event_good", "event_bad",
 ]
 const SECONDS_PER_DAY := 86400.0
 # Differences below this are rounding noise.
@@ -118,6 +118,12 @@ func sent_to_danger(member: FamilyMember, today: String) -> float:
 	if not member.has_trait(FamilyMember.Trait.PRUDENT):
 		return 0.0
 	return change(member, -rules.prudent_danger, Cause.SENT_TO_DANGER, today)
+
+
+## Something decided in an event of the valley. It reaches the serene by half.
+func event(member: FamilyMember, amount: float, today: String) -> float:
+	var felt := amount * (0.5 if member.has_trait(FamilyMember.Trait.SERENE) else 1.0)
+	return change(member, felt, Cause.EVENT_GOOD if felt > 0.0 else Cause.EVENT_BAD, today)
 
 
 ## Why the player cannot recognise that relative today, if so.

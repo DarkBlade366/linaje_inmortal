@@ -20,6 +20,28 @@ var meditation_level: int = 0
 var hall_repaired: bool = false
 ## Time of care the Hall has received towards the next rise in loyalty.
 var hall_care_seconds: float = 0.0
+## What the family still owes the Shen.
+var debt: float = 0.0
+## Support pills in the storehouse, for a breakthrough.
+var support_pills: int = 0
+## Time left of the player's medicinal bath, and how much faster it makes
+## the qi gather while it lasts (0.5 means +50 %).
+var bath_seconds_left: float = 0.0
+var bath_bonus: float = 0.0
+## Events of the valley waiting for the player, oldest first.
+var events: Array[PendingEvent] = []
+## Counted time until the next event appears. Below 0: not decided yet.
+var event_seconds_left: float = -1.0
+## The latest events answered, so they do not come again right away.
+var recent_events: Array[String] = []
+## Events that happen only once and already did.
+var done_events: Array[String] = []
+## Counted time the child's birthday waits before coming up again.
+var child_wait_seconds: float = 0.0
+## Id of the child once taken to the stele (0: not yet).
+var measured_child: int = 0
+## Events the family remembers as well resolved.
+var good_events: int = 0
 ## How fairly the player has dealt with the family. Never below 0.
 var dealing: float = 0.0
 ## Day ("YYYY-MM-DD") of the last recognition, and who received it (0: nobody).

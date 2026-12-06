@@ -7,13 +7,13 @@ extends RefCounted
 
 enum Feature {
 	CULTIVATE, FAMILY, HALL, GUIDED_CULTIVATION, TASKS, BUILDINGS, ELDERS,
-	BATHS, PROGRESS_REPORT, BREAKTHROUGH_PREP, BREAKTHROUGH,
+	BATHS, PROGRESS_REPORT, BREAKTHROUGH_PREP, BREAKTHROUGH, EVENTS,
 }
 
 ## Keys used in data/rules.json, in the order of [enum Feature].
 const KEYS: Array[String] = [
 	"cultivate", "family", "hall", "guided_cultivation", "tasks", "buildings",
-	"elders", "baths", "progress_report", "breakthrough_prep", "breakthrough",
+	"elders", "baths", "progress_report", "breakthrough_prep", "breakthrough", "events",
 ]
 
 

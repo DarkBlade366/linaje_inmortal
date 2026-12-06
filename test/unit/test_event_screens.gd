@@ -1,0 +1,291 @@
+extends GutTest
+## Phase 8: the events of the valley, the bath and the elders' words, on screen.
+
+const HOUR := 3600.0
+const FOLDER := "user://test_event_screens/"
+const Trait := FamilyMember.Trait
+const Role := FamilyMember.Role
+
+var app: App
+var clock: FixedClock
+var shell: GameShell
+var valley: ValleyScreen
+var dice: FixedDice
+var state: GameState
+
+
+func before_each() -> void:
+	_clear()
+	clock = FixedClock.new()
+	app = _open()
+	app.title.main_button.pressed.emit()
+	app.new_game.set_names("Mei", "Zhao")
+	app.new_game.begin_button.pressed.emit()
+	app.story.skip()
+	app.panel.press()
+	_take(app)
+
+
+func _take(opened: App) -> void:
+	shell = opened.shell
+	valley = shell.valley
+	dice = FixedDice.new()
+	opened.game.event_dice = dice
+	state = opened.game.state
+	# No event comes by itself: each test brings its own.
+	state.event_seconds_left = 100000.0 * HOUR
+
+
+func after_each() -> void:
+	remove_child(app)
+	app.free()
+
+
+func after_all() -> void:
+	_clear()
+	DirAccess.remove_absolute(FOLDER)
+
+
+func _open() -> App:
+	var opened: App = load("res://src/ui/app.tscn").instantiate()
+	opened.save_folder = FOLDER
+	opened.clock = clock
+	opened.dice = FixedDice.new([0.0, 0.0])
+	opened.family_dice = SeededDice.new(21)
+	opened.arguments = DevArguments.new()
+	add_child(opened)
+	return opened
+
+
+func _clear() -> void:
+	if not DirAccess.dir_exists_absolute(FOLDER):
+		return
+	for file_name in DirAccess.get_files_at(FOLDER):
+		DirAccess.remove_absolute(FOLDER + file_name)
+
+
+func _reach(stage: int) -> void:
+	state.character.stage = stage
+	shell.advance(0.001)
+	while app.panel.is_open():
+		app.panel.press()
+	shell.nav.choose(GameShell.PLACE_VALLEY)
+
+
+func _force(kind: String, rolls: Array[float] = []) -> void:
+	dice.rolls = rolls
+	dice.rolls_made = 0
+	assert_true(app.game.force_event(kind))
+	shell.advance(0.001)
+
+
+func test_with_nothing_waiting_the_valley_says_so() -> void:
+	_reach(2)
+	assert_eq(valley.event_buttons().size(), 0)
+	assert_true(valley._no_events.visible)
+	assert_eq(shell.nav.title(GameShell.PLACE_VALLEY), "Valle")
+
+
+func test_a_waiting_event_shows_on_the_bar_and_in_the_valley() -> void:
+	_reach(2)
+	_force("beast")
+	_force("merchant")
+	assert_eq(shell.nav.title(GameShell.PLACE_VALLEY), "Valle · 2")
+	assert_eq(valley.event_buttons().size(), 2)
+	assert_eq(valley.event_buttons()[0].text, "Una bestia en los campos de un aldeano  ›")
+	assert_eq(valley.event_buttons()[1].text, "Un mercader de paso  ›")
+	assert_false(valley._no_events.visible)
+
+
+func test_opening_an_event_shows_its_text_and_what_is_at_stake() -> void:
+	_reach(2)
+	state.herbs = 10.0
+	_force("herb_thief")
+	valley.event_buttons()[0].pressed.emit()
+	assert_true(valley.is_event_open())
+	assert_eq(valley.event_title_text(), "Un ladrón en el almacén")
+	assert_string_contains(valley.event_body_text(), "Dice que su madre está enferma.")
+	assert_eq(valley.option_buttons().size(), 2)
+	assert_eq(valley.option_buttons()[0].text, "Dejar que se lleve las hierbas")
+	assert_eq(valley.result_text(), "")
+	assert_false(valley.continue_button().visible)
+
+
+func test_answering_shows_what_happened_and_then_goes_back() -> void:
+	_reach(2)
+	state.herbs = 10.0
+	_force("herb_thief")
+	valley.event_buttons()[0].pressed.emit()
+	valley.option_buttons()[0].pressed.emit()
+	assert_eq(state.herbs, 4.0)
+	assert_string_contains(valley.result_text(), "El chico se va corriendo")
+	assert_eq(valley.option_buttons().size(), 0, "nothing left to answer")
+	assert_true(valley.continue_button().visible)
+	valley.continue_button().pressed.emit()
+	assert_false(valley.is_event_open())
+	assert_eq(valley.event_buttons().size(), 0)
+	shell.advance(0.001)
+	assert_eq(shell.nav.title(GameShell.PLACE_VALLEY), "Valle")
+	assert_string_contains(shell.resources_text(), "Hierbas 4")
+
+
+func test_the_beast_lists_who_can_go_with_their_odds() -> void:
+	_reach(2)
+	_force("beast")
+	valley.open_event(0)
+	var sendable := 0
+	for member in state.family:
+		if member.cultivates and not member.character.is_injured():
+			sendable += 1
+	assert_eq(valley.option_buttons().size(), sendable + 1)
+	var great := state.family[0]
+	assert_eq(valley.option_buttons()[0].text, "Enviar a %s  (sale bien el 90 %%)" % great.character.name)
+	assert_eq(valley.option_buttons()[-1].text, "Negarse")
+
+
+func test_what_cannot_be_paid_is_switched_off() -> void:
+	_reach(3)
+	state.stones = 3.0
+	_force("vein_crack")
+	valley.open_event(0)
+	assert_true(valley.option_buttons()[0].disabled)
+	assert_false(valley.option_buttons()[1].disabled)
+
+
+func test_the_merchant_stays_until_he_is_let_go() -> void:
+	_reach(2)
+	state.herbs = 40.0
+	state.stones = 20.0
+	_force("merchant")
+	valley.open_event(0)
+	valley.option_buttons()[0].pressed.emit()
+	assert_eq(state.stones, 30.0)
+	assert_string_contains(valley.result_text(), "paga sin regatear")
+	assert_eq(valley.option_buttons().size(), 3, "still here")
+	assert_true(valley.option_buttons()[0].disabled)
+	valley.option_buttons()[1].pressed.emit()
+	assert_eq(state.support_pills, 1)
+	assert_string_contains(valley.store_text(), "Píldoras de apoyo: 1")
+	valley.option_buttons()[2].pressed.emit()
+	assert_true(valley.continue_button().visible)
+	assert_eq(state.events.size(), 0)
+
+
+func test_going_elsewhere_and_back_closes_the_open_event_without_answering() -> void:
+	_reach(2)
+	_force("beast")
+	valley.open_event(0)
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	shell.nav.choose(GameShell.PLACE_VALLEY)
+	assert_false(valley.is_event_open())
+	assert_eq(state.events.size(), 1)
+
+
+func test_the_child_taken_to_the_stele_joins_the_youths_on_the_family_screen() -> void:
+	_reach(4)
+	var child: FamilyMember
+	for member in state.family:
+		if member.role == Role.CHILD:
+			child = member
+	_force("child_seven")
+	valley.open_event(0)
+	valley.option_buttons()[0].pressed.emit()
+	shell.advance(0.001)
+	assert_eq(shell.nav.current(), GameShell.PLACE_VALLEY, "the player stays where they were")
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	assert_string_contains(shell.family.row_text(child.id), "joven")
+	assert_string_contains(shell.family.row_text(child.id), "Etapa 1")
+
+
+func test_a_relative_who_leaves_disappears_from_the_family_and_the_hall() -> void:
+	_reach(4)
+	var child: FamilyMember
+	for member in state.family:
+		if member.role == Role.CHILD:
+			child = member
+	_force("child_seven")
+	valley.open_event(0)
+	valley.option_buttons()[0].pressed.emit()
+	valley.continue_button().pressed.emit()
+	_force("shen_offer")
+	valley.open_event(0)
+	assert_string_contains(valley.event_body_text(), child.character.name)
+	valley.option_buttons()[0].pressed.emit()
+	shell.advance(0.001)
+	assert_eq(shell.family.row_text(child.id), "")
+	assert_null(shell.hall.cell(child.id))
+	assert_eq(shell.hall.cell_count(), state.family.size() + 1)
+	assert_string_contains(valley.store_text(), "Deuda con los Shen: ")
+
+
+func test_coming_back_tells_that_something_waits_in_the_valley() -> void:
+	_reach(2)
+	state.event_seconds_left = HOUR
+	app.game.save_now()
+	remove_child(app)
+	app.free()
+	clock.pass_seconds(3.0 * HOUR)
+	app = _open()
+	app.title.main_button.pressed.emit()
+	assert_string_contains(app.panel.body_text(), "Algo pide tu atención en el valle.")
+	app.panel.press()
+	_take(app)
+	shell.advance(0.001)
+	assert_eq(shell.nav.title(GameShell.PLACE_VALLEY), "Valle · 1")
+
+
+# --- the bath ---------------------------------------------------------------------
+
+func test_the_bath_button_appears_at_the_sixth_stage() -> void:
+	_reach(5)
+	assert_false(shell.cultivation.bath_button().visible)
+	_reach(6)
+	assert_true(shell.cultivation.bath_button().visible)
+	assert_eq(shell.cultivation.bath_button().text, "Tomar un baño medicinal: 10 hierbas")
+	assert_true(shell.cultivation.bath_button().disabled, "no herbs")
+
+
+func test_taking_a_bath_shows_how_long_is_left() -> void:
+	_reach(6)
+	state.herbs = 10.0
+	shell.advance(0.001)
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	shell.cultivation.bath_button().pressed.emit()
+	assert_eq(state.herbs, 0.0)
+	assert_eq(shell.cultivation.bath_button().text, "Baño medicinal: queda 2 h (qi + 50 %)")
+	assert_true(shell.cultivation.bath_button().disabled)
+	shell.advance(HOUR)
+	while app.panel.is_open():
+		app.panel.press()
+	assert_eq(shell.cultivation.bath_button().text, "Baño medicinal: queda 1 h (qi + 50 %)")
+
+
+# --- what the elders say -------------------------------------------------------------
+
+func test_every_elder_has_nine_things_to_say() -> void:
+	var talks := TalkLines.load_from_file()
+	assert_eq(talks.errors, PackedStringArray())
+	for kind: int in [FamilyMember.Elder.LOWER_UNCLE, FamilyMember.Elder.HIGHER_UNCLE, FamilyMember.Elder.GREAT_UNCLE]:
+		assert_eq(talks.count(kind), 9)
+		var seen: Dictionary[String, bool] = {}
+		for talk in range(1, 10):
+			seen[talks.line(kind, talk)] = true
+		assert_eq(seen.size(), 9, "each one different")
+	assert_eq(talks.line(FamilyMember.Elder.NONE, 1), "")
+	assert_eq(talks.line(FamilyMember.Elder.GREAT_UNCLE, 50), talks.line(FamilyMember.Elder.GREAT_UNCLE, 9))
+	assert_string_contains(TalkLines.load_from_file("res://data/nothing.json").errors[0], "file not found")
+
+
+func test_talking_to_an_elder_shows_what_they_say_each_day_something_new() -> void:
+	_reach(5)
+	var great := state.family[0]
+	shell.show_member(great.id)
+	shell.family.talk_button().pressed.emit()
+	assert_eq(app.panel.title_text(), "Zhao %s" % great.character.name)
+	assert_eq(app.panel.body_text(), shell.family.talks.line(FamilyMember.Elder.GREAT_UNCLE, 1))
+	app.panel.press()
+	shell.family.talk_shown()
+	assert_false(app.panel.is_open(), "nothing more to say today")
+	clock.date = "2026-12-06"
+	shell.family.talk_shown()
+	assert_eq(app.panel.body_text(), shell.family.talks.line(FamilyMember.Elder.GREAT_UNCLE, 2))

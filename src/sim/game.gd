@@ -12,6 +12,11 @@ const PLAYER := 0
 
 var state: GameState
 var session: Session
+## Chance for the events of the valley. Tests replace it to decide them.
+var event_dice: Dice:
+	set(value):
+		event_dice = value
+		_events = ValleyEvents.new(_event_rules, _flames, _injuries, _power, value)
 ## Development only: game time runs this many times faster than real time.
 var time_scale: float = 1.0
 
@@ -24,6 +29,9 @@ var _buildings: BuildingRules
 var _flames: Flames
 var _power: PowerRules
 var _elders: Elders
+var _events: ValleyEvents
+var _event_rules: EventRules
+var _injuries: Injuries
 var _store: SaveStore
 var _clock: Clock
 var _dice: Dice
@@ -36,7 +44,7 @@ var _blocked: bool = false
 var _seconds_since_save: float = 0.0
 
 
-func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, building_rules: BuildingRules, flame_rules: FlameRules, power_rules: PowerRules, authority_rules: AuthorityRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
+func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, task_rules: TaskRules, building_rules: BuildingRules, flame_rules: FlameRules, power_rules: PowerRules, authority_rules: AuthorityRules, event_rules: EventRules, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
 	_table = table
 	_rules = rules
 	_family_rules = family_rules
@@ -52,10 +60,14 @@ func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names
 	_tasks = task_rules
 	_buildings = building_rules
 	_flames = Flames.new(flame_rules)
+	_injuries = Injuries.new(table, rules)
 	_power = power_rules
 	_elders = Elders.new(authority_rules)
 	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice, building_rules, _flames, _elders)
 	_offline = OfflineProgress.new(_cultivation, _family, rules, building_rules)
+	_event_rules = event_rules
+	# Events roll dice of their own, like the relatives.
+	event_dice = Dice.new()
 
 
 ## Loads the save, or begins a new game, and catches up with the time away.
@@ -77,7 +89,7 @@ func start() -> StartReport:
 			# Games begun before relatives existed get theirs now.
 			_ensure_family()
 			report.summary = _offline.apply(state, _clock.now(), _clock.today())
-			_leader_rose(report.summary.stages_gained)
+			_after_absence(report.summary)
 		else:
 			report.status = StartReport.Status.NEW_GAME
 	else:
@@ -147,9 +159,10 @@ func tick(real_seconds: float) -> TickReport:
 	report.advance = session.advance(game_seconds)
 	report.family = _family.advance_all(state, game_seconds, _clock.today())
 	_elders.note_demonstrations(state)
+	var appeared := _events.advance(state, game_seconds, is_open(Unlocks.Feature.EVENTS))
 	_leader_rose(report.advance.stages_gained)
 	_seconds_since_save += real_seconds
-	var something_happened := report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened()
+	var something_happened := report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened() or appeared > 0
 	if something_happened or _seconds_since_save >= AUTOSAVE_SECONDS:
 		report.saved = save_now()
 	return report
@@ -346,6 +359,65 @@ func would_break_pact(member_id: int, task: FamilyMember.Task) -> bool:
 	return _elders.would_break_pact(state.member(member_id), task)
 
 
+## The events of the valley waiting for an answer, oldest first.
+func events() -> Array[PendingEvent]:
+	return state.events
+
+
+func event_title(index: int) -> String:
+	return _events.title(state.events[index], state)
+
+
+func event_text(index: int) -> String:
+	return _events.text(state.events[index], state)
+
+
+func event_options(index: int) -> Array[EventOption]:
+	return _events.options(state.events[index], state)
+
+
+## Answers an event. Returns what happened, in words, or "" when that
+## answer cannot be given. Saved at once: an answer cannot be taken back.
+func choose_event(index: int, option: int) -> String:
+	if _blocked:
+		return ""
+	var outcome := _events.choose(state, index, option, _clock.today())
+	if not outcome.is_empty():
+		save_now()
+	return outcome
+
+
+## Development and tests: makes that event appear now, if it can.
+func force_event(kind: String) -> bool:
+	return _events.force(state, kind)
+
+
+## A medicinal bath: for a while the player gathers qi faster.
+func take_bath() -> TaskRules.Refusal:
+	var refusal := bath_refusal()
+	if refusal != TaskRules.Refusal.NONE:
+		return refusal
+	state.herbs -= _tasks.bath_cost_herbs
+	state.bath_seconds_left = _tasks.bath_seconds
+	state.bath_bonus = _tasks.bath_qi_bonus
+	save_now()
+	return TaskRules.Refusal.NONE
+
+
+func bath_refusal() -> TaskRules.Refusal:
+	if _blocked or not is_open(Unlocks.Feature.BATHS):
+		return TaskRules.Refusal.CLOSED
+	if state.bath_seconds_left > 0.0:
+		return TaskRules.Refusal.BATH_ACTIVE
+	if state.herbs < _tasks.bath_cost_herbs:
+		return TaskRules.Refusal.NOT_ENOUGH_HERBS
+	return TaskRules.Refusal.NONE
+
+
+func bath_cost() -> float:
+	return _tasks.bath_cost_herbs
+
+
 ## Pays for the next level of a building. It is built at once.
 func improve(building: BuildingRules.Building) -> BuildingRules.Refusal:
 	if _blocked or not is_open(Unlocks.Feature.BUILDINGS):
@@ -400,7 +472,7 @@ func resume() -> ReturnSummary:
 	if _blocked:
 		return ReturnSummary.new()
 	var summary := _offline.apply(state, _clock.now(), _clock.today())
-	_leader_rose(summary.stages_gained)
+	_after_absence(summary)
 	session.stop_circulating()
 	save_now()
 	return summary
@@ -428,6 +500,14 @@ func _use(game_state: GameState) -> void:
 	_elders.name_elders(state.family)
 	session = Session.new(state, _table, _rules, _clock, _buildings)
 	_seconds_since_save = 0.0
+
+
+# What the time away brought besides qi: the young saw the player rise, and
+# the valley went on having its events.
+func _after_absence(summary: ReturnSummary) -> void:
+	_leader_rose(summary.stages_gained)
+	_elders.note_demonstrations(state)
+	summary.events_appeared = _events.advance(state, summary.seconds_counted, is_open(Unlocks.Feature.EVENTS))
 
 
 # The young take heart every time the player rises a stage.
@@ -471,4 +551,5 @@ func _new_state() -> GameState:
 	fresh.stones = _tasks.start_stones
 	fresh.vein_level = _tasks.start_vein_level
 	fresh.fields_level = _tasks.start_fields_level
+	fresh.debt = _event_rules.debt
 	return fresh

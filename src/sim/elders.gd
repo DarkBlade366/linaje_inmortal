@@ -44,7 +44,8 @@ func authority(state: GameState) -> AuthorityReport:
 	report.legitimacy = minf(report.legitimacy, rules.legitimacy_max)
 	report.power = minf(rules.power_per_stage * Unlocks.progress_of(state.character), rules.power_max)
 	var built := (state.vein_level - 1) + (state.fields_level - 1) + state.meditation_level
-	report.achievements = minf(minf(rules.per_building_level * built, rules.max_from_buildings), rules.achievements_max)
+	var from_events := minf(rules.per_good_event * state.good_events, rules.max_from_events)
+	report.achievements = minf(minf(rules.per_building_level * built, rules.max_from_buildings) + from_events, rules.achievements_max)
 	var owing := 0
 	for member in state.family:
 		if member.favor_owed:

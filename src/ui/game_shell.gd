@@ -12,8 +12,8 @@ const PLACE_FEATURES: Dictionary[String, Unlocks.Feature] = {
 	PLACE_CULTIVATION: Unlocks.Feature.CULTIVATE,
 	PLACE_FAMILY: Unlocks.Feature.FAMILY,
 	PLACE_HALL: Unlocks.Feature.HALL,
-	# The valley opens with the tasks, when what is stored starts to matter.
-	PLACE_VALLEY: Unlocks.Feature.TASKS,
+	# The valley opens with its events.
+	PLACE_VALLEY: Unlocks.Feature.EVENTS,
 }
 
 var cultivation: CultivationScreen
@@ -30,6 +30,8 @@ var _panel: ModalPanel
 var _places: Dictionary[String, Control] = {}
 var _stage: Control
 var _resources: Label
+# Who is in the family and as what: when it changes, its places are built again.
+var _family_mark: String = ""
 
 
 func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: FamilyRules, panel: ModalPanel) -> void:
@@ -95,6 +97,7 @@ func _build_family_places() -> void:
 	hall.member_chosen.connect(show_member)
 	_stage.add_child(hall)
 	_places = {PLACE_CULTIVATION: cultivation, PLACE_FAMILY: family, PLACE_HALL: hall, PLACE_VALLEY: valley}
+	_family_mark = _mark_of_family()
 	if nav != null:
 		nav.choose(PLACE_CULTIVATION)
 	else:
@@ -112,6 +115,9 @@ func advance(delta: float) -> void:
 		return
 	cultivation.show_tick(_game.tick(delta), delta)
 	_open_places()
+	_keep_up_with_family()
+	var waiting := _game.events().size()
+	nav.set_title(PLACE_VALLEY, "Valle" if waiting == 0 else "Valle · %d" % waiting)
 	_resources.text = Words.resources(_game.state)
 	if family.visible:
 		family.refresh()
@@ -119,6 +125,24 @@ func advance(delta: float) -> void:
 		hall.refresh()
 	if valley.visible:
 		valley.refresh()
+
+
+# A relative who joins the path or leaves the family changes the lists.
+func _keep_up_with_family() -> void:
+	var mark := _mark_of_family()
+	if mark == _family_mark:
+		return
+	var place := nav.current()
+	_build_family_places()
+	if place != PLACE_CULTIVATION:
+		nav.choose(place)
+
+
+func _mark_of_family() -> String:
+	var parts: PackedStringArray = []
+	for member in _game.state.family:
+		parts.append("%d:%d" % [member.id, member.role])
+	return ",".join(parts)
 
 
 ## What the family owns, as written at the top.
@@ -144,6 +168,7 @@ func _on_place_chosen(id: String) -> void:
 	elif id == PLACE_HALL:
 		hall.refresh()
 	elif id == PLACE_VALLEY:
+		valley.close_event()
 		valley.refresh()
 
 

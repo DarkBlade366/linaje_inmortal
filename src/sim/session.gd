@@ -66,6 +66,9 @@ func advance(seconds: float) -> AdvanceResult:
 		var piece := left
 		if state.character.is_injured():
 			piece = minf(piece, state.character.injury_seconds_left)
+		var bathing := state.bath_seconds_left > 0.0
+		if bathing:
+			piece = minf(piece, state.bath_seconds_left)
 		var has_impulse := circulation.impulse > 0.0
 		var is_solid := circulation.impulse > rules.solid_impulse
 		if has_impulse:
@@ -84,6 +87,10 @@ func advance(seconds: float) -> AdvanceResult:
 		if has_impulse:
 			circulation.impulse = maxf(circulation.impulse - faded, 0.0)
 			circulation.active_seconds_today += piece
+		if bathing:
+			state.bath_seconds_left = maxf(state.bath_seconds_left - piece, 0.0)
+			if state.bath_seconds_left < EPSILON:
+				state.bath_seconds_left = 0.0
 		left -= piece
 	_snap(circulation, rules)
 	return total
@@ -165,9 +172,12 @@ func _count_good_lap() -> float:
 	return gain
 
 
-# What the family's buildings add to the player's qi speed.
+# What the family's buildings and a medicinal bath add to the player's qi speed.
 func _multiplier() -> float:
-	return _buildings.qi_multiplier(state) if _buildings != null else 1.0
+	var multiplier := _buildings.qi_multiplier(state) if _buildings != null else 1.0
+	if state.bath_seconds_left > 0.0:
+		multiplier *= 1.0 + state.bath_bonus
+	return multiplier
 
 
 func _bonus_cap() -> float:

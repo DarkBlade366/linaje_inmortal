@@ -60,7 +60,7 @@ func test_rising_a_stage_announces_it() -> void:
 	screen.panel.press()
 	screen._process(HOUR)
 	assert_eq(screen.panel.title_text(), "Etapa 2: Carne")
-	assert_string_contains(screen.panel.body_text(), "Se abre: El Salón de las Lámparas.")
+	assert_string_contains(screen.panel.body_text(), "Se abre: El Salón de las Lámparas y el valle, con sus sucesos.")
 	assert_eq(_text("_stage_label"), "Temple del Cuerpo · Etapa 2: Carne")
 
 

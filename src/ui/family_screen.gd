@@ -41,6 +41,8 @@ var _pact_button: Button
 var _elder_note: Label
 ## Set by whoever shows this screen, to ask before something that cannot be undone.
 var panel: ModalPanel
+## What the elders say. Loaded with the screen.
+var talks := TalkLines.load_from_file()
 var _sheet_history: Label
 var _recognize_button: Button
 var _recognize_note: Label
@@ -224,7 +226,9 @@ func _refresh_elder(member: FamilyMember) -> void:
 func talk_shown() -> void:
 	if _shown_id == SHEET_NONE:
 		return
-	_game.talk(_shown_id)
+	var member := _game.state.member(_shown_id)
+	if _game.talk(_shown_id) == Elders.Refusal.NONE and panel != null:
+		panel.notice(_full_name(member), talks.line(member.elder, member.talks), "Cerrar")
 	refresh()
 
 

@@ -16,7 +16,7 @@ extends RefCounted
 ## Version 5 (phase 3): the save remembers how far the player has come, so
 ## what opened stays open after dropping a stage.
 ## Version 6 (phase 4): what the family owns, and the task of each relative.
-const VERSION := 9
+const VERSION := 10
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -34,6 +34,7 @@ var migrations: Dictionary[int, Callable] = {
 	6: _upgrade_6_to_7,
 	7: _upgrade_7_to_8,
 	8: _upgrade_8_to_9,
+	9: _upgrade_9_to_10,
 }
 
 
@@ -41,6 +42,9 @@ func encode(state: GameState) -> Dictionary:
 	var family: Array[Dictionary] = []
 	for member in state.family:
 		family.append(_encode_member(member))
+	var events: Array[Dictionary] = []
+	for event in state.events:
+		events.append({"kind": event.kind, "subjects": event.subjects, "marks": event.marks})
 	return {
 		"version": current_version,
 		"saved_at": state.saved_at,
@@ -56,6 +60,17 @@ func encode(state: GameState) -> Dictionary:
 		"hall_repaired": state.hall_repaired,
 		"hall_care_seconds": state.hall_care_seconds,
 		"dealing": state.dealing,
+		"debt": state.debt,
+		"support_pills": state.support_pills,
+		"bath_seconds_left": state.bath_seconds_left,
+		"bath_bonus": state.bath_bonus,
+		"events": events,
+		"event_seconds_left": state.event_seconds_left,
+		"recent_events": state.recent_events,
+		"done_events": state.done_events,
+		"child_wait_seconds": state.child_wait_seconds,
+		"measured_child": state.measured_child,
+		"good_events": state.good_events,
 		"recognized_day": state.recognized_day,
 		"recognized_member": state.recognized_member,
 		"character": _encode_character(state.character),
@@ -164,6 +179,17 @@ func decode(data: Dictionary) -> DecodeResult:
 		state.hall_repaired = upgraded.get("hall_repaired")
 	state.hall_care_seconds = _number(upgraded.get("hall_care_seconds"), "hall_care_seconds", 0.0, INF, result.errors)
 	state.dealing = _number(upgraded.get("dealing"), "dealing", 0.0, INF, result.errors)
+	state.debt = _number(upgraded.get("debt"), "debt", 0.0, INF, result.errors)
+	state.support_pills = _whole_in(upgraded.get("support_pills"), "support_pills", 0, 1_000_000, result.errors)
+	state.bath_seconds_left = _number(upgraded.get("bath_seconds_left"), "bath_seconds_left", 0.0, INF, result.errors)
+	state.bath_bonus = _number(upgraded.get("bath_bonus"), "bath_bonus", 0.0, INF, result.errors)
+	state.event_seconds_left = _number(upgraded.get("event_seconds_left"), "event_seconds_left", -1.0, INF, result.errors)
+	state.child_wait_seconds = _number(upgraded.get("child_wait_seconds"), "child_wait_seconds", 0.0, INF, result.errors)
+	state.measured_child = _whole_in(upgraded.get("measured_child"), "measured_child", 0, 1_000_000, result.errors)
+	state.good_events = _whole_in(upgraded.get("good_events"), "good_events", 0, 1_000_000, result.errors)
+	state.recent_events = _event_kinds(upgraded.get("recent_events"), "recent_events", result.errors)
+	state.done_events = _event_kinds(upgraded.get("done_events"), "done_events", result.errors)
+	_decode_events(upgraded.get("events"), state, result.errors)
 	if typeof(upgraded.get("recognized_day")) != TYPE_STRING:
 		result.errors.append("'recognized_day' must be a text")
 	else:
@@ -268,6 +294,44 @@ func _decode_member(data: Dictionary, where: String, errors: PackedStringArray) 
 	else:
 		_decode_character(raw_character, member.character, "%s.character" % where, errors)
 	return member
+
+
+# A list of kinds of event the game knows.
+func _event_kinds(raw: Variant, key: String, errors: PackedStringArray) -> Array[String]:
+	var kinds: Array[String] = []
+	if typeof(raw) != TYPE_ARRAY:
+		errors.append("'%s' must be a list" % key)
+		return kinds
+	for entry: Variant in raw:
+		if typeof(entry) != TYPE_STRING or not EventRules.KINDS.has(entry):
+			errors.append("'%s' must hold kinds of event out of %s" % [key, ", ".join(EventRules.KINDS)])
+			return []
+		kinds.append(entry)
+	return kinds
+
+
+func _decode_events(raw: Variant, state: GameState, errors: PackedStringArray) -> void:
+	var message := "'events' must hold entries with a known 'kind', 'subjects' as whole numbers and 'marks' as texts"
+	if typeof(raw) != TYPE_ARRAY:
+		errors.append("'events' must be a list")
+		return
+	for entry: Variant in raw:
+		var good := typeof(entry) == TYPE_DICTIONARY and typeof(entry.get("kind")) == TYPE_STRING and EventRules.KINDS.has(entry.get("kind"))
+		good = good and typeof(entry.get("subjects")) == TYPE_ARRAY and typeof(entry.get("marks")) == TYPE_ARRAY
+		var event := PendingEvent.new()
+		if good:
+			event.kind = entry.get("kind")
+			for id: Variant in entry.get("subjects"):
+				good = good and _whole(id) >= 1
+				event.subjects.append(_whole(id))
+			for mark: Variant in entry.get("marks"):
+				good = good and typeof(mark) == TYPE_STRING
+				event.marks.append(str(mark))
+		if not good:
+			state.events.clear()
+			errors.append(message)
+			return
+		state.events.append(event)
 
 
 func _decode_history(raw: Variant, member: FamilyMember, where: String, errors: PackedStringArray) -> void:
@@ -446,6 +510,23 @@ func _upgrade_8_to_9(data: Dictionary) -> Dictionary:
 				member["favor_owed"] = false
 				member["talks"] = 0
 				member["talked_day"] = ""
+	return data
+
+
+# Version 9 had no events, no pills and no baths, and the debt with the
+# Shen was not written down: it was the 60 stones every game begins with.
+func _upgrade_9_to_10(data: Dictionary) -> Dictionary:
+	data["debt"] = 60.0
+	data["support_pills"] = 0
+	data["bath_seconds_left"] = 0.0
+	data["bath_bonus"] = 0.0
+	data["events"] = []
+	data["event_seconds_left"] = -1.0
+	data["recent_events"] = []
+	data["done_events"] = []
+	data["child_wait_seconds"] = 0.0
+	data["measured_child"] = 0
+	data["good_events"] = 0
 	return data
 
 

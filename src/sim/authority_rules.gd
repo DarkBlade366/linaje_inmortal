@@ -12,6 +12,8 @@ var power_max: float
 var per_building_level: float
 var max_from_buildings: float
 var achievements_max: float
+var per_good_event: float
+var max_from_events: float
 var favor_per_elder: float
 var favors_max: float
 var broken_pact_dealing: float
@@ -63,6 +65,8 @@ static func from_dict(data: Dictionary) -> AuthorityRules:
 	rules.per_building_level = rules._number(achievements, "per_building_level", "achievements")
 	rules.max_from_buildings = rules._number(achievements, "max_from_buildings", "achievements")
 	rules.achievements_max = rules._number(achievements, "max", "achievements")
+	rules.per_good_event = rules._number(achievements, "per_good_event", "achievements")
+	rules.max_from_events = rules._number(achievements, "max_from_events", "achievements")
 	var favors := rules._section(data, "favors")
 	rules.favor_per_elder = rules._number(favors, "per_elder", "favors")
 	rules.favors_max = rules._number(favors, "max", "favors")

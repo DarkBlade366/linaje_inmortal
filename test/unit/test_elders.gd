@@ -58,7 +58,7 @@ func _clear() -> void:
 
 
 func _game(seed_number: int) -> Game:
-	return Game.new(table, rules, FamilyRules.load_from_file("res://data/family.json"), NameLists.load_from_file("res://data/names.json"), TaskRules.load_from_file("res://data/tasks.json"), BuildingRules.load_from_file("res://data/buildings.json"), FlameRules.load_from_file("res://data/flame.json"), power, authority_rules, store, clock, FixedDice.new(), SeededDice.new(seed_number))
+	return Game.new(table, rules, FamilyRules.load_from_file("res://data/family.json"), NameLists.load_from_file("res://data/names.json"), TaskRules.load_from_file("res://data/tasks.json"), BuildingRules.load_from_file("res://data/buildings.json"), FlameRules.load_from_file("res://data/flame.json"), power, authority_rules, EventRules.load_from_file("res://data/events.json"), store, clock, FixedDice.new(), SeededDice.new(seed_number))
 
 
 func _stage(stage: int) -> void:

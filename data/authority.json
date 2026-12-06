@@ -1,12 +1,42 @@
 {
-  "legitimacy": {"head_lamp": 15, "hall_repaired": 5, "max": 20},
-  "power": {"per_stage": 2, "max": 25},
-  "achievements": {"per_building_level": 1, "max_from_buildings": 8, "max": 25},
-  "favors": {"per_elder": 5, "max": 15},
-  "dealing": {"broken_pact": 3, "max": 15},
-  "elders": {"lower_uncle": 30, "higher_uncle": 40, "great_uncle": 55},
-  "traits": {"loyal": -10, "proud": 10, "ambitious": 5},
-  "standing": {"half_within": 10, "unwilling_yield": 0.5},
+  "legitimacy": {
+    "head_lamp": 15,
+    "hall_repaired": 5,
+    "max": 20
+  },
+  "power": {
+    "per_stage": 2,
+    "max": 25
+  },
+  "achievements": {
+    "per_building_level": 1,
+    "max_from_buildings": 8,
+    "max": 25,
+    "per_good_event": 1,
+    "max_from_events": 4
+  },
+  "favors": {
+    "per_elder": 5,
+    "max": 15
+  },
+  "dealing": {
+    "broken_pact": 3,
+    "max": 15
+  },
+  "elders": {
+    "lower_uncle": 30,
+    "higher_uncle": 40,
+    "great_uncle": 55
+  },
+  "traits": {
+    "loyal": -10,
+    "proud": 10,
+    "ambitious": 5
+  },
+  "standing": {
+    "half_within": 10,
+    "unwilling_yield": 0.5
+  },
   "ways": {
     "demonstration": 10,
     "pact": 10,

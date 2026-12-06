@@ -33,9 +33,14 @@ func apply(state: GameState, now: float, today: String = "") -> ReturnSummary:
 	summary.seconds_lost = elapsed - summary.seconds_counted
 	summary.worth_showing = elapsed >= _rules.offline_min_seconds_for_summary
 	var multiplier := _buildings.qi_multiplier(state) if _buildings != null else 1.0
-	var advanced := _cultivation.advance(state.character, summary.seconds_counted, 0.0, false, multiplier)
-	summary.qi_gained = advanced.qi_gained
-	summary.stages_gained = advanced.stages_gained
+	# A bath taken before leaving keeps working for as long as it lasts.
+	var bathed := minf(state.bath_seconds_left, summary.seconds_counted)
+	var in_bath := _cultivation.advance(state.character, bathed, 0.0, false, multiplier * (1.0 + state.bath_bonus))
+	var advanced := _cultivation.advance(state.character, summary.seconds_counted - bathed, 0.0, false, multiplier)
+	advanced.injury_ended = advanced.injury_ended or in_bath.injury_ended
+	state.bath_seconds_left = maxf(state.bath_seconds_left - elapsed, 0.0)
+	summary.qi_gained = advanced.qi_gained + in_bath.qi_gained
+	summary.stages_gained = advanced.stages_gained + in_bath.stages_gained
 	# Injuries heal on real time, also during the hours that gather no qi.
 	var healed_while_lost := _cultivation.rest(state.character, summary.seconds_lost)
 	summary.injury_ended = advanced.injury_ended or healed_while_lost

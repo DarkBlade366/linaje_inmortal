@@ -1,0 +1,355 @@
+{
+  "hours_between": [
+    6,
+    10
+  ],
+  "max_waiting": 2,
+  "no_repeat_last": 2,
+  "debt": 60,
+  "events": {
+    "overtraining": {
+      "title": "Un joven se esfuerza de más",
+      "text": "{a} lleva tres noches sin dormir, cultivando hasta que le tiemblan las manos. Hoy se le abrió la piel de los nudillos y siguió como si nada.",
+      "numbers": {
+        "flame_gain": 0.03,
+        "injury_chance": 0.5,
+        "flame_loss": 0.01,
+        "flame_loss_reckless": 0.03,
+        "loyalty_gain": 2
+      },
+      "options": {
+        "let": {
+          "label": "Dejar que siga",
+          "stake": "Su llama contra su salud.",
+          "results": {
+            "ok": "{a} aguanta. Algo se le ha encendido por dentro: su llama creció.",
+            "hurt": "Su llama creció, pero el cuerpo no dio más: {a} se ha lesionado."
+          }
+        },
+        "rest": {
+          "label": "Mandar que descanse",
+          "stake": "Su salud contra su empuje.",
+          "results": {
+            "done": "{a} obedece. Descansa, y te lo agradece más de lo que dice."
+          }
+        }
+      }
+    },
+    "herb_dispute": {
+      "title": "Una disputa por las hierbas",
+      "text": "{a} y {b} discuten por el reparto de la última cosecha. {a} enseña el cuaderno del almacén, con su marca en cada entrega. {b} solo tiene su palabra, y la da a gritos.",
+      "numbers": {
+        "dealing_fair": 1,
+        "dealing_unfair": 2,
+        "right_loyalty": 3,
+        "right_flame": 0.02,
+        "wrong_loyalty": 2,
+        "wronged_loyalty": 5,
+        "wronged_flame": 0.03,
+        "split_herbs": 5
+      },
+      "options": {
+        "right": {
+          "label": "Dar la razón a {a}",
+          "stake": "Lo que dicen las cuentas.",
+          "results": {
+            "done": "Las cuentas eran claras, y todos lo vieron. {a} te lo agradece; {b} se va de mal humor."
+          }
+        },
+        "wrong": {
+          "label": "Dar la razón a {b}",
+          "stake": "Lo que dice quien más grita.",
+          "results": {
+            "done": "{a} guarda el cuaderno sin decir nada. La familia ha visto que no lo miraste."
+          }
+        },
+        "split": {
+          "label": "Repartir a partes iguales",
+          "stake": "Cuesta 5 hierbas del almacén. Nadie gana ni pierde.",
+          "results": {
+            "done": "Pones de lo tuyo para igualar las partes. Nadie queda contento, y nadie ofendido."
+          }
+        }
+      }
+    },
+    "beast": {
+      "title": "Una bestia en los campos de un aldeano",
+      "text": "Un aldeano llega sin aliento: algo grande ha entrado de noche en sus campos y ha matado dos bueyes. Pide que la familia mande a alguien.",
+      "numbers": {
+        "strong_from_marks": 20,
+        "chance_strong": 0.9,
+        "chance_weak": 0.6,
+        "per_guard": 0.2,
+        "max_chance": 0.95,
+        "herbs_gift": 5
+      },
+      "options": {
+        "send": {
+          "label": "Enviar a {a}",
+          "stake": "",
+          "results": {
+            "ok": "{a} vuelve al amanecer con la piel de la bestia. El aldeano manda un saco de hierbas, y el valle habla bien de la familia.",
+            "hurt": "La bestia era más de lo que parecía. {a} vuelve por su pie, pero con una lesión."
+          }
+        },
+        "refuse": {
+          "label": "Negarse",
+          "stake": "No arriesgas a nadie.",
+          "results": {
+            "done": "El aldeano se va sin protestar. No esperaba otra cosa."
+          }
+        }
+      }
+    },
+    "merchant": {
+      "title": "Un mercader de paso",
+      "text": "Un mercader cruza el valle camino del sur. Compra hierbas y lleva en la caja una sola píldora de apoyo, de las que ayudan en una ruptura.",
+      "numbers": {
+        "herbs_per_stone": 4,
+        "max_herbs": 40,
+        "pill_cost": 30
+      },
+      "options": {
+        "sell": {
+          "label": "Venderle hierbas",
+          "stake": "1 piedra por cada 4 hierbas, hasta 40 hierbas.",
+          "results": {
+            "done": "El mercader pesa las hierbas y paga sin regatear."
+          }
+        },
+        "buy": {
+          "label": "Comprarle la píldora de apoyo",
+          "stake": "30 piedras. Solo tiene una.",
+          "results": {
+            "done": "La píldora pasa a tu almacén. Servirá el día de una ruptura."
+          }
+        },
+        "leave": {
+          "label": "Dejar que siga su camino",
+          "stake": "",
+          "results": {
+            "done": "El mercader se despide y sigue hacia el sur."
+          }
+        }
+      }
+    },
+    "child_seven": {
+      "title": "{a} cumple siete años",
+      "text": "{a} ya tiene edad de poner la mano en la Estela de Medición. Si su raíz es buena, todo el valle lo sabrá el mismo día. También los Shen.",
+      "numbers": {
+        "hide_hours": 20,
+        "from_stage": 4
+      },
+      "options": {
+        "measure": {
+          "label": "Llevar a {a} a la estela",
+          "stake": "Empieza a cultivar. Todos sabrán lo que vale.",
+          "results": {
+            "done": "La estela se enciende bajo su mano. {a} empieza hoy su camino, y el valle entero comenta su raíz."
+          }
+        },
+        "hide": {
+          "label": "Esperar un poco más",
+          "stake": "Nadie se entera, pero tampoco cultiva.",
+          "results": {
+            "done": "{a} vuelve a sus juegos. La estela seguirá ahí."
+          }
+        }
+      }
+    },
+    "shen_offer": {
+      "title": "Una oferta de los Shen",
+      "text": "Llega un enviado de los Shen, muy cortés. Han oído hablar de la raíz de {a}. Perdonarían una buena parte de la deuda si la familia les entrega a la criatura, para criarla como suya.",
+      "numbers": {
+        "debt_cut": 30,
+        "debt_cut_pure": 40,
+        "dealing_unfair": 2,
+        "loyalty_loss": 10,
+        "flame_loss": 0.02,
+        "dealing_fair": 1,
+        "loyalty_gain": 3
+      },
+      "options": {
+        "accept": {
+          "label": "Aceptar",
+          "stake": "Media deuda a cambio de uno de los tuyos, para siempre.",
+          "results": {
+            "done": "{a} se va con el enviado sin entender del todo. La deuda baja. En el Salón, nadie te mira a los ojos."
+          }
+        },
+        "reject": {
+          "label": "Rechazar",
+          "stake": "La deuda sigue entera. La familia también.",
+          "results": {
+            "done": "El enviado sonríe y se marcha. Esa noche la familia cena junta, más cerca que de costumbre."
+          }
+        }
+      }
+    },
+    "vein_crack": {
+      "title": "Una grieta en la vena",
+      "text": "Quien cuida la vena ha encontrado una grieta en la roca. Por ahora solo se escapa un hilo de qi. Sellarla cuesta piedras; dejarla es confiar en que no vaya a más.",
+      "numbers": {
+        "repair_stones": 8,
+        "worse_chance": 0.5,
+        "loss_stones": 15,
+        "from_stage": 3
+      },
+      "options": {
+        "repair": {
+          "label": "Sellarla ahora",
+          "stake": "Cuesta 8 piedras, seguro.",
+          "results": {
+            "done": "La grieta queda sellada con polvo de piedra espiritual. No se perdió nada más."
+          }
+        },
+        "leave": {
+          "label": "Dejarla estar",
+          "stake": "Puede cerrarse sola, o llevarse 15 piedras.",
+          "results": {
+            "ok": "A los pocos días la roca se asienta y la grieta se cierra sola.",
+            "bad": "La grieta se abrió de noche. Cuando la sellaron, se habían perdido piedras."
+          }
+        }
+      }
+    },
+    "herb_thief": {
+      "title": "Un ladrón en el almacén",
+      "text": "Han sorprendido a un chico de la aldea saliendo del almacén con un fardo de hierbas. No tiene más de diez años. Dice que su madre está enferma.",
+      "numbers": {
+        "herbs": 6,
+        "dealing_fair": 1,
+        "dealing_unfair": 2
+      },
+      "options": {
+        "forgive": {
+          "label": "Dejar que se lleve las hierbas",
+          "stake": "Pierdes 6 hierbas. La familia verá cómo tratas al débil.",
+          "results": {
+            "done": "El chico se va corriendo con el fardo. Los tuyos no dicen nada, pero lo han visto."
+          }
+        },
+        "punish": {
+          "label": "Quitárselas y echarlo",
+          "stake": "No pierdes nada. La familia verá cómo tratas al débil.",
+          "results": {
+            "done": "Las hierbas vuelven al almacén. El chico se va llorando, y más de uno aparta la vista."
+          }
+        }
+      }
+    },
+    "youth_duel": {
+      "title": "Dos jóvenes quieren medirse",
+      "text": "{a} y {b} llevan semanas picándose. Hoy te piden permiso para resolverlo en el patio, delante de todos.",
+      "numbers": {
+        "winner_flame": 0.02,
+        "loser_flame": 0.01,
+        "injury_chance": 0.3,
+        "loyalty_loss": 2
+      },
+      "options": {
+        "allow": {
+          "label": "Permitir el combate",
+          "stake": "La llama de quien gane contra la de quien pierda, y algún golpe.",
+          "results": {
+            "ok": "Gana {a}. {b} lo encaja mal, pero entero.",
+            "hurt": "Gana {a}. {b} lo encaja mal, y además se ha lesionado."
+          }
+        },
+        "forbid": {
+          "label": "Prohibirlo",
+          "stake": "Nadie se hace daño. A ninguno le gustará.",
+          "results": {
+            "done": "Obedecen los dos, de mala gana."
+          }
+        }
+      }
+    },
+    "blight": {
+      "title": "Una plaga en las hierbas",
+      "text": "Parte de las hierbas guardadas tiene manchas grises. Se puede quemar lo dañado ahora, o intentar salvarlo secándolo al sol y arriesgar el resto.",
+      "numbers": {
+        "burn_herbs": 8,
+        "spread_chance": 0.5,
+        "spread_herbs": 20
+      },
+      "options": {
+        "burn": {
+          "label": "Quemar lo dañado",
+          "stake": "Pierdes 8 hierbas, seguro.",
+          "results": {
+            "done": "Arde mal y huele peor, pero el resto del almacén está limpio."
+          }
+        },
+        "save": {
+          "label": "Intentar salvarlo",
+          "stake": "Puede no perderse nada, o perderse 20.",
+          "results": {
+            "ok": "El sol hace su trabajo. No se pierde ni una hoja.",
+            "bad": "La plaga pasó al resto antes de que se secara. Hubo que tirar mucho más."
+          }
+        }
+      }
+    },
+    "wanderer": {
+      "title": "Un cultivador errante pide posada",
+      "text": "Un viejo cultivador de paso pide techo y comida por una noche. No dice de dónde viene. Mira un buen rato cómo entrena {a}.",
+      "numbers": {
+        "herbs": 6,
+        "teach_chance": 0.6,
+        "flame_gain": 0.03
+      },
+      "options": {
+        "host": {
+          "label": "Darle posada",
+          "stake": "Cuesta 6 hierbas. Puede que deje algo a cambio.",
+          "results": {
+            "ok": "Antes de irse corrige la postura de {a} con dos palabras. Algo ha cambiado en cómo cultiva: su llama creció.",
+            "bad": "Cena, duerme y se va antes del amanecer sin despedirse."
+          }
+        },
+        "refuse": {
+          "label": "Negarse",
+          "stake": "No gastas nada.",
+          "results": {
+            "done": "El viejo asiente y sigue su camino bajo la niebla."
+          }
+        }
+      }
+    },
+    "sick_child": {
+      "title": "Un aldeano pide hierbas",
+      "text": "Un aldeano espera en la puerta desde el amanecer. Su hija tiene fiebre y solo las hierbas del valle la bajan. No tiene con qué pagar lo que valen.",
+      "numbers": {
+        "herbs": 5,
+        "stones": 2,
+        "dealing_fair": 1,
+        "dealing_unfair": 2,
+        "loyalty_gain": 1
+      },
+      "options": {
+        "give": {
+          "label": "Dárselas",
+          "stake": "Pierdes 5 hierbas. La familia verá cómo tratas al débil.",
+          "results": {
+            "done": "El aldeano se inclina hasta el suelo. Los tuyos te miran de otra manera."
+          }
+        },
+        "sell": {
+          "label": "Vendérselas por lo que tenga",
+          "stake": "Ganas 2 piedras. La familia verá cómo tratas al débil.",
+          "results": {
+            "done": "Vacía la bolsa en tu mano: dos piedras pequeñas. Se lleva las hierbas sin dar las gracias."
+          }
+        },
+        "refuse": {
+          "label": "Negarse",
+          "stake": "No pasa nada.",
+          "results": {
+            "done": "El aldeano se va a probar suerte con los Shen."
+          }
+        }
+      }
+    }
+  }
+}

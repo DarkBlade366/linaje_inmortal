@@ -56,13 +56,13 @@ func _reach(stage: int, stones: float = 5.0) -> void:
 
 # --- the place -----------------------------------------------------------------
 
-func test_the_valley_is_closed_until_the_third_stage() -> void:
+func test_the_valley_is_closed_until_the_second_stage() -> void:
 	assert_false(shell.nav.is_open(GameShell.PLACE_VALLEY))
 	shell.nav.choose(GameShell.PLACE_VALLEY)
 	assert_false(valley.visible)
-	assert_eq(app.panel.body_text(), "Este lugar se abre en la etapa 3.")
+	assert_eq(app.panel.body_text(), "Este lugar se abre en la etapa 2.")
 	app.panel.press()
-	_reach(3)
+	_reach(2)
 	assert_true(shell.nav.is_open(GameShell.PLACE_VALLEY))
 	assert_true(valley.visible)
 	assert_eq(shell.nav.current(), GameShell.PLACE_VALLEY)
@@ -74,7 +74,7 @@ func test_the_storehouse_lists_what_the_family_has() -> void:
 	app.game.state.herbs = 7.2
 	app.game.state.roots = 2
 	shell.advance(0.001)
-	assert_eq(valley.store_text(), "Piedras espirituales: 1.234\nHierbas: 7\nRaíces de niebla: 2")
+	assert_eq(valley.store_text(), "Piedras espirituales: 1.234\nHierbas: 7\nRaíces de niebla: 2\nPíldoras de apoyo: 0\nDeuda con los Shen: 60 piedras")
 
 
 func test_at_the_third_stage_buildings_are_shown_but_cannot_be_improved_yet() -> void:

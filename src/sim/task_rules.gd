@@ -4,7 +4,7 @@ extends RefCounted
 ## Loading never crashes: problems go to [member errors].
 
 ## Why a task was not assigned or an injury was not healed.
-enum Refusal { NONE, CLOSED, NOBODY, CANNOT_WORK, NO_SLOT, CANNOT_TEACH, NOT_INJURED, NOT_ENOUGH_HERBS, ELDER_REFUSES }
+enum Refusal { NONE, CLOSED, NOBODY, CANNOT_WORK, NO_SLOT, CANNOT_TEACH, NOT_INJURED, NOT_ENOUGH_HERBS, ELDER_REFUSES, BATH_ACTIVE }
 
 const UNLIMITED := -1
 
@@ -30,6 +30,10 @@ var yield_injured: float
 var low_loyalty_below: float
 var yield_low_loyalty: float
 var heal_cost_herbs: float
+var bath_cost_herbs: float
+## Extra qi speed of the player during a bath: 0.5 means +50 %.
+var bath_qi_bonus: float
+var bath_seconds: float
 var start_stones: float
 var start_vein_level: int
 var start_fields_level: int
@@ -75,6 +79,10 @@ static func from_dict(data: Dictionary) -> TaskRules:
 	rules.low_loyalty_below = rules._positive(yields, "low_loyalty_below", "tasks.yield")
 	rules.yield_low_loyalty = rules._fraction(yields, "low_loyalty", "tasks.yield")
 	rules.heal_cost_herbs = rules._positive(data, "heal_cost_herbs", "tasks")
+	var bath := rules._section(data, "bath")
+	rules.bath_cost_herbs = rules._positive(bath, "cost_herbs", "tasks.bath")
+	rules.bath_qi_bonus = rules._positive(bath, "qi_bonus", "tasks.bath")
+	rules.bath_seconds = rules._positive(bath, "hours", "tasks.bath") * 3600.0
 	var start := rules._section(data, "start")
 	rules.start_stones = rules._number(start, "stones", "tasks.start", 0.0, INF, true)
 	rules.start_vein_level = rules._whole(start, "vein_level", "tasks.start")
