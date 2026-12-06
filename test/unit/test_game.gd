@@ -6,6 +6,8 @@ const FOLDER := "user://test_game/"
 
 var table: RealmTable
 var rules: GameRules
+var family_rules: FamilyRules
+var names: NameLists
 var clock: FixedClock
 var dice: FixedDice
 var store: SaveStore
@@ -16,6 +18,8 @@ func before_each() -> void:
 	_clear()
 	table = RealmTable.load_from_file("res://data/mortal_plane.json")
 	rules = GameRules.load_from_file("res://data/rules.json")
+	family_rules = FamilyRules.load_from_file("res://data/family.json")
+	names = NameLists.load_from_file("res://data/names.json")
 	clock = FixedClock.new()
 	dice = FixedDice.new()
 	store = SaveStore.new(FOLDER)
@@ -208,6 +212,9 @@ func test_accelerated_time_speeds_up_the_game_but_not_the_autosave() -> void:
 	assert_eq(game.state.character.stage, 2, "one real second was one game hour")
 	assert_true(report.saved, "because a stage rose")
 	game.state.character.stage = 9
+	# Relatives rising a stage also save right away; without them only the
+	# autosave is left to watch.
+	game.state.family.clear()
 	for _i in range(28):
 		assert_false(game.tick(1.0).saved, "autosave still counts real seconds")
 
@@ -327,7 +334,7 @@ func test_rigged_dice_decide_only_the_next_roll() -> void:
 
 func test_a_forced_success_and_a_forced_failure_through_the_game() -> void:
 	var rigged := RiggedDice.new()
-	game = Game.new(table, rules, store, clock, rigged)
+	game = Game.new(table, rules, family_rules, names, store, clock, rigged, SeededDice.new(1))
 	game.start()
 	_put_at_peak()
 	rigged.force_next(false)
@@ -337,10 +344,138 @@ func test_a_forced_success_and_a_forced_failure_through_the_game() -> void:
 	assert_true(game.attempt_breakthrough().success)
 
 
+# --- the family --------------------------------------------------------------
+
+func test_a_game_that_begins_has_its_eleven_relatives() -> void:
+	game.start()
+	game.wait_for_beginning()
+	assert_eq(game.state.family.size(), 0, "nobody exists before the game begins")
+	assert_true(game.begin("Qingshan", "Zhao"))
+	assert_eq(game.state.family.size(), 11)
+	for member in game.state.family:
+		assert_ne(member.character.name, "Qingshan", "nobody takes the player's name")
+
+
+func test_the_family_is_saved_and_never_made_again() -> void:
+	game.start()
+	var names_before: PackedStringArray = []
+	for member in game.state.family:
+		names_before.append(member.character.name)
+	assert_eq(names_before.size(), 11)
+	var later := Game.new(table, rules, family_rules, names, store, clock, dice, SeededDice.new(999))
+	later.start()
+	var names_after: PackedStringArray = []
+	for member in later.state.family:
+		names_after.append(member.character.name)
+	assert_eq(names_after, names_before, "other dice would have made another family")
+
+
+func test_leaving_before_the_beginning_keeps_no_family() -> void:
+	game.start()
+	game.wait_for_beginning()
+	var later := _new_game()
+	assert_eq(later.start().status, StartReport.Status.NEW_GAME)
+	assert_eq(later.state.family.size(), 0)
+	assert_false(later.state.begun)
+
+
+func test_a_tick_also_passes_time_for_the_relatives() -> void:
+	game.start()
+	var adult := game.state.family[3]
+	var qi_before := adult.character.qi
+	var speed := Cultivation.new(table, rules).qi_per_hour(adult.character)
+	game.tick(36.0)
+	assert_almost_eq(adult.character.qi, qi_before + speed / 100.0, 0.0001)
+
+
+func test_a_relative_rising_a_stage_saves_right_away() -> void:
+	game.start()
+	var youth := game.state.family[7]
+	youth.character.qi = 99.99
+	var report := game.tick(5.0)
+	assert_eq(report.family.stages_by_member.get(youth.id), 1)
+	assert_true(report.saved)
+	var later := _new_game()
+	later.start()
+	assert_eq(later.state.family[7].character.stage, 2)
+
+
+func test_the_relatives_also_advance_while_the_game_is_closed() -> void:
+	game.start()
+	var adult := game.state.family[6]
+	adult.character.qi = 0.0
+	adult.character.pace = 1.0
+	var speed := Cultivation.new(table, rules).qi_per_hour(adult.character)
+	game.save_now()
+	clock.pass_seconds(2.0 * HOUR)
+	var later := _new_game()
+	var report := later.start()
+	assert_almost_eq(later.state.family[6].character.qi, speed * 2.0, 0.0001)
+	assert_not_null(report.summary.family)
+
+
+func test_the_relatives_live_under_the_same_cap_as_the_player() -> void:
+	game.start()
+	var adult := game.state.family[6]
+	adult.character.qi = 0.0
+	adult.character.pace = 1.0
+	adult.character.injury_seconds_left = 20.0 * HOUR
+	var speed := Cultivation.new(table, rules).qi_per_hour(adult.character)
+	game.save_now()
+	clock.pass_seconds(30.0 * HOUR)
+	var later := _new_game()
+	var report := later.start()
+	var relative := later.state.family[6]
+	assert_almost_eq(relative.character.qi, speed * 8.0, 0.0001, "eight injured hours count, the rest do not")
+	assert_false(relative.character.is_injured(), "but the injury healed on real time")
+	assert_eq(report.summary.family.injuries_ended, 1)
+
+
+func test_a_game_begun_before_relatives_existed_gets_them_on_opening() -> void:
+	game.start()
+	game.state.character.stage = 5
+	game.save_now()
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(store.save_path()))
+	old["version"] = 3
+	old.erase("family")
+	old["character"].erase("pace")
+	_write(store.save_path(), JSON.stringify(old))
+	var later := _new_game()
+	assert_eq(later.start().status, StartReport.Status.CONTINUED)
+	assert_eq(later.state.character.stage, 5)
+	assert_eq(later.state.family.size(), 11)
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(store.save_path()))
+	assert_eq(int(saved["version"]), SaveCodec.VERSION)
+	assert_eq((saved["family"] as Array).size(), 11)
+
+
+func test_erasing_makes_another_family() -> void:
+	game.start()
+	var first := game.state.family[1].character.name
+	var others := 0
+	for _index in range(5):
+		game.erase_and_restart()
+		assert_eq(game.state.family.size(), 11)
+		if game.state.family[1].character.name != first:
+			others += 1
+	assert_gt(others, 0)
+
+
+func test_a_blocked_game_has_nobody_and_nothing_moves() -> void:
+	game.start()
+	var newer_text := FileAccess.get_file_as_string(store.save_path()).replace('"version": %d' % SaveCodec.VERSION, '"version": 99')
+	_write(store.save_path(), newer_text)
+	var later := _new_game()
+	later.start()
+	assert_true(later.is_blocked())
+	assert_eq(later.state.family.size(), 0)
+	assert_false(later.tick(HOUR).family.anything_happened())
+
+
 # --- helpers ----------------------------------------------------------------
 
 func _new_game() -> Game:
-	return Game.new(table, rules, store, clock, dice)
+	return Game.new(table, rules, family_rules, names, store, clock, dice, SeededDice.new(1))
 
 
 func _put_at_peak() -> void:

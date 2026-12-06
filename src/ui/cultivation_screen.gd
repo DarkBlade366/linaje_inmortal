@@ -8,12 +8,15 @@ extends Control
 
 const REALMS_FILE := "res://data/mortal_plane.json"
 const RULES_FILE := "res://data/rules.json"
+const FAMILY_FILE := "res://data/family.json"
+const NAMES_FILE := "res://data/names.json"
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
 var save_folder: String = "user://"
 ## Replaced by tests to control time and chance.
 var clock: Clock
 var dice: Dice
+var family_dice: Dice
 
 var game: Game
 var runner: CircuitRunner
@@ -57,7 +60,9 @@ func _ready() -> void:
 		return
 	_table = RealmTable.load_from_file(REALMS_FILE)
 	_rules = GameRules.load_from_file(RULES_FILE)
-	var data_errors := _table.errors + _rules.errors
+	var family_rules := FamilyRules.load_from_file(FAMILY_FILE)
+	var names := NameLists.load_from_file(NAMES_FILE)
+	var data_errors := _table.errors + _rules.errors + family_rules.errors + names.errors
 	if not data_errors.is_empty():
 		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
 		set_process(false)
@@ -66,7 +71,7 @@ func _ready() -> void:
 		clock = Clock.new()
 	if dice == null:
 		dice = RiggedDice.new()
-	game = Game.new(_table, _rules, SaveStore.new(save_folder), clock, dice)
+	game = Game.new(_table, _rules, family_rules, names, SaveStore.new(save_folder), clock, dice, family_dice)
 	announce_start(game.start())
 	runner = CircuitRunner.new(game.session, _rules)
 	_refresh()

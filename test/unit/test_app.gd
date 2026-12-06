@@ -278,6 +278,7 @@ func _open_app(arguments: DevArguments = null) -> App:
 	opened.save_folder = FOLDER
 	opened.clock = clock
 	opened.dice = dice
+	opened.family_dice = SeededDice.new(1)
 	opened.arguments = arguments if arguments != null else DevArguments.new()
 	add_child(opened)
 	return opened

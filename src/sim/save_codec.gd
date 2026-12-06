@@ -11,7 +11,13 @@ extends RefCounted
 ## comes from, and guided cultivation has its own section.
 ## Version 3 (phase 2): the family surname is saved apart from the given name,
 ## and the save knows whether the game has begun.
-const VERSION := 3
+## Version 4 (phase 3): the relatives are saved, and every character saves the
+## pace of its current stage.
+const VERSION := 4
+
+# No pace is ever rolled outside these; a save beyond them is damaged.
+const PACE_LOWEST := 0.1
+const PACE_HIGHEST := 10.0
 
 var current_version: int = VERSION
 ## Version number -> Callable(Dictionary) -> Dictionary that upgrades a save of
@@ -19,28 +25,20 @@ var current_version: int = VERSION
 var migrations: Dictionary[int, Callable] = {
 	1: _upgrade_1_to_2,
 	2: _upgrade_2_to_3,
+	3: _upgrade_3_to_4,
 }
 
 
 func encode(state: GameState) -> Dictionary:
-	var character := state.character
+	var family: Array[Dictionary] = []
+	for member in state.family:
+		family.append(_encode_member(member))
 	return {
 		"version": current_version,
 		"saved_at": state.saved_at,
 		"family_name": state.family_name,
 		"begun": state.begun,
-		"character": {
-			"name": character.name,
-			"realm_order": character.realm_order,
-			"stage": character.stage,
-			"qi": character.qi,
-			"talent": Character.TALENT_KEYS[character.talent],
-			"flame": character.flame,
-			"realm_qi_total": character.realm_qi_total,
-			"realm_qi_solid": character.realm_qi_solid,
-			"injury_seconds_left": character.injury_seconds_left,
-			"injury_streak": character.injury_streak,
-		},
+		"character": _encode_character(state.character),
 		"circulation": {
 			"impulse": state.circulation.impulse,
 			"day": state.circulation.day,
@@ -48,6 +46,43 @@ func encode(state: GameState) -> Dictionary:
 			"good_laps_today": state.circulation.good_laps_today,
 			"flame_gained_today": state.circulation.flame_gained_today,
 		},
+		"family": family,
+	}
+
+
+func _encode_character(character: Character) -> Dictionary:
+	return {
+		"name": character.name,
+		"realm_order": character.realm_order,
+		"stage": character.stage,
+		"qi": character.qi,
+		"talent": Character.TALENT_KEYS[character.talent],
+		"flame": character.flame,
+		"pace": character.pace,
+		"realm_qi_total": character.realm_qi_total,
+		"realm_qi_solid": character.realm_qi_solid,
+		"injury_seconds_left": character.injury_seconds_left,
+		"injury_streak": character.injury_streak,
+	}
+
+
+func _encode_member(member: FamilyMember) -> Dictionary:
+	var traits: Array[String] = []
+	for one in member.traits:
+		traits.append(FamilyMember.TRAIT_KEYS[one])
+	return {
+		"id": member.id,
+		"role": FamilyMember.ROLE_KEYS[member.role],
+		"sex": FamilyMember.SEX_KEYS[member.sex],
+		"age": member.age,
+		"comprehension": member.comprehension,
+		"fortune": member.fortune,
+		"loyalty": member.loyalty,
+		"traits": traits,
+		"element": FamilyMember.ELEMENT_KEYS[member.element],
+		"cultivates": member.cultivates,
+		"talent_known": member.talent_known,
+		"character": _encode_character(member.character),
 	}
 
 
@@ -82,39 +117,111 @@ func decode(data: Dictionary) -> DecodeResult:
 	if typeof(raw_character) != TYPE_DICTIONARY:
 		result.errors.append("'character' must be an object")
 		return result
-	_decode_character(raw_character, state.character, result.errors)
+	_decode_character(raw_character, state.character, "character", result.errors)
 	var raw_circulation: Variant = upgraded.get("circulation")
 	if typeof(raw_circulation) != TYPE_DICTIONARY:
 		result.errors.append("'circulation' must be an object")
 		return result
 	_decode_circulation(raw_circulation, state.circulation, result.errors)
+	_decode_family(upgraded.get("family"), state, result.errors)
 	if result.errors.is_empty():
 		result.state = state
 	return result
 
 
-func _decode_character(data: Dictionary, character: Character, errors: PackedStringArray) -> void:
+func _decode_character(data: Dictionary, character: Character, where: String, errors: PackedStringArray) -> void:
 	var raw_name: Variant = data.get("name")
 	if typeof(raw_name) != TYPE_STRING:
-		errors.append("character: 'name' must be a text")
+		errors.append("%s: 'name' must be a text" % where)
 	else:
 		character.name = raw_name
-	character.realm_order = _whole_in(data.get("realm_order"), "character: realm_order", 1, 1_000_000, errors)
-	character.stage = _whole_in(data.get("stage"), "character: stage", 1, RealmDef.STAGES_PER_REALM, errors)
-	character.qi = _number(data.get("qi"), "character: qi", 0.0, INF, errors)
+	character.realm_order = _whole_in(data.get("realm_order"), "%s: realm_order" % where, 1, 1_000_000, errors)
+	character.stage = _whole_in(data.get("stage"), "%s: stage" % where, 1, RealmDef.STAGES_PER_REALM, errors)
+	character.qi = _number(data.get("qi"), "%s: qi" % where, 0.0, INF, errors)
 	var talent_index := Character.TALENT_KEYS.find(str(data.get("talent")))
 	if typeof(data.get("talent")) != TYPE_STRING or talent_index == -1:
-		errors.append("character: 'talent' must be one of %s" % ", ".join(Character.TALENT_KEYS))
+		errors.append("%s: 'talent' must be one of %s" % [where, ", ".join(Character.TALENT_KEYS)])
 	else:
 		character.talent = talent_index as Character.Talent
-	character.flame = _number(data.get("flame"), "character: flame", Character.MIN_FLAME, INF, errors)
+	character.flame = _number(data.get("flame"), "%s: flame" % where, Character.MIN_FLAME, INF, errors)
+	character.pace = _number(data.get("pace"), "%s: pace" % where, PACE_LOWEST, PACE_HIGHEST, errors)
 	var errors_before_total := errors.size()
-	character.realm_qi_total = _number(data.get("realm_qi_total"), "character: realm_qi_total", 0.0, INF, errors)
+	character.realm_qi_total = _number(data.get("realm_qi_total"), "%s: realm_qi_total" % where, 0.0, INF, errors)
 	# A broken total is reported once; it must not also blame the solid part.
 	var solid_limit := character.realm_qi_total if errors.size() == errors_before_total else INF
-	character.realm_qi_solid = _number(data.get("realm_qi_solid"), "character: realm_qi_solid", 0.0, solid_limit, errors)
-	character.injury_seconds_left = _number(data.get("injury_seconds_left"), "character: injury_seconds_left", 0.0, INF, errors)
-	character.injury_streak = _whole_in(data.get("injury_streak"), "character: injury_streak", 0, 1_000_000, errors)
+	character.realm_qi_solid = _number(data.get("realm_qi_solid"), "%s: realm_qi_solid" % where, 0.0, solid_limit, errors)
+	character.injury_seconds_left = _number(data.get("injury_seconds_left"), "%s: injury_seconds_left" % where, 0.0, INF, errors)
+	character.injury_streak = _whole_in(data.get("injury_streak"), "%s: injury_streak" % where, 0, 1_000_000, errors)
+
+
+# The relatives. A broken one is reported with its place in the list.
+func _decode_family(raw: Variant, state: GameState, errors: PackedStringArray) -> void:
+	if typeof(raw) != TYPE_ARRAY:
+		errors.append("'family' must be a list")
+		return
+	var seen_ids := {}
+	for index in range((raw as Array).size()):
+		var where := "family[%d]" % index
+		if typeof(raw[index]) != TYPE_DICTIONARY:
+			errors.append("%s must be an object" % where)
+			continue
+		var member := _decode_member(raw[index], where, errors)
+		if seen_ids.has(member.id):
+			errors.append("%s: 'id' repeats the one of another relative" % where)
+		seen_ids[member.id] = true
+		state.family.append(member)
+
+
+func _decode_member(data: Dictionary, where: String, errors: PackedStringArray) -> FamilyMember:
+	var member := FamilyMember.new()
+	member.id = _whole_in(data.get("id"), "%s: id" % where, 1, 1_000_000, errors)
+	member.role = _key_index(data.get("role"), FamilyMember.ROLE_KEYS, "%s: 'role'" % where, errors) as FamilyMember.Role
+	member.sex = _key_index(data.get("sex"), FamilyMember.SEX_KEYS, "%s: 'sex'" % where, errors) as FamilyMember.Sex
+	member.element = _key_index(data.get("element"), FamilyMember.ELEMENT_KEYS, "%s: 'element'" % where, errors) as FamilyMember.Element
+	member.age = _whole_in(data.get("age"), "%s: age" % where, 0, 1_000_000, errors)
+	member.comprehension = _whole_in(data.get("comprehension"), "%s: comprehension" % where, FamilyMember.MIN_SCORE, FamilyMember.MAX_SCORE, errors)
+	member.fortune = _whole_in(data.get("fortune"), "%s: fortune" % where, FamilyMember.MIN_SCORE, FamilyMember.MAX_SCORE, errors)
+	member.loyalty = _number(data.get("loyalty"), "%s: loyalty" % where, 0.0, FamilyMember.MAX_LOYALTY, errors)
+	member.cultivates = _flag(data.get("cultivates"), "%s: 'cultivates'" % where, errors)
+	member.talent_known = _flag(data.get("talent_known"), "%s: 'talent_known'" % where, errors)
+	_decode_traits(data.get("traits"), member, where, errors)
+	var raw_character: Variant = data.get("character")
+	if typeof(raw_character) != TYPE_DICTIONARY:
+		errors.append("%s: 'character' must be an object" % where)
+	else:
+		_decode_character(raw_character, member.character, "%s.character" % where, errors)
+	return member
+
+
+func _decode_traits(raw: Variant, member: FamilyMember, where: String, errors: PackedStringArray) -> void:
+	var message := "%s: 'traits' must be %d different traits that are not opposites, out of %s" % [where, FamilyMember.TRAITS_PER_MEMBER, ", ".join(FamilyMember.TRAIT_KEYS)]
+	if typeof(raw) != TYPE_ARRAY or (raw as Array).size() != FamilyMember.TRAITS_PER_MEMBER:
+		errors.append(message)
+		return
+	for entry: Variant in raw:
+		var index := FamilyMember.TRAIT_KEYS.find(str(entry))
+		var known := typeof(entry) == TYPE_STRING and index != -1
+		if not known or member.traits.has(index) or member.traits.has(FamilyMember.opposite(index as FamilyMember.Trait)):
+			member.traits.clear()
+			errors.append(message)
+			return
+		member.traits.append(index as FamilyMember.Trait)
+
+
+# Place of a key in its list, or 0 with an error when it is not one of them.
+func _key_index(value: Variant, keys: Array[String], label: String, errors: PackedStringArray) -> int:
+	var index := keys.find(str(value))
+	if typeof(value) != TYPE_STRING or index == -1:
+		errors.append("%s must be one of %s" % [label, ", ".join(keys)])
+		return 0
+	return index
+
+
+func _flag(value: Variant, label: String, errors: PackedStringArray) -> bool:
+	if typeof(value) != TYPE_BOOL:
+		errors.append("%s must be true or false" % label)
+		return false
+	return value
 
 
 func _decode_circulation(data: Dictionary, circulation: CirculationState, errors: PackedStringArray) -> void:
@@ -161,6 +268,16 @@ func _upgrade_2_to_3(data: Dictionary) -> Dictionary:
 		if space > 0:
 			data["family_name"] = whole_name.substr(0, space)
 			character["name"] = whole_name.substr(space + 1)
+	return data
+
+
+# Version 3 knew nothing about relatives nor about the pace of a stage. The
+# relatives are made by the game the first time it opens such a save.
+func _upgrade_3_to_4(data: Dictionary) -> Dictionary:
+	data["family"] = []
+	var character: Variant = data.get("character")
+	if typeof(character) == TYPE_DICTIONARY:
+		character["pace"] = 1.0
 	return data
 
 

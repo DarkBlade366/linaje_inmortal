@@ -6,11 +6,13 @@ extends RefCounted
 ## [method Cultivation.advance], the same rule used while playing.
 
 var _cultivation: Cultivation
+var _family: FamilyCultivation
 var _rules: GameRules
 
 
-func _init(cultivation: Cultivation, rules: GameRules) -> void:
+func _init(cultivation: Cultivation, family: FamilyCultivation, rules: GameRules) -> void:
 	_cultivation = cultivation
+	_family = family
 	_rules = rules
 
 
@@ -34,6 +36,9 @@ func apply(state: GameState, now: float) -> ReturnSummary:
 	# Injuries heal on real time, also during the hours that gather no qi.
 	var healed_while_lost := _cultivation.rest(state.character, summary.seconds_lost)
 	summary.injury_ended = advanced.injury_ended or healed_while_lost
+	# The relatives live under the same cap and heal on the same real time.
+	summary.family = _family.advance_all(state.family, summary.seconds_counted)
+	summary.family.injuries_ended += _family.rest_all(state.family, summary.seconds_lost)
 	# The impulse of guided cultivation fades while away and gives no bonus.
 	var faded := elapsed / _rules.circulation.decay_seconds_per_point
 	state.circulation.impulse = maxf(state.circulation.impulse - faded, 0.0)

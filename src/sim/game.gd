@@ -15,25 +15,35 @@ var time_scale: float = 1.0
 
 var _table: RealmTable
 var _rules: GameRules
+var _family_rules: FamilyRules
+var _names: NameLists
 var _store: SaveStore
 var _clock: Clock
 var _dice: Dice
+var _family_dice: Dice
 var _cultivation: Cultivation
+var _family: FamilyCultivation
 var _breakthrough: Breakthrough
 var _offline: OfflineProgress
 var _blocked: bool = false
 var _seconds_since_save: float = 0.0
 
 
-func _init(table: RealmTable, rules: GameRules, store: SaveStore, clock: Clock, dice: Dice) -> void:
+func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names: NameLists, store: SaveStore, clock: Clock, dice: Dice, family_dice: Dice = null) -> void:
 	_table = table
 	_rules = rules
+	_family_rules = family_rules
+	_names = names
 	_store = store
 	_clock = clock
 	_dice = dice
 	_cultivation = Cultivation.new(table, rules)
 	_breakthrough = Breakthrough.new(table, rules, dice)
-	_offline = OfflineProgress.new(_cultivation, rules)
+	# The relatives roll their own dice when a test wants to decide the
+	# player's rolls without counting theirs. The game uses one for all.
+	_family_dice = family_dice if family_dice != null else dice
+	_family = FamilyCultivation.new(_cultivation, family_rules, _family_dice)
+	_offline = OfflineProgress.new(_cultivation, _family, rules)
 
 
 ## Loads the save, or begins a new game, and catches up with the time away.
@@ -52,6 +62,8 @@ func start() -> StartReport:
 		report.status = StartReport.Status.RECOVERED if recovered else StartReport.Status.CONTINUED
 		_use(loaded.state)
 		if state.begun:
+			# Games begun before relatives existed get theirs now.
+			_ensure_family()
 			report.summary = _offline.apply(state, _clock.now())
 		else:
 			report.status = StartReport.Status.NEW_GAME
@@ -59,6 +71,7 @@ func start() -> StartReport:
 		var damaged := loaded.status == LoadResult.Status.CORRUPT
 		report.status = StartReport.Status.STARTED_OVER if damaged else StartReport.Status.NEW_GAME
 		_use(_new_state())
+		_ensure_family()
 	save_now()
 	return report
 
@@ -70,6 +83,7 @@ func wait_for_beginning() -> void:
 	if _blocked:
 		return
 	state.begun = false
+	state.family.clear()
 	save_now()
 
 
@@ -83,6 +97,7 @@ func begin(given_name: String, family_name: String) -> bool:
 	state.character.name = clean_given
 	state.family_name = clean_family
 	state.begun = true
+	_ensure_family()
 	return save_now()
 
 
@@ -110,9 +125,11 @@ func tick(real_seconds: float) -> TickReport:
 	var report := TickReport.new()
 	if _blocked or real_seconds <= 0.0:
 		return report
-	report.advance = session.advance(real_seconds * maxf(time_scale, 0.0))
+	var game_seconds := real_seconds * maxf(time_scale, 0.0)
+	report.advance = session.advance(game_seconds)
+	report.family = _family.advance_all(state.family, game_seconds)
 	_seconds_since_save += real_seconds
-	var something_happened := report.advance.stages_gained > 0 or report.advance.injury_ended
+	var something_happened := report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened()
 	if something_happened or _seconds_since_save >= AUTOSAVE_SECONDS:
 		report.saved = save_now()
 	return report
@@ -175,6 +192,7 @@ func erase_and_restart() -> void:
 	_store.erase()
 	_blocked = false
 	_use(_new_state())
+	_ensure_family()
 	save_now()
 
 
@@ -182,6 +200,15 @@ func _use(game_state: GameState) -> void:
 	state = game_state
 	session = Session.new(state, _table, _rules, _clock)
 	_seconds_since_save = 0.0
+
+
+# A game that has begun always has its relatives. They are made once and
+# saved with the game.
+func _ensure_family() -> void:
+	if not state.begun or not state.family.is_empty():
+		return
+	var generator := FamilyGenerator.new(_family_rules, _names, _table, _family_dice)
+	state.family = generator.generate([state.character.name])
 
 
 func _new_state() -> GameState:

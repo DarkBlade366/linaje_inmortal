@@ -17,7 +17,8 @@ func before_each() -> void:
 	table = RealmTable.load_from_file("res://data/mortal_plane.json")
 	rules = GameRules.load_from_file("res://data/rules.json")
 	cultivation = Cultivation.new(table, rules)
-	offline = OfflineProgress.new(cultivation, rules)
+	var family := FamilyCultivation.new(cultivation, FamilyRules.load_from_file("res://data/family.json"), FixedDice.new())
+	offline = OfflineProgress.new(cultivation, family, rules)
 	state = GameState.new()
 	state.saved_at = SAVED_AT
 
@@ -246,3 +247,23 @@ func test_close_the_game_wait_and_open_it_again() -> void:
 	assert_almost_eq(loaded.state.character.qi, 100.0, 0.001)
 	assert_eq(summary.stages_gained, 2)
 	assert_eq(summary.seconds_away, 3.0 * HOUR)
+
+
+# --- relatives ----------------------------------------------------------------
+
+func test_the_relatives_are_caught_up_too() -> void:
+	var relative := FamilyMember.new()
+	relative.id = 3
+	relative.character.stage = 4
+	state.family = [relative]
+	var summary := offline.apply(state, SAVED_AT + 3600.0)
+	assert_almost_eq(relative.character.qi, 100.0, 0.0001)
+	assert_false(summary.family.anything_happened())
+
+
+func test_a_clock_that_went_back_moves_no_relative() -> void:
+	var relative := FamilyMember.new()
+	relative.character.qi = 5.0
+	state.family = [relative]
+	offline.apply(state, SAVED_AT - 3600.0)
+	assert_eq(relative.character.qi, 5.0)

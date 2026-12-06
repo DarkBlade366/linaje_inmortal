@@ -32,7 +32,7 @@ func test_a_new_game_survives_the_round_trip() -> void:
 
 
 func test_the_save_carries_its_version() -> void:
-	assert_eq(codec.encode(GameState.new())["version"], 3)
+	assert_eq(codec.encode(GameState.new())["version"], 4)
 
 
 func test_talent_is_saved_by_name_not_by_position() -> void:
@@ -246,6 +246,98 @@ func test_an_older_save_without_an_upgrade_step_is_rejected() -> void:
 	assert_string_contains(decoded.errors[0], "no way to upgrade a save from version %d" % SaveCodec.VERSION)
 
 
+# --- version 4: relatives and pace --------------------------------------------
+
+func test_a_version_3_save_gets_no_relatives_and_pace_one() -> void:
+	var old := _version_2_save("Li Wei")
+	old["version"] = 3
+	old["family_name"] = "Li"
+	old["begun"] = true
+	old["character"]["name"] = "Wei"
+	var decoded := codec.decode(old)
+	assert_true(decoded.is_ok(), "errors: %s" % ", ".join(decoded.errors))
+	assert_eq(decoded.state.family.size(), 0, "the game makes them when it opens the save")
+	assert_eq(decoded.state.character.pace, 1.0)
+	assert_eq(decoded.state.character.stage, 4)
+
+
+func test_the_relatives_must_be_a_list() -> void:
+	var data := codec.encode(_state())
+	data["family"] = "eleven"
+	var decoded := codec.decode(data)
+	assert_false(decoded.is_ok())
+	assert_string_contains(decoded.errors[0], "'family' must be a list")
+	data.erase("family")
+	assert_false(codec.decode(data).is_ok())
+
+
+func test_a_broken_relative_is_reported_with_its_place() -> void:
+	# As read from a file: plain lists, where anything can be found.
+	var data: Dictionary = JSON.parse_string(JSON.stringify(codec.encode(_state())))
+	data["family"][1]["role"] = "cousin"
+	data["family"][1]["sex"] = 3
+	data["family"][1]["element"] = "air"
+	data["family"][1]["age"] = -1
+	data["family"][1]["comprehension"] = 11
+	data["family"][1]["fortune"] = 0
+	data["family"][1]["loyalty"] = 101
+	data["family"][1]["cultivates"] = "no"
+	data["family"][1]["talent_known"] = 1
+	data["family"][1]["character"]["stage"] = 10
+	data["family"][1]["character"]["pace"] = 0.0
+	data["family"].append("not a relative")
+	var decoded := codec.decode(data)
+	var all := "\n".join(decoded.errors)
+	assert_false(decoded.is_ok())
+	assert_eq(decoded.errors.size(), 12, all)
+	for field: String in ["'role'", "'sex'", "'element'", "'age'", "'comprehension'", "'fortune'", "'loyalty'", "'cultivates'", "'talent_known'"]:
+		assert_string_contains(all, "family[1]: %s" % field)
+	assert_string_contains(all, "family[1].character: 'stage'")
+	assert_string_contains(all, "family[1].character: 'pace'")
+	assert_string_contains(all, "family[2] must be an object")
+
+
+func test_a_relative_without_character_is_rejected() -> void:
+	var data := codec.encode(_state())
+	data["family"][0].erase("character")
+	var decoded := codec.decode(data)
+	assert_false(decoded.is_ok())
+	assert_string_contains(decoded.errors[0], "family[0]: 'character' must be an object")
+
+
+func test_two_relatives_cannot_share_an_id() -> void:
+	var data := codec.encode(_state())
+	data["family"][1]["id"] = 1
+	var decoded := codec.decode(data)
+	assert_false(decoded.is_ok())
+	assert_string_contains(decoded.errors[0], "family[1]: 'id' repeats")
+
+
+func test_traits_must_be_two_known_ones_that_are_not_opposites() -> void:
+	for broken: Variant in [["proud"], ["proud", "proud"], ["proud", "serene"], ["proud", "brave"], ["proud", 4], "proud", ["proud", "loyal", "patient"]]:
+		var data := codec.encode(_state())
+		data["family"][0]["traits"] = broken
+		var decoded := codec.decode(data)
+		assert_false(decoded.is_ok(), str(broken))
+		assert_string_contains(decoded.errors[0], "family[0]: 'traits'")
+
+
+func test_the_players_pace_must_be_in_the_save() -> void:
+	var data := codec.encode(_state())
+	data["character"].erase("pace")
+	var decoded := codec.decode(data)
+	assert_false(decoded.is_ok())
+	assert_string_contains(decoded.errors[0], "character: 'pace'")
+
+
+func test_traits_and_roles_are_saved_by_name_not_by_position() -> void:
+	var saved: Dictionary = codec.encode(_state())["family"][0]
+	assert_eq(saved["role"], "great_uncle")
+	assert_eq(saved["sex"], "male")
+	assert_eq(saved["element"], "water")
+	assert_eq(saved["traits"], ["proud", "resentful"])
+
+
 # --- helpers ----------------------------------------------------------------
 
 func _future_codec() -> SaveCodec:
@@ -326,7 +418,41 @@ func _state() -> GameState:
 	state.circulation.active_seconds_today = 1834.5
 	state.circulation.good_laps_today = 37
 	state.circulation.flame_gained_today = 0.03
+	state.character.pace = 1.0
+	state.family = [_member(1, FamilyMember.Role.GREAT_UNCLE), _member(2, FamilyMember.Role.CHILD)]
+	state.family[1].cultivates = false
+	state.family[1].talent_known = false
 	return state
+
+
+func _member(id: int, role: FamilyMember.Role) -> FamilyMember:
+	var member := FamilyMember.new()
+	member.id = id
+	member.role = role
+	member.sex = FamilyMember.Sex.MALE
+	member.age = 71 + id
+	member.comprehension = 3 + id
+	member.fortune = 9
+	member.loyalty = 62.0
+	member.traits = [FamilyMember.Trait.PROUD, FamilyMember.Trait.RESENTFUL]
+	member.element = FamilyMember.Element.WATER
+	member.character.name = "Qingshan"
+	member.character.realm_order = 2
+	member.character.stage = 2
+	member.character.qi = 17.25
+	member.character.talent = Character.Talent.TURBID
+	member.character.flame = 0.71
+	member.character.pace = 1.1875
+	member.character.realm_qi_total = 100.0
+	member.character.realm_qi_solid = 50.0
+	member.character.injury_seconds_left = 12.5
+	member.character.injury_streak = 1
+	return member
+
+
+func _assert_same_character(actual: Character, expected: Character, who: String) -> void:
+	for field: String in ["name", "realm_order", "stage", "qi", "talent", "flame", "pace", "realm_qi_total", "realm_qi_solid", "injury_seconds_left", "injury_streak"]:
+		assert_eq(actual.get(field), expected.get(field), "%s: %s" % [who, field])
 
 
 func _assert_same(actual: GameState, expected: GameState) -> void:
@@ -348,3 +474,10 @@ func _assert_same(actual: GameState, expected: GameState) -> void:
 	assert_eq(actual.circulation.flame_gained_today, expected.circulation.flame_gained_today, "flame_gained_today")
 	assert_eq(actual.character.injury_seconds_left, expected.character.injury_seconds_left, "injury_seconds_left")
 	assert_eq(actual.character.injury_streak, expected.character.injury_streak, "injury_streak")
+	assert_eq(actual.character.pace, expected.character.pace, "pace")
+	assert_eq(actual.family.size(), expected.family.size(), "family size")
+	for index in range(mini(actual.family.size(), expected.family.size())):
+		var who := "family[%d]" % index
+		for field: String in ["id", "role", "sex", "age", "comprehension", "fortune", "loyalty", "traits", "element", "cultivates", "talent_known"]:
+			assert_eq(actual.family[index].get(field), expected.family[index].get(field), "%s: %s" % [who, field])
+		_assert_same_character(actual.family[index].character, expected.family[index].character, who)

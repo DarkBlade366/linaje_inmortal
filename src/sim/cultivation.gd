@@ -8,6 +8,9 @@ extends RefCounted
 const SECONDS_PER_HOUR := 3600.0
 # Leftover injury time below this is rounding noise, not a real injury.
 const INJURY_EPSILON := 0.000001
+# Qi this close to completing a stage completes it: rounding noise must not
+# leave a character a hair short forever.
+const QI_EPSILON := 0.000000001
 
 var _table: RealmTable
 var _rules: GameRules
@@ -23,6 +26,7 @@ func _init(table: RealmTable, rules: GameRules) -> void:
 func qi_per_hour(character: Character, bonus: float = 0.0) -> float:
 	var flame := maxf(character.flame, Character.MIN_FLAME)
 	var speed := _rules.base_qi_per_hour * _rules.talent_multiplier(character.talent) * flame
+	speed *= character.pace
 	speed *= 1.0 + maxf(bonus, 0.0)
 	if character.is_injured():
 		speed *= _rules.injury_speed_multiplier
@@ -34,6 +38,16 @@ func qi_per_hour(character: Character, bonus: float = 0.0) -> float:
 func stage_cost(character: Character) -> int:
 	var stage_def := _current_stage(character)
 	return stage_def.qi_cost if stage_def != null else 0
+
+
+## Time the character needs to complete the current stage at the speed of
+## this moment. INF when no qi can be gathered: a realm without content, or
+## the last stage already complete.
+func seconds_to_finish_stage(character: Character, bonus: float = 0.0) -> float:
+	var cost := stage_cost(character)
+	if cost == 0 or character.qi >= cost:
+		return INF
+	return (cost - character.qi) / qi_per_hour(character, bonus) * SECONDS_PER_HOUR
 
 
 ## True when the last stage of the realm is complete: qi stops piling up and
@@ -87,12 +101,12 @@ func _gather(character: Character, seconds: float, bonus: float, solid: bool, re
 	var qi_before := character.qi
 	var spent_on_stages := 0.0
 	character.qi += qi_per_hour(character, bonus) * seconds / SECONDS_PER_HOUR
-	while character.qi >= stage_cost(character):
+	while character.qi >= stage_cost(character) - QI_EPSILON:
 		var cost := stage_cost(character)
 		if character.stage == RealmDef.STAGES_PER_REALM:
 			character.qi = cost
 			break
-		character.qi -= cost
+		character.qi = maxf(character.qi - cost, 0.0)
 		spent_on_stages += cost
 		character.stage += 1
 		character.injury_streak = 0

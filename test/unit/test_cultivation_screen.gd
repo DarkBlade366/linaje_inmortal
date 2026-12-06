@@ -356,6 +356,7 @@ func _open_screen() -> CultivationScreen:
 	opened.save_folder = FOLDER
 	opened.clock = clock
 	opened.dice = dice
+	opened.family_dice = SeededDice.new(1)
 	opened.set_process(false)
 	add_child(opened)
 	opened.set_process(false)

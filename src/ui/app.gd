@@ -7,6 +7,7 @@ const REALMS_FILE := "res://data/mortal_plane.json"
 const RULES_FILE := "res://data/rules.json"
 const STORY_FILE := "res://data/story.json"
 const NAMES_FILE := "res://data/names.json"
+const FAMILY_FILE := "res://data/family.json"
 const FADE_SECONDS := 0.4
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
@@ -14,6 +15,8 @@ var save_folder: String = "user://"
 ## Replaced by tests to control time and chance.
 var clock: Clock
 var dice: Dice
+## Chance for the relatives. The same as [member dice] unless a test sets it.
+var family_dice: Dice
 ## Development only: read from the command line unless a test sets it.
 var arguments: DevArguments
 
@@ -27,6 +30,7 @@ var shell: GameShell
 
 var _table: RealmTable
 var _rules: GameRules
+var _family_rules: FamilyRules
 var _story: Story
 var _names: NameLists
 var _report: StartReport
@@ -55,7 +59,8 @@ func _ready() -> void:
 	_rules = GameRules.load_from_file(RULES_FILE)
 	_story = Story.load_from_file(STORY_FILE)
 	_names = NameLists.load_from_file(NAMES_FILE)
-	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors
+	_family_rules = FamilyRules.load_from_file(FAMILY_FILE)
+	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors + _family_rules.errors
 	if not data_errors.is_empty():
 		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
 		return
@@ -63,7 +68,7 @@ func _ready() -> void:
 		clock = Clock.new()
 	if dice == null:
 		dice = RiggedDice.new()
-	game = Game.new(_table, _rules, SaveStore.new(save_folder), clock, dice)
+	game = Game.new(_table, _rules, _family_rules, _names, SaveStore.new(save_folder), clock, dice, family_dice)
 	_report = game.start()
 	var is_fresh := _report.status == StartReport.Status.NEW_GAME or _report.status == StartReport.Status.STARTED_OVER
 	if is_fresh and game.state.begun:
