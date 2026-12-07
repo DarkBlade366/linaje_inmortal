@@ -52,7 +52,7 @@
       "title": "La lámpara antigua",
       "pages": [
         "{Mayor_abuelo} te espera en el Salón al caer la tarde, limpiando la lámpara del fondo, la que nadie sabe de quién es.\n\n«Te has fijado en ella. No lo niegues: te vi la noche del funeral.»",
-        "«Cuando yo era criatura ya ardía. Mi abuelo decía lo mismo de cuando lo era él. Nadie le ha puesto aceite nunca, y mírala.»\n\n«No sé de quién es. Sé que no es de un muerto: las de los muertos se apagan. Y sé que en toda mi vida no la había visto moverse hasta que tú encendiste la tuya.»",
+        "«Cuando yo era criatura ya ardía. Mi abuelo decía lo mismo de cuando lo era él. Nadie le ha puesto aceite nunca, y mírala.»\n\n«No sé de quién es. Sé que no es de un muerto: las de los muertos se apagan. Y sé que en toda mi vida nunca la he visto moverse.»",
         "«No se lo cuentes a tus tíos. Todavía no.»\n\nVuelve a su trapo y a su lámpara. Pero desde esa tarde te habla de otra manera."
       ]
     },
@@ -74,7 +74,7 @@
       "pages": [
         "El valle de Niebla Quieta amanece como siempre. Pero los Shen ya no miran hacia la vena, y en el Salón las lámparas de los vivos arden un poco más altas.",
         "Has roto el límite del cuerpo. El qi ya no se te escapa: se queda, se reúne, obedece.\n\nAl fondo del Salón, la lámpara antigua vuelve a inclinarse hacia la tuya. Esta vez {mayor_abuelo} también lo ve.",
-        "Más allá de la sierra está el distrito de Río Frío, y en él gente que nunca ha oído hablar de los {apellido}.\n\nEso va a cambiar."
+        "Más allá de la sierra está Tres Gargantas, la capital de la provincia, y en ella gente que nunca ha oído hablar de los {apellido}.\n\nEso va a cambiar."
       ]
     }
   }

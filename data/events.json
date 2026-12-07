@@ -135,14 +135,14 @@
     },
     "child_seven": {
       "title": "{a} cumple siete años",
-      "text": "{a} ya tiene edad de poner la mano en la Estela de Medición. Si su raíz es buena, todo el valle lo sabrá el mismo día. También los Shen.",
+      "text": "{a} ya tiene edad de poner la mano en la Estela de Medición que la Grulla Gris guarda en la villa. Si su raíz es buena, todo el distrito lo sabrá el mismo día. También los Shen.",
       "numbers": {
         "hide_hours": 20,
         "from_stage": 4
       },
       "options": {
         "measure": {
-          "label": "Llevar a {a} a la estela",
+          "label": "Llevar a {a} a la estela de la villa",
           "stake": "Empieza a cultivar. Todos sabrán lo que vale.",
           "results": {
             "done": "La estela se enciende bajo su mano. {a} empieza hoy su camino, y el valle entero comenta su raíz."
