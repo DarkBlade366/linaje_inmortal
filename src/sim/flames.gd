@@ -164,7 +164,7 @@ func recognize(state: GameState, member_id: int, today: String) -> Refusal:
 	if member.has_trait(FamilyMember.Trait.PROUD):
 		gain *= 2.0
 	change(member, gain, Cause.RECOGNITION, today)
-	member.loyalty = minf(member.loyalty + rules.recognition_loyalty, FamilyMember.MAX_LOYALTY)
+	member.change_loyalty(rules.recognition_loyalty)
 	state.recognized_day = today
 	state.recognized_member = member_id
 	return Refusal.NONE

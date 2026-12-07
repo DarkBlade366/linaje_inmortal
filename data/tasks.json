@@ -12,6 +12,10 @@
     "injury_chance_per_hour": 0.01,
     "slots": 3
   },
+  "injury_by_trait": {
+    "reckless": 2,
+    "prudent": 0.5
+  },
   "guard": {
     "injury_chance_per_hour": 0.005,
     "slots": 2

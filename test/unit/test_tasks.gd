@@ -106,7 +106,7 @@ func test_the_real_tasks_file_matches_the_design_document() -> void:
 func test_a_missing_or_empty_tasks_file_is_reported() -> void:
 	assert_string_contains(TaskRules.load_from_file("res://data/nothing.json").errors[0], "file not found")
 	var all := ", ".join(TaskRules.from_dict({}).errors)
-	for section: String in ["vein", "fields", "mountains", "guard", "teach", "hall", "yield", "start"]:
+	for section: String in ["vein", "fields", "mountains", "guard", "injury_by_trait", "teach", "hall", "yield", "start"]:
 		assert_string_contains(all, "'%s' must be an object" % section)
 
 
@@ -216,6 +216,34 @@ func test_guarding_the_valley_only_risks_an_injury() -> void:
 	assert_almost_eq(guard.character.injury_seconds_left, 6.0 * HOUR, 0.0001)
 	assert_eq(home.stones + home.herbs, 0.0)
 	assert_eq(home.roots, 0)
+
+
+func test_the_reckless_get_hurt_twice_as_often() -> void:
+	var guard := _worker(Task.GUARD)
+	guard.traits = [FamilyMember.Trait.RECKLESS]
+	dice.rolls = [0.0099]
+	life.advance_all(home, HOUR)
+	assert_true(guard.character.is_injured(), "1 % instead of 0.5 %")
+	assert_almost_eq(tasks.injury_chance_of(guard), 0.01, 0.000001)
+
+
+func test_the_prudent_get_hurt_half_as_often() -> void:
+	var gatherer := _worker(Task.MOUNTAINS)
+	gatherer.traits = [FamilyMember.Trait.PRUDENT]
+	dice.rolls = [0.5, 0.0051]
+	life.advance_all(home, HOUR)
+	assert_false(gatherer.character.is_injured(), "0.5 % instead of 1 %")
+	assert_almost_eq(tasks.injury_chance_of(gatherer), 0.005, 0.000001)
+
+
+func test_character_does_not_make_a_safe_task_risky() -> void:
+	var cultivator := _worker(Task.VEIN)
+	cultivator.traits = [FamilyMember.Trait.RECKLESS]
+	assert_eq(tasks.injury_chance_of(cultivator), 0.0)
+
+
+func test_the_real_trait_risks() -> void:
+	assert_eq([tasks.reckless_injury, tasks.prudent_injury], [2.0, 0.5])
 
 
 func test_the_third_work_injury_in_a_row_drops_a_stage() -> void:

@@ -248,7 +248,7 @@ func _produce(member: FamilyMember, worked_seconds: float, state: GameState, led
 				state.hall_care_seconds = maxf(state.hall_care_seconds - _tasks.hall_seconds_per_gain, 0.0)
 				ledger.loyalty_gained += _tasks.hall_loyalty_gain
 				for relative in state.family:
-					relative.loyalty = minf(relative.loyalty + _tasks.hall_loyalty_gain, FamilyMember.MAX_LOYALTY)
+					relative.change_loyalty(_tasks.hall_loyalty_gain)
 
 
 # An hour of the task is done: its risks and its finds are rolled.
@@ -256,7 +256,7 @@ func _finish_hour(member: FamilyMember, state: GameState, ledger: FamilyAdvance)
 	if member.task == FamilyMember.Task.MOUNTAINS and _dice.roll() < _tasks.root_chance_per_hour:
 		state.roots += 1
 		ledger.roots += 1
-	var chance := _tasks.injury_chance(member.task)
+	var chance := _tasks.injury_chance_of(member)
 	if chance > 0.0 and _dice.roll() < chance:
 		_injuries.injure(member.character)
 		ledger.injured.append(member.id)

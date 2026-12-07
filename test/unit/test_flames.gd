@@ -479,6 +479,35 @@ func test_the_proud_gain_double_from_recognition() -> void:
 	assert_almost_eq(member.character.flame, flame + 0.04, 0.000001)
 
 
+func test_the_loyal_never_fall_below_forty() -> void:
+	var member := FamilyMember.new()
+	member.traits = [FamilyMember.Trait.LOYAL]
+	member.loyalty = 45.0
+	member.change_loyalty(-10.0)
+	assert_eq(member.loyalty, 40.0)
+	member.change_loyalty(-10.0)
+	assert_eq(member.loyalty, 40.0)
+	member.change_loyalty(5.0)
+	assert_eq(member.loyalty, 45.0)
+
+
+func test_a_loyal_relative_already_below_forty_does_not_jump_up_nor_fall() -> void:
+	var member := FamilyMember.new()
+	member.traits = [FamilyMember.Trait.LOYAL]
+	member.loyalty = 30.0
+	member.change_loyalty(-10.0)
+	assert_eq(member.loyalty, 30.0)
+
+
+func test_the_others_can_fall_to_zero_and_nobody_above_a_hundred() -> void:
+	var member := FamilyMember.new()
+	member.loyalty = 5.0
+	member.change_loyalty(-10.0)
+	assert_eq(member.loyalty, 0.0)
+	member.change_loyalty(150.0)
+	assert_eq(member.loyalty, 100.0)
+
+
 func test_loyalty_stops_at_one_hundred() -> void:
 	game.start()
 	game.state.member(4).loyalty = 99.5

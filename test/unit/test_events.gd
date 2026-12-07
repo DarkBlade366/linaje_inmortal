@@ -708,6 +708,21 @@ func test_an_event_whose_relative_only_stopped_cultivating_still_resolves() -> v
 	assert_eq(state.events.size(), 0)
 
 
+func test_an_unfair_choice_does_not_take_the_loyal_below_forty() -> void:
+	state.character.stage = 4
+	var child := _of(Role.CHILD)[0]
+	child.character.talent = Character.Talent.CLEAR
+	var loyal := _of(Role.ADULT)[0]
+	loyal.traits = [Trait.LOYAL]
+	loyal.loyalty = 45.0
+	_force("child_seven")
+	_answer("measure")
+	_force("shen_offer")
+	_answer("accept")
+	assert_eq(loyal.loyalty, 40.0, "the others fall 10, to 40 from 50; this one stops at 40 from 45")
+	assert_eq(_of(Role.ADULT)[1].loyalty, 40.0)
+
+
 func test_the_shen_offer_goes_away_once_the_debt_is_paid() -> void:
 	state.character.stage = 4
 	_force("child_seven")

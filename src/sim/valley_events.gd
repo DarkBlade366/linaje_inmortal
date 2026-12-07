@@ -437,7 +437,7 @@ func _flame(member: FamilyMember, amount: float, today: String) -> void:
 
 func _loyalty(member: FamilyMember, change: float) -> void:
 	if member != null:
-		member.loyalty = clampf(member.loyalty + change, 0.0, FamilyMember.MAX_LOYALTY)
+		member.change_loyalty(change)
 
 
 func _deal(state: GameState, change: float) -> void:

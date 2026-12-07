@@ -18,6 +18,10 @@ var mountains_injury_chance_per_hour: float
 var mountains_slots: int
 var guard_injury_chance_per_hour: float
 var guard_slots: int
+## How much more often the reckless get injured at a risky task, and the
+## prudent (2 is twice as often, 0.5 half).
+var reckless_injury: float
+var prudent_injury: float
 ## Extra cultivation speed of the young with one teacher, with two, and so
 ## on. As many teachers as entries.
 var teach_bonus_by_teachers: Array[float] = []
@@ -67,6 +71,9 @@ static func from_dict(data: Dictionary) -> TaskRules:
 	var guard := rules._section(data, "guard")
 	rules.guard_injury_chance_per_hour = rules._fraction(guard, "injury_chance_per_hour", "tasks.guard")
 	rules.guard_slots = rules._whole(guard, "slots", "tasks.guard")
+	var by_trait := rules._section(data, "injury_by_trait")
+	rules.reckless_injury = rules._positive(by_trait, "reckless", "tasks.injury_by_trait")
+	rules.prudent_injury = rules._positive(by_trait, "prudent", "tasks.injury_by_trait")
 	var teach := rules._section(data, "teach")
 	rules._read_teach_bonus(teach)
 	rules.teach_min_stages_above = rules._whole(teach, "min_stages_above", "tasks.teach")
@@ -137,6 +144,17 @@ func injury_chance(task: FamilyMember.Task) -> float:
 		FamilyMember.Task.GUARD:
 			return guard_injury_chance_per_hour
 	return 0.0
+
+
+## Chance of an injury in each hour of the relative's task, with what their
+## character adds: the reckless get hurt more often, the prudent less.
+func injury_chance_of(member: FamilyMember) -> float:
+	var chance := injury_chance(member.task)
+	if member.has_trait(FamilyMember.Trait.RECKLESS):
+		chance *= reckless_injury
+	if member.has_trait(FamilyMember.Trait.PRUDENT):
+		chance *= prudent_injury
+	return minf(chance, 1.0)
 
 
 func _read_teach_bonus(teach: Dictionary) -> void:

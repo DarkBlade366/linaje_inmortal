@@ -37,6 +37,8 @@ const TRAITS_PER_MEMBER := 2
 const MIN_SCORE := 1
 const MAX_SCORE := 10
 const MAX_LOYALTY := 100.0
+## A loyal relative's loyalty does not fall below this.
+const LOYAL_FLOOR := 40.0
 
 ## Place in the family, starting at 1. Never changes.
 var id: int = 0
@@ -98,6 +100,15 @@ var report_share: float = -1.0
 var history: Array[FlameNote] = []
 ## False while nobody knows the talent: the child's, until the stele.
 var talent_known: bool = true
+
+
+## Changes the loyalty, between 0 and the maximum. A loyal relative never
+## falls below [constant LOYAL_FLOOR] (one already below it stays where it is).
+func change_loyalty(amount: float) -> void:
+	var lowest := 0.0
+	if amount < 0.0 and has_trait(Trait.LOYAL):
+		lowest = minf(loyalty, LOYAL_FLOOR)
+	loyalty = clampf(loyalty + amount, lowest, MAX_LOYALTY)
 
 
 func has_trait(wanted: Trait) -> bool:
