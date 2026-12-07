@@ -117,6 +117,7 @@ func _read_circulation(data: Dictionary) -> void:
 	c.solid_impulse = _read_positive(data, "solid_impulse", where)
 	c.full_foundation_share = _read_fraction(data, "full_foundation_share", where, false)
 	c.good_lap_ratio = _read_fraction(data, "good_lap_ratio", where, false)
+	c.untouched_to_stop = _read_whole(data, "untouched_to_stop", where)
 	c.calm_fill_per_second = _read_positive(data, "calm_fill_per_second", where)
 	c.calm_max_impulse = _read_positive(data, "calm_max_impulse", where)
 	if c.max_impulse > 0.0 and (c.solid_impulse > c.max_impulse or c.calm_max_impulse > c.max_impulse):

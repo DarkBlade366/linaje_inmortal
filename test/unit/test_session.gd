@@ -100,6 +100,24 @@ func test_five_of_six_is_a_good_lap_and_four_of_six_is_not() -> void:
 	assert_eq(state.circulation.good_laps_today, 1)
 
 
+func test_an_untouched_point_costs_no_impulse_but_is_not_a_hit_for_the_lap() -> void:
+	state.circulation.impulse = 50.0
+	assert_eq(session.pass_by().judgment, TouchResult.Judgment.UNTOUCHED)
+	assert_eq(state.circulation.impulse, 50.0)
+	for _i in range(3):
+		session.touch(PERFECT)
+	var last := session.pass_by()
+	assert_eq(state.circulation.impulse, 62.0)
+	last = session.touch(PERFECT)
+	assert_true(last.lap_finished, "the two untouched points count in the lap of 6")
+	assert_false(last.lap_was_good, "4 hits of 6")
+
+
+func test_passing_by_does_nothing_without_guided_cultivation() -> void:
+	state.character.realm_order = 2
+	assert_eq(session.pass_by().judgment, TouchResult.Judgment.IGNORED)
+
+
 func test_exactly_eighty_percent_is_a_good_lap() -> void:
 	state.character.stage = 9
 	assert_true(_lap(8, 2).lap_was_good, "8 of 10")

@@ -29,6 +29,9 @@ var solid_impulse: float
 var full_foundation_share: float
 ## Share of touches that must not be misses for a lap to be a good lap.
 var good_lap_ratio: float
+## The pulse stops after this many points in a row go by untouched. They do
+## not cost impulse: stopping is not a mistake, only a wrong touch is.
+var untouched_to_stop: int
 ## Impulse per second gained by holding the finger in calm mode.
 var calm_fill_per_second: float
 ## Calm mode cannot push the impulse above this.

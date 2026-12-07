@@ -115,41 +115,52 @@ func test_the_second_lap_keeps_the_same_pace() -> void:
 
 # --- letting points go ------------------------------------------------------
 
-func test_a_point_left_untouched_becomes_a_miss_once_it_is_too_late() -> void:
+func test_a_point_left_untouched_is_judged_once_it_is_too_late_and_costs_nothing() -> void:
 	runner.start()
 	state.circulation.impulse = 50.0
 	assert_eq(runner.update(STEP + 0.3).size(), 0, "it can still be touched")
 	var missed := runner.update(0.01)
 	assert_eq(missed.size(), 1)
 	assert_eq(missed[0].point_index, 0)
-	assert_eq(missed[0].touch.judgment, TouchResult.Judgment.MISS)
-	assert_eq(state.circulation.impulse, 46.0)
+	assert_eq(missed[0].touch.judgment, TouchResult.Judgment.UNTOUCHED)
+	assert_eq(state.circulation.impulse, 50.0, "leaving a point untouched is not a mistake")
 	assert_eq(runner.next_point(), 1)
 
 
-func test_a_long_pause_misses_every_point_that_went_by() -> void:
+func test_the_pulse_stops_after_two_untouched_points_without_losing_impulse() -> void:
 	runner.start()
-	var missed := runner.update(STEP * 3.0 + 0.31)
-	assert_eq(missed.size(), 3)
-	assert_eq([missed[0].point_index, missed[1].point_index, missed[2].point_index], [0, 1, 2])
-	assert_true(runner.is_running())
-
-
-func test_the_pulse_stops_after_a_whole_lap_without_a_touch() -> void:
-	runner.start()
+	state.circulation.impulse = 80.0
 	var missed := runner.update(STEP * 20.0)
-	assert_eq(missed.size(), 6, "one lap of misses, not twenty points")
+	assert_eq(missed.size(), 2, "two points, not twenty")
 	assert_false(runner.is_running())
 	assert_null(runner.tap(0))
+	assert_eq(state.circulation.impulse, 80.0, "stopping costs nothing; only time empties the bar")
+
+
+func test_one_untouched_point_does_not_stop_the_pulse() -> void:
+	runner.start()
+	runner.update(STEP + 0.31)
+	assert_true(runner.is_running())
 
 
 func test_a_touch_keeps_the_pulse_alive() -> void:
 	runner.start()
-	runner.update(STEP * 5.0 + 0.31)
-	assert_true(runner.is_running(), "five points went by")
-	runner.tap(5)
-	runner.update(STEP * 5.0)
+	runner.update(STEP + 0.31)
+	runner.update(STEP - 0.31)
+	assert_not_null(runner.tap(1))
+	runner.update(STEP + 0.31)
 	assert_true(runner.is_running(), "the count of untouched points started again")
+	runner.update(STEP)
+	assert_false(runner.is_running(), "two in a row after the touch")
+
+
+func test_a_wrong_touch_still_costs_impulse() -> void:
+	runner.start()
+	state.circulation.impulse = 50.0
+	runner.update(STEP)
+	var beat := runner.tap(3)
+	assert_eq(beat.touch.judgment, TouchResult.Judgment.MISS)
+	assert_eq(state.circulation.impulse, 46.0)
 
 
 func test_stopping_drops_the_lap_in_progress() -> void:

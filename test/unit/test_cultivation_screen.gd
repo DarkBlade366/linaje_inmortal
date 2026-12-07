@@ -120,6 +120,68 @@ func test_while_guided_cultivation_is_closed_the_screen_says_when_it_opens() -> 
 	assert_string_contains(screen._circuit_view.hint, "Toca un punto")
 
 
+func test_a_touch_shows_the_qi_gathered_since_the_one_before() -> void:
+	screen.panel.press()
+	screen.tap_point(0)
+	screen._process(1.2)
+	screen.tap_point(0)
+	assert_eq(screen._circuit_view.flash_text(), "Perfecto\n+0,03 qi", "1.2 s at 100 qi per hour")
+	assert_eq(screen.qi_since_touch, 0.0)
+
+
+func test_more_impulse_brings_more_qi_per_touch() -> void:
+	screen.panel.press()
+	screen.game.state.circulation.impulse = 100.0
+	screen.tap_point(0)
+	screen._process(1.2)
+	screen.tap_point(0)
+	assert_eq(screen._circuit_view.flash_text(), "Perfecto\n+0,07 qi", "nearly double, the impulse fading a little")
+
+
+func test_an_untouched_point_shows_no_qi() -> void:
+	screen.panel.press()
+	screen.tap_point(0)
+	screen._process(1.51)
+	assert_eq(screen._circuit_view.flash_text(), "")
+
+
+func test_the_burst_counts_the_qi_and_the_part_guided_cultivation_added() -> void:
+	screen.panel.press()
+	assert_false(_node("_burst_label").visible, "nothing played yet")
+	screen.game.state.circulation.impulse = 100.0
+	screen.tap_point(0)
+	for _i in range(30):
+		screen._process(1.0)
+	assert_false(screen.runner.is_running(), "two untouched points stopped the pulse")
+	assert_gt(screen.game.state.circulation.impulse, 80.0, "time fades it, not stopping")
+	assert_almost_eq(screen.burst_qi, 30.0 * 100.0 / HOUR * 1.95, 0.02)
+	assert_gt(screen.burst_extra, screen.burst_qi * 0.45)
+	assert_lt(screen.burst_extra, screen.burst_qi * 0.5)
+	assert_true(_node("_burst_label").visible)
+	assert_string_contains(_text("_burst_label"), "Este rato: + 1,6")
+
+
+func test_the_burst_starts_again_with_the_pulse() -> void:
+	screen.panel.press()
+	screen.game.state.circulation.impulse = 100.0
+	screen.tap_point(0)
+	screen._process(10.0)
+	assert_gt(screen.burst_qi, 0.0)
+	screen.tap_point(0)
+	assert_eq(screen.burst_qi, 0.0)
+	assert_eq(screen.burst_extra, 0.0)
+
+
+func test_the_speed_glows_gold_as_the_impulse_rises() -> void:
+	screen.panel.press()
+	assert_eq(_node("_speed_button").get_theme_color("font_color"), Style.INK_DIM)
+	screen.game.state.circulation.impulse = 100.0
+	screen._process(0.01)
+	assert_eq(_text("_speed_button"), "200 de qi por hora  ›")
+	assert_true(_node("_speed_button").get_theme_color("font_color").is_equal_approx(Style.INK_DIM.lerp(Style.GOLD, screen.game.session.bonus_now())))
+	assert_gt(screen.game.session.bonus_now(), 0.99)
+
+
 func test_holding_the_centre_fills_the_impulse_calmly() -> void:
 	screen.panel.press()
 	screen.hold_centre(10.0)

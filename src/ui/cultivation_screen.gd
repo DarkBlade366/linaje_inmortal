@@ -51,6 +51,13 @@ var _speed_button: Button
 var _circuit_view: CircuitView
 var _impulse_bar: ProgressBar
 var _impulse_label: Label
+var _burst_label: Label
+## Qi gathered since the last touch, shown on the next one.
+var qi_since_touch: float = 0.0
+## Qi gathered since the pulse last started, and the part guided cultivation
+## added to it. Shown while the impulse lasts.
+var burst_qi: float = 0.0
+var burst_extra: float = 0.0
 var _status_label: Label
 var _breakthrough_button: Button
 var _heal_button: Button
@@ -116,6 +123,7 @@ func _process(delta: float) -> void:
 
 ## Shows what one frame of play did, and moves the pulse.
 func show_tick(report: TickReport, delta: float) -> void:
+	_count_burst(report.advance.qi_gained)
 	if report.advance.stages_gained > 0:
 		SoundBoard.cue("stage_up")
 		announce_stage()
@@ -148,14 +156,31 @@ func tap_point(index: int) -> void:
 	if panel.is_open() or not _can_play():
 		return
 	if not runner.is_running():
-		runner.start()
+		if runner.start():
+			qi_since_touch = 0.0
+			burst_qi = 0.0
+			burst_extra = 0.0
 		return
 	var beat := runner.tap(index)
 	if beat != null:
-		_circuit_view.flash(beat.point_index, beat.touch.judgment)
+		_circuit_view.flash(beat.point_index, beat.touch.judgment, qi_since_touch)
+		qi_since_touch = 0.0
 		SoundBoard.cue(TOUCH_CUES.get(beat.touch.judgment, ""))
 		if beat.touch.lap_finished and beat.touch.lap_was_good:
 			SoundBoard.cue("lap_good")
+
+
+# Adds the qi of a tick to what the touches and the burst show. The part
+# guided cultivation added is worked out from the bonus of the moment.
+func _count_burst(qi: float) -> void:
+	if qi <= 0.0:
+		return
+	if runner.is_running():
+		qi_since_touch += qi
+	var bonus := game.session.bonus_now()
+	if runner.is_running() or bonus > 0.0:
+		burst_qi += qi
+		burst_extra += qi * bonus / (1.0 + bonus)
 
 
 func hold_centre(seconds: float) -> void:
@@ -180,6 +205,11 @@ func take_bath() -> void:
 	if game.take_bath() == TaskRules.Refusal.NONE:
 		SoundBoard.cue("heal")
 	_refresh()
+
+
+## What the line under the impulse says about the qi of this burst.
+func burst_text() -> String:
+	return "Este rato: + %s qi, de ellos + %s por el cultivo guiado" % [Format.decimal(burst_qi), Format.decimal(burst_extra)]
 
 
 func bath_button() -> Button:
@@ -407,6 +437,9 @@ func _refresh() -> void:
 			_speed_button.text = "El qi ya no puede crecer: falta la ruptura  ›"
 		else:
 			_speed_button.text = "%s de qi por hora  ›" % Format.whole(ClosedNumbers.round_closed(game.session.qi_per_hour()))
+	# The speed glows gold as guided cultivation pushes it up.
+	var push := clampf(game.session.bonus_now() / _rules.circulation.bonus_first_hour, 0.0, 1.0)
+	_speed_button.add_theme_color_override("font_color", Style.INK_DIM.lerp(Style.GOLD, push))
 
 	var circuit := game.session.circuit()
 	_circuit_view.points = circuit.points if circuit != null else 0
@@ -425,6 +458,8 @@ func _refresh() -> void:
 	var circulation := game.state.circulation
 	_impulse_bar.max_value = _rules.circulation.max_impulse
 	_impulse_bar.value = circulation.impulse
+	_burst_label.visible = guided_open and burst_qi > 0.0
+	_burst_label.text = burst_text()
 	_impulse_label.text = "Impulso %d · qi extra + %s · activo hoy %s" % [roundi(circulation.impulse), Format.percent(game.session.bonus_now()), Format.duration(circulation.active_seconds_today)]
 
 	_status_label.text = _status_text(character)
@@ -515,7 +550,7 @@ func _build() -> void:
 	_qi_bar = _bar(column, 10)
 	_speed_button = Button.new()
 	_speed_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_speed_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_speed_button.add_theme_font_size_override("font_size", Style.SIZE_BODY)
 	Style.make_plain(_speed_button)
 	_speed_button.pressed.connect(open_speed_breakdown)
 	column.add_child(_speed_button)
@@ -529,6 +564,7 @@ func _build() -> void:
 
 	_impulse_label = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 	_impulse_bar = _bar(column, 6)
+	_burst_label = _label(column, Style.SIZE_SMALL, Style.GOLD)
 	_status_label = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 
 	_heal_button = Button.new()

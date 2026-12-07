@@ -4,8 +4,9 @@ extends RefCounted
 ## belongs to. It always runs on real time, never on accelerated game time.
 ##
 ## The pulse reaches one point after another at a steady pace. Each arrival
-## is a "beat" that gets judged exactly once: by a touch, or as a miss when
-## the pulse leaves the point behind untouched.
+## is a "beat" that gets judged exactly once: by a touch, or as untouched
+## when the pulse leaves the point behind. Untouched points cost no impulse;
+## the pulse stops after a few of them in a row.
 
 var _session: Session
 var _rules: CirculationRules
@@ -64,17 +65,16 @@ func progress_to_next_point() -> float:
 
 
 ## Lets real time pass. Returns the points the pulse left behind untouched.
-## The pulse stops by itself after a whole lap without a single touch.
+## The pulse stops by itself after a few points in a row without a touch.
 func update(real_seconds: float) -> Array[BeatResult]:
 	var missed: Array[BeatResult] = []
 	if not _running or real_seconds <= 0.0:
 		return missed
 	_time += real_seconds
 	while _running and _time > _beat_arrival + _rules.good_window_seconds:
-		missed.append(_judge(_session.miss()))
+		missed.append(_judge(_session.pass_by()))
 		_untouched_in_a_row += 1
-		var circuit := _session.circuit()
-		if circuit == null or _untouched_in_a_row >= circuit.points:
+		if _session.circuit() == null or _untouched_in_a_row >= _rules.untouched_to_stop:
 			stop()
 	return missed
 

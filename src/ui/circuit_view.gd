@@ -17,6 +17,7 @@ const FLASH_COLORS := {
 	TouchResult.Judgment.PERFECT: Style.JADE,
 	TouchResult.Judgment.GOOD: Style.GOLD,
 	TouchResult.Judgment.MISS: Style.EMBER,
+	TouchResult.Judgment.UNTOUCHED: Style.INK_DIM,
 }
 const FLASH_TEXTS := {
 	TouchResult.Judgment.PERFECT: "Perfecto",
@@ -40,6 +41,8 @@ var _flash_label: Label
 var _flash_point: int = -1
 var _flash_judgment: TouchResult.Judgment = TouchResult.Judgment.IGNORED
 var _flash_left: float = 0.0
+# Qi the touch brought, shown under the word. Below zero, nothing is shown.
+var _flash_qi: float = -1.0
 
 
 func _ready() -> void:
@@ -73,10 +76,12 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Shows the judgment of a point for a moment.
-func flash(point_index: int, judgment: TouchResult.Judgment) -> void:
+## Shows the judgment of a point for a moment and, when [param qi] is not
+## negative, the qi gathered since the touch before.
+func flash(point_index: int, judgment: TouchResult.Judgment, qi: float = -1.0) -> void:
 	_flash_point = point_index
 	_flash_judgment = judgment
+	_flash_qi = qi
 	_flash_left = FLASH_SECONDS
 
 
@@ -195,6 +200,14 @@ func _draw_flash() -> void:
 	draw_arc(at, POINT_RADIUS + (1.0 - fade) * 22.0, 0.0, TAU, 48, Color(color, fade), 2.5, true)
 
 
+## What the label over the last judged point says.
+func flash_text() -> String:
+	var word: String = FLASH_TEXTS.get(_flash_judgment, "")
+	if _flash_qi < 0.0:
+		return word
+	return "%s\n+%s qi" % [word, Format.decimal(_flash_qi)]
+
+
 func _is_flashing() -> bool:
 	return _flash_left > 0.0 and _flash_point >= 0 and _flash_point < points
 
@@ -206,7 +219,7 @@ func _place_flash_label() -> void:
 		return
 	var fade := _flash_left / FLASH_SECONDS
 	var color: Color = FLASH_COLORS.get(_flash_judgment, Style.INK)
-	_flash_label.text = FLASH_TEXTS.get(_flash_judgment, "")
+	_flash_label.text = flash_text()
 	_flash_label.add_theme_color_override("font_color", Color(color, fade))
 	var above := point_position(_flash_point) + Vector2(0, -POINT_RADIUS - 44.0 - (1.0 - fade) * 10.0)
 	_flash_label.position = above - Vector2(FLASH_LABEL_WIDTH / 2.0, 0)

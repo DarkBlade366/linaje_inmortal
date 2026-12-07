@@ -197,6 +197,7 @@ func test_real_circulation_rules_match_the_design_document() -> void:
 	assert_eq([c.bonus_first_hour, c.bonus_after], [1.0, 0.5])
 	assert_eq(c.full_bonus_seconds_per_day, 3600.0)
 	assert_eq(c.calm_max_impulse, 60.0)
+	assert_eq(c.untouched_to_stop, 2)
 	assert_eq([c.flame_first_good_lap, c.flame_per_extra_laps, c.flame_daily_cap], [0.02, 0.01, 0.05])
 	assert_eq(c.extra_laps_per_flame, 30)
 
@@ -259,7 +260,7 @@ func test_thresholds_cannot_be_above_the_maximum_impulse() -> void:
 
 
 func test_every_circulation_number_is_required() -> void:
-	for key: String in ["perfect_window_seconds", "impulse_perfect", "impulse_miss", "max_impulse", "decay_seconds_per_point", "bonus_first_hour", "bonus_after", "full_bonus_seconds_per_day", "good_lap_ratio", "calm_fill_per_second", "flame_first_good_lap", "flame_per_extra_laps", "extra_laps_per_flame", "flame_daily_cap"]:
+	for key: String in ["perfect_window_seconds", "impulse_perfect", "impulse_miss", "max_impulse", "decay_seconds_per_point", "bonus_first_hour", "bonus_after", "full_bonus_seconds_per_day", "good_lap_ratio", "untouched_to_stop", "calm_fill_per_second", "flame_first_good_lap", "flame_per_extra_laps", "extra_laps_per_flame", "flame_daily_cap"]:
 		var data := _rules()
 		data["circulation"].erase(key)
 		var rules := GameRules.from_dict(data)
@@ -346,7 +347,7 @@ func _rules() -> Dictionary:
 			"impulse_perfect": 4, "impulse_good": 2, "impulse_miss": 4,
 			"max_impulse": 100, "decay_seconds_per_point": 3,
 			"bonus_first_hour": 1.0, "bonus_after": 0.5, "full_bonus_seconds_per_day": 3600,
-			"solid_impulse": 50, "full_foundation_share": 0.1, "good_lap_ratio": 0.8,
+			"solid_impulse": 50, "full_foundation_share": 0.1, "good_lap_ratio": 0.8, "untouched_to_stop": 2,
 			"calm_fill_per_second": 2, "calm_max_impulse": 60,
 			"flame_first_good_lap": 0.02, "flame_per_extra_laps": 0.01,
 			"extra_laps_per_flame": 30, "flame_daily_cap": 0.05,

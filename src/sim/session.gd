@@ -115,6 +115,12 @@ func miss() -> TouchResult:
 	return _count_touch(TouchResult.Judgment.MISS, -_rules.circulation.impulse_miss)
 
 
+## The pulse went by a point and the player did not touch it: no impulse is
+## lost, but the point counts in the lap as not hit.
+func pass_by() -> TouchResult:
+	return _count_touch(TouchResult.Judgment.UNTOUCHED, 0.0)
+
+
 ## Calm mode: holding the finger for [param seconds] fills the impulse up to
 ## a lower ceiling, with no timing and no laps.
 func hold(seconds: float) -> void:
@@ -144,7 +150,7 @@ func _count_touch(judgment: TouchResult.Judgment, impulse_change: float) -> Touc
 	var circulation := state.circulation
 	circulation.impulse = clampf(circulation.impulse + impulse_change, 0.0, _rules.circulation.max_impulse)
 	_lap_touches += 1
-	if judgment != TouchResult.Judgment.MISS:
+	if judgment == TouchResult.Judgment.PERFECT or judgment == TouchResult.Judgment.GOOD:
 		_lap_hits += 1
 	if _lap_touches >= current_circuit.points:
 		result.lap_finished = true
