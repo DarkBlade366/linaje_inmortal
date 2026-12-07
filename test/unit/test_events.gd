@@ -80,6 +80,25 @@ func _answer(key: String, rolls: Array[float] = [], member_id: int = 0) -> Strin
 	return ""
 
 
+# One short frame of play, with dice enough for whatever it rolls.
+func _tick() -> void:
+	dice.rolls = []
+	for _i in range(20):
+		dice.rolls.append(0.99)
+	dice.rolls_made = 0
+	game.tick(0.01)
+
+
+# Answers the event at that place of the queue with the option of that key.
+func _answer_at(index: int, key: String) -> String:
+	var options := game.event_options(index)
+	for place in range(options.size()):
+		if options[place].key == key:
+			return game.choose_event(index, place)
+	fail_test("no option '%s'" % key)
+	return ""
+
+
 func _option(key: String) -> EventOption:
 	for option in game.event_options(state.events.size() - 1):
 		if option.key == key:
@@ -159,17 +178,27 @@ func test_the_wait_is_rolled_between_six_and_ten_hours() -> void:
 	assert_almost_eq(state.event_seconds_left, 10.0 * HOUR, 1.0)
 
 
-func test_at_most_two_wait_and_the_third_comes_when_there_is_room() -> void:
+func test_at_most_two_wait_and_the_third_comes_at_its_usual_pace() -> void:
 	state.character.stage = 2
 	var events := ValleyEvents.new(event_rules, Flames.new(FlameRules.load_from_file("res://data/flame.json")), Injuries.new(table, rules), PowerRules.load_from_file("res://data/power.json"), SeededDice.new(5))
 	for _hour in range(100):
 		events.advance(state, HOUR, true)
 	assert_eq(state.events.size(), 2)
-	assert_eq(state.event_seconds_left, 0.0, "the next one waits at the door")
+	assert_between(state.event_seconds_left, 0.0, 10.0 * HOUR, "with the queue full the wait starts again")
 	assert_ne(state.events[0].kind, state.events[1].kind)
 	state.events.remove_at(0)
+	var wait := state.event_seconds_left
 	events.advance(state, 1.0, true)
-	assert_eq(state.events.size(), 2)
+	assert_eq(state.events.size(), 1, "answering one does not make another jump in")
+	events.advance(state, wait, true)
+	assert_eq(state.events.size(), 2, "it comes when its wait is over")
+
+
+func test_a_full_queue_over_a_long_absence_ends_with_a_fresh_wait() -> void:
+	state.character.stage = 2
+	var events := ValleyEvents.new(event_rules, Flames.new(FlameRules.load_from_file("res://data/flame.json")), Injuries.new(table, rules), PowerRules.load_from_file("res://data/power.json"), SeededDice.new(9))
+	assert_eq(events.advance(state, 100.0 * HOUR, true), 2)
+	assert_between(state.event_seconds_left, 0.0, 10.0 * HOUR)
 
 
 func test_none_of_the_latest_two_comes_again() -> void:
@@ -663,11 +692,50 @@ func test_an_answer_that_does_not_exist_does_nothing() -> void:
 	assert_eq(state.events.size(), 1)
 
 
-func test_an_event_about_someone_who_left_still_resolves() -> void:
+func test_an_event_about_someone_who_left_is_taken_away() -> void:
 	var event := _force("overtraining", [0.0])
 	state.family.erase(state.member(event.subjects[0]))
-	assert_string_contains(game.event_text(0), "alguien")
+	assert_eq(game.choose_event(0, 0), "", "it cannot be answered")
+	_tick()
+	assert_eq(state.events.size(), 0, "and it leaves the queue")
+	assert_eq(state.recent_events.size(), 0, "it does not count as answered")
+
+
+func test_an_event_whose_relative_only_stopped_cultivating_still_resolves() -> void:
+	var event := _force("overtraining", [0.0])
+	state.member(event.subjects[0]).cultivates = false
 	assert_ne(_answer("rest"), "")
+	assert_eq(state.events.size(), 0)
+
+
+func test_the_shen_offer_goes_away_once_the_debt_is_paid() -> void:
+	state.character.stage = 4
+	_force("child_seven")
+	_answer("measure")
+	_force("shen_offer")
+	var size := state.family.size()
+	var dealing := state.dealing
+	state.debt = 0.0
+	assert_eq(game.choose_event(state.events.size() - 1, 0), "", "accepting is no longer possible")
+	assert_eq(state.family.size(), size, "the child stays")
+	assert_eq(state.dealing, dealing)
+	_tick()
+	assert_false(state.events.any(func(e: PendingEvent) -> bool: return e.kind == "shen_offer"))
+
+
+func test_accepting_the_offer_takes_away_other_events_about_the_child() -> void:
+	state.character.stage = 4
+	_force("child_seven")
+	_answer("measure")
+	var child_id := state.measured_child
+	_force("shen_offer")
+	var about_child := PendingEvent.new()
+	about_child.kind = "overtraining"
+	about_child.subjects = [child_id]
+	state.events.append(about_child)
+	_answer_at(0, "accept")
+	assert_null(state.member(child_id))
+	_tick()
 	assert_eq(state.events.size(), 0)
 
 

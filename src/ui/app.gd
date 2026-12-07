@@ -146,7 +146,9 @@ func _exit_tree() -> void:
 
 func _notification(what: int) -> void:
 	var leaving := what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT
-	if leaving and game != null:
+	# On the title nothing has moved since the save was read: saving there
+	# would only push the save time forward and lose the time not yet counted.
+	if leaving and game != null and title == null:
 		game.save_now()
 
 

@@ -216,6 +216,22 @@ func test_the_time_spent_on_the_title_also_counts() -> void:
 	assert_almost_eq(app.game.state.character.qi, 50.0, 0.001)
 
 
+func test_leaving_the_app_on_the_title_loses_no_time() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.save_now()
+	_close_app()
+	app = _open_app()
+	clock.pass_seconds(HOUR / 6.0)
+	app.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	app.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	clock.pass_seconds(HOUR / 6.0)
+	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	clock.pass_seconds(HOUR / 6.0)
+	app.title.main_button.pressed.emit()
+	assert_almost_eq(app.game.state.character.qi, 50.0, 0.001, "the whole half hour counts")
+
+
 func test_starting_over_asks_first() -> void:
 	_begin_game()
 	app.panel.press()

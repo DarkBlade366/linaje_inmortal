@@ -5,3 +5,5 @@ extends RefCounted
 var advance := AdvanceResult.new()
 var family := FamilyAdvance.new()
 var saved: bool = false
+## Events of the valley (and of the chapter) that appeared in this frame.
+var events_appeared: int = 0

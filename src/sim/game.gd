@@ -173,6 +173,7 @@ func tick(real_seconds: float) -> TickReport:
 	_leader_rose(report.advance.stages_gained)
 	_chapter.advance_dig(state, game_seconds)
 	appeared += _chapter.advance(state)
+	report.events_appeared = appeared
 	_seconds_since_save += real_seconds
 	var something_happened := report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened() or appeared > 0
 	if something_happened or _seconds_since_save >= AUTOSAVE_SECONDS:

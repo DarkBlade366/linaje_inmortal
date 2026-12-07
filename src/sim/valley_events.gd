@@ -29,6 +29,7 @@ func advance(state: GameState, seconds: float, open: bool) -> int:
 	if seconds <= 0.0:
 		return 0
 	state.child_wait_seconds = maxf(state.child_wait_seconds - seconds, 0.0)
+	drop_stale(state)
 	if not open:
 		return 0
 	if state.event_seconds_left < 0.0:
@@ -40,10 +41,11 @@ func advance(state: GameState, seconds: float, open: bool) -> int:
 			state.event_seconds_left -= left
 			break
 		left -= state.event_seconds_left
-		state.event_seconds_left = 0.0
-		# With the queue full the next one waits at the door.
+		# With the queue full no event comes: the wait starts again, so the
+		# next one does not jump in the moment the player answers one.
 		if state.events.size() >= rules.max_waiting:
-			break
+			state.event_seconds_left = _roll_wait()
+			continue
 		if _appear(state):
 			appeared += 1
 		state.event_seconds_left = _roll_wait()
@@ -57,6 +59,14 @@ func force(state: GameState, kind: String) -> bool:
 		return false
 	state.events.append(event)
 	return true
+
+
+## Takes away the waiting events that no longer make sense: one about a
+## relative who left the family, or the Shen offer once the debt is gone.
+func drop_stale(state: GameState) -> void:
+	for index in range(state.events.size() - 1, -1, -1):
+		if _is_stale(state.events[index], state):
+			state.events.remove_at(index)
 
 
 func title(event: PendingEvent, state: GameState) -> String:
@@ -117,6 +127,8 @@ func choose(state: GameState, event_index: int, option_index: int, today: String
 	if event_index < 0 or event_index >= state.events.size():
 		return ""
 	var event := state.events[event_index]
+	if _is_stale(event, state):
+		return ""
 	var list := options(event, state)
 	if option_index < 0 or option_index >= list.size() or not list[option_index].enabled:
 		return ""
@@ -377,6 +389,13 @@ func _child(state: GameState) -> FamilyMember:
 		if member.role == FamilyMember.Role.CHILD and not member.cultivates:
 			return member
 	return null
+
+
+func _is_stale(event: PendingEvent, state: GameState) -> bool:
+	for id in event.subjects:
+		if state.member(id) == null:
+			return true
+	return event.kind == "shen_offer" and state.debt <= 0.0
 
 
 func _pick(list: Array[FamilyMember]) -> FamilyMember:

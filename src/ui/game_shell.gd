@@ -122,11 +122,12 @@ func _process(delta: float) -> void:
 func advance(delta: float) -> void:
 	if _game.is_blocked():
 		return
-	cultivation.show_tick(_game.tick(delta), delta)
+	var report := _game.tick(delta)
+	cultivation.show_tick(report, delta)
 	_open_places()
 	_keep_up_with_family()
 	var waiting := _game.events().size()
-	if _events_waiting >= 0 and waiting > _events_waiting:
+	if _events_waiting >= 0 and (waiting > _events_waiting or report.events_appeared > 0):
 		SoundBoard.cue("event")
 	_events_waiting = waiting
 	nav.set_title(PLACE_VALLEY, "Valle" if waiting == 0 else "Valle · %d" % waiting)
