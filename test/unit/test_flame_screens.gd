@@ -132,6 +132,14 @@ func test_after_one_recognition_nobody_else_can_be_recognised_that_day() -> void
 	assert_eq(app.game.state.member(5).history.size(), 0, "calling it anyway does nothing")
 
 
+func test_the_sheet_says_when_a_flame_cannot_grow_more_today() -> void:
+	member.flame_day = clock.today()
+	member.flame_up_today = 0.05
+	shell.show_member(member.id)
+	assert_true(shell.family.recognize_button().disabled)
+	assert_eq(shell.family.recognize_note(), "Su llama ya creció hoy todo lo que podía. Prueba otro día.")
+
+
 func test_the_next_day_the_same_relative_has_to_wait_and_another_does_not() -> void:
 	clock.date = "2026-12-05"
 	shell.show_member(member.id)

@@ -108,7 +108,7 @@ func face_shen(state: GameState, dice: Dice) -> DuelResult:
 	result.won = dice.roll() < result.chance.total
 	if result.won:
 		state.stream = ChapterRules.Stream.RESOLVED
-		state.dealing += rules.stream_dealing_gain
+		_elders.change_dealing(state, rules.stream_dealing_gain)
 	else:
 		result.injury = _injuries.injure(state.character)
 	return result

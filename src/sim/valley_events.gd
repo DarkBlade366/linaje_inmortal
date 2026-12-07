@@ -8,6 +8,8 @@ extends RefCounted
 
 const HOUR := 3600.0
 
+## Keeps the dealing within its bounds, when given.
+var elders: Elders
 var rules: EventRules
 
 var _flames: Flames
@@ -441,7 +443,10 @@ func _loyalty(member: FamilyMember, change: float) -> void:
 
 
 func _deal(state: GameState, change: float) -> void:
-	state.dealing = maxf(state.dealing + change, 0.0)
+	if elders != null:
+		elders.change_dealing(state, change)
+	else:
+		state.dealing = maxf(state.dealing + change, 0.0)
 
 
 # The proud take an unfair decision twice as hard.

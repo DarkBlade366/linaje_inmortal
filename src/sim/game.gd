@@ -17,6 +17,7 @@ var event_dice: Dice:
 	set(value):
 		event_dice = value
 		_events = ValleyEvents.new(_event_rules, _flames, _injuries, _power, value)
+		_events.elders = _elders
 ## Chance for the breakthroughs of the relatives: the family's own dice.
 ## Tests replace it to decide them.
 var kin_dice: Dice:

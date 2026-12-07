@@ -59,7 +59,7 @@ func advance_all(state: GameState, seconds: float, today: String = "") -> Family
 		for member in state.family:
 			for _stage in range(total.stages_by_member.get(member.id, 0)):
 				var before := _flame_marks(state.family)
-				_flames.stage_witnessed(member, state.family, today)
+				_flames.stage_witnessed(member, state.family, today, total.stages_by_member)
 				_count_marks(before, state.family, total)
 	return total
 

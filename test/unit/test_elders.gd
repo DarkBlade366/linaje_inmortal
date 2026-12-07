@@ -173,8 +173,15 @@ func test_each_building_level_is_an_achievement_up_to_eight() -> void:
 	game.state.fields_level = 3
 	game.state.meditation_level = 3
 	assert_eq(game.authority().achievements, 7.0)
+	game.state.hall_repaired = true
+	assert_eq(game.authority().achievements, 8.0, "everything built, the Hall repaired too: the eight can be reached")
 	game.state.meditation_level = 9
-	assert_eq(game.authority().achievements, 8.0)
+	assert_eq(game.authority().achievements, 8.0, "and never passed")
+
+
+func test_repairing_the_hall_counts_as_building() -> void:
+	game.state.hall_repaired = true
+	assert_eq(game.authority().achievements, 1.0)
 
 
 func test_dealing_counts_up_to_its_part_and_never_below_zero() -> void:
@@ -457,6 +464,24 @@ func test_breaking_the_pact_never_takes_dealing_below_zero() -> void:
 	game.state.dealing = 1.0
 	game.make_pact(higher.id)
 	game.assign_task(higher.id, Task.CULTIVATE)
+	assert_eq(game.state.dealing, 0.0)
+
+
+func test_dealing_is_stored_no_higher_than_its_top_so_breaking_the_pact_always_shows() -> void:
+	_stage(9)
+	game.state.dealing = 15.0
+	game.make_pact(higher.id)
+	game.assign_task(higher.id, Task.CULTIVATE)
+	assert_eq(game.state.dealing, 12.0)
+	assert_eq(game.authority().dealing, 12.0)
+
+
+func test_changing_the_dealing_stays_between_zero_and_fifteen() -> void:
+	var elders := Elders.new(AuthorityRules.load_from_file("res://data/authority.json"))
+	game.state.dealing = 14.0
+	elders.change_dealing(game.state, 3.0)
+	assert_eq(game.state.dealing, 15.0)
+	elders.change_dealing(game.state, -20.0)
 	assert_eq(game.state.dealing, 0.0)
 
 

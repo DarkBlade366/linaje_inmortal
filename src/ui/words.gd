@@ -99,6 +99,7 @@ const RECOGNITION_REFUSALS: Array[String] = [
 	"",
 	"Hoy ya reconociste a alguien.",
 	"No se reconoce a la misma persona dos días seguidos.",
+	"Su llama ya creció hoy todo lo que podía. Prueba otro día.",
 ]
 # In the order of Elders.Standing.
 const STANDINGS: Array[String] = [

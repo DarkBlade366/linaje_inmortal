@@ -14,7 +14,7 @@ enum Cause {
 	WAITING, BREAKTHROUGH_FAILED,
 }
 ## Why somebody was not recognised.
-enum Refusal { NONE, CLOSED, NOBODY, ALREADY_TODAY, TWO_DAYS_IN_A_ROW }
+enum Refusal { NONE, CLOSED, NOBODY, ALREADY_TODAY, TWO_DAYS_IN_A_ROW, FLAME_FULL_TODAY }
 
 const CAUSE_KEYS: Array[String] = [
 	"constancy", "stage_up", "recognition", "leader_stage_up", "breakthrough_seen",
@@ -86,13 +86,15 @@ func stage_risen(member: FamilyMember, today: String) -> float:
 
 ## What a relative's rise does to the others: a generous one lifts the
 ## young, and the envious of the same generation resent it.
-func stage_witnessed(riser: FamilyMember, family: Array[FamilyMember], today: String) -> void:
+## [param also_rose] holds the ids of those who rose in the same stretch: the
+## envious among them have nothing to resent.
+func stage_witnessed(riser: FamilyMember, family: Array[FamilyMember], today: String, also_rose: Dictionary = {}) -> void:
 	for other in family:
 		if other == riser:
 			continue
 		if riser.has_trait(FamilyMember.Trait.GENEROUS) and other.role == FamilyMember.Role.YOUTH:
 			change(other, rules.generous_gift, Cause.GENEROUS_KIN, today)
-		if other.has_trait(FamilyMember.Trait.ENVIOUS) and other.role == riser.role:
+		if other.has_trait(FamilyMember.Trait.ENVIOUS) and other.role == riser.role and not also_rose.has(other.id):
 			change(other, -rules.envy, Cause.ENVY, today)
 
 
@@ -150,6 +152,11 @@ func recognition_refusal(state: GameState, member_id: int, today: String) -> Ref
 		return Refusal.ALREADY_TODAY
 	if state.recognized_member == member_id and _days_between(state.recognized_day, today) <= 1:
 		return Refusal.TWO_DAYS_IN_A_ROW
+	# Recognising someone whose flame cannot grow any more today would only
+	# waste the day's recognition.
+	var member := state.member(member_id)
+	if member.flame_day == today and member.flame_up_today >= rules.daily_cap_up - EPSILON:
+		return Refusal.FLAME_FULL_TODAY
 	return Refusal.NONE
 
 

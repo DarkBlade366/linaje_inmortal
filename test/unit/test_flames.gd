@@ -328,6 +328,18 @@ func test_the_envious_resent_the_rise_of_someone_of_their_generation() -> void:
 	assert_eq(total.flames_fell, 1)
 
 
+func test_the_envious_who_rose_in_the_same_stretch_resent_nothing() -> void:
+	var riser := _member(1)
+	var envious := _member(2, Task.CULTIVATE, [Trait.ENVIOUS, Trait.PATIENT])
+	for member in [riser, envious]:
+		member.character.stage = 1
+		member.character.pace = 1.0
+		member.character.qi = 99.0
+	life.advance_all(home, 60.0, "d1")
+	assert_almost_eq(envious.character.flame, 1.02, 0.000001, "only their own rise")
+	assert_false(_causes(envious).has(Cause.ENVY))
+
+
 func test_the_envious_do_not_resent_their_own_rise() -> void:
 	var envious := _member(1, Task.CULTIVATE, [Trait.ENVIOUS, Trait.PATIENT])
 	envious.character.stage = 1
@@ -513,6 +525,39 @@ func test_loyalty_stops_at_one_hundred() -> void:
 	game.state.member(4).loyalty = 99.5
 	game.recognize(4)
 	assert_eq(game.state.member(4).loyalty, 100.0)
+
+
+func test_a_flame_that_grew_all_it_could_today_cannot_be_recognised() -> void:
+	game.start()
+	var member := game.state.member(4)
+	member.flame_day = clock.today()
+	member.flame_up_today = 0.05
+	var loyalty := member.loyalty
+	assert_eq(game.recognition_refusal(4), Refusal.FLAME_FULL_TODAY)
+	assert_eq(game.recognize(4), Refusal.FLAME_FULL_TODAY)
+	assert_eq(member.loyalty, loyalty)
+	assert_eq(game.state.recognized_day, "", "the day's recognition is not spent")
+	assert_eq(game.recognize(5), Refusal.NONE, "someone else can still be recognised")
+
+
+func test_a_flame_with_room_left_today_takes_what_fits() -> void:
+	game.start()
+	var member := game.state.member(4)
+	member.traits = [Trait.PATIENT, Trait.LOYAL]
+	member.flame_day = clock.today()
+	member.flame_up_today = 0.04
+	var flame := member.character.flame
+	assert_eq(game.recognize(4), Refusal.NONE)
+	assert_almost_eq(member.character.flame, flame + 0.01, 0.000001)
+	assert_eq(member.history[-1].cause, Cause.RECOGNITION)
+
+
+func test_yesterdays_full_flame_does_not_stop_a_recognition_today() -> void:
+	game.start()
+	var member := game.state.member(4)
+	member.flame_day = "2000-01-01"
+	member.flame_up_today = 0.05
+	assert_eq(game.recognition_refusal(4), Refusal.NONE)
 
 
 func test_only_one_recognition_a_day() -> void:

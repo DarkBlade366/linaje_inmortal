@@ -38,12 +38,19 @@ func name_elders(family: Array[FamilyMember]) -> void:
 		uncles[index].elder = FamilyMember.Elder.LOWER_UNCLE if index == 0 else FamilyMember.Elder.HIGHER_UNCLE
 
 
+## Changes how fairly the family feels dealt with, between 0 and its top: a
+## fair act above the top is not stored, so a later unfair one always shows.
+func change_dealing(state: GameState, amount: float) -> void:
+	state.dealing = clampf(state.dealing + amount, 0.0, rules.dealing_max)
+
+
 func authority(state: GameState) -> AuthorityReport:
 	var report := AuthorityReport.new()
 	report.legitimacy = rules.head_lamp + (rules.hall_repaired if state.hall_repaired else 0.0)
 	report.legitimacy = minf(report.legitimacy, rules.legitimacy_max)
 	report.power = minf(rules.power_per_stage * Unlocks.progress_of(state.character), rules.power_max)
-	var built := (state.vein_level - 1) + (state.fields_level - 1) + state.meditation_level
+	# Every level built counts, and so does the Hall once it is repaired.
+	var built := (state.vein_level - 1) + (state.fields_level - 1) + state.meditation_level + (1 if state.hall_repaired else 0)
 	var from_events := minf(rules.per_good_event * state.good_events, rules.max_from_events)
 	var from_kin := rules.per_kin_breakthrough * state.kin_breakthroughs
 	if state.stream == ChapterRules.Stream.RESOLVED:
@@ -210,4 +217,4 @@ func before_moving(member: FamilyMember, task: FamilyMember.Task, state: GameSta
 	if not would_break_pact(member, task):
 		return
 	member.pact = FamilyMember.Pact.BROKEN
-	state.dealing = maxf(state.dealing - rules.broken_pact_dealing, 0.0)
+	change_dealing(state, -rules.broken_pact_dealing)
