@@ -230,7 +230,7 @@ func test_the_diverted_stream_offers_its_three_answers() -> void:
 	assert_eq(buttons[0].text, "Pagarles 15 piedras para que abran el dique")
 	assert_true(buttons[0].disabled, "five stones")
 	assert_eq(buttons[1].text, "Plantarte ante el dique  (sale bien el 50 %)")
-	assert_string_contains(buttons[2].text, "Abrir otro cauce")
+	assert_eq(buttons[2].text, "Abrir otro cauce: sin gasto ni riesgo, tarda 24 h de juego")
 
 
 func test_paying_for_the_stream_tells_it_and_clears_the_matter() -> void:

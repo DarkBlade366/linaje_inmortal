@@ -550,6 +550,16 @@ func stream_pay_cost() -> float:
 	return _chapter.rules.stream_pay_stones
 
 
+## Game hours that opening another channel for the stream takes.
+func stream_dig_hours() -> float:
+	return _chapter.rules.stream_dig_seconds / 3600.0
+
+
+## The numbers of authority and of the elders, for the texts that tell them.
+func authority_rules() -> AuthorityRules:
+	return _elders.rules
+
+
 ## Pays the Shen to open the dam.
 func pay_stream() -> Chapter.Refusal:
 	return _settled(Chapter.Refusal.CLOSED if _blocked else _chapter.pay_stream(state))

@@ -121,6 +121,31 @@ func test_each_elder_shows_his_standing_and_his_own_ways() -> void:
 	assert_string_contains(screen.elder_text(), "Favor: si le curas una lesión")
 
 
+func test_the_elder_texts_follow_the_numbers_of_the_rules() -> void:
+	_reach(5)
+	var rules := app.game.authority_rules()
+	rules.demonstration = 12.0
+	rules.pact = 7.0
+	rules.shared_goal = 9.0
+	rules.shared_goal_stage = 6
+	rules.talks_per_step = 4
+	rules.bond_step = 3.0
+	rules.bond_max = 9.0
+	shell.show_member(lower.id)
+	assert_string_contains(screen.elder_text(), "exigirá 12 menos")
+	shell.show_member(higher.id)
+	assert_string_contains(screen.elder_text(), "exigirá 7 menos")
+	assert_string_contains(screen.elder_text(), "Cada 4 exige 3 menos, hasta 9.")
+	shell.show_member(great.id)
+	assert_string_contains(screen.elder_text(), "tú en la etapa 6, exigirá 9 menos")
+
+
+func test_the_favor_line_names_both_ways_to_earn_it() -> void:
+	_reach(5)
+	shell.show_member(great.id)
+	assert_string_contains(screen.elder_text(), "Favor: si le curas una lesión con hierbas o le das los materiales de su ruptura, te lo deberá.")
+
+
 func test_an_elder_who_refuses_has_his_other_tasks_switched_off() -> void:
 	_reach(5)
 	app.game.state.dealing = 5.0

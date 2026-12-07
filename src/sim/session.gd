@@ -180,12 +180,19 @@ func _count_good_lap() -> float:
 	return gain
 
 
+## What the meditation hall multiplies the player's qi speed by.
+func hall_multiplier() -> float:
+	return _buildings.qi_multiplier(state) if _buildings != null else 1.0
+
+
+## What a medicinal bath multiplies the player's qi speed by right now.
+func bath_multiplier() -> float:
+	return 1.0 + state.bath_bonus if state.bath_seconds_left > 0.0 else 1.0
+
+
 # What the family's buildings and a medicinal bath add to the player's qi speed.
 func _multiplier() -> float:
-	var multiplier := _buildings.qi_multiplier(state) if _buildings != null else 1.0
-	if state.bath_seconds_left > 0.0:
-		multiplier *= 1.0 + state.bath_bonus
-	return multiplier
+	return hall_multiplier() * bath_multiplier()
 
 
 func _bonus_cap() -> float:

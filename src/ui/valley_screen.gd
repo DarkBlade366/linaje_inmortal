@@ -138,7 +138,7 @@ func _refresh_shen() -> void:
 	_stream_pay.text = "Pagarles %s piedras para que abran el dique" % Format.whole(_game.stream_pay_cost())
 	_stream_pay.disabled = state.stones < _game.stream_pay_cost()
 	_stream_face.text = "Plantarte ante el dique  (sale bien el %s)" % Format.percent(_game.stream_chance().total)
-	_stream_dig.text = "Abrir otro cauce: sin gasto ni riesgo, tarda 24 h de juego"
+	_stream_dig.text = "Abrir otro cauce: sin gasto ni riesgo, tarda %s h de juego" % Format.whole(_game.stream_dig_hours())
 	var installment := minf(_game.debt_installment(), state.debt)
 	_debt_part.visible = state.debt > installment
 	_debt_part.text = "Abonar %s piedras" % Format.whole(installment)

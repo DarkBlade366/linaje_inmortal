@@ -312,6 +312,20 @@ func test_the_speed_breakdown_adds_up() -> void:
 	assert_string_contains(body, "Talento (raíz Común): × 1,00")
 	assert_string_contains(body, "Cultivo guiado: + 100 %")
 	assert_string_contains(body, "Total: 200 de qi por hora")
+	assert_false(body.contains("Sala de meditación"), "nothing built")
+	assert_false(body.contains("Baño"), "no bath")
+
+
+func test_the_speed_breakdown_shows_the_hall_and_the_bath() -> void:
+	screen.panel.press()
+	screen.game.state.meditation_level = 2
+	screen.game.state.bath_seconds_left = 3600.0
+	screen.game.state.bath_bonus = 0.5
+	screen.open_speed_breakdown()
+	var body := screen.panel.body_text()
+	assert_string_contains(body, "Sala de meditación: × 1,20")
+	assert_string_contains(body, "Baño medicinal: × 1,50")
+	assert_string_contains(body, "Total: 180 de qi por hora", "100 × 1.2 × 1.5: the lines multiply up to the total")
 
 
 # --- coming back ------------------------------------------------------------

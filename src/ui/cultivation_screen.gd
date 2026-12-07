@@ -222,6 +222,10 @@ func open_speed_breakdown() -> void:
 	lines.append("Base: %s de qi por hora" % Format.whole(_rules.base_qi_per_hour))
 	lines.append("Talento (raíz %s): × %s" % [Words.talent(character.talent), Format.decimal(_rules.talent_multiplier(character.talent))])
 	lines.append("Llama: × %s" % Format.decimal(maxf(character.flame, Character.MIN_FLAME)))
+	if game.session.hall_multiplier() != 1.0:
+		lines.append("Sala de meditación: × %s" % Format.decimal(game.session.hall_multiplier()))
+	if game.session.bath_multiplier() != 1.0:
+		lines.append("Baño medicinal: × %s" % Format.decimal(game.session.bath_multiplier()))
 	lines.append("Cultivo guiado: + %s" % Format.percent(game.session.bonus_now()))
 	if character.is_injured():
 		lines.append("Lesión: × %s" % Format.decimal(_rules.injury_speed_multiplier))

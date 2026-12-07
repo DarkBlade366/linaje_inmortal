@@ -360,6 +360,16 @@ func test_the_days_of_waiting_are_counted_on_the_sheet_and_in_the_history() -> v
 	assert_string_contains(screen.request_text(), "Lleva 2 días esperando")
 
 
+func test_an_elder_who_already_owes_a_favor_is_not_promised_another() -> void:
+	_reach(5)
+	_peak(higher.character)
+	_stock(50.0, 5)
+	higher.favor_owed = true
+	_open_sheet(higher)
+	assert_false(screen.request_text().contains("Dárselos es un favor"))
+	assert_string_contains(screen.request_text(), "cada día de espera exigirá 2 más")
+
+
 func test_an_elder_who_asks_says_what_waiting_and_giving_mean() -> void:
 	_reach(5)
 	_peak(higher.character)

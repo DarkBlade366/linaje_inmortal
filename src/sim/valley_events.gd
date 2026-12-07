@@ -120,6 +120,11 @@ func options(event: PendingEvent, state: GameState) -> Array[EventOption]:
 		"sick_child":
 			list[0].enabled = state.herbs >= rules.number(event.kind, "herbs")
 			list[1].enabled = state.herbs >= rules.number(event.kind, "herbs")
+	# Every option left to chance says how likely it is to turn out well.
+	for option in list:
+		var chance := _good_chance(event.kind, option.key)
+		if chance >= 0.0:
+			option.chance = chance
 	return list
 
 
@@ -391,6 +396,21 @@ func _child(state: GameState) -> FamilyMember:
 		if member.role == FamilyMember.Role.CHILD and not member.cultivates:
 			return member
 	return null
+
+
+# Chance that an option left to chance turns out well, or -1 for an option
+# with no chance in it (the beast works its own out, by who is sent).
+func _good_chance(kind: String, key: String) -> float:
+	match [kind, key]:
+		["overtraining", "let"], ["youth_duel", "allow"]:
+			return 1.0 - rules.number(kind, "injury_chance")
+		["vein_crack", "leave"]:
+			return 1.0 - rules.number(kind, "worse_chance")
+		["blight", "save"]:
+			return 1.0 - rules.number(kind, "spread_chance")
+		["wanderer", "host"]:
+			return rules.number(kind, "teach_chance")
+	return -1.0
 
 
 func _is_stale(event: PendingEvent, state: GameState) -> bool:

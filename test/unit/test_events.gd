@@ -684,6 +684,24 @@ func test_the_sick_child() -> void:
 
 # --- answering in general ------------------------------------------------------------------------------------
 
+func test_every_option_left_to_chance_says_how_likely_it_turns_out_well() -> void:
+	state.character.stage = 4
+	state.herbs = 50.0
+	state.stones = 50.0
+	var expected := {
+		"overtraining": {"let": 0.5, "rest": -1.0},
+		"vein_crack": {"repair": -1.0, "leave": 0.5},
+		"youth_duel": {"allow": 0.7, "forbid": -1.0},
+		"blight": {"burn": -1.0, "save": 0.5},
+		"wanderer": {"host": 0.6, "refuse": -1.0},
+	}
+	for kind: String in expected:
+		state.events.clear()
+		_force(kind, [0.0, 0.0, 0.0])
+		for option in game.event_options(0):
+			assert_almost_eq(option.chance, float(expected[kind][option.key]), 0.000001, "%s %s" % [kind, option.key])
+
+
 func test_an_answer_that_does_not_exist_does_nothing() -> void:
 	_force("beast")
 	assert_eq(game.choose_event(5, 0), "")

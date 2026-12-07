@@ -206,28 +206,32 @@ func _refresh_elder(member: FamilyMember) -> void:
 	_elder_box.visible = member.elder != FamilyMember.Elder.NONE and _game.is_open(Unlocks.Feature.ELDERS)
 	if not _elder_box.visible:
 		return
+	var rules := _game.authority_rules()
 	var lines: PackedStringArray = []
 	lines.append(Words.standing(_game.elder_standing(member.id)))
 	lines.append("Exige %d de autoridad. Tienes %d." % [roundi(_game.elder_demand(member.id)), roundi(_game.authority().total())])
 	lines.append("")
 	if member.role == FamilyMember.Role.UNCLE:
-		lines.append("Demostración: ya alcanzaste su etapa, y exige 10 menos." if member.demonstrated else "Demostración: cuando alcances su etapa exigirá 10 menos.")
+		lines.append(("Demostración: ya alcanzaste su etapa, y exige %d menos." if member.demonstrated else "Demostración: cuando alcances su etapa exigirá %d menos.") % roundi(rules.demonstration))
 	if member.elder == FamilyMember.Elder.HIGHER_UNCLE:
 		match member.pact:
 			FamilyMember.Pact.NONE:
-				lines.append("Pacto: quiere encargarse de la vena y quedarse ahí. Mientras se cumpla exigirá 10 menos.")
+				lines.append("Pacto: quiere encargarse de la vena y quedarse ahí. Mientras se cumpla exigirá %d menos." % roundi(rules.pact))
 			FamilyMember.Pact.KEPT:
-				lines.append("Pacto en pie: cuida la vena y exige 10 menos. Darle otra tarea lo rompe para siempre.")
+				lines.append("Pacto en pie: cuida la vena y exige %d menos. Darle otra tarea lo rompe para siempre." % roundi(rules.pact))
 			FamilyMember.Pact.BROKEN:
-				lines.append("Rompiste el pacto: exige 15 más.")
+				lines.append("Rompiste el pacto: exige %d más." % roundi(rules.pact_broken))
 	if member.elder == FamilyMember.Elder.GREAT_UNCLE:
-		lines.append("Meta compartida: ve al linaje levantarse, y exige 10 menos." if _game.shares_goal(member.id) else "Meta compartida: con el Salón reparado y tú en la etapa 7, exigirá 10 menos.")
-	lines.append("Favor: te debe uno, y eso sube tu autoridad ante todos." if member.favor_owed else "Favor: si le curas una lesión con hierbas, te lo deberá.")
+		if _game.shares_goal(member.id):
+			lines.append("Meta compartida: ve al linaje levantarse, y exige %d menos." % roundi(rules.shared_goal))
+		else:
+			lines.append("Meta compartida: con el Salón reparado y tú en la etapa %d, exigirá %d menos." % [rules.shared_goal_stage, roundi(rules.shared_goal)])
+	lines.append("Favor: te debe uno, y eso sube tu autoridad ante todos." if member.favor_owed else "Favor: si le curas una lesión con hierbas o le das los materiales de su ruptura, te lo deberá.")
 	if member.wait_demand > 0.0:
 		lines.append("Espera: aguardó sus materiales sin obedecerte, y exige %d más." % roundi(member.wait_demand))
 	if member.surpassed:
-		lines.append("Rompió el reino sin obedecerte: exige 10 más.")
-	lines.append("Vínculo: %d conversaciones. Cada tres exige 2 menos, hasta 6. Ahora: %d menos." % [member.talks, roundi(_game.elder_bond(member.id))])
+		lines.append("Rompió el reino sin obedecerte: exige %d más." % roundi(rules.surpassed))
+	lines.append("Vínculo: %d conversaciones. Cada %d exige %d menos, hasta %d. Ahora: %d menos." % [member.talks, rules.talks_per_step, roundi(rules.bond_step), roundi(rules.bond_max), roundi(_game.elder_bond(member.id))])
 	_elder_text.text = "\n".join(lines)
 	var talk := _game.talk_refusal(member.id)
 	_talk_button.disabled = talk != Elders.Refusal.NONE
@@ -255,9 +259,11 @@ func _refresh_request(member: FamilyMember) -> void:
 	else:
 		lines.append("Lleva %s esperando, y cada uno le pesa en la llama." % ("1 día" if member.waiting_days == 1 else "%d días" % member.waiting_days))
 	if member.elder != FamilyMember.Elder.NONE:
-		lines.append("Dárselos es un favor que te deberá.")
+		var rules := _game.authority_rules()
+		if not member.favor_owed:
+			lines.append("Dárselos es un favor que te deberá.")
 		if _game.elder_standing(member.id) != Elders.Standing.OBEYS:
-			lines.append("Como todavía no te obedece, cada día de espera exigirá 2 más, hasta 6; y si lo logra, 10 más.")
+			lines.append("Como todavía no te obedece, cada día de espera exigirá %d más, hasta %d; y si lo logra, %d más." % [roundi(rules.wait_per_day), roundi(rules.wait_max), roundi(rules.surpassed)])
 	_request_text.text = "\n".join(lines)
 	var refusal := _game.breakthrough_refusal(member.id)
 	_grant_button.disabled = refusal != BreakthroughResult.Refusal.NONE
@@ -402,7 +408,9 @@ func choose_task(task: FamilyMember.Task) -> void:
 		return
 	if panel != null and _game.would_break_pact(_shown_id, task) and _game.task_refusal(_shown_id, task) == TaskRules.Refusal.NONE:
 		var id := _shown_id
-		panel.ask("Romper el pacto", "Tiene tu palabra de que seguiría en la vena. Si le das otra tarea, el pacto se rompe para siempre: exigirá 15 más y perderás 3 de trato.", "Darle otra tarea", func() -> void:
+		var rules := _game.authority_rules()
+		var warning := "Tiene tu palabra de que seguiría en la vena. Si le das otra tarea, el pacto se rompe para siempre: exigirá %d más y perderás %d de trato." % [roundi(rules.pact_broken), roundi(rules.broken_pact_dealing)]
+		panel.ask("Romper el pacto", warning, "Darle otra tarea", func() -> void:
 			_game.assign_task(id, task)
 			refresh(), "Dejar la vena como está")
 		return
