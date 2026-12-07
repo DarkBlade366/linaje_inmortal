@@ -55,7 +55,7 @@ func _ready() -> void:
 	begin_button = Button.new()
 	begin_button.text = "Encender mi lámpara"
 	begin_button.custom_minimum_size = Vector2(0, 92)
-	begin_button.add_theme_font_size_override("font_size", 30)
+	begin_button.add_theme_font_size_override("font_size", Style.SIZE_MAIN_BUTTON)
 	begin_button.add_theme_color_override("font_color", Style.GOLD)
 	begin_button.pressed.connect(submit)
 	column.add_child(begin_button)

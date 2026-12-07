@@ -43,7 +43,7 @@ func _draw() -> void:
 	# The old lamp, at the back: higher, larger, a paler flame.
 	if _old_shown > 0.0:
 		var back := Vector2(size.x * 0.5, floor_y - size.y * 0.22)
-		Style.draw_lamp(self, back, 1.5, _old_shown, Color("ffe9b8"), -_lean * 0.55, seconds * 0.7, _old_shown)
+		Style.draw_lamp(self, back, 1.5, _old_shown, Style.OLD_FLAME, -_lean * 0.55, seconds * 0.7, _old_shown)
 	for index in range(SMALL_LAMPS):
 		var share := (index + 0.5) / SMALL_LAMPS
 		var at := Vector2(size.x * (0.12 + 0.76 * share), floor_y)

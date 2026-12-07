@@ -41,5 +41,5 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var seconds := Time.get_ticks_msec() / 1000.0 + beat
 	var base := Vector2(size.x / 2.0, size.y - 48)
-	var color := Style.GOLD if clear else Color("c9b48a")
+	var color := Style.GOLD if clear else Style.DULL_GOLD
 	Style.draw_lamp(self, base, 1.0, burning, color, 0.0, seconds, 1.0 if clear else 0.6)

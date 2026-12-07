@@ -161,6 +161,19 @@ func test_a_version_1_save_is_upgraded() -> void:
 	assert_eq(decoded.state.circulation.good_laps_today, 0)
 
 
+func test_a_version_1_foundation_is_kept_with_the_real_scale_of_the_foundation() -> void:
+	codec.full_foundation_share = 0.1
+	var character := codec.decode(_version_1_save()).state.character
+	character.solid_worth = 10.0
+	assert_almost_eq(character.foundation(), 62.5, 0.0001, "not 100: a tenth of the qi is a whole foundation")
+
+
+func test_the_game_tells_the_save_the_scale_of_the_foundation() -> void:
+	var store := SaveStore.new("user://test_scale/")
+	Game.new(RealmTable.load_from_file("res://data/mortal_plane.json"), GameRules.load_from_file("res://data/rules.json"), FamilyRules.load_from_file("res://data/family.json"), NameLists.load_from_file("res://data/names.json"), TaskRules.load_from_file("res://data/tasks.json"), BuildingRules.load_from_file("res://data/buildings.json"), FlameRules.load_from_file("res://data/flame.json"), PowerRules.load_from_file("res://data/power.json"), AuthorityRules.load_from_file("res://data/authority.json"), EventRules.load_from_file("res://data/events.json"), ChapterRules.load_from_file("res://data/chapter.json"), store, FixedClock.new(), FixedDice.new())
+	assert_eq(store.codec().full_foundation_share, 0.1)
+
+
 func test_a_version_1_save_with_a_broken_foundation_is_rejected() -> void:
 	var save := _version_1_save()
 	save["character"]["foundation"] = "solid"

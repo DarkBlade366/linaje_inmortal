@@ -47,7 +47,7 @@ func _ready() -> void:
 	column.add_child(_art)
 	_art.settle()
 
-	var title := _text(column, GAME_NAME, 64, Style.GOLD)
+	var title := _text(column, GAME_NAME, Style.SIZE_GAME_NAME, Style.GOLD)
 	title.add_theme_font_override("font", Style.bold())
 	_text(column, "El talento se agota; la llama no.", Style.SIZE_BODY, Style.INK_DIM).add_theme_font_override("font", Style.italic())
 
@@ -61,7 +61,7 @@ func _ready() -> void:
 	main_button = Button.new()
 	main_button.text = "Continuar" if mode == Mode.CONTINUE else "Comenzar"
 	main_button.custom_minimum_size = Vector2(0, 92)
-	main_button.add_theme_font_size_override("font_size", 30)
+	main_button.add_theme_font_size_override("font_size", Style.SIZE_MAIN_BUTTON)
 	main_button.add_theme_color_override("font_color", Style.GOLD)
 	main_button.pressed.connect(func() -> void:
 		if mode == Mode.CONTINUE:

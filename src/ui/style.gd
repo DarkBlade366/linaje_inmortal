@@ -14,12 +14,21 @@ const GOLD := Color("e9b24c")
 const GOLD_DEEP := Color("a8692a")
 const EMBER := Color("dc6a48")
 const JADE := Color("86cfae")
+## The pale gold of an old flame, of the pulse of qi, and of a muddy root.
+const OLD_FLAME := Color("ffe9b8")
+const PULSE := Color("fff1cf")
+const DULL_GOLD := Color("c9b48a")
 
 const SIZE_TITLE := 46
 const SIZE_HEADING := 34
 const SIZE_BODY := 24
 const SIZE_SMALL := 20
 const SIZE_TINY := 16
+## The name of the game, the big buttons that start or carry it on, and
+## large text (the story, the breakthrough).
+const SIZE_GAME_NAME := 64
+const SIZE_MAIN_BUTTON := 30
+const SIZE_LARGE := 28
 
 const FONT_REGULAR := "res://assets/fonts/NotoSerif-Regular.ttf"
 const FONT_BOLD := "res://assets/fonts/NotoSerif-Bold.ttf"

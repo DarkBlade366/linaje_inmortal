@@ -20,6 +20,11 @@ func _init(folder: String = "user://", codec: SaveCodec = null) -> void:
 	_codec = codec if codec != null else SaveCodec.new()
 
 
+## What turns games into save data and back.
+func codec() -> SaveCodec:
+	return _codec
+
+
 func save_path() -> String:
 	return _folder + SAVE_NAME
 

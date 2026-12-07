@@ -27,6 +27,10 @@ const PACE_LOWEST := 0.1
 const PACE_HIGHEST := 10.0
 
 var current_version: int = VERSION
+## Share of a realm's qi that, gathered with a strong impulse, makes the
+## player's foundation whole (rules.json). Old saves that kept the foundation
+## as a number are turned into qi with it, so that number is kept.
+var full_foundation_share: float = 1.0
 ## Version number -> Callable(Dictionary) -> Dictionary that upgrades a save of
 ## that version to the next one.
 var migrations: Dictionary[int, Callable] = {
@@ -462,7 +466,7 @@ func _upgrade_1_to_2(data: Dictionary) -> Dictionary:
 		var foundation: Variant = character.get("foundation")
 		var is_number := typeof(foundation) == TYPE_FLOAT or typeof(foundation) == TYPE_INT
 		character["realm_qi_total"] = Character.MAX_FOUNDATION
-		character["realm_qi_solid"] = clampf(float(foundation), 0.0, Character.MAX_FOUNDATION) if is_number else -1.0
+		character["realm_qi_solid"] = clampf(float(foundation), 0.0, Character.MAX_FOUNDATION) * full_foundation_share if is_number else -1.0
 		character.erase("foundation")
 	data["circulation"] = {
 		"impulse": 0.0,

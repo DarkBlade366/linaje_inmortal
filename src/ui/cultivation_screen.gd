@@ -596,7 +596,7 @@ func _build() -> void:
 	_breakthrough_button = Button.new()
 	_breakthrough_button.text = "Intentar la ruptura de reino"
 	_breakthrough_button.custom_minimum_size = Vector2(0, 84)
-	_breakthrough_button.add_theme_font_size_override("font_size", 28)
+	_breakthrough_button.add_theme_font_size_override("font_size", Style.SIZE_LARGE)
 	_breakthrough_button.add_theme_color_override("font_color", Style.GOLD)
 	_breakthrough_button.pressed.connect(open_breakthrough)
 	column.add_child(_breakthrough_button)

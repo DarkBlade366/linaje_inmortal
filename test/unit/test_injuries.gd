@@ -131,6 +131,39 @@ func test_the_third_injury_in_a_row_drops_one_stage() -> void:
 	assert_true(character.is_injured())
 
 
+func test_a_drop_takes_the_lost_qi_out_of_the_realm_and_keeps_the_foundation() -> void:
+	_at(5, 200.0)
+	character.realm_qi_total = 1000.0
+	character.realm_qi_solid = 400.0
+	var foundation := character.foundation()
+	for _i in range(3):
+		injuries.injure(character)
+	# Lost: the 200 of stage 5 and the 170 of stage 4 not kept.
+	assert_almost_eq(character.realm_qi_total, 630.0, 0.001)
+	assert_almost_eq(character.realm_qi_solid, 252.0, 0.001, "the same share as before")
+	assert_almost_eq(character.foundation(), foundation, 0.001)
+
+
+func test_a_drop_alone_leaves_a_whole_foundation_whole() -> void:
+	_at(5, 0.0)
+	character.realm_qi_total = 1000.0
+	character.realm_qi_solid = 1000.0
+	for _i in range(3):
+		injuries.injure(character)
+	assert_almost_eq(character.foundation(), 100.0, 0.001, "a drop alone does not touch it")
+
+
+func test_losing_the_qi_of_the_first_stage_takes_it_out_of_the_realm_too() -> void:
+	_at(1, 60.0)
+	character.realm_qi_total = 60.0
+	character.realm_qi_solid = 30.0
+	for _i in range(3):
+		injuries.injure(character)
+	assert_eq(character.qi, 0.0)
+	assert_eq(character.realm_qi_total, 0.0)
+	assert_eq(character.realm_qi_solid, 0.0)
+
+
 func test_the_streak_starts_over_after_dropping() -> void:
 	_at(5, 200.0)
 	for _i in range(3):

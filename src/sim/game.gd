@@ -59,6 +59,7 @@ func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names
 	_family_rules = family_rules
 	_names = names
 	_store = store
+	_store.codec().full_foundation_share = rules.circulation.full_foundation_share
 	_clock = clock
 	_dice = dice
 	_cultivation = Cultivation.new(table, rules)

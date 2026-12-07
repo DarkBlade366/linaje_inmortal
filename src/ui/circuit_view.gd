@@ -184,7 +184,7 @@ func _draw_pulse() -> void:
 		draw_circle(from.lerp(to, behind), 9.0 - step, Color(Style.GOLD, 0.10 * (6 - step)))
 	var position := from.lerp(to, travelled)
 	Style.draw_glow(self, position, 34.0, Style.GOLD, 2.2)
-	draw_circle(position, 9.0, Color("fff1cf"))
+	draw_circle(position, 9.0, Style.PULSE)
 	# A ring that closes in on the next lamp: touch when it meets the lamp.
 	var ring := POINT_RADIUS + (1.0 - travelled) * 46.0
 	draw_arc(to, ring, 0.0, TAU, 48, Color(Style.GOLD, 0.25 + 0.5 * travelled), 2.0, true)

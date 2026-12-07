@@ -26,6 +26,7 @@ func injure(character: Character) -> InjuryResult:
 			_drop_one_stage(character)
 			result.dropped_stage = true
 		else:
+			_forget(character, character.qi)
 			character.qi = 0.0
 			result.lost_stage_qi = true
 	result.streak = character.injury_streak
@@ -35,4 +36,17 @@ func injure(character: Character) -> InjuryResult:
 func _drop_one_stage(character: Character) -> void:
 	character.stage -= 1
 	var lower_stage := _table.realm(character.realm_order).stage(character.stage)
-	character.qi = lower_stage.qi_cost * _rules.qi_kept_after_drop
+	var kept := lower_stage.qi_cost * _rules.qi_kept_after_drop
+	_forget(character, character.qi + lower_stage.qi_cost - kept)
+	character.qi = kept
+
+
+# Qi lost to a drop no longer counts among what was gathered in the realm,
+# so earning it again does not thin the foundation. The solid part goes down
+# in the same share: the drop does not choose which qi it takes.
+func _forget(character: Character, lost: float) -> void:
+	if lost <= 0.0 or character.realm_qi_total <= 0.0:
+		return
+	var left := maxf(character.realm_qi_total - lost, 0.0)
+	character.realm_qi_solid *= left / character.realm_qi_total
+	character.realm_qi_total = left

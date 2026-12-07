@@ -43,7 +43,7 @@ func _ready() -> void:
 	_text = Label.new()
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_text.add_theme_font_size_override("font_size", 28)
+	_text.add_theme_font_size_override("font_size", Style.SIZE_LARGE)
 	_text.add_theme_constant_override("line_spacing", 10)
 	column.add_child(_text)
 
