@@ -20,7 +20,9 @@ extends RefCounted
 ## and the day the progress report is counting.
 ## Version 12 (phase 10): the moments of the story, the stream, and how the
 ## matter of the Shen was settled.
-const VERSION := 12
+## Version 13 (review of realm 1): the failed breakthroughs of each relative
+## and the bath they are taking.
+const VERSION := 13
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -45,6 +47,7 @@ var migrations: Dictionary[int, Callable] = {
 	9: _upgrade_9_to_10,
 	10: _upgrade_10_to_11,
 	11: _upgrade_11_to_12,
+	12: _upgrade_12_to_13,
 }
 
 
@@ -158,6 +161,8 @@ func _encode_member(member: FamilyMember) -> Dictionary:
 		"waiting_days": member.waiting_days,
 		"wait_demand": member.wait_demand,
 		"surpassed": member.surpassed,
+		"failed_breakthroughs": member.failed_breakthroughs,
+		"bath_seconds_left": member.bath_seconds_left,
 		"report_seconds": member.report_seconds,
 		"report_qi": member.report_qi,
 		"report_expected": member.report_expected,
@@ -346,6 +351,8 @@ func _decode_member(data: Dictionary, where: String, errors: PackedStringArray) 
 	member.waiting_days = _whole_in(data.get("waiting_days"), "%s: waiting_days" % where, 0, 1_000_000, errors)
 	member.wait_demand = _number(data.get("wait_demand"), "%s: wait_demand" % where, 0.0, INF, errors)
 	member.surpassed = _flag(data.get("surpassed"), "%s: 'surpassed'" % where, errors)
+	member.failed_breakthroughs = _whole_in(data.get("failed_breakthroughs"), "%s: failed_breakthroughs" % where, 0, 1_000_000, errors)
+	member.bath_seconds_left = _number(data.get("bath_seconds_left"), "%s: bath_seconds_left" % where, 0.0, INF, errors)
 	member.report_seconds = _number(data.get("report_seconds"), "%s: report_seconds" % where, 0.0, FamilyCultivation.DAY, errors)
 	member.report_qi = _number(data.get("report_qi"), "%s: report_qi" % where, 0.0, INF, errors)
 	member.report_expected = _number(data.get("report_expected"), "%s: report_expected" % where, 0.0, INF, errors)
@@ -630,6 +637,16 @@ func _upgrade_11_to_12(data: Dictionary) -> Dictionary:
 	data["debt_paid"] = 0.0
 	data["duel_won"] = false
 	data["revenge_won"] = false
+	return data
+
+
+func _upgrade_12_to_13(data: Dictionary) -> Dictionary:
+	var family: Variant = data.get("family")
+	if typeof(family) == TYPE_ARRAY:
+		for member: Variant in family:
+			if typeof(member) == TYPE_DICTIONARY:
+				member["failed_breakthroughs"] = 0
+				member["bath_seconds_left"] = 0.0
 	return data
 
 

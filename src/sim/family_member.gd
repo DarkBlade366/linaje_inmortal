@@ -89,6 +89,10 @@ var waiting_days: int = 0
 var wait_demand: float = 0.0
 ## This elder broke through while not obeying the player: demands more.
 var surpassed: bool = false
+## Breakthroughs this relative attempted and failed.
+var failed_breakthroughs: int = 0
+## Time left of a medicinal bath the player gave this relative.
+var bath_seconds_left: float = 0.0
 ## The progress report. The day being counted: its time, the qi gathered and
 ## the qi someone alike with an even flame would have gathered.
 var report_seconds: float = 0.0

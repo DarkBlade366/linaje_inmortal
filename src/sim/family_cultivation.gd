@@ -68,7 +68,10 @@ func advance_all(state: GameState, seconds: float, today: String = "") -> Family
 ## [param state] and is counted in [param total], when given.
 func advance(member: FamilyMember, seconds: float, state: GameState = null, total: FamilyAdvance = null, today: String = "") -> AdvanceResult:
 	var result := AdvanceResult.new()
-	if seconds <= 0.0 or not member.cultivates:
+	if seconds <= 0.0:
+		return result
+	if not member.cultivates:
+		member.bath_seconds_left = maxf(member.bath_seconds_left - seconds, 0.0)
 		return result
 	var home := state if state != null else GameState.new()
 	var ledger := total if total != null else FamilyAdvance.new()
@@ -84,6 +87,8 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		var piece := left
 		if character.is_injured():
 			piece = minf(piece, character.injury_seconds_left)
+		if member.bath_seconds_left > 0.0:
+			piece = minf(piece, member.bath_seconds_left)
 		piece = minf(piece, _cultivation.seconds_to_finish_stage(character, 0.0, multiplier))
 		if working:
 			piece = minf(piece, HOUR - member.task_seconds)
@@ -135,6 +140,10 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 			if member.task_seconds >= HOUR - EPSILON:
 				member.task_seconds = 0.0
 				_finish_hour(member, home, ledger)
+		if member.bath_seconds_left > 0.0:
+			member.bath_seconds_left = maxf(member.bath_seconds_left - piece, 0.0)
+			if member.bath_seconds_left < EPSILON:
+				member.bath_seconds_left = 0.0
 		left -= piece
 	return result
 
@@ -150,6 +159,8 @@ func cultivation_multiplier(member: FamilyMember, state: GameState) -> float:
 		multiplier *= 1.0 + _tasks.teach_bonus(state.count_on(FamilyMember.Task.TEACH))
 	if _buildings != null:
 		multiplier *= _buildings.qi_multiplier(state)
+	if member.bath_seconds_left > 0.0:
+		multiplier *= 1.0 + _tasks.bath_qi_bonus
 	return multiplier
 
 
@@ -226,6 +237,8 @@ func rest_all(family: Array[FamilyMember], seconds: float) -> int:
 	for member in family:
 		if _cultivation.rest(member.character, seconds):
 			healed += 1
+		# A bath runs out on real time too, like the player's.
+		member.bath_seconds_left = maxf(member.bath_seconds_left - seconds, 0.0)
 	return healed
 
 

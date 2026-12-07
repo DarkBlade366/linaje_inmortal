@@ -422,6 +422,106 @@ func test_only_those_well_above_the_young_can_teach() -> void:
 
 # --- healing -----------------------------------------------------------------
 
+# --- baths for the relatives --------------------------------------------------
+
+func test_a_bath_speeds_a_relative_up_by_half_for_two_hours_and_no_longer() -> void:
+	var bathed := _worker(Task.CULTIVATE, 9, 1)
+	var plain := _worker(Task.CULTIVATE, 9, 2)
+	for member in [bathed, plain]:
+		member.character.stage = 5
+		member.character.qi = 0.0
+		member.character.pace = 1.0
+	bathed.bath_seconds_left = 2.0 * HOUR
+	life.advance_all(home, 3.0 * HOUR)
+	assert_almost_eq(plain.character.qi, 300.0, 0.0001)
+	assert_almost_eq(bathed.character.qi, 2.0 * 150.0 + 100.0, 0.0001, "two hours at 150, one at 100")
+	assert_eq(bathed.bath_seconds_left, 0.0)
+
+
+func test_a_bath_helps_a_relative_at_work_too() -> void:
+	var worker := _worker(Task.VEIN)
+	worker.character.stage = 5
+	worker.character.qi = 0.0
+	worker.character.pace = 1.0
+	worker.bath_seconds_left = HOUR
+	life.advance_all(home, HOUR)
+	assert_almost_eq(worker.character.qi, 50.0 * 1.5, 0.0001)
+	assert_almost_eq(home.stones, 2.0, 0.0001, "the bath does not change what work gives")
+
+
+func test_one_long_step_and_many_short_ones_bathe_a_relative_the_same() -> void:
+	var results: Array[float] = []
+	for steps in [1, 70]:
+		home = GameState.new()
+		var member := _worker(Task.CULTIVATE)
+		member.character.qi = 0.0
+		member.character.pace = 1.0
+		member.bath_seconds_left = 2.0 * HOUR
+		for _i in range(steps):
+			life.advance_all(home, 3.0 * HOUR / steps)
+		results.append(member.character.qi)
+	assert_almost_eq(results[0], results[1], 0.001)
+
+
+func test_a_bath_runs_out_during_hours_that_do_not_count() -> void:
+	var member := _worker(Task.CULTIVATE)
+	member.bath_seconds_left = 2.0 * HOUR
+	life.rest_all(home.family, 1.5 * HOUR)
+	assert_almost_eq(member.bath_seconds_left, 0.5 * HOUR, 0.0001)
+
+
+func test_a_bath_does_not_change_the_progress_report() -> void:
+	var member := _worker(Task.CULTIVATE)
+	member.character.stage = 9
+	member.character.qi = 0.0
+	member.character.pace = 1.0
+	member.bath_seconds_left = 2.0 * HOUR
+	life.advance_all(home, 24.0 * HOUR)
+	assert_eq(member.character.stage, 9, "no rise, so no new pace is rolled")
+	assert_almost_eq(member.report_share, 1.0, 0.0001, "it compares against someone in the same bath")
+
+
+func test_the_player_bathes_a_relative_with_the_family_herbs() -> void:
+	_start_with_tasks_open()
+	var adult := game.state.family[4]
+	assert_eq(game.bath_refusal(adult.id), Refusal.CLOSED, "baths open at the sixth stage")
+	game.state.character.stage = 6
+	assert_eq(game.bathe(adult.id), Refusal.NOT_ENOUGH_HERBS)
+	game.state.herbs = 25.0
+	assert_eq(game.bathe(adult.id), Refusal.NONE)
+	assert_eq(game.state.herbs, 15.0)
+	assert_eq(adult.bath_seconds_left, 2.0 * HOUR)
+	assert_eq(game.bathe(adult.id), Refusal.BATH_ACTIVE)
+	assert_eq(game.bathe(game.state.family[5].id), Refusal.NONE, "another relative can bathe at the same time")
+	assert_eq(game.state.herbs, 5.0)
+	assert_eq(game.bath_refusal(), Refusal.NOT_ENOUGH_HERBS, "the player's bath uses the same herbs")
+
+
+func test_nobody_and_who_does_not_cultivate_cannot_be_bathed() -> void:
+	_start_with_tasks_open()
+	game.state.character.stage = 6
+	game.state.herbs = 50.0
+	assert_eq(game.bathe(999), Refusal.NOBODY)
+	assert_eq(game.bathe(Game.PLAYER), Refusal.NOBODY, "the player takes their own bath")
+	var still := game.state.family[4]
+	still.cultivates = false
+	assert_eq(game.bathe(still.id), Refusal.CANNOT_WORK)
+	assert_eq(game.state.herbs, 50.0)
+
+
+func test_a_relatives_bath_is_saved_at_once_and_survives_the_save() -> void:
+	_start_with_tasks_open()
+	game.state.character.stage = 6
+	game.state.herbs = 10.0
+	var adult := game.state.family[4]
+	for member in game.state.family:
+		member.character.pace = 1.0
+	game.bathe(adult.id)
+	var loaded := store.load().state
+	assert_eq(loaded.member(adult.id).bath_seconds_left, 2.0 * HOUR)
+	assert_eq(loaded.herbs, 0.0)
+
+
 func test_herbs_heal_an_injury_at_once() -> void:
 	game.start()
 	var adult := game.state.family[4]

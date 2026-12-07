@@ -11,7 +11,7 @@ extends RefCounted
 enum Cause {
 	CONSTANCY, STAGE_UP, RECOGNITION, LEADER_STAGE_UP, BREAKTHROUGH_SEEN,
 	GENEROUS_KIN, ABANDONMENT, INJURY, ENVY, SENT_TO_DANGER, EVENT_GOOD, EVENT_BAD,
-	WAITING, BREAKTHROUGH_FAILED,
+	WAITING, BREAKTHROUGH_FAILED, RISE_AFTER_FAILURE,
 }
 ## Why somebody was not recognised.
 enum Refusal { NONE, CLOSED, NOBODY, ALREADY_TODAY, TWO_DAYS_IN_A_ROW, FLAME_FULL_TODAY }
@@ -19,7 +19,7 @@ enum Refusal { NONE, CLOSED, NOBODY, ALREADY_TODAY, TWO_DAYS_IN_A_ROW, FLAME_FUL
 const CAUSE_KEYS: Array[String] = [
 	"constancy", "stage_up", "recognition", "leader_stage_up", "breakthrough_seen",
 	"generous_kin", "abandonment", "injury", "envy", "sent_to_danger", "event_good", "event_bad",
-	"waiting", "breakthrough_failed",
+	"waiting", "breakthrough_failed", "rise_after_failure",
 ]
 const SECONDS_PER_DAY := 86400.0
 # Differences below this are rounding noise.
@@ -120,9 +120,18 @@ func waiting(member: FamilyMember, today: String) -> float:
 
 ## The relative's own breakthrough failed. The patient take it in stride.
 func breakthrough_failed(member: FamilyMember, today: String) -> float:
+	member.failed_breakthroughs += 1
 	if member.has_trait(FamilyMember.Trait.PATIENT):
 		return 0.0
 	return change(member, -rules.breakthrough_failed, Cause.BREAKTHROUGH_FAILED, today)
+
+
+## The relative broke through: if they had failed before, getting up again
+## feeds their flame.
+func breakthrough_achieved(member: FamilyMember, today: String) -> float:
+	if member.failed_breakthroughs <= 0:
+		return 0.0
+	return change(member, rules.rise_after_failure, Cause.RISE_AFTER_FAILURE, today)
 
 
 func injured(member: FamilyMember, today: String) -> float:

@@ -40,6 +40,8 @@ var herbs_left: float = 0.0
 var events_answered: int = 0
 var injuries: int = 0
 var baths: int = 0
+## Baths the player gave to relatives.
+var kin_baths: int = 0
 var duels: int = 0
 var duels_won: int = 0
 var duel_chance: float = 0.0

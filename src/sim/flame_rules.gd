@@ -26,6 +26,8 @@ var injury: float
 ## What each day of waiting for the materials of a breakthrough costs.
 var waiting: float
 var breakthrough_failed: float
+## A breakthrough achieved after at least one failed attempt.
+var rise_after_failure: float
 var generous_gift: float
 var envy: float
 var prudent_danger: float
@@ -56,6 +58,7 @@ static func from_dict(data: Dictionary) -> FlameRules:
 	rules.injury = rules._positive(data, "injury", "flame")
 	rules.waiting = rules._positive(data, "waiting", "flame")
 	rules.breakthrough_failed = rules._positive(data, "breakthrough_failed", "flame")
+	rules.rise_after_failure = rules._positive(data, "rise_after_failure", "flame")
 	var constancy := rules._section(data, "constancy")
 	rules.constancy_gain = rules._positive(constancy, "gain", "flame.constancy")
 	rules.constancy_seconds = rules._positive(constancy, "hours", "flame.constancy") * 3600.0

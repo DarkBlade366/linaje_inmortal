@@ -50,6 +50,7 @@ var _recognize_note: Label
 var _sheet_task: Label
 var _task_buttons: Dictionary[int, Button] = {}
 var _heal_button: Button
+var _bath_button: Button
 var _request_box: VBoxContainer
 var _request_text: Label
 var _grant_button: Button
@@ -186,6 +187,12 @@ func _refresh_sheet(member: FamilyMember) -> void:
 	_heal_button.visible = character.is_injured()
 	_heal_button.text = "Curar su lesión con %s hierbas" % Format.whole(_game.heal_cost())
 	_heal_button.disabled = _game.heal_refusal(member.id) != TaskRules.Refusal.NONE
+	_bath_button.visible = _game.is_open(Unlocks.Feature.BATHS) and member.cultivates
+	_bath_button.disabled = _game.bath_refusal(member.id) != TaskRules.Refusal.NONE
+	if member.bath_seconds_left > 0.0:
+		_bath_button.text = "En el baño medicinal: queda %s (qi + %s)" % [Format.duration(member.bath_seconds_left), Format.percent(_game.bath_bonus())]
+	else:
+		_bath_button.text = "Darle un baño medicinal: %s hierbas, qi + %s durante %s" % [Format.whole(_game.bath_cost()), Format.percent(_game.bath_bonus()), Format.duration(_game.bath_seconds())]
 	if _game.state.hall_repaired:
 		_sheet_lamp.text = "Su lámpara arde %s en el Salón." % Words.lamp(_family_rules.lamp_of(character.flame)).to_lower()
 	else:
@@ -427,6 +434,15 @@ func heal_shown() -> void:
 	refresh()
 
 
+## Gives the relative of the open sheet a medicinal bath.
+func bathe_shown() -> void:
+	if _shown_id == SHEET_NONE:
+		return
+	if _game.bathe(_shown_id) == TaskRules.Refusal.NONE:
+		SoundBoard.cue("heal")
+	refresh()
+
+
 ## Recognises the relative of the open sheet before the family.
 func recognize_shown() -> void:
 	if _shown_id == SHEET_NONE:
@@ -455,6 +471,10 @@ func task_button(task: FamilyMember.Task) -> Button:
 
 func heal_button() -> Button:
 	return _heal_button
+
+
+func bath_button() -> Button:
+	return _bath_button
 
 
 # What is happening to a relative right now, when it is worth telling.
@@ -546,6 +566,10 @@ func _build_sheet() -> void:
 	_heal_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
 	_heal_button.pressed.connect(heal_shown)
 	column.add_child(_heal_button)
+	_bath_button = Button.new()
+	_bath_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_bath_button.pressed.connect(bathe_shown)
+	column.add_child(_bath_button)
 	_request_box = VBoxContainer.new()
 	_request_box.add_theme_constant_override("separation", 6)
 	column.add_child(_request_box)

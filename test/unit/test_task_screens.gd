@@ -148,6 +148,32 @@ func test_an_injured_relative_can_be_healed_from_the_sheet() -> void:
 	assert_false(shell.family.heal_button().visible, "nobody healthy is offered healing")
 
 
+func test_a_relative_can_be_bathed_from_the_sheet_once_baths_open() -> void:
+	var adult := family[4]
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	shell.family.open_member(adult.id)
+	assert_false(shell.family.bath_button().visible, "baths open at the sixth stage")
+	app.game.state.character.stage = 6
+	app.game.state.herbs = 10.0
+	shell.advance(0.001)
+	assert_true(shell.family.bath_button().visible)
+	assert_eq(shell.family.bath_button().text, "Darle un baño medicinal: 10 hierbas, qi + 50 % durante 2 h")
+	shell.family.bath_button().pressed.emit()
+	assert_eq(adult.bath_seconds_left, 2.0 * HOUR)
+	assert_eq(app.game.state.herbs, 0.0)
+	assert_true(shell.family.bath_button().disabled)
+	assert_string_contains(shell.family.bath_button().text, "En el baño medicinal: queda 2 h")
+
+
+func test_who_does_not_cultivate_has_no_bath_button() -> void:
+	app.game.state.character.stage = 6
+	var still := family[4]
+	still.cultivates = false
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	shell.family.open_member(still.id)
+	assert_false(shell.family.bath_button().visible)
+
+
 func test_the_player_can_heal_on_the_cultivation_screen() -> void:
 	var screen := shell.cultivation
 	assert_false(screen._heal_button.visible)

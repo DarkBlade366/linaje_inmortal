@@ -214,7 +214,7 @@ func test_a_realm_that_says_nothing_asks_for_nothing() -> void:
 
 func test_broken_numbers_of_the_wait_and_the_report_are_reported() -> void:
 	var flame: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/flame.json"))
-	for key: String in ["waiting", "breakthrough_failed"]:
+	for key: String in ["waiting", "breakthrough_failed", "rise_after_failure"]:
 		var data := flame.duplicate(true)
 		data.erase(key)
 		assert_string_contains(FlameRules.from_dict(data).errors[0], key)
@@ -538,6 +538,70 @@ func test_the_patient_take_a_failure_in_stride() -> void:
 	game.grant_breakthrough(adult.id)
 	assert_eq(adult.character.flame, 1.0)
 	assert_eq(_causes(adult), [] as Array[int])
+
+
+func test_getting_up_after_a_failure_feeds_the_flame() -> void:
+	_peak(adult.character)
+	_stock(100.0, 9)
+	kin_dice.rolls = [0.99, 0.0]
+	game.grant_breakthrough(adult.id)
+	assert_eq(adult.failed_breakthroughs, 1)
+	adult.character.injury_seconds_left = 0.0
+	clock.date = "2026-12-20"
+	assert_true(game.grant_breakthrough(adult.id).success)
+	assert_eq(_causes(adult)[-1], Cause.RISE_AFTER_FAILURE)
+	assert_almost_eq(adult.character.flame, 0.98 + 0.05, 0.000001)
+
+
+func test_a_first_try_success_is_not_getting_up() -> void:
+	_peak(adult.character)
+	_stock(50.0, 5)
+	kin_dice.rolls = [0.0]
+	game.grant_breakthrough(adult.id)
+	assert_false(_causes(adult).has(Cause.RISE_AFTER_FAILURE))
+	assert_eq(adult.character.flame, 1.0)
+
+
+func test_the_patient_count_their_failures_too() -> void:
+	adult.traits = [Trait.PATIENT, Trait.GENEROUS]
+	_peak(adult.character)
+	_stock(100.0, 9)
+	kin_dice.rolls = [0.99, 0.0]
+	game.grant_breakthrough(adult.id)
+	adult.character.injury_seconds_left = 0.0
+	game.grant_breakthrough(adult.id)
+	assert_eq(_causes(adult), [Cause.RISE_AFTER_FAILURE] as Array[int])
+
+
+func test_a_version_12_save_gets_no_failures_and_no_baths() -> void:
+	_savable()
+	adult.failed_breakthroughs = 2
+	adult.bath_seconds_left = HOUR
+	var codec := SaveCodec.new()
+	var old: Dictionary = JSON.parse_string(JSON.stringify(codec.encode(game.state)))
+	old["version"] = 12
+	for member: Dictionary in old["family"]:
+		member.erase("failed_breakthroughs")
+		member.erase("bath_seconds_left")
+	var decoded := codec.decode(old)
+	assert_eq(decoded.errors, PackedStringArray())
+	assert_eq(decoded.state.member(adult.id).failed_breakthroughs, 0)
+	assert_eq(decoded.state.member(adult.id).bath_seconds_left, 0.0)
+
+
+func test_failures_and_baths_survive_the_save_and_broken_ones_are_rejected() -> void:
+	_savable()
+	adult.failed_breakthroughs = 2
+	adult.bath_seconds_left = HOUR
+	var codec := SaveCodec.new()
+	var data: Dictionary = JSON.parse_string(JSON.stringify(codec.encode(game.state)))
+	var decoded := codec.decode(data)
+	assert_eq(decoded.state.member(adult.id).failed_breakthroughs, 2)
+	assert_eq(decoded.state.member(adult.id).bath_seconds_left, HOUR)
+	for broken: Array in [["failed_breakthroughs", -1], ["failed_breakthroughs", 1.5], ["bath_seconds_left", -5.0], ["bath_seconds_left", "long"]]:
+		var bad: Dictionary = JSON.parse_string(JSON.stringify(data))
+		bad["family"][0][broken[0]] = broken[1]
+		assert_false(codec.decode(bad).is_ok(), "%s = %s" % broken)
 
 
 func test_the_third_failure_in_a_row_drops_a_relative_to_the_eighth_stage() -> void:

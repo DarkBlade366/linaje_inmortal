@@ -58,6 +58,7 @@ static func of(results: Array[PlaythroughResult]) -> SimulationReport:
 	report._line("Herbs earned | left (mean)", "%s | %s" % [_number(_mean(results, func(r: PlaythroughResult) -> float: return r.herbs_earned)), _number(_mean(results, func(r: PlaythroughResult) -> float: return r.herbs_left))])
 	report._line("Roots found (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return float(r.roots_found)), 1))
 	report._line("Baths (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return float(r.baths)), 1))
+	report._line("Baths given to relatives (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return float(r.kin_baths)), 1))
 	report._line("Events answered (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return float(r.events_answered)), 1))
 	report._line("Injuries of relatives (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return float(r.injuries)), 1))
 	var fought := _having(results, func(r: PlaythroughResult) -> bool: return r.duels > 0)

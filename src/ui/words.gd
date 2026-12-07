@@ -71,6 +71,7 @@ const FLAME_CAUSES: Array[String] = [
 	"le pesó lo que decidiste en un suceso del valle",
 	"lleva otro día esperando los materiales de su ruptura",
 	"su ruptura falló",
+	"se levantó de un fracaso y logró su ruptura",
 ]
 # In the order of FamilyRules.Verdict: what the progress report says.
 const VERDICTS: Array[String] = [

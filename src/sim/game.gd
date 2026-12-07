@@ -261,6 +261,7 @@ func grant_breakthrough(member_id: int) -> BreakthroughResult:
 	if result.success:
 		_elders.broke_through(member, state, obeyed)
 		_flames.breakthrough_seen(state.family, today, member)
+		_flames.breakthrough_achieved(member, today)
 	else:
 		_flames.breakthrough_failed(member, today)
 	save_now()
@@ -651,18 +652,47 @@ func take_bath() -> TaskRules.Refusal:
 	return TaskRules.Refusal.NONE
 
 
-func bath_refusal() -> TaskRules.Refusal:
+func bath_refusal(member_id: int = PLAYER) -> TaskRules.Refusal:
 	if _blocked or not is_open(Unlocks.Feature.BATHS):
 		return TaskRules.Refusal.CLOSED
-	if state.bath_seconds_left > 0.0:
+	if member_id != PLAYER:
+		var member := state.member(member_id)
+		if member == null:
+			return TaskRules.Refusal.NOBODY
+		if not member.cultivates:
+			return TaskRules.Refusal.CANNOT_WORK
+		if member.bath_seconds_left > 0.0:
+			return TaskRules.Refusal.BATH_ACTIVE
+	elif state.bath_seconds_left > 0.0:
 		return TaskRules.Refusal.BATH_ACTIVE
 	if state.herbs < _tasks.bath_cost_herbs:
 		return TaskRules.Refusal.NOT_ENOUGH_HERBS
 	return TaskRules.Refusal.NONE
 
 
+## Gives a relative a medicinal bath: they cultivate faster for a while,
+## whatever their task. The same herbs and the same bath as the player's.
+func bathe(member_id: int) -> TaskRules.Refusal:
+	var refusal := bath_refusal(member_id) if member_id != PLAYER else TaskRules.Refusal.NOBODY
+	if refusal != TaskRules.Refusal.NONE:
+		return refusal
+	state.herbs -= _tasks.bath_cost_herbs
+	state.member(member_id).bath_seconds_left = _tasks.bath_seconds
+	save_now()
+	return TaskRules.Refusal.NONE
+
+
 func bath_cost() -> float:
 	return _tasks.bath_cost_herbs
+
+
+## Extra qi speed of a bath (0.5 is +50 %) and how long it lasts.
+func bath_bonus() -> float:
+	return _tasks.bath_qi_bonus
+
+
+func bath_seconds() -> float:
+	return _tasks.bath_seconds
 
 
 ## Pays for the next level of a building. It is built at once.

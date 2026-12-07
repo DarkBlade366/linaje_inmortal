@@ -267,6 +267,17 @@ func _pay_debt() -> void:
 func _bathe() -> void:
 	if game.state.herbs - profile.herbs_kept >= game.bath_cost() and game.take_bath() == TaskRules.Refusal.NONE:
 		result.baths += 1
+	# Herbs to spare go to the relatives closest to the peak of the realm.
+	var close: Array[FamilyMember] = []
+	for member in game.state.family:
+		if member.character.realm_order == 1 and member.character.stage >= 7 and game.bath_refusal(member.id) == TaskRules.Refusal.NONE:
+			close.append(member)
+	close.sort_custom(func(a: FamilyMember, b: FamilyMember) -> bool: return a.character.stage > b.character.stage)
+	for member in close:
+		if game.state.herbs - profile.herbs_kept < game.bath_cost():
+			return
+		if game.bathe(member.id) == TaskRules.Refusal.NONE:
+			result.kin_baths += 1
 
 
 func _duel() -> void:
