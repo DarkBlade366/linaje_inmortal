@@ -17,8 +17,12 @@ const EVENTS_FILE := "res://data/events.json"
 const CHAPTER_FILE := "res://data/chapter.json"
 const FADE_SECONDS := 0.4
 
-## Where the save lives. Tests and screenshots point it somewhere else.
+## Where the saves and the settings live: each slot is a folder inside it.
+## Tests and screenshots point it somewhere else.
 var save_folder: String = "user://"
+## The save slots, and the one being played.
+var slots: SaveSlots
+var slot: int = 1
 ## Replaced by tests to control time and chance.
 var clock: Clock
 var dice: Dice
@@ -98,7 +102,10 @@ func _ready() -> void:
 			pace_dice = Dice.new()
 		if tide_dice == null:
 			tide_dice = Dice.new()
-	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, _building_rules, flame_rules, power_rules, authority_rules, event_rules, chapter_rules, SaveStore.new(save_folder), clock, dice, family_dice)
+	slots = SaveSlots.new(save_folder)
+	slots.move_old_save()
+	slot = slots.last_slot() if slots.last_slot() > 0 else 1
+	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, _building_rules, flame_rules, power_rules, authority_rules, event_rules, chapter_rules, slots.store(slot), clock, dice, family_dice)
 	game.pace_dice = pace_dice
 	game.tide_dice = tide_dice
 	_report = game.start()
@@ -202,6 +209,7 @@ func continue_game() -> void:
 		return
 	# The time spent on the title also counts.
 	game.resume()
+	slots.remember(slot)
 	_show_shell()
 	shell.cultivation.announce_start(_report)
 	_report.summary = null
@@ -229,6 +237,7 @@ func _on_story_finished() -> void:
 	if not game.begin(_chosen_given, _chosen_family):
 		show_new_game()
 		return
+	slots.remember(slot)
 	_show_shell()
 	shell.cultivation.announce_stage()
 

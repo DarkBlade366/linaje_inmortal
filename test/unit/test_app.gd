@@ -81,7 +81,7 @@ func test_the_last_page_of_the_opening_begins_the_game() -> void:
 	assert_true(app.game.state.begun)
 	assert_eq(app.game.state.player_full_name(), "Zhao Mei")
 	assert_eq(app.panel.title_text(), "Etapa 1: Piel")
-	assert_eq(SaveStore.new(FOLDER).load().state.player_full_name(), "Zhao Mei")
+	assert_eq(_slot_1().load().state.player_full_name(), "Zhao Mei")
 
 
 func test_the_opening_can_be_skipped() -> void:
@@ -250,6 +250,64 @@ func test_starting_over_asks_first() -> void:
 	assert_false(app.game.state.begun)
 
 
+# --- save slots -------------------------------------------------------------
+
+func test_a_new_game_is_saved_in_slot_1_and_remembered() -> void:
+	_begin_game()
+	assert_eq(app.slot, 1)
+	assert_eq(app.slots.last_slot(), 1)
+	assert_eq(_slot_1().load().state.player_full_name(), "Zhao Mei")
+	assert_false(FileAccess.file_exists(FOLDER + "save.json"), "nothing is saved outside the slots")
+
+
+func test_a_game_from_before_slots_moves_to_slot_1_and_continues() -> void:
+	_close_app()
+	# An install from before slots: only the old save, no slot folders yet.
+	TestFolders.clear(FOLDER)
+	var old := GameState.new()
+	old.family_name = "Li"
+	old.character.name = "Wei"
+	old.character.stage = 3
+	old.saved_at = clock.now()
+	SaveStore.new(FOLDER).save(old)
+	app = _open_app()
+	assert_false(FileAccess.file_exists(FOLDER + "save.json"))
+	assert_eq(app.slot, 1)
+	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE)
+	assert_string_contains(app.title.summary, "Li Wei")
+	assert_string_contains(app.title.summary, "etapa 3")
+	app.title.main_button.pressed.emit()
+	assert_not_null(app.shell)
+	assert_eq(app.slots.last_slot(), 1)
+
+
+func test_the_slot_played_last_is_the_one_opened_and_saved() -> void:
+	_close_app()
+	var slots := SaveSlots.new(FOLDER)
+	var other := GameState.new()
+	other.family_name = "Wang"
+	other.character.name = "Lan"
+	other.character.stage = 5
+	other.saved_at = clock.now()
+	slots.store(2).save(other)
+	slots.remember(2)
+	app = _open_app()
+	assert_eq(app.slot, 2)
+	assert_string_contains(app.title.summary, "Wang Lan")
+	app.title.main_button.pressed.emit()
+	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	assert_eq(slots.summary(2).player_name, "Wang Lan")
+	assert_eq(slots.summary(1).status, SlotSummary.Status.EMPTY, "slot 1 is not touched")
+
+
+func test_a_remembered_slot_that_is_empty_opens_as_a_new_game() -> void:
+	_close_app()
+	SaveSlots.new(FOLDER).remember(3)
+	app = _open_app()
+	assert_eq(app.slot, 3)
+	assert_eq(app.title.mode, TitleScreen.Mode.NEW)
+
+
 # --- problems with the save -------------------------------------------------
 
 func test_a_save_from_a_newer_game_leaves_no_way_in() -> void:
@@ -257,7 +315,7 @@ func test_a_save_from_a_newer_game_leaves_no_way_in() -> void:
 	app.panel.press()
 	app.game.save_now()
 	_close_app()
-	var store := SaveStore.new(FOLDER)
+	var store := _slot_1()
 	var text := FileAccess.get_file_as_string(store.save_path()).replace('"version": %d' % SaveCodec.VERSION, '"version": 99')
 	_write(store.save_path(), text)
 	app = _open_app()
@@ -275,7 +333,7 @@ func test_a_damaged_save_is_told_and_a_new_game_begins() -> void:
 	app.game.save_now()
 	app.game.save_now()
 	_close_app()
-	var store := SaveStore.new(FOLDER)
+	var store := _slot_1()
 	_write(store.save_path(), "broken")
 	_write(store.backup_path(), "broken")
 	app = _open_app()
@@ -289,7 +347,7 @@ func test_a_save_recovered_from_the_backup_is_told_when_continuing() -> void:
 	app.game.save_now()
 	app.game.save_now()
 	_close_app()
-	_write(SaveStore.new(FOLDER).save_path(), "broken")
+	_write(_slot_1().save_path(), "broken")
 	app = _open_app()
 	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE)
 	app.title.main_button.pressed.emit()
@@ -302,7 +360,7 @@ func test_closing_the_window_saves() -> void:
 	app.shell.advance(HOUR / 2.0)
 	clock.pass_seconds(HOUR / 2.0)
 	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-	assert_almost_eq(SaveStore.new(FOLDER).load().state.character.qi, 50.0, 0.001)
+	assert_almost_eq(_slot_1().load().state.character.qi, 50.0, 0.001)
 
 
 # --- development arguments --------------------------------------------------
@@ -376,6 +434,11 @@ func test_the_real_game_rolls_streaks_for_the_player() -> void:
 	assert_eq(app.game.pace_dice, app.pace_dice)
 
 
+## The store of slot 1, where a game begun in a test is saved.
+func _slot_1() -> SaveStore:
+	return SaveSlots.new(FOLDER).store(1)
+
+
 func _open_app(arguments: DevArguments = null) -> App:
 	var opened: App = load("res://src/ui/app.tscn").instantiate()
 	opened.save_folder = FOLDER
@@ -403,5 +466,4 @@ func _clear() -> void:
 		_close_app()
 	if not DirAccess.dir_exists_absolute(FOLDER):
 		return
-	for file_name in DirAccess.get_files_at(FOLDER):
-		DirAccess.remove_absolute(FOLDER + file_name)
+	TestFolders.clear(FOLDER)

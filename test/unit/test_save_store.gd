@@ -211,6 +211,67 @@ func test_a_save_from_a_newer_version_is_left_untouched() -> void:
 	assert_true(FileAccess.file_exists(store.backup_path()))
 
 
+# --- reading without changing anything --------------------------------------
+
+func test_peek_with_no_files_finds_nothing() -> void:
+	var result := store.peek()
+	assert_eq(result.status, LoadResult.Status.NOT_FOUND)
+	assert_false(result.has_state())
+
+
+func test_peek_reads_the_save() -> void:
+	store.save(_state(3, 1.0))
+	var result := store.peek()
+	assert_eq(result.status, LoadResult.Status.OK)
+	assert_eq(result.state.character.stage, 3)
+
+
+func test_peek_falls_back_to_the_backup_without_setting_the_save_aside() -> void:
+	store.save(_state(2, 1.0))
+	store.save(_state(5, 1.0))
+	_write(store.save_path(), "{ broken")
+	var result := store.peek()
+	assert_eq(result.status, LoadResult.Status.RECOVERED_FROM_BACKUP)
+	assert_eq(result.state.character.stage, 2)
+	assert_eq(result.set_aside.size(), 0)
+	assert_eq(FileAccess.get_file_as_string(store.save_path()), "{ broken", "the damaged save stays where it was")
+
+
+func test_peek_with_everything_damaged_moves_nothing() -> void:
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	_write(store.save_path(), "{ broken")
+	_write(store.backup_path(), "[]")
+	var result := store.peek()
+	assert_eq(result.status, LoadResult.Status.CORRUPT)
+	assert_false(result.has_state())
+	assert_eq(result.problems.size(), 2)
+	assert_true(FileAccess.file_exists(store.save_path()))
+	assert_true(FileAccess.file_exists(store.backup_path()))
+
+
+func test_peek_only_a_damaged_save_and_no_backup_is_damaged() -> void:
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	_write(store.save_path(), "")
+	assert_eq(store.peek().status, LoadResult.Status.CORRUPT)
+
+
+func test_peek_sees_a_save_from_a_newer_version() -> void:
+	store.save(_state(1, 1.0))
+	var text := FileAccess.get_file_as_string(store.save_path()).replace('"version": %d' % SaveCodec.VERSION, '"version": %d' % (SaveCodec.VERSION + 1))
+	_write(store.save_path(), text)
+	assert_eq(store.peek().status, LoadResult.Status.NEWER_VERSION)
+
+
+func test_peek_then_load_gives_the_same_answer() -> void:
+	store.save(_state(2, 1.0))
+	store.save(_state(6, 1.0))
+	_write(store.save_path(), "{ broken")
+	var peeked := store.peek()
+	var loaded := store.load()
+	assert_eq(peeked.status, loaded.status)
+	assert_eq(peeked.state.character.stage, loaded.state.character.stage)
+
+
 # --- helpers ----------------------------------------------------------------
 
 func _state(stage: int, qi: float) -> GameState:

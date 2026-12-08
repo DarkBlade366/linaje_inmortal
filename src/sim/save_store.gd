@@ -98,6 +98,25 @@ func load() -> LoadResult:
 	return result
 
 
+## Reads the game the same way as [method load], but changes no file: a
+## damaged save is not set aside. For showing what a save holds.
+func peek() -> LoadResult:
+	var result := LoadResult.new()
+	for path: String in [save_path(), backup_path()]:
+		if not FileAccess.file_exists(path):
+			continue
+		var decoded := _read(path, result.problems)
+		if decoded.from_newer_version:
+			result.status = LoadResult.Status.NEWER_VERSION
+			return result
+		if decoded.is_ok():
+			result.status = LoadResult.Status.OK if path == save_path() else LoadResult.Status.RECOVERED_FROM_BACKUP
+			result.state = decoded.state
+			return result
+		result.status = LoadResult.Status.CORRUPT
+	return result
+
+
 # Reads and decodes one file. Never returns null: an unreadable file gives a
 # result without a state.
 func _read(path: String, problems: PackedStringArray) -> DecodeResult:

@@ -74,8 +74,7 @@ func after_all() -> void:
 func _clear() -> void:
 	if not DirAccess.dir_exists_absolute(FOLDER):
 		return
-	for file_name in DirAccess.get_files_at(FOLDER):
-		DirAccess.remove_absolute(FOLDER + file_name)
+	TestFolders.clear(FOLDER)
 
 
 # The rolls the player's dice will give from now on.
