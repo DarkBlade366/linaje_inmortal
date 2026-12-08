@@ -9,6 +9,8 @@ var _queue: Array[Dictionary] = []
 var _title: Label
 var _body: Label
 var _buttons: HBoxContainer
+# Choices of a menu, one under the other.
+var _choices: VBoxContainer
 # Buttons of the open panel: the main one last. Buttons of earlier panels
 # stay hidden in the row until the engine frees them at the end of the frame.
 var _current_buttons: Array[Button] = []
@@ -59,6 +61,10 @@ func _ready() -> void:
 	_buttons.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(_buttons)
 
+	_choices = VBoxContainer.new()
+	_choices.add_theme_constant_override("separation", 12)
+	column.add_child(_choices)
+
 
 func is_open() -> bool:
 	return visible
@@ -88,6 +94,38 @@ func ask(title: String, body: String, accept: String, on_accept: Callable, decli
 		_show_next()
 
 
+## Shows a menu: one button per choice, one under the other. Each choice is
+## {"text": String, "action": Callable}; any of them closes the menu after
+## its action runs. An empty [param body] is not shown. A menu with no choice
+## could never be closed: it is not shown.
+func choose(title: String, body: String, choices: Array[Dictionary]) -> void:
+	if choices.is_empty():
+		return
+	_queue.append({"title": title, "body": body, "choices": choices})
+	if not visible:
+		_show_next()
+
+
+## The texts of the buttons of the open panel, in the order they are shown.
+func button_texts() -> PackedStringArray:
+	var texts := PackedStringArray()
+	for button in _current_buttons:
+		texts.append(button.text)
+	return texts
+
+
+## Presses the button of the open panel that says [param text]. False when
+## no such button is shown.
+func press_text(text: String) -> bool:
+	if not visible:
+		return false
+	for button in _current_buttons:
+		if button.text == text and not button.disabled:
+			button.pressed.emit()
+			return true
+	return false
+
+
 ## Presses the main button of the open panel (false = the second button).
 func press(accept: bool = true) -> void:
 	if not visible:
@@ -111,6 +149,16 @@ func _show_next() -> void:
 	var panel: Dictionary = _queue.pop_front()
 	_title.text = panel["title"]
 	_body.text = panel["body"]
+	_body.visible = panel["body"] != ""
+	if panel.has("choices"):
+		for choice: Dictionary in panel["choices"]:
+			var choice_button := _button(choice["text"], choice.get("action", Callable()), true)
+			choice_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_current_buttons.append(choice_button)
+			_choices.add_child(choice_button)
+		visible = true
+		SoundBoard.cue("panel")
+		return
 	if panel["decline"] != "":
 		_current_buttons.append(_button(panel["decline"], Callable(), true))
 	_current_buttons.append(_button(panel["accept"], panel["on_accept"], panel["accept_enabled"]))

@@ -166,7 +166,6 @@ func test_coming_back_tells_that_flames_changed_but_not_by_how_much() -> void:
 	app.free()
 	clock.pass_seconds(600.0)
 	app = _open()
-	app.title.main_button.pressed.emit()
 	assert_eq(app.panel.title_text(), "Mientras no estabas")
 	assert_string_contains(app.panel.body_text(), "Llamas de tu familia: 1 creció. El porqué está en la ficha de cada uno.")
 	assert_false(app.panel.body_text().contains("0,0"))

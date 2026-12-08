@@ -188,29 +188,35 @@ func test_leaving_before_the_opening_ends_starts_from_the_names_again() -> void:
 	assert_false(app.panel.is_open())
 
 
-func test_coming_back_offers_to_continue_and_tells_what_happened() -> void:
+func test_coming_back_goes_straight_into_the_game_and_tells_what_happened() -> void:
 	_begin_game()
 	app.panel.press()
 	app.game.save_now()
 	_close_app()
 	clock.pass_seconds(2.0 * HOUR)
 	app = _open_app()
-	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE)
-	assert_eq(app.title.main_button.text, "Continuar")
-	assert_eq(app.title.summary, "Zhao Mei · Temple del Cuerpo, etapa 2")
-	assert_false(app.panel.is_open(), "nothing is told on the title")
-	app.title.main_button.pressed.emit()
+	assert_null(app.title, "the title is not shown when there is a game going")
 	assert_not_null(app.shell)
 	assert_eq(app.panel.title_text(), "Mientras no estabas")
 	assert_string_contains(app.panel.body_text(), "Qi reunido: 200")
 
 
+func test_the_title_offers_to_continue_and_says_where_the_player_is() -> void:
+	_begin_game()
+	app.panel.press()
+	app.shell.advance(2.0 * HOUR)
+	app.panel.press()
+	_return_to_title()
+	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE)
+	assert_eq(app.title.main_button.text, "Continuar")
+	assert_eq(app.title.summary, "Zhao Mei · Temple del Cuerpo, etapa 2")
+	assert_false(app.panel.is_open(), "nothing is told on the title")
+
+
 func test_the_time_spent_on_the_title_also_counts() -> void:
 	_begin_game()
 	app.panel.press()
-	app.game.save_now()
-	_close_app()
-	app = _open_app()
+	_return_to_title()
 	clock.pass_seconds(HOUR / 2.0)
 	app.title.main_button.pressed.emit()
 	assert_almost_eq(app.game.state.character.qi, 50.0, 0.001)
@@ -219,9 +225,7 @@ func test_the_time_spent_on_the_title_also_counts() -> void:
 func test_leaving_the_app_on_the_title_loses_no_time() -> void:
 	_begin_game()
 	app.panel.press()
-	app.game.save_now()
-	_close_app()
-	app = _open_app()
+	_return_to_title()
 	clock.pass_seconds(HOUR / 6.0)
 	app.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	app.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
@@ -236,8 +240,7 @@ func test_starting_over_asks_first() -> void:
 	_begin_game()
 	app.panel.press()
 	app.shell.advance(HOUR / 2.0)
-	_close_app()
-	app = _open_app()
+	_return_to_title()
 	app.title.start_over_button.pressed.emit()
 	assert_eq(app.panel.title_text(), "Empezar de nuevo")
 	app.panel.press(false)
@@ -273,11 +276,9 @@ func test_a_game_from_before_slots_moves_to_slot_1_and_continues() -> void:
 	app = _open_app()
 	assert_false(FileAccess.file_exists(FOLDER + "save.json"))
 	assert_eq(app.slot, 1)
-	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE)
-	assert_string_contains(app.title.summary, "Li Wei")
-	assert_string_contains(app.title.summary, "etapa 3")
-	app.title.main_button.pressed.emit()
-	assert_not_null(app.shell)
+	assert_not_null(app.shell, "the moved game is entered straight away")
+	assert_eq(app.game.state.player_full_name(), "Li Wei")
+	assert_eq(app.game.state.character.stage, 3)
 	assert_eq(app.slots.last_slot(), 1)
 
 
@@ -293,8 +294,8 @@ func test_the_slot_played_last_is_the_one_opened_and_saved() -> void:
 	slots.remember(2)
 	app = _open_app()
 	assert_eq(app.slot, 2)
-	assert_string_contains(app.title.summary, "Wang Lan")
-	app.title.main_button.pressed.emit()
+	assert_not_null(app.shell)
+	assert_eq(app.game.state.player_full_name(), "Wang Lan")
 	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	assert_eq(slots.summary(2).player_name, "Wang Lan")
 	assert_eq(slots.summary(1).status, SlotSummary.Status.EMPTY, "slot 1 is not touched")
@@ -349,9 +350,13 @@ func test_a_save_recovered_from_the_backup_is_told_when_continuing() -> void:
 	_close_app()
 	_write(_slot_1().save_path(), "broken")
 	app = _open_app()
-	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE)
-	app.title.main_button.pressed.emit()
+	assert_not_null(app.shell)
 	assert_eq(app.panel.title_text(), "Partida recuperada")
+	app.panel.press()
+	_return_to_title()
+	app.title.main_button.pressed.emit()
+	assert_not_null(app.shell)
+	assert_false(app.panel.is_open(), "it is told once, not every time the player comes back from the title")
 
 
 func test_closing_the_window_saves() -> void:
@@ -363,7 +368,111 @@ func test_closing_the_window_saves() -> void:
 	assert_almost_eq(_slot_1().load().state.character.qi, 50.0, 0.001)
 
 
+# --- the menu inside the game ----------------------------------------------
+
+func test_the_corner_says_menu_while_playing_and_settings_elsewhere() -> void:
+	assert_eq(app.corner_button.text, "Ajustes", "on the title")
+	_choose_names("Mei", "Zhao")
+	assert_eq(app.corner_button.text, "Ajustes", "in the opening")
+	app.story.skip()
+	assert_eq(app.corner_button.text, "Menú")
+	app.panel.press()
+	_return_to_title()
+	assert_eq(app.corner_button.text, "Ajustes")
+
+
+func test_on_the_title_the_corner_opens_the_settings() -> void:
+	app.corner_button.pressed.emit()
+	assert_true(app.sound_panel.visible)
+	assert_false(app.panel.is_open())
+
+
+func test_the_menu_offers_settings_the_title_and_going_on() -> void:
+	_begin_game()
+	app.panel.press()
+	app.corner_button.pressed.emit()
+	assert_true(app.panel.is_open(), "the pulse waits while the menu is open, as with any panel")
+	assert_eq(app.panel.title_text(), "Menú")
+	assert_eq(app.panel.button_texts(), PackedStringArray(["Ajustes", "Volver al menú principal", "Seguir jugando"]))
+
+
+func test_going_on_closes_the_menu_and_stays_in_the_game() -> void:
+	_begin_game()
+	app.panel.press()
+	app.open_menu()
+	assert_true(app.panel.press_text("Seguir jugando"))
+	assert_false(app.panel.is_open())
+	assert_not_null(app.shell)
+
+
+func test_settings_from_the_menu_opens_the_sound_settings() -> void:
+	_begin_game()
+	app.panel.press()
+	app.open_menu()
+	app.panel.press_text("Ajustes")
+	assert_false(app.panel.is_open())
+	assert_true(app.sound_panel.visible)
+	assert_not_null(app.shell)
+
+
+func test_going_back_to_the_title_saves_the_game_first() -> void:
+	_begin_game()
+	app.panel.press()
+	app.shell.advance(HOUR / 2.0)
+	_return_to_title()
+	assert_null(app.shell)
+	assert_not_null(app.title)
+	assert_almost_eq(_slot_1().load().state.character.qi, 50.0, 0.001)
+
+
+func test_going_back_and_forth_counts_the_time_once() -> void:
+	# Ten minutes at a time: well below the 100 qi that would raise the stage
+	# and open its panel in front of the menu.
+	_begin_game()
+	app.panel.press()
+	app.shell.advance(HOUR / 6.0)
+	clock.pass_seconds(HOUR / 6.0)
+	_return_to_title()
+	clock.pass_seconds(HOUR / 6.0)
+	app.title.main_button.pressed.emit()
+	assert_almost_eq(app.game.state.character.qi, 100.0 / 3.0, 0.001, "ten minutes playing and ten on the title")
+	_return_to_title()
+	app.title.main_button.pressed.emit()
+	assert_almost_eq(app.game.state.character.qi, 100.0 / 3.0, 0.001, "no time passed: nothing more")
+	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	_close_app()
+	app = _open_app()
+	assert_almost_eq(app.game.state.character.qi, 100.0 / 3.0, 0.001)
+
+
+func test_a_new_game_does_not_tell_its_first_stage_again_after_the_title() -> void:
+	_begin_game()
+	assert_eq(app.panel.title_text(), "Etapa 1: Piel")
+	app.panel.press()
+	_return_to_title()
+	app.title.main_button.pressed.emit()
+	assert_false(app.panel.is_open())
+
+
+func test_going_back_to_the_title_outside_the_game_does_nothing() -> void:
+	app.return_to_title()
+	assert_not_null(app.title)
+	_choose_names("Mei", "Zhao")
+	app.return_to_title()
+	assert_not_null(app.story, "only the game being played goes back to the title")
+
+
 # --- development arguments --------------------------------------------------
+
+func test_the_title_can_be_asked_for_with_a_game_going() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.save_now()
+	_close_app()
+	app = _open_app(DevArguments.parse(["--screen=title"]))
+	assert_not_null(app.title)
+	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE)
+
 
 func test_the_arguments_are_read_from_their_text() -> void:
 	var parsed := DevArguments.parse(["--save-folder=user://x/", "--shot=/tmp/a.png", "--shot-after=2.5", "--screen=story", "--story-page=4", "--skip-panels", "--start-pulse", "--unknown"])
@@ -410,6 +519,12 @@ func _choose_names(given_name: String, family_name: String) -> void:
 func _begin_game() -> void:
 	_choose_names("Mei", "Zhao")
 	app.story.skip()
+
+
+func _return_to_title() -> void:
+	app.open_menu()
+	assert_true(app.panel.press_text("Volver al menú principal"))
+	assert_not_null(app.title)
 
 
 func test_the_real_game_rolls_streaks_for_the_player() -> void:

@@ -311,10 +311,12 @@ func test_every_button_clicks() -> void:
 	_play()
 	app.shell.nav.choose(GameShell.PLACE_FAMILY)
 	app.sound.heard.clear()
-	app.sound_button.pressed.emit()
-	assert_eq(app.sound.heard, ["button"] as Array[String])
+	app.corner_button.pressed.emit()
+	assert_eq(app.sound.heard, ["panel", "button"] as Array[String], "the menu is a panel, heard as it opens")
+	app.panel.press_text("Ajustes")
+	assert_eq(app.sound.heard, ["panel", "button", "button"] as Array[String])
 	app.sound_panel.close_button.pressed.emit()
-	assert_eq(app.sound.heard, ["button", "button"] as Array[String])
+	assert_eq(app.sound.heard, ["panel", "button", "button", "button"] as Array[String])
 
 
 func test_a_panel_is_heard_when_it_opens() -> void:

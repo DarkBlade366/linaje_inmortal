@@ -199,7 +199,6 @@ func test_coming_back_tells_what_the_family_produced() -> void:
 	app.free()
 	clock.pass_seconds(8.0 * HOUR)
 	app = _open()
-	app.title.main_button.pressed.emit()
 	assert_eq(app.panel.title_text(), "Mientras no estabas")
 	var body := app.panel.body_text()
 	assert_string_contains(body, "Tu familia produjo:")

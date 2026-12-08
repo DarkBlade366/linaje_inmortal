@@ -302,7 +302,6 @@ func test_coming_back_tells_what_the_family_did() -> void:
 	app.family_dice = SeededDice.new(5)
 	app.arguments = DevArguments.new()
 	add_child(app)
-	app.title.main_button.pressed.emit()
 	assert_eq(app.panel.title_text(), "Mientras no estabas")
 	assert_string_contains(app.panel.body_text(), "Etapas subidas por tu familia:")
 	assert_eq(app.game.state.family.size(), 11)

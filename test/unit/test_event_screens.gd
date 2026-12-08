@@ -225,7 +225,6 @@ func test_coming_back_tells_that_something_waits_in_the_valley() -> void:
 	app.free()
 	clock.pass_seconds(3.0 * HOUR)
 	app = _open()
-	app.title.main_button.pressed.emit()
 	assert_string_contains(app.panel.body_text(), "Algo pide tu atención en el valle.")
 	app.panel.press()
 	_take(app)

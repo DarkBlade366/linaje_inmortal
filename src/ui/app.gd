@@ -41,7 +41,8 @@ var panel: ModalPanel
 ## Everything that is heard, and the panel that sets how loud.
 var sound: SoundBoard
 var sound_panel: SoundPanel
-var sound_button: Button
+## The button in the top corner: "Menú" while playing, "Ajustes" elsewhere.
+var corner_button: Button
 ## The screen being shown. Only one of these is set at a time.
 var title: TitleScreen
 var new_game: NewGameScreen
@@ -126,16 +127,16 @@ func _build_sound() -> void:
 	# Every button of the game clicks, wherever it is made.
 	get_tree().node_added.connect(_give_click)
 
-	sound_button = Button.new()
-	sound_button.text = "Sonido"
-	sound_button.add_theme_font_size_override("font_size", Style.SIZE_TINY)
-	Style.make_plain(sound_button)
-	sound_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	sound_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	sound_button.position += Vector2(-12, 8)
-	sound_button.pressed.connect(open_sound)
-	add_child(sound_button)
-	move_child(sound_button, panel.get_index())
+	corner_button = Button.new()
+	corner_button.text = "Ajustes"
+	corner_button.add_theme_font_size_override("font_size", Style.SIZE_TINY)
+	Style.make_plain(corner_button)
+	corner_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	corner_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	corner_button.position += Vector2(-12, 8)
+	corner_button.pressed.connect(_on_corner_pressed)
+	add_child(corner_button)
+	move_child(corner_button, panel.get_index())
 
 	sound_panel = SoundPanel.new()
 	sound_panel.changed.connect(_on_sound_changed)
@@ -145,6 +146,32 @@ func _build_sound() -> void:
 ## Opens the sound settings.
 func open_sound() -> void:
 	sound_panel.open(sound.settings)
+
+
+func _on_corner_pressed() -> void:
+	if shell != null:
+		open_menu()
+	else:
+		open_sound()
+
+
+## The menu of the game being played. While it is open the pulse waits, as
+## with any panel.
+func open_menu() -> void:
+	panel.choose("Menú", "", [
+		{"text": "Ajustes", "action": open_sound},
+		{"text": "Volver al menú principal", "action": return_to_title},
+		{"text": "Seguir jugando"},
+	] as Array[Dictionary])
+
+
+## Leaves the game for the title. The game is saved first, so the time spent
+## on the title is counted when the player continues.
+func return_to_title() -> void:
+	if shell == null:
+		return
+	game.save_now()
+	show_title()
 
 
 func _on_sound_changed() -> void:
@@ -212,7 +239,7 @@ func continue_game() -> void:
 	slots.remember(slot)
 	_show_shell()
 	shell.cultivation.announce_start(_report)
-	_report.summary = null
+	_start_told()
 
 
 func ask_to_start_over() -> void:
@@ -240,6 +267,14 @@ func _on_story_finished() -> void:
 	slots.remember(slot)
 	_show_shell()
 	shell.cultivation.announce_stage()
+	_start_told()
+
+
+# What happened when the game opened is told once: coming back from the
+# title later tells nothing again.
+func _start_told() -> void:
+	_report = StartReport.new()
+	_report.status = StartReport.Status.CONTINUED
 
 
 func _show_shell() -> void:
@@ -263,6 +298,7 @@ func _show(screen: Control) -> void:
 	if screen != shell:
 		shell = null
 	sound.play_music("valley" if screen == shell else "title")
+	corner_button.text = "Menú" if screen == shell else "Ajustes"
 	_stage.add_child(screen)
 	screen.modulate.a = 0.0
 	create_tween().tween_property(screen, "modulate:a", 1.0, FADE_SECONDS)
@@ -301,8 +337,14 @@ func _open_first_screen() -> void:
 				for id in game.unread_moments().duplicate():
 					game.moment_read(id)
 			continue_game()
-		_:
+		"title":
 			show_title()
+		_:
+			# With a game going, the game opens straight into it.
+			if game.state.begun and not game.is_blocked():
+				continue_game()
+			else:
+				show_title()
 	while arguments.skip_panels and panel.is_open():
 		panel.press()
 	if shell != null and arguments.place != "":
