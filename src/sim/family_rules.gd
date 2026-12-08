@@ -20,8 +20,12 @@ var flame_highest: float
 ## A family without a modest talent burning at least this bright gets one.
 var hidden_gem_from: float
 var hidden_gem_flame: float
-var pace_lowest: float
-var pace_highest: float
+## Range of the pace at the first stage of a realm and at the last one. It
+## widens in between: the further along, the more a stage can surprise.
+var pace_lowest_first: float
+var pace_lowest_last: float
+var pace_highest_first: float
+var pace_highest_last: float
 ## A stage slower than this reads as a bottleneck; faster than the other, as
 ## an insight.
 var bottleneck_below: float
@@ -75,10 +79,16 @@ static func from_dict(data: Dictionary) -> FamilyRules:
 	if rules.hidden_gem_flame < rules.hidden_gem_from:
 		rules.errors.append("family.flame: 'hidden_gem_flame' cannot be below 'hidden_gem_from'")
 	var pace := rules._section(data, "pace", "family")
-	rules.pace_lowest = rules._positive(pace, "lowest", "family.pace")
-	rules.pace_highest = rules._positive(pace, "highest", "family.pace")
-	if rules.pace_lowest > 1.0 or (rules.pace_highest > 0.0 and rules.pace_highest < 1.0):
-		rules.errors.append("family.pace: 'lowest' cannot be above 1 and 'highest' cannot be below 1")
+	rules.pace_lowest_first = rules._positive(pace, "lowest_first_stage", "family.pace")
+	rules.pace_lowest_last = rules._positive(pace, "lowest_last_stage", "family.pace")
+	rules.pace_highest_first = rules._positive(pace, "highest_first_stage", "family.pace")
+	rules.pace_highest_last = rules._positive(pace, "highest_last_stage", "family.pace")
+	for lowest in [rules.pace_lowest_first, rules.pace_lowest_last]:
+		if lowest > 1.0:
+			rules.errors.append("family.pace: the lowest pace cannot be above 1")
+	for highest in [rules.pace_highest_first, rules.pace_highest_last]:
+		if highest > 0.0 and highest < 1.0:
+			rules.errors.append("family.pace: the highest pace cannot be below 1")
 	rules.bottleneck_below = rules._positive(pace, "bottleneck_below", "family.pace")
 	rules.insight_above = rules._positive(pace, "insight_above", "family.pace")
 	if rules.bottleneck_below > 1.0 or (rules.insight_above > 0.0 and rules.insight_above < 1.0):
@@ -160,13 +170,16 @@ func roll_flame(dice: Dice) -> float:
 	return flame_lowest + (flame_highest - flame_lowest) * (dice.roll() + dice.roll()) / 2.0
 
 
-## How fast someone goes through one stage, around 1: 1 is the most common
-## value and both ends are rare.
-func roll_pace(dice: Dice) -> float:
+## How fast someone goes through [param stage], around 1: 1 is the most
+## common value and both ends are rare. The ends move apart stage by stage.
+func roll_pace(dice: Dice, stage: int) -> float:
+	var along := clampf(float(stage - 1) / float(RealmDef.STAGES_PER_REALM - 1), 0.0, 1.0)
+	var lowest := lerpf(pace_lowest_first, pace_lowest_last, along)
+	var highest := lerpf(pace_highest_first, pace_highest_last, along)
 	var spot := dice.roll() + dice.roll()
 	if spot < 1.0:
-		return pace_lowest + (1.0 - pace_lowest) * spot
-	return 1.0 + (pace_highest - 1.0) * (spot - 1.0)
+		return lowest + (1.0 - lowest) * spot
+	return 1.0 + (highest - 1.0) * (spot - 1.0)
 
 
 func _read_talents(data: Dictionary) -> void:

@@ -13,8 +13,10 @@
     "hidden_gem_flame": 1.25
   },
   "pace": {
-    "lowest": 0.8,
-    "highest": 1.25,
+    "lowest_first_stage": 0.9,
+    "lowest_last_stage": 0.7,
+    "highest_first_stage": 1.1,
+    "highest_last_stage": 1.4,
     "bottleneck_below": 0.9,
     "insight_above": 1.15
   },

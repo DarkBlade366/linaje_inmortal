@@ -151,3 +151,82 @@ func test_unknown_realm_gathers_nothing() -> void:
 	var result := cultivation.advance(character, HOUR)
 	assert_eq(character.qi, 0.0)
 	assert_eq(result.qi_gained, 0.0)
+
+
+# --- a new pace at every stage ------------------------------------------------
+
+# Gives every stage risen the next pace of the list and remembers the stages.
+class PaceList:
+	var paces: Array[float] = []
+	var stages_seen: Array[int] = []
+
+	func next(risen: Character) -> void:
+		stages_seen.append(risen.stage)
+		risen.pace = paces.pop_front()
+
+
+func test_the_new_pace_runs_from_the_moment_the_stage_rises() -> void:
+	var list := PaceList.new()
+	list.paces = [0.5]
+	# Stage 1 costs 100 at 100 qi per hour: one hour; the second goes at half.
+	var result := cultivation.advance(character, 2.0 * HOUR, 0.0, false, 1.0, list.next)
+	assert_eq(character.stage, 2)
+	assert_eq(list.stages_seen, [2])
+	assert_almost_eq(character.qi, 50.0, 0.000001)
+	assert_almost_eq(result.qi_gained, 150.0, 0.000001)
+
+
+func test_each_stage_risen_in_one_step_gets_its_own_pace() -> void:
+	var list := PaceList.new()
+	list.paces = [2.0, 0.5]
+	# 1 h for stage 1 (100), then stage 2 (150) at 200 per hour: 0.75 h. The
+	# last 1.25 h go at 50 per hour.
+	cultivation.advance(character, 3.0 * HOUR, 0.0, false, 1.0, list.next)
+	assert_eq(list.stages_seen, [2, 3])
+	assert_eq(character.stage, 3)
+	assert_almost_eq(character.qi, 62.5, 0.000001)
+
+
+func test_one_long_step_equals_many_short_ones_with_new_paces() -> void:
+	var long_list := PaceList.new()
+	long_list.paces = [1.3, 0.8, 1.1, 0.9, 1.2, 0.7, 1.4, 1.0]
+	var short_list := PaceList.new()
+	short_list.paces = long_list.paces.duplicate()
+	var other := Character.new()
+	cultivation.advance(character, 10.0 * HOUR, 0.5, true, 1.2, long_list.next)
+	for _i in range(600):
+		cultivation.advance(other, 60.0, 0.5, true, 1.2, short_list.next)
+	assert_gt(character.stage, 4, "several stages rose")
+	assert_eq(other.stage, character.stage)
+	assert_almost_eq(other.qi, character.qi, 0.0001)
+	assert_almost_eq(other.pace, character.pace, 0.000001)
+	assert_almost_eq(other.realm_qi_solid, character.realm_qi_solid, 0.0001)
+
+
+func test_the_peak_of_the_realm_rolls_no_new_pace() -> void:
+	var list := PaceList.new()
+	character.stage = RealmDef.STAGES_PER_REALM
+	cultivation.advance(character, 1000.0 * HOUR, 0.0, false, 1.0, list.next)
+	assert_true(cultivation.is_at_realm_peak(character))
+	assert_eq(list.stages_seen, [])
+
+
+func test_an_injury_and_a_new_pace_both_apply() -> void:
+	var list := PaceList.new()
+	list.paces = [2.0]
+	character.qi = 50.0
+	character.injury_seconds_left = 2.0 * HOUR
+	# Injured: 50 per hour, so stage 1 ends after 1 h; then 2 x 50 for 1 h.
+	cultivation.advance(character, 2.0 * HOUR, 0.0, false, 1.0, list.next)
+	assert_eq(character.stage, 2)
+	assert_almost_eq(character.qi, 100.0, 0.000001)
+
+
+func test_a_lump_of_qi_that_rises_a_stage_also_rolls_its_pace() -> void:
+	var list := PaceList.new()
+	list.paces = [1.2]
+	var result := AdvanceResult.new()
+	cultivation.add_qi(character, 150.0, false, result, list.next)
+	assert_eq(list.stages_seen, [2])
+	assert_eq(character.pace, 1.2)
+	assert_almost_eq(character.qi, 50.0, 0.000001, "a lump has no time: the leftover stays as it is")

@@ -129,7 +129,7 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		if waits:
 			_count_wait(member, piece, home, today, ledger)
 		for _stage in range(gathered.stages_gained):
-			character.pace = _family_rules.roll_pace(_dice)
+			character.pace = _family_rules.roll_pace(_dice, character.stage)
 			if _flames != null:
 				_note(_flames.stage_risen(member, today), ledger)
 		if keeps_days:

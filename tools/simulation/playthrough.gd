@@ -21,7 +21,7 @@ func _init(book: RuleBook, profile: PlayerProfile, seed_number: int) -> void:
 	clock = SimClock.new()
 	clock.pass_seconds(profile.session_hours[0] * HOUR)
 	_began = clock.now()
-	game = book.new_game(clock, SeededDice.new(seed_number), SeededDice.new(seed_number * 7919 + 1), SeededDice.new(seed_number * 104729 + 2))
+	game = book.new_game(clock, SeededDice.new(seed_number), SeededDice.new(seed_number * 7919 + 1), SeededDice.new(seed_number * 104729 + 2), SeededDice.new(seed_number * 32452843 + 4))
 	game.start()
 	result = PlaythroughResult.new()
 	result.profile = profile.name

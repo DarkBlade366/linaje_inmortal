@@ -115,7 +115,8 @@ func test_rising_a_stage_rolls_the_pace_of_the_next_one() -> void:
 	assert_eq(result.stages_gained, 1)
 	assert_almost_eq(member.character.qi, 0.0, 0.0001, "exactly one hour pays for stage 1")
 	assert_eq(dice.rolls_made, 2)
-	assert_almost_eq(member.character.pace, 0.9, 0.0001)
+	# Stage 2 goes from 0.875 to 1.1375: a quarter of the way up the low side.
+	assert_almost_eq(member.character.pace, 0.875 + 0.125 * 0.5, 0.0001)
 
 
 func test_the_new_pace_applies_from_the_moment_the_stage_rises() -> void:
@@ -123,7 +124,7 @@ func test_the_new_pace_applies_from_the_moment_the_stage_rises() -> void:
 	dice.rolls = [0.0, 0.0]
 	family.advance(member, 2.0 * HOUR)
 	assert_eq(member.character.stage, 2)
-	assert_almost_eq(member.character.qi, 80.0, 0.0001, "the second hour went at pace 0.8")
+	assert_almost_eq(member.character.qi, 87.5, 0.0001, "the second hour went at pace 0.875, the lowest of stage 2")
 
 
 func test_a_long_time_rises_several_stages_each_with_its_own_roll() -> void:
@@ -289,7 +290,7 @@ func test_a_generated_family_lives_for_days_without_breaking_anything() -> void:
 		var character := member.character
 		stages_after += character.stage
 		assert_between(character.stage, 1, 9)
-		assert_between(character.pace, 0.8, 1.25)
+		assert_between(character.pace, 0.7, 1.4)
 		assert_lte(character.qi, float(maxi(cultivation.stage_cost(character), 0)))
 		assert_lte(character.realm_qi_solid, character.realm_qi_total + 0.0001)
 	assert_eq(relatives[0].character.stage, 2, "the great-uncle stays where he was")

@@ -6,6 +6,18 @@ extends Control
 ## Inside the game it is given everything through [method embed]. Opened on
 ## its own, as the tests do, it makes its own game.
 
+# How the streak of the stage reads in the speed breakdown.
+const MOOD_NOTES := {
+	FamilyRules.Mood.BOTTLENECK: " (cuello de botella)",
+	FamilyRules.Mood.NORMAL: "",
+	FamilyRules.Mood.INSIGHT: " (iluminación)",
+}
+# What rising a stage says about the streak it brings.
+const STREAK_NEWS := {
+	FamilyRules.Mood.BOTTLENECK: "Pasas por un cuello de botella: esta etapa irás más lento (× %s).",
+	FamilyRules.Mood.NORMAL: "",
+	FamilyRules.Mood.INSIGHT: "Tienes una iluminación: esta etapa irás más rápido (× %s).",
+}
 const REALMS_FILE := "res://data/mortal_plane.json"
 const RULES_FILE := "res://data/rules.json"
 ## The sound of each judgment of a touch.
@@ -32,6 +44,9 @@ var save_folder: String = "user://"
 var clock: Clock
 var dice: Dice
 var family_dice: Dice
+## Chance for the player's streaks. The real game rolls them; a test that
+## decides the other dice gets none unless it sets these.
+var pace_dice: Dice
 
 var game: Game
 var runner: CircuitRunner
@@ -108,7 +123,10 @@ func _ready() -> void:
 		clock = Clock.new()
 	if dice == null:
 		dice = RiggedDice.new()
+		if pace_dice == null:
+			pace_dice = Dice.new()
 	game = Game.new(_table, _rules, family_rules, names, task_rules, building_rules, flame_rules, power_rules, authority_rules, event_rules, ChapterRules.load_from_file("res://data/chapter.json"), SaveStore.new(save_folder), clock, dice, family_dice)
+	game.pace_dice = pace_dice
 	announce_start(game.start())
 	runner = CircuitRunner.new(game.session, _rules)
 	_refresh()
@@ -229,6 +247,8 @@ func open_speed_breakdown() -> void:
 		lines.append("Sala de meditación: × %s" % Format.decimal(game.session.hall_multiplier()))
 	if game.session.bath_multiplier() != 1.0:
 		lines.append("Baño medicinal: × %s" % Format.decimal(game.session.bath_multiplier()))
+	if character.pace != 1.0:
+		lines.append("Racha de esta etapa: × %s%s" % [Format.decimal(character.pace), MOOD_NOTES[game.player_mood()]])
 	lines.append("Cultivo guiado: + %s" % Format.percent(game.session.bonus_now()))
 	if character.is_injured():
 		lines.append("Lesión: × %s" % Format.decimal(_rules.injury_speed_multiplier))
@@ -420,7 +440,11 @@ func announce_stage() -> void:
 	var stage := _current_stage()
 	if stage == null:
 		return
-	panel.notice("Etapa %d: %s" % [stage.number, stage.name], "%s\n\nSe abre: %s" % [stage.tempers, stage.unlocks])
+	var body := "%s\n\nSe abre: %s" % [stage.tempers, stage.unlocks]
+	var streak: String = STREAK_NEWS[game.player_mood()]
+	if streak != "":
+		body += "\n\n" + streak % Format.decimal(game.state.character.pace)
+	panel.notice("Etapa %d: %s" % [stage.number, stage.name], body)
 
 
 # --- drawing the state ------------------------------------------------------

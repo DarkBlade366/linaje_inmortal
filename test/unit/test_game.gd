@@ -542,6 +542,56 @@ func test_the_players_foundation_keeps_its_scale_after_loading() -> void:
 
 # --- helpers ----------------------------------------------------------------
 
+# --- the player's pace ----------------------------------------------------------
+
+func test_without_dice_for_it_the_player_has_no_streaks() -> void:
+	game.start()
+	game.tick(2.0 * HOUR)
+	assert_eq(game.state.character.stage, 2)
+	assert_eq(game.state.character.pace, 1.0)
+
+
+func test_every_stage_the_player_rises_rolls_a_streak() -> void:
+	game.pace_dice = FixedDice.new([0.0, 0.0])
+	game.start()
+	# Stage 1 takes an hour; stage 2 starts at its lowest pace, 0.875.
+	game.tick(2.0 * HOUR)
+	assert_eq(game.state.character.stage, 2)
+	assert_almost_eq(game.state.character.pace, 0.875, 0.000001)
+	assert_almost_eq(game.state.character.qi, 87.5, 0.001, "the second hour already went at the new pace")
+
+
+func test_the_streak_also_rolls_while_the_game_is_closed() -> void:
+	game.start()
+	game.save_now()
+	clock.pass_seconds(2.0 * HOUR)
+	var later := _new_game()
+	later.pace_dice = FixedDice.new([0.999999, 0.999999])
+	later.start()
+	assert_eq(later.state.character.stage, 2)
+	assert_almost_eq(later.state.character.pace, 1.1375, 0.0001)
+	assert_almost_eq(later.state.character.qi, 113.75, 0.01)
+
+
+func test_the_streak_of_the_player_is_saved() -> void:
+	game.pace_dice = FixedDice.new([0.0, 0.0])
+	game.start()
+	game.tick(2.0 * HOUR)
+	game.save_now()
+	assert_almost_eq(store.load().state.character.pace, 0.875, 0.000001)
+
+
+func test_an_overflow_that_rises_a_stage_rolls_the_streak() -> void:
+	game.pace_dice = FixedDice.new([0.0, 0.0])
+	game.start()
+	game.state.character.qi = 99.999
+	game.state.circulation.impulse = 100.0
+	game.session.touch(0.0)
+	game.tick(0.001)
+	assert_eq(game.state.character.stage, 2)
+	assert_almost_eq(game.state.character.pace, 0.875, 0.000001)
+
+
 func _new_game() -> Game:
 	return Game.new(table, rules, family_rules, names, task_rules, building_rules, FlameRules.load_from_file("res://data/flame.json"), PowerRules.load_from_file("res://data/power.json"), AuthorityRules.load_from_file("res://data/authority.json"), EventRules.load_from_file("res://data/events.json"), ChapterRules.load_from_file("res://data/chapter.json"), store, clock, dice, SeededDice.new(1))
 

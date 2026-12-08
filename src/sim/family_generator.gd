@@ -84,7 +84,7 @@ func _start_cultivation(member: FamilyMember) -> void:
 	for number in range(1, character.stage):
 		gathered += realm.stage(number).qi_cost
 	character.qi = floorf(realm.stage(character.stage).qi_cost * _rules.start_max_qi_share * _dice.roll())
-	character.pace = _rules.roll_pace(_dice)
+	character.pace = _rules.roll_pace(_dice, character.stage)
 	character.realm_qi_total = gathered + character.qi
 	character.realm_qi_solid = character.realm_qi_total * foundation_share
 

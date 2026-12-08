@@ -21,7 +21,7 @@ func before_all() -> void:
 
 func before_each() -> void:
 	clock = SimClock.new()
-	game = book.new_game(clock, SeededDice.new(1), SeededDice.new(2), SeededDice.new(3))
+	game = book.new_game(clock, SeededDice.new(1), SeededDice.new(2), SeededDice.new(3), SeededDice.new(4))
 	game.start()
 	state = game.state
 	result = PlaythroughResult.new()

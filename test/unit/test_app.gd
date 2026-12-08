@@ -354,6 +354,26 @@ func _begin_game() -> void:
 	app.story.skip()
 
 
+func test_the_real_game_rolls_streaks_for_the_player() -> void:
+	_close_app()
+	dice = null
+	app = _open_app()
+	assert_not_null(app.game.pace_dice, "nothing was decided beforehand: real chance")
+	_close_app()
+	dice = FixedDice.new()
+	app = _open_app()
+	assert_null(app.game.pace_dice, "a test that decides the dice gets no streaks unless it asks")
+	_close_app()
+	app = load("res://src/ui/app.tscn").instantiate()
+	app.save_folder = FOLDER
+	app.clock = clock
+	app.dice = dice
+	app.pace_dice = FixedDice.new([0.5, 0.5])
+	app.arguments = DevArguments.new()
+	add_child(app)
+	assert_eq(app.game.pace_dice, app.pace_dice)
+
+
 func _open_app(arguments: DevArguments = null) -> App:
 	var opened: App = load("res://src/ui/app.tscn").instantiate()
 	opened.save_folder = FOLDER

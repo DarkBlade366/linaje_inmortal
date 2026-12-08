@@ -87,8 +87,14 @@ func test_a_broken_role_is_reported_with_its_place() -> void:
 
 func test_a_pace_that_leaves_one_out_is_reported() -> void:
 	var raw := _raw_rules()
-	raw["pace"]["lowest"] = 1.1
+	raw["pace"]["lowest_last_stage"] = 1.1
 	assert_string_contains(", ".join(FamilyRules.from_dict(raw).errors), "family.pace")
+	raw = _raw_rules()
+	raw["pace"]["highest_first_stage"] = 0.9
+	assert_string_contains(", ".join(FamilyRules.from_dict(raw).errors), "family.pace")
+	raw = _raw_rules()
+	raw["pace"].erase("lowest_first_stage")
+	assert_string_contains(", ".join(FamilyRules.from_dict(raw).errors), "lowest_first_stage")
 
 
 # --- the family --------------------------------------------------------------
@@ -233,14 +239,23 @@ func test_the_pace_stays_in_range_and_gathers_around_one() -> void:
 	var dice := SeededDice.new(3)
 	var near_one := 0
 	for _index in range(5000):
-		var pace := rules.roll_pace(dice)
+		var pace := rules.roll_pace(dice, 5)
 		assert_between(pace, 0.8, 1.25)
 		if pace >= 0.95 and pace <= 1.06:
 			near_one += 1
 	assert_gt(near_one, 1900, "a quarter of the range holds well over a third of the rolls")
-	assert_eq(rules.roll_pace(FixedDice.new([0.0, 0.0])), 0.8)
-	assert_eq(rules.roll_pace(FixedDice.new([0.5, 0.5])), 1.0)
-	assert_almost_eq(rules.roll_pace(FixedDice.new([0.999999, 0.999999])), 1.25, 0.0001)
+	assert_eq(rules.roll_pace(FixedDice.new([0.5, 0.5]), 5), 1.0)
+
+
+func test_the_range_of_the_pace_widens_with_the_stage() -> void:
+	var lowest := {1: 0.9, 5: 0.8, 9: 0.7}
+	var highest := {1: 1.1, 5: 1.25, 9: 1.4}
+	for stage: int in lowest:
+		assert_almost_eq(rules.roll_pace(FixedDice.new([0.0, 0.0]), stage), lowest[stage], 0.000001, "stage %d" % stage)
+		assert_almost_eq(rules.roll_pace(FixedDice.new([0.999999, 0.999999]), stage), highest[stage], 0.0001, "stage %d" % stage)
+		assert_eq(rules.roll_pace(FixedDice.new([0.5, 0.5]), stage), 1.0, "the middle is always 1")
+	assert_almost_eq(rules.roll_pace(FixedDice.new([0.0, 0.0]), 0), 0.9, 0.000001, "below the first stage, the first")
+	assert_almost_eq(rules.roll_pace(FixedDice.new([0.0, 0.0]), 12), 0.7, 0.000001, "above the last stage, the last")
 
 
 func test_relatives_start_partway_through_their_stage_with_half_a_foundation() -> void:

@@ -12,6 +12,9 @@ extends RefCounted
 const EPSILON := 0.000000001
 
 var state: GameState
+## Called with the character at every stage risen, the moment it rises: the
+## game rolls the streak of the new stage there.
+var on_stage_risen: Callable = Callable()
 
 var _rules: GameRules
 var _table: RealmTable
@@ -61,7 +64,7 @@ func qi_per_hour() -> float:
 func advance(seconds: float) -> AdvanceResult:
 	var total := AdvanceResult.new()
 	if _overflow_waiting > 0.0:
-		total.overflow_qi = _cultivation.add_qi(state.character, _overflow_waiting, true, total)
+		total.overflow_qi = _cultivation.add_qi(state.character, _overflow_waiting, true, total, on_stage_risen)
 		_overflow_waiting = 0.0
 	if seconds <= 0.0:
 		return total
@@ -88,7 +91,7 @@ func advance(seconds: float) -> AdvanceResult:
 		var faded := piece / rules.decay_seconds_per_point if has_impulse else 0.0
 		var average_impulse := circulation.impulse - faded / 2.0
 		var bonus := _bonus_cap() * average_impulse / rules.max_impulse
-		var piece_result := _cultivation.advance(state.character, piece, bonus, is_solid, _multiplier())
+		var piece_result := _cultivation.advance(state.character, piece, bonus, is_solid, _multiplier(), on_stage_risen)
 		total.qi_gained += piece_result.qi_gained
 		total.stages_gained += piece_result.stages_gained
 		total.injury_ended = total.injury_ended or piece_result.injury_ended

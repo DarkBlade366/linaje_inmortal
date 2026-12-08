@@ -356,6 +356,53 @@ func test_the_speed_breakdown_shows_the_hall_and_the_bath() -> void:
 	assert_string_contains(body, "Total: 180 de qi por hora", "100 × 1.2 × 1.5: the lines multiply up to the total")
 
 
+func test_the_speed_breakdown_shows_the_streak_of_the_stage() -> void:
+	screen.panel.press()
+	screen.open_speed_breakdown()
+	assert_false(screen.panel.body_text().contains("Racha"), "pace 1: nothing to show")
+	screen.panel.press()
+	screen.game.state.character.pace = 1.3
+	screen.open_speed_breakdown()
+	var body := screen.panel.body_text()
+	assert_string_contains(body, "Racha de esta etapa: × 1,30 (iluminación)")
+	assert_string_contains(body, "Total: 130 de qi por hora")
+	screen.panel.press()
+	screen.game.state.character.pace = 0.85
+	screen.open_speed_breakdown()
+	assert_string_contains(screen.panel.body_text(), "Racha de esta etapa: × 0,85 (cuello de botella)")
+	screen.panel.press()
+	screen.game.state.character.pace = 1.05
+	screen.open_speed_breakdown()
+	assert_string_contains(screen.panel.body_text(), "Racha de esta etapa: × 1,05\n")
+
+
+func test_rising_a_stage_tells_the_streak_it_brings() -> void:
+	screen.panel.press()
+	var character := screen.game.state.character
+	character.stage = 5
+	character.qi = screen.game.stage_cost() - 1.0
+	screen.game.pace_dice = FixedDice.new([0.999999, 0.999999])
+	screen._process(60.0)
+	assert_eq(character.stage, 6)
+	assert_string_contains(screen.panel.body_text(), "Tienes una iluminación: esta etapa irás más rápido (× 1,29).")
+	screen.panel.press()
+	character.qi = screen.game.stage_cost() - 1.0
+	screen.game.pace_dice = FixedDice.new([0.0, 0.0])
+	screen._process(60.0)
+	assert_eq(character.stage, 7)
+	assert_string_contains(screen.panel.body_text(), "Pasas por un cuello de botella: esta etapa irás más lento (× 0,75).")
+
+
+func test_a_plain_streak_says_nothing_when_rising() -> void:
+	screen.panel.press()
+	screen.game.pace_dice = FixedDice.new([0.5, 0.5])
+	screen._process(HOUR + 1.0)
+	assert_eq(screen.game.state.character.stage, 2)
+	assert_false(screen.panel.body_text().contains("Racha"))
+	assert_false(screen.panel.body_text().contains("cuello"))
+	assert_false(screen.panel.body_text().contains("iluminación"))
+
+
 # --- coming back ------------------------------------------------------------
 
 func test_coming_back_after_hours_tells_what_happened() -> void:

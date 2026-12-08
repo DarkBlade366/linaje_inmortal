@@ -24,6 +24,13 @@ var kin_dice: Dice:
 	set(value):
 		kin_dice = value
 		_kin_breakthrough = Breakthrough.new(_table, _rules, value)
+## Chance for the player's streak: a new pace at every stage risen. Without
+## it the player has no streaks (tests that need exact amounts).
+var pace_dice: Dice:
+	set(value):
+		pace_dice = value
+		if session != null:
+			session.on_stage_risen = _player_stage_roller()
 ## Development only: game time runs this many times faster than real time.
 var time_scale: float = 1.0
 
@@ -100,7 +107,7 @@ func start() -> StartReport:
 		if state.begun:
 			# Games begun before relatives existed get theirs now.
 			_ensure_family()
-			report.summary = _offline.apply(state, _clock.now(), _clock.today())
+			report.summary = _offline.apply(state, _clock.now(), _clock.today(), _player_stage_roller())
 			_after_absence(report.summary)
 		else:
 			report.status = StartReport.Status.NEW_GAME
@@ -748,7 +755,7 @@ func save_now() -> bool:
 func resume() -> ReturnSummary:
 	if _blocked:
 		return ReturnSummary.new()
-	var summary := _offline.apply(state, _clock.now(), _clock.today())
+	var summary := _offline.apply(state, _clock.now(), _clock.today(), _player_stage_roller())
 	_after_absence(summary)
 	session.stop_circulating()
 	save_now()
@@ -776,6 +783,7 @@ func _use(game_state: GameState) -> void:
 	state = game_state
 	_elders.name_elders(state.family)
 	session = Session.new(state, _table, _rules, _clock, _buildings)
+	session.on_stage_risen = _player_stage_roller()
 	_seconds_since_save = 0.0
 
 
@@ -787,6 +795,22 @@ func _after_absence(summary: ReturnSummary) -> void:
 	summary.events_appeared = _events.advance(state, summary.seconds_counted, is_open(Unlocks.Feature.EVENTS))
 	_chapter.advance_dig(state, summary.seconds_counted)
 	_chapter.advance(state)
+
+
+## How the player's current stage is going: a bottleneck, an insight, or
+## nothing to tell.
+func player_mood() -> FamilyRules.Mood:
+	return _family_rules.mood_of(state.character.pace)
+
+
+# What the player's cultivation calls at every stage risen: a new streak.
+# Nothing without dice for it.
+func _player_stage_roller() -> Callable:
+	return _roll_player_pace if pace_dice != null else Callable()
+
+
+func _roll_player_pace(character: Character) -> void:
+	character.pace = _family_rules.roll_pace(pace_dice, character.stage)
 
 
 # The young take heart every time the player rises a stage.

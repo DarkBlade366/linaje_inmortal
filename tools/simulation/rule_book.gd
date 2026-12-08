@@ -36,7 +36,8 @@ static func load_all(folder: String = FOLDER) -> RuleBook:
 
 
 ## A game of its own over these tables, with nothing written to disk.
-func new_game(clock: Clock, dice: Dice, family_dice: Dice, event_dice: Dice) -> Game:
+func new_game(clock: Clock, dice: Dice, family_dice: Dice, event_dice: Dice, pace_dice: Dice) -> Game:
 	var game := Game.new(table, rules, family, names, tasks, buildings, flame, power, authority, events, chapter, NullStore.new(), clock, dice, family_dice)
 	game.event_dice = event_dice
+	game.pace_dice = pace_dice
 	return game

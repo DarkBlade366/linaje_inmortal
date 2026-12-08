@@ -20,7 +20,8 @@ func _init(cultivation: Cultivation, family: FamilyCultivation, rules: GameRules
 
 ## Applies the time between the last save and [param now] to the game, and
 ## moves the save moment to [param now] so the same time is never counted twice.
-func apply(state: GameState, now: float, today: String = "") -> ReturnSummary:
+## [param on_stage_risen] is called at every stage the player rises.
+func apply(state: GameState, now: float, today: String = "", on_stage_risen: Callable = Callable()) -> ReturnSummary:
 	var summary := ReturnSummary.new()
 	var is_new_game := state.saved_at <= 0.0
 	var elapsed := 0.0 if is_new_game else now - state.saved_at
@@ -35,8 +36,8 @@ func apply(state: GameState, now: float, today: String = "") -> ReturnSummary:
 	var multiplier := _buildings.qi_multiplier(state) if _buildings != null else 1.0
 	# A bath taken before leaving keeps working for as long as it lasts.
 	var bathed := minf(state.bath_seconds_left, summary.seconds_counted)
-	var in_bath := _cultivation.advance(state.character, bathed, 0.0, false, multiplier * (1.0 + state.bath_bonus))
-	var advanced := _cultivation.advance(state.character, summary.seconds_counted - bathed, 0.0, false, multiplier)
+	var in_bath := _cultivation.advance(state.character, bathed, 0.0, false, multiplier * (1.0 + state.bath_bonus), on_stage_risen)
+	var advanced := _cultivation.advance(state.character, summary.seconds_counted - bathed, 0.0, false, multiplier, on_stage_risen)
 	advanced.injury_ended = advanced.injury_ended or in_bath.injury_ended
 	state.bath_seconds_left = maxf(state.bath_seconds_left - elapsed, 0.0)
 	summary.qi_gained = advanced.qi_gained + in_bath.qi_gained

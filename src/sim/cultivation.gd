@@ -65,20 +65,22 @@ func is_at_realm_peak(character: Character) -> bool:
 ## Zero or negative time does nothing.
 ## [param bonus] is the extra share from guided cultivation during this whole
 ## stretch, and [param solid] tells whether its qi counts for the foundation.
-func advance(character: Character, seconds: float, bonus: float = 0.0, solid: bool = false, multiplier: float = 1.0) -> AdvanceResult:
+## [param on_stage_risen], when given, is called with the character at every
+## stage risen, the moment it rises, so a new pace runs from then on.
+func advance(character: Character, seconds: float, bonus: float = 0.0, solid: bool = false, multiplier: float = 1.0, on_stage_risen: Callable = Callable()) -> AdvanceResult:
 	var result := AdvanceResult.new()
 	if seconds <= 0.0:
 		return result
 	var injured_time := minf(seconds, character.injury_seconds_left)
 	if injured_time > 0.0:
-		_gather(character, injured_time, bonus, solid, multiplier, result)
+		_gather(character, injured_time, bonus, solid, multiplier, result, on_stage_risen)
 		character.injury_seconds_left -= injured_time
 		if character.injury_seconds_left <= INJURY_EPSILON:
 			character.injury_seconds_left = 0.0
 			result.injury_ended = true
 	var healthy_time := seconds - injured_time
 	if healthy_time > 0.0:
-		_gather(character, healthy_time, bonus, solid, multiplier, result)
+		_gather(character, healthy_time, bonus, solid, multiplier, result, on_stage_risen)
 	return result
 
 
@@ -97,17 +99,40 @@ func rest(character: Character, seconds: float) -> bool:
 
 ## Adds a lump of qi at once and rises every stage it pays for, like time
 ## passing. Returns how much of it found a place.
-func add_qi(character: Character, amount: float, solid: bool, result: AdvanceResult) -> float:
+func add_qi(character: Character, amount: float, solid: bool, result: AdvanceResult, on_stage_risen: Callable = Callable()) -> float:
 	var before := result.qi_gained
 	if amount > 0.0:
+		var stages_before := result.stages_gained
 		_add(character, amount, solid, result)
+		for _stage in range(result.stages_gained - stages_before):
+			if on_stage_risen.is_valid():
+				on_stage_risen.call(character)
 	return result.qi_gained - before
 
 
-# Gathers qi at the character's current speed for a stretch of time in which
-# that speed does not change.
-func _gather(character: Character, seconds: float, bonus: float, solid: bool, multiplier: float, result: AdvanceResult) -> void:
-	_add(character, qi_per_hour(character, bonus, multiplier) * seconds / SECONDS_PER_HOUR, solid, result)
+# Gathers qi for a stretch of time in which nothing but the pace can change.
+# With [param on_stage_risen], the stretch is cut where each stage completes
+# and the rest of it runs at the pace the new stage was given.
+func _gather(character: Character, seconds: float, bonus: float, solid: bool, multiplier: float, result: AdvanceResult, on_stage_risen: Callable = Callable()) -> void:
+	if not on_stage_risen.is_valid():
+		_add(character, qi_per_hour(character, bonus, multiplier) * seconds / SECONDS_PER_HOUR, solid, result)
+		return
+	var left := seconds
+	while left > 0.0:
+		var speed := qi_per_hour(character, bonus, multiplier)
+		var cost := stage_cost(character)
+		if cost == 0 or speed <= 0.0 or is_at_realm_peak(character):
+			_add(character, speed * left / SECONDS_PER_HOUR, solid, result)
+			return
+		var to_finish := maxf(cost - character.qi, 0.0) / speed * SECONDS_PER_HOUR
+		if to_finish >= left or character.stage == RealmDef.STAGES_PER_REALM:
+			_add(character, speed * left / SECONDS_PER_HOUR, solid, result)
+			return
+		var stages_before := result.stages_gained
+		_add(character, cost - character.qi, solid, result)
+		left -= to_finish
+		if result.stages_gained > stages_before:
+			on_stage_risen.call(character)
 
 
 func _add(character: Character, amount: float, solid: bool, result: AdvanceResult) -> void:
