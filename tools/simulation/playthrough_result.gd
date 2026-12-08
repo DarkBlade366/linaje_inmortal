@@ -96,3 +96,5 @@ static func from_dict(data: Dictionary) -> PlaythroughResult:
 var kin_stage_mean: float = 0.0
 ## Highest stage of a relative at the end, counted the same way.
 var kin_best_stage: int = 0
+## Rare finds answered.
+var rare_finds: int = 0

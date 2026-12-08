@@ -6,6 +6,10 @@
   "max_waiting": 2,
   "no_repeat_last": 2,
   "debt": 60,
+  "rare_chance": [
+    0.05,
+    0.3
+  ],
   "events": {
     "overtraining": {
       "title": "Un joven se esfuerza de más",
@@ -347,6 +351,146 @@
           "stake": "No pasa nada.",
           "results": {
             "done": "El aldeano se va a probar suerte con los Shen."
+          }
+        }
+      }
+    },
+    "hidden_cave": {
+      "title": "Una cueva de qi estancado",
+      "text": "Tras el desprendimiento de la ladera norte ha quedado a la vista una cueva. Dentro, el aire pesa: siglos de qi quieto, sin nadie que lo respire. {a} la encontró y vino a avisarte antes que a nadie. Alcanza para una persona.",
+      "numbers": {
+        "from_stage": 2
+      },
+      "options": {
+        "go": {
+          "label": "Entrar tú",
+          "stake": "Completa tu etapa de golpe.",
+          "results": {
+            "done": "Pasas la noche dentro. Al salir, el qi de la cueva es tuyo: tu etapa está completa."
+          }
+        },
+        "send": {
+          "label": "Que entre {a}",
+          "stake": "Completa la etapa de {a}.",
+          "results": {
+            "done": "{a} sale de la cueva al amanecer, con los ojos claros. Su etapa está completa."
+          }
+        }
+      }
+    },
+    "old_herb": {
+      "title": "Una hierba centenaria",
+      "text": "{a} vuelve de la montaña con algo envuelto en un paño: una raíz de ginseng de cien años, con forma de persona. En el valle no se ha visto una así desde los tiempos del bisabuelo.",
+      "numbers": {
+        "from_stage": 3,
+        "flame": 0.05,
+        "stones": 25
+      },
+      "options": {
+        "eat": {
+          "label": "Tomarla tú",
+          "stake": "Tu llama crece 0,05.",
+          "results": {
+            "done": "La raíz te calienta por dentro durante días. Tu llama arde más fuerte."
+          }
+        },
+        "give": {
+          "label": "Dársela a {a}",
+          "stake": "La llama de {a} crece lo que puede crecer en un día.",
+          "results": {
+            "done": "{a} no esperaba quedársela. Se nota en cómo cultiva desde entonces."
+          }
+        },
+        "sell": {
+          "label": "Venderla",
+          "stake": "25 piedras espirituales.",
+          "results": {
+            "done": "Un comprador de la villa paga sin regatear. Algo sabría que tú no."
+          }
+        }
+      }
+    },
+    "awakening": {
+      "title": "Algo despierta en {a}",
+      "text": "Desde hace días, el qi se mueve distinto alrededor de {a}. Esta mañana la lámpara de su nombre se encendió sola. Los mayores dicen que una raíz puede despertar tarde, si se la cuida a tiempo.",
+      "numbers": {
+        "from_stage": 4,
+        "herbs": 15,
+        "take_chance": 0.3
+      },
+      "options": {
+        "nurture": {
+          "label": "Cuidarlo con hierbas",
+          "stake": "15 hierbas. Su raíz sube un grado.",
+          "results": {
+            "done": "Una semana de baños y cocciones. La raíz de {a} se ha aclarado: sube un grado."
+          }
+        },
+        "leave": {
+          "label": "Dejar que siga su curso",
+          "stake": "Puede que despierte sola, o puede que se apague.",
+          "results": {
+            "ok": "Sin ayuda de nadie, la raíz de {a} despierta: sube un grado.",
+            "bad": "El brillo se apaga a los pocos días. La raíz de {a} sigue como estaba."
+          }
+        }
+      }
+    },
+    "master": {
+      "title": "Un maestro de paso",
+      "text": "Un anciano de túnica gastada se detiene en el Salón y mira las lámparas un buen rato. Dice que fue maestro en una secta del sur y que, por unas piedras, se quedaría unos días a enseñar.",
+      "numbers": {
+        "from_stage": 5,
+        "stones": 15,
+        "family_flame": 0.02,
+        "player_flame": 0.05
+      },
+      "options": {
+        "family": {
+          "label": "Que enseñe a la familia",
+          "stake": "15 piedras. La llama de todos los que cultivan crece 0,02.",
+          "results": {
+            "done": "Durante tres días, el patio se llena de gente que escucha. Toda la familia cultiva con otro ánimo."
+          }
+        },
+        "player": {
+          "label": "Que te enseñe a ti",
+          "stake": "15 piedras. Tu llama crece 0,05.",
+          "results": {
+            "done": "Te corrige la postura, la respiración, el ritmo. Al irse, cultivas mejor que antes."
+          }
+        },
+        "refuse": {
+          "label": "Despedirlo",
+          "stake": "Nada cambia.",
+          "results": {
+            "done": "El anciano asiente, como si lo esperara, y sigue camino hacia la sierra."
+          }
+        }
+      }
+    },
+    "collapse": {
+      "title": "Un derrumbe en la vena",
+      "text": "Una galería de la vena se ha venido abajo. {a} estaba dentro: se le oye golpear la roca, pero los demás no se atreven a cavar sin apuntalar. En la villa hay mineros que saben hacerlo, si se les paga.",
+      "numbers": {
+        "from_stage": 4,
+        "stones": 20,
+        "dig_chance": 0.6
+      },
+      "options": {
+        "pay": {
+          "label": "Pagar a los mineros",
+          "stake": "20 piedras. Sacan a {a} sin un rasguño.",
+          "results": {
+            "done": "Los mineros apuntalan y cavan toda la tarde. {a} sale cubierto de polvo, pero entero."
+          }
+        },
+        "dig": {
+          "label": "Cavar con la familia",
+          "stake": "No cuesta nada, pero la roca puede ceder otra vez.",
+          "results": {
+            "ok": "Cavan hasta la noche y la roca aguanta. {a} sale por su propio pie.",
+            "hurt": "La galería cede otra vez antes de llegar. Sacan a {a} herido."
           }
         }
       }

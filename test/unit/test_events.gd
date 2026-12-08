@@ -108,9 +108,9 @@ func _option(key: String) -> EventOption:
 
 # --- the table ------------------------------------------------------------------
 
-func test_the_table_has_the_twelve_events_without_errors() -> void:
+func test_the_table_has_every_event_without_errors() -> void:
 	assert_eq(event_rules.errors, PackedStringArray())
-	assert_eq(EventRules.KINDS.size(), 12)
+	assert_eq(EventRules.KINDS.size(), 17, "twelve of every day and five rare finds")
 	for kind in EventRules.KINDS:
 		assert_false(event_rules.title(kind).is_empty(), kind)
 		assert_gt(event_rules.option_keys(kind).size(), 1, kind)
@@ -159,8 +159,9 @@ func test_the_first_event_comes_after_six_to_ten_hours() -> void:
 	game.tick(7.0 * HOUR - 1.0)
 	assert_eq(state.events.size(), 0)
 	# One roll picks the event among those that can appear, and the rolls of
-	# its subjects; the last one decides the next wait.
-	dice.rolls = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]
+	# its subjects (at stage 2 the cave can come too: one roll for who found
+	# it and one for whether a rare find comes); the last decides the next wait.
+	dice.rolls = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]
 	game.tick(1.0)
 	assert_eq(state.events.size(), 1)
 	assert_between(state.event_seconds_left, 6.0 * HOUR, 10.0 * HOUR)
@@ -239,7 +240,7 @@ func test_events_appear_while_away_and_the_summary_says_so() -> void:
 func test_an_event_appearing_saves_at_once() -> void:
 	state.character.stage = 2
 	state.event_seconds_left = 10.0
-	dice.rolls = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]
+	dice.rolls = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]
 	assert_true(game.tick(11.0).saved)
 
 

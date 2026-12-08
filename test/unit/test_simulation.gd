@@ -448,6 +448,15 @@ func test_the_summary_shows_how_far_apart_the_games_end() -> void:
 	assert_eq(report.value("Games where a relative broke through"), "18 %")
 
 
+func test_a_rare_find_answered_is_counted() -> void:
+	game.state.progress_peak = 9
+	game.state.stones = 100.0
+	assert_true(game.force_event("master"))
+	player.decide()
+	assert_eq(result.rare_finds, 1)
+	assert_eq(result.events_answered, 1)
+
+
 func test_the_level_of_the_relatives_is_counted_at_the_end() -> void:
 	var playthrough := Playthrough.new(book, PlayerProfile.steady(), 7)
 	var family := playthrough.game.state.family

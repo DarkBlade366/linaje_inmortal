@@ -8,7 +8,11 @@ extends RefCounted
 const KINDS: Array[String] = [
 	"overtraining", "herb_dispute", "beast", "merchant", "child_seven", "shen_offer",
 	"vein_crack", "herb_thief", "youth_duel", "blight", "wanderer", "sick_child",
+	"hidden_cave", "old_herb", "awakening", "master", "collapse",
 ]
+## Rare finds: each happens once a game at most, from its stage on, and they
+## come more often the further the player is.
+const RARE_KINDS: Array[String] = ["hidden_cave", "old_herb", "awakening", "master", "collapse"]
 
 var seconds_between_lowest: float
 var seconds_between_highest: float
@@ -16,6 +20,10 @@ var max_waiting: int
 var no_repeat_last: int
 ## What the family owes the Shen when the game begins.
 var debt: float
+## Chance that an event is a rare find, when one can come: at the first stage
+## of a realm and at the last one, growing in between.
+var rare_chance_first_stage: float
+var rare_chance_last_stage: float
 var errors: PackedStringArray = []
 
 var _events: Dictionary = {}
@@ -44,6 +52,13 @@ static func from_dict(data: Dictionary) -> EventRules:
 	rules.max_waiting = int(rules._positive(data, "max_waiting", "events"))
 	rules.no_repeat_last = int(rules._positive(data, "no_repeat_last", "events"))
 	rules.debt = rules._positive(data, "debt", "events")
+	var rare: Variant = data.get("rare_chance")
+	var rare_ok := typeof(rare) == TYPE_ARRAY and (rare as Array).size() == 2 and rules._is_positive(rare[0]) and rules._is_positive(rare[1])
+	if not rare_ok or float(rare[0]) > float(rare[1]) or float(rare[1]) > 1.0:
+		rules.errors.append("events: 'rare_chance' must be two chances above 0 and up to 1, the lowest first")
+	else:
+		rules.rare_chance_first_stage = float(rare[0])
+		rules.rare_chance_last_stage = float(rare[1])
 	var events: Variant = data.get("events")
 	if typeof(events) != TYPE_DICTIONARY:
 		rules.errors.append("events: 'events' must be an object")

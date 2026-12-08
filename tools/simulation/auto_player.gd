@@ -17,6 +17,11 @@ const ANSWERS: Dictionary[String, Array] = {
 	"blight": ["burn", "save"],
 	"wanderer": ["host", "refuse"],
 	"sick_child": ["give", "refuse", "sell"],
+	"hidden_cave": ["go", "send"],
+	"old_herb": ["eat", "sell", "give"],
+	"awakening": ["nurture", "leave"],
+	"master": ["player", "family", "refuse"],
+	"collapse": ["pay", "dig"],
 }
 const BEAST_MIN_CHANCE := 0.8
 const GOOD_OFFSET := 0.2
@@ -83,6 +88,8 @@ func _answer_events() -> void:
 	while not game.events().is_empty() and guard < 20:
 		guard += 1
 		var event := game.events()[0]
+		if EventRules.RARE_KINDS.has(event.kind):
+			result.rare_finds += 1
 		match event.kind:
 			"merchant":
 				_trade()

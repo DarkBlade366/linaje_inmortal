@@ -10,6 +10,8 @@ const HOUR := 3600.0
 
 ## Keeps the dealing within its bounds, when given.
 var elders: Elders
+## Knows what a stage costs, for the finds that complete one.
+var cultivation: Cultivation
 var rules: EventRules
 
 var _flames: Flames
@@ -61,6 +63,12 @@ func force(state: GameState, kind: String) -> bool:
 		return false
 	state.events.append(event)
 	return true
+
+
+## Chance that the next event is a rare find, when one can come.
+func rare_chance(state: GameState) -> float:
+	var along := clampf(float(state.progress_peak - 1) / float(RealmDef.STAGES_PER_REALM - 1), 0.0, 1.0)
+	return lerpf(rules.rare_chance_first_stage, rules.rare_chance_last_stage, along)
 
 
 ## Takes away the waiting events that no longer make sense: one about a
@@ -120,6 +128,17 @@ func options(event: PendingEvent, state: GameState) -> Array[EventOption]:
 		"sick_child":
 			list[0].enabled = state.herbs >= rules.number(event.kind, "herbs")
 			list[1].enabled = state.herbs >= rules.number(event.kind, "herbs")
+		"hidden_cave":
+			list[0].enabled = _can_complete(state.character)
+			var relative := _subject(event, 0, state)
+			list[1].enabled = relative != null and _can_complete(relative.character)
+		"awakening":
+			list[0].enabled = state.herbs >= rules.number(event.kind, "herbs")
+		"master":
+			list[0].enabled = state.stones >= rules.number(event.kind, "stones")
+			list[1].enabled = state.stones >= rules.number(event.kind, "stones")
+		"collapse":
+			list[0].enabled = state.stones >= rules.number(event.kind, "stones")
 	# Every option left to chance says how likely it is to turn out well.
 	for option in list:
 		var chance := _good_chance(event.kind, option.key)
@@ -287,18 +306,62 @@ func _resolve(event: PendingEvent, option: EventOption, state: GameState, today:
 			state.herbs -= rules.number(kind, "herbs")
 			state.stones += rules.number(kind, "stones")
 			_deal(state, -rules.number(kind, "dealing_unfair"))
+		["hidden_cave", "go"]:
+			_complete_stage(state.character)
+		["hidden_cave", "send"]:
+			if first != null:
+				_complete_stage(first.character)
+		["old_herb", "eat"]:
+			state.character.flame += rules.number(kind, "flame")
+		["old_herb", "give"]:
+			_flame(first, rules.number(kind, "flame"), today)
+		["old_herb", "sell"]:
+			state.stones += rules.number(kind, "stones")
+		["awakening", "nurture"]:
+			state.herbs -= rules.number(kind, "herbs")
+			_awaken(first)
+		["awakening", "leave"]:
+			result = "bad"
+			if _dice.roll() < rules.number(kind, "take_chance"):
+				_awaken(first)
+				result = "ok"
+		["master", "family"]:
+			state.stones -= rules.number(kind, "stones")
+			for member in state.family:
+				if member.cultivates:
+					_flame(member, rules.number(kind, "family_flame"), today)
+		["master", "player"]:
+			state.stones -= rules.number(kind, "stones")
+			state.character.flame += rules.number(kind, "player_flame")
+		["collapse", "pay"]:
+			state.stones -= rules.number(kind, "stones")
+		["collapse", "dig"]:
+			result = "ok"
+			if first != null and _dice.roll() >= rules.number(kind, "dig_chance"):
+				_injuries.injure(first.character)
+				result = "hurt"
+	if EventRules.RARE_KINDS.has(kind) and not state.done_events.has(kind):
+		state.done_events.append(kind)
 	return _fill(rules.result(kind, option.key, result), names)
 
 
 # Tries to make an event appear. False when none can right now.
+# A rare find comes, when one is ready, as often as [method rare_chance] says.
 func _appear(state: GameState) -> bool:
 	var ready: Array[PendingEvent] = []
+	var rare: Array[PendingEvent] = []
 	for kind in EventRules.KINDS:
 		if state.recent_events.has(kind) or _is_waiting(kind, state):
 			continue
 		var event := _make(kind, state)
-		if event != null:
+		if event == null:
+			continue
+		if EventRules.RARE_KINDS.has(kind):
+			rare.append(event)
+		else:
 			ready.append(event)
+	if not rare.is_empty() and (ready.is_empty() or _dice.roll() < rare_chance(state)):
+		ready = rare
 	if ready.is_empty():
 		return false
 	state.events.append(ready[mini(int(_dice.roll() * ready.size()), ready.size() - 1)])
@@ -357,7 +420,51 @@ func _make(kind: String, state: GameState) -> PendingEvent:
 		"sick_child":
 			if state.herbs < rules.number(kind, "herbs"):
 				return null
+	if EventRules.RARE_KINDS.has(kind):
+		if Unlocks.peak_of(state) < rules.number(kind, "from_stage"):
+			return null
+		var candidates: Array[FamilyMember] = []
+		for member in state.family:
+			if _fits_rare(kind, member):
+				candidates.append(member)
+		if kind != "master":
+			if candidates.is_empty():
+				return null
+			event.subjects = [_pick(candidates).id]
 	return event
+
+
+# Who a rare find can be about.
+func _fits_rare(kind: String, member: FamilyMember) -> bool:
+	if not member.cultivates:
+		return false
+	match kind:
+		"hidden_cave":
+			return _can_complete(member.character)
+		"awakening":
+			return member.talent_known and member.character.talent <= Character.Talent.COMMON
+		"collapse":
+			return member.task == FamilyMember.Task.VEIN
+	return true
+
+
+# True when the character has a stage of this realm left to complete.
+func _can_complete(character: Character) -> bool:
+	return cultivation != null and cultivation.stage_cost(character) > 0 and not cultivation.is_at_realm_peak(character)
+
+
+# Fills the stage in progress: it rises with the next moment of time.
+func _complete_stage(character: Character) -> void:
+	if not _can_complete(character):
+		return
+	var gift := cultivation.stage_cost(character) - character.qi
+	character.qi += gift
+	character.realm_qi_total += gift
+
+
+func _awaken(member: FamilyMember) -> void:
+	if member != null:
+		member.character.talent = mini(member.character.talent + 1, Character.Talent.CELESTIAL) as Character.Talent
 
 
 func _beast_chance(member: FamilyMember, state: GameState) -> float:
@@ -410,6 +517,10 @@ func _good_chance(kind: String, key: String) -> float:
 			return 1.0 - rules.number(kind, "spread_chance")
 		["wanderer", "host"]:
 			return rules.number(kind, "teach_chance")
+		["awakening", "leave"]:
+			return rules.number(kind, "take_chance")
+		["collapse", "dig"]:
+			return rules.number(kind, "dig_chance")
 	return -1.0
 
 
