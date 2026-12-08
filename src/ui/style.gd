@@ -18,6 +18,13 @@ const JADE := Color("86cfae")
 const OLD_FLAME := Color("ffe9b8")
 const PULSE := Color("fff1cf")
 const DULL_GOLD := Color("c9b48a")
+## The picture of the title: rock far and near, black ink, and the shade and
+## the light of the clouds.
+const ROCK_FAR := Color("1a1e28")
+const ROCK_NEAR := Color("10131a")
+const SILHOUETTE := Color("0b0d12")
+const CLOUD_SHADE := Color("1a1c26")
+const CLOUD_LIGHT := Color("575c6b")
 
 const SIZE_TITLE := 46
 const SIZE_HEADING := 34
