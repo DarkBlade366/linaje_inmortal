@@ -45,6 +45,7 @@ var sound_panel: SoundPanel
 var corner_button: Button
 ## The screen being shown. Only one of these is set at a time.
 var title: TitleScreen
+var slots_screen: SlotsScreen
 var new_game: NewGameScreen
 var story: StoryScreen
 var shell: GameShell
@@ -54,6 +55,11 @@ var _rules: GameRules
 var _family_rules: FamilyRules
 var _task_rules: TaskRules
 var _building_rules: BuildingRules
+var _flame_rules: FlameRules
+var _power_rules: PowerRules
+var _authority_rules: AuthorityRules
+var _event_rules: EventRules
+var _chapter_rules: ChapterRules
 var _story: Story
 var _names: NameLists
 var _report: StartReport
@@ -86,12 +92,12 @@ func _ready() -> void:
 	_family_rules = FamilyRules.load_from_file(FAMILY_FILE)
 	_task_rules = TaskRules.load_from_file(TASKS_FILE)
 	_building_rules = BuildingRules.load_from_file(BUILDINGS_FILE)
-	var flame_rules := FlameRules.load_from_file(FLAME_FILE)
-	var power_rules := PowerRules.load_from_file(POWER_FILE)
-	var authority_rules := AuthorityRules.load_from_file(AUTHORITY_FILE)
-	var event_rules := EventRules.load_from_file(EVENTS_FILE)
-	var chapter_rules := ChapterRules.load_from_file(CHAPTER_FILE)
-	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors + _family_rules.errors + _task_rules.errors + _building_rules.errors + flame_rules.errors + power_rules.errors + authority_rules.errors + event_rules.errors + chapter_rules.errors
+	_flame_rules = FlameRules.load_from_file(FLAME_FILE)
+	_power_rules = PowerRules.load_from_file(POWER_FILE)
+	_authority_rules = AuthorityRules.load_from_file(AUTHORITY_FILE)
+	_event_rules = EventRules.load_from_file(EVENTS_FILE)
+	_chapter_rules = ChapterRules.load_from_file(CHAPTER_FILE)
+	var data_errors := _table.errors + _rules.errors + _story.errors + _names.errors + _family_rules.errors + _task_rules.errors + _building_rules.errors + _flame_rules.errors + _power_rules.errors + _authority_rules.errors + _event_rules.errors + _chapter_rules.errors
 	if not data_errors.is_empty():
 		panel.notice("El juego no puede empezar", "Hay errores en las tablas de datos:\n\n" + "\n".join(data_errors), "Cerrar")
 		return
@@ -105,8 +111,18 @@ func _ready() -> void:
 			tide_dice = Dice.new()
 	slots = SaveSlots.new(save_folder)
 	slots.move_old_save()
-	slot = slots.last_slot() if slots.last_slot() > 0 else 1
-	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, _building_rules, flame_rules, power_rules, authority_rules, event_rules, chapter_rules, slots.store(slot), clock, dice, family_dice)
+	open_slot(slots.slot_to_open())
+	_open_first_screen()
+
+
+## Opens the game kept in a slot: reads it and counts the time away. The game
+## that was open before is dropped without saving: it was saved when the
+## player left it, and saving again would lose the time not yet counted.
+func open_slot(chosen: int) -> void:
+	if not slots.is_slot(chosen):
+		return
+	slot = chosen
+	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, _building_rules, _flame_rules, _power_rules, _authority_rules, _event_rules, _chapter_rules, slots.store(slot), clock, dice, family_dice)
 	game.pace_dice = pace_dice
 	game.tide_dice = tide_dice
 	_report = game.start()
@@ -115,7 +131,6 @@ func _ready() -> void:
 		game.wait_for_beginning()
 	if _report.status == StartReport.Status.STARTED_OVER:
 		panel.notice("No se pudo leer tu partida", "El guardado y su copia de respaldo estaban dañados. No se han borrado: quedaron apartados en la carpeta del juego.\n\nEmpieza una partida nueva.")
-	_open_first_screen()
 
 
 # --- sound --------------------------------------------------------------------
@@ -193,7 +208,7 @@ func _notification(what: int) -> void:
 	var leaving := what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT
 	# On the title nothing has moved since the save was read: saving there
 	# would only push the save time forward and lose the time not yet counted.
-	if leaving and game != null and title == null:
+	if leaving and game != null and shell != null:
 		game.save_now()
 
 
@@ -207,9 +222,71 @@ func show_title() -> void:
 		title.mode = TitleScreen.Mode.CONTINUE
 		title.summary = _where_the_player_is()
 	title.continue_pressed.connect(continue_game)
-	title.new_game_pressed.connect(show_new_game)
-	title.start_over_pressed.connect(ask_to_start_over)
+	title.new_game_pressed.connect(choose_new_game)
+	title.settings_pressed.connect(open_sound)
 	_show(title)
+
+
+## "Nueva partida": with nothing in any slot there is nothing to choose, and
+## the names come straight away; otherwise the slots are shown.
+func choose_new_game() -> void:
+	if slots.all_empty() and not game.is_blocked():
+		show_new_game()
+	else:
+		show_slots()
+
+
+func show_slots() -> void:
+	slots_screen = SlotsScreen.new()
+	slots_screen.summaries = slots.summaries()
+	slots_screen.current = slot if game.state.begun and not game.is_blocked() else 0
+	slots_screen.table = _table
+	slots_screen.now = clock.now()
+	slots_screen.play_pressed.connect(play_slot)
+	slots_screen.start_pressed.connect(start_in_slot)
+	slots_screen.erase_pressed.connect(ask_to_erase)
+	slots_screen.back_pressed.connect(show_title)
+	_show(slots_screen)
+
+
+## Enters the game of a slot.
+func play_slot(chosen: int) -> void:
+	if not slots.summary(chosen).is_playable():
+		return
+	if chosen != slot or not game.state.begun or game.is_blocked():
+		open_slot(chosen)
+	continue_game()
+
+
+## Starts a new game in a free slot, or in a damaged one (its files are set
+## aside, never deleted). A slot with a game must be erased first.
+func start_in_slot(chosen: int) -> void:
+	var status := slots.summary(chosen).status
+	if status != SlotSummary.Status.EMPTY and status != SlotSummary.Status.DAMAGED:
+		return
+	open_slot(chosen)
+	show_new_game()
+
+
+func ask_to_erase(chosen: int) -> void:
+	var summary := slots.summary(chosen)
+	var what := ""
+	match summary.status:
+		SlotSummary.Status.READY, SlotSummary.Status.RECOVERED:
+			what = "la partida de %s" % summary.player_name
+		SlotSummary.Status.DAMAGED:
+			what = "la partida dañada"
+		_:
+			return
+	panel.ask("Borrar partida", "Se borrará %s, de la ranura %d, con todo su progreso. No se puede deshacer." % [what, chosen], "Borrar", func() -> void: _erase(chosen), "Conservarla")
+
+
+func _erase(chosen: int) -> void:
+	slots.erase(chosen)
+	# The open game was in that slot: a fresh one stands in its place.
+	if chosen == slot:
+		open_slot(chosen)
+	show_slots()
 
 
 func show_new_game() -> void:
@@ -240,16 +317,6 @@ func continue_game() -> void:
 	_show_shell()
 	shell.cultivation.announce_start(_report)
 	_start_told()
-
-
-func ask_to_start_over() -> void:
-	panel.ask("Empezar de nuevo", "Se borrará tu partida actual, con todo su progreso. No se puede deshacer.", "Borrar y empezar", _start_over, "Conservarla")
-
-
-func _start_over() -> void:
-	game.erase_and_restart()
-	game.wait_for_beginning()
-	show_new_game()
 
 
 func _on_names_chosen(given_name: String, family_name: String) -> void:
@@ -291,6 +358,8 @@ func _show(screen: Control) -> void:
 		old.queue_free()
 	if screen != title:
 		title = null
+	if screen != slots_screen:
+		slots_screen = null
 	if screen != new_game:
 		new_game = null
 	if screen != story:
@@ -299,6 +368,8 @@ func _show(screen: Control) -> void:
 		shell = null
 	sound.play_music("valley" if screen == shell else "title")
 	corner_button.text = "Menú" if screen == shell else "Ajustes"
+	# The title has "Ajustes" in its own menu.
+	corner_button.visible = screen != title
 	_stage.add_child(screen)
 	screen.modulate.a = 0.0
 	create_tween().tween_property(screen, "modulate:a", 1.0, FADE_SECONDS)
@@ -318,6 +389,8 @@ func _open_first_screen() -> void:
 	match arguments.screen:
 		"new":
 			show_new_game()
+		"slots":
+			show_slots()
 		"story":
 			_chosen_given = Game.DEFAULT_NAME
 			_chosen_family = Game.DEFAULT_FAMILY_NAME

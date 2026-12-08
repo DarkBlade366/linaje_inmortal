@@ -143,6 +143,45 @@ func test_a_damaged_or_strange_index_remembers_nothing() -> void:
 		assert_eq(slots.last_slot(), 0, "index: %s" % text)
 
 
+# --- which slot opens ---------------------------------------------------------
+
+func test_with_nothing_at_all_slot_1_opens() -> void:
+	assert_eq(slots.slot_to_open(), 1)
+
+
+func test_the_slot_played_last_opens_even_if_another_has_a_game() -> void:
+	slots.store(1).save(_state("Mei", 2))
+	slots.remember(3)
+	assert_eq(slots.slot_to_open(), 3)
+
+
+func test_with_none_remembered_the_first_game_that_can_be_played_opens() -> void:
+	DirAccess.make_dir_recursive_absolute(slots.folder(1))
+	_write(slots.store(1).save_path(), "{ broken")
+	slots.store(2).save(_state("Mei", 2))
+	slots.store(3).save(_state("Lan", 4))
+	assert_eq(slots.slot_to_open(), 2, "a damaged slot is passed over")
+
+
+func test_after_erasing_the_slot_played_last_another_game_opens() -> void:
+	slots.store(1).save(_state("Mei", 2))
+	slots.store(2).save(_state("Lan", 4))
+	slots.remember(1)
+	slots.erase(1)
+	assert_eq(slots.slot_to_open(), 2)
+
+
+func test_all_empty_only_when_nothing_is_in_any_slot() -> void:
+	assert_true(slots.all_empty())
+	var unfinished := _state("Mei", 1)
+	unfinished.begun = false
+	slots.store(2).save(unfinished)
+	assert_true(slots.all_empty(), "an opening never finished counts as empty")
+	DirAccess.make_dir_recursive_absolute(slots.folder(3))
+	_write(slots.store(3).save_path(), "{ broken")
+	assert_false(slots.all_empty(), "a damaged slot is not empty")
+
+
 # --- erasing -----------------------------------------------------------------
 
 func test_erasing_a_slot_leaves_it_empty_and_the_others_alone() -> void:

@@ -33,6 +33,8 @@ const SIZE_LARGE := 28
 const FONT_REGULAR := "res://assets/fonts/NotoSerif-Regular.ttf"
 const FONT_BOLD := "res://assets/fonts/NotoSerif-Bold.ttf"
 const FONT_ITALIC := "res://assets/fonts/NotoSerif-Italic.ttf"
+## The letters of the name of the game and of the title menu.
+const FONT_DISPLAY := "res://assets/fonts/CinzelDecorative-Bold.ttf"
 
 static var _theme: Theme
 static var _glow: GradientTexture2D
@@ -48,6 +50,10 @@ static func bold() -> Font:
 
 static func italic() -> Font:
 	return load(FONT_ITALIC)
+
+
+static func display() -> Font:
+	return load(FONT_DISPLAY)
 
 
 ## The theme shared by every screen. Built once.
@@ -116,6 +122,23 @@ static func sheet() -> StyleBoxFlat:
 	box.shadow_color = Color(0, 0, 0, 0.5)
 	box.shadow_size = 24
 	return box
+
+
+## A button made only of words in the letters of the title, centred. With
+## [param outline] the letters get a dark edge, to read over a picture.
+static func word_button(text: String, font_size: int, color: Color, outline: bool = false) -> Button:
+	var button := Button.new()
+	button.text = text
+	make_plain(button)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.add_theme_font_override("font", display())
+	button.add_theme_font_size_override("font_size", font_size)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(state, color)
+	if outline:
+		button.add_theme_color_override("font_outline_color", Color(NIGHT, 0.85))
+		button.add_theme_constant_override("outline_size", 8)
+	return button
 
 
 ## A button that reads as text, with no box around it.

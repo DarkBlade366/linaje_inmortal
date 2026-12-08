@@ -24,11 +24,13 @@ func after_all() -> void:
 
 # --- first launch -----------------------------------------------------------
 
-func test_the_first_launch_opens_the_title_with_one_way_in() -> void:
+func test_the_first_launch_opens_the_title_with_a_new_game_and_settings() -> void:
 	assert_not_null(app.title)
 	assert_eq(app.title.mode, TitleScreen.Mode.NEW)
-	assert_eq(app.title.main_button.text, "Comenzar")
-	assert_null(app.title.start_over_button)
+	assert_eq(app.title.main_button.text, "Nueva partida")
+	assert_eq(app.title.main_button, app.title.new_game_button)
+	assert_null(app.title.continue_button)
+	assert_eq(app.title.settings_button.text, "Ajustes")
 	assert_false(app.panel.is_open())
 	assert_false(app.game.state.begun)
 
@@ -236,23 +238,6 @@ func test_leaving_the_app_on_the_title_loses_no_time() -> void:
 	assert_almost_eq(app.game.state.character.qi, 50.0, 0.001, "the whole half hour counts")
 
 
-func test_starting_over_asks_first() -> void:
-	_begin_game()
-	app.panel.press()
-	app.shell.advance(HOUR / 2.0)
-	_return_to_title()
-	app.title.start_over_button.pressed.emit()
-	assert_eq(app.panel.title_text(), "Empezar de nuevo")
-	app.panel.press(false)
-	assert_not_null(app.title, "declining changes nothing")
-	assert_almost_eq(app.game.state.character.qi, 50.0, 0.001)
-	app.title.start_over_button.pressed.emit()
-	app.panel.press()
-	assert_not_null(app.new_game)
-	assert_eq(app.game.state.character.qi, 0.0)
-	assert_false(app.game.state.begun)
-
-
 # --- save slots -------------------------------------------------------------
 
 func test_a_new_game_is_saved_in_slot_1_and_remembered() -> void:
@@ -309,6 +294,207 @@ func test_a_remembered_slot_that_is_empty_opens_as_a_new_game() -> void:
 	assert_eq(app.title.mode, TitleScreen.Mode.NEW)
 
 
+# --- the screen of the slots ------------------------------------------------
+
+func test_with_a_game_somewhere_a_new_game_shows_the_slots() -> void:
+	_begin_game()
+	app.panel.press()
+	_return_to_title()
+	app.title.new_game_button.pressed.emit()
+	assert_not_null(app.slots_screen)
+	assert_eq(app.slots_screen.line_text(1), "Zhao Mei")
+	assert_eq(app.slots_screen.detail_text(1), "Temple del Cuerpo, etapa 1 · jugada hace un momento")
+	assert_true(app.slots_screen.play_buttons.has(1))
+	assert_true(app.slots_screen.erase_buttons.has(1))
+	assert_false(app.slots_screen.start_buttons.has(1), "a slot with a game must be erased first")
+	for free in [2, 3]:
+		assert_eq(app.slots_screen.line_text(free), "Libre")
+		assert_true(app.slots_screen.start_buttons.has(free))
+		assert_false(app.slots_screen.play_buttons.has(free))
+		assert_false(app.slots_screen.erase_buttons.has(free))
+
+
+func test_the_slots_say_how_long_ago_each_was_played() -> void:
+	_begin_game()
+	app.panel.press()
+	_return_to_title()
+	clock.pass_seconds(2.0 * HOUR)
+	app.title.new_game_button.pressed.emit()
+	assert_string_contains(app.slots_screen.detail_text(1), "jugada hace 2 h")
+
+
+func test_a_new_game_in_another_slot_leaves_the_first_one_alone() -> void:
+	_begin_game()
+	app.panel.press()
+	_return_to_title()
+	app.title.new_game_button.pressed.emit()
+	app.slots_screen.start_buttons[2].pressed.emit()
+	assert_eq(app.slot, 2)
+	assert_not_null(app.new_game)
+	app.new_game.set_names("Lan", "Wang")
+	app.new_game.begin_button.pressed.emit()
+	app.story.skip()
+	assert_eq(app.game.state.player_full_name(), "Wang Lan")
+	assert_eq(app.slots.last_slot(), 2)
+	assert_eq(app.slots.summary(1).player_name, "Zhao Mei")
+	assert_eq(app.slots.summary(2).player_name, "Wang Lan")
+
+
+func test_the_game_opens_the_slot_played_last_next_time() -> void:
+	_begin_game()
+	app.panel.press()
+	_return_to_title()
+	app.title.new_game_button.pressed.emit()
+	app.slots_screen.start_buttons[3].pressed.emit()
+	app.new_game.set_names("Lan", "Wang")
+	app.new_game.begin_button.pressed.emit()
+	app.story.skip()
+	app.panel.press()
+	_close_app()
+	app = _open_app()
+	assert_not_null(app.shell)
+	assert_eq(app.slot, 3)
+	assert_eq(app.game.state.player_full_name(), "Wang Lan")
+
+
+func test_playing_another_slot_opens_its_game() -> void:
+	_two_games()
+	app.slots_screen.play_buttons[1].pressed.emit()
+	assert_not_null(app.shell)
+	assert_eq(app.slot, 1)
+	assert_eq(app.game.state.player_full_name(), "Zhao Mei")
+	assert_eq(app.slots.last_slot(), 1)
+
+
+func test_playing_the_slot_already_open_continues_it() -> void:
+	_two_games()
+	var open_game := app.game
+	app.slots_screen.play_buttons[2].pressed.emit()
+	assert_not_null(app.shell)
+	assert_eq(app.game, open_game, "the game already open is not read again")
+
+
+func test_a_slot_says_which_one_is_being_played() -> void:
+	_two_games()
+	assert_not_null(app.slots_screen)
+	app.show_slots()
+	var shown := app.slots_screen
+	assert_eq(shown.current, 2)
+
+
+func test_erasing_asks_first_and_declining_keeps_the_game() -> void:
+	_two_games()
+	app.slots_screen.erase_buttons[1].pressed.emit()
+	assert_eq(app.panel.title_text(), "Borrar partida")
+	assert_string_contains(app.panel.body_text(), "la partida de Zhao Mei, de la ranura 1")
+	app.panel.press(false)
+	assert_eq(app.slots.summary(1).player_name, "Zhao Mei")
+	assert_not_null(app.slots_screen)
+
+
+func test_erasing_another_slot_keeps_the_open_game() -> void:
+	_two_games()
+	app.slots_screen.erase_buttons[1].pressed.emit()
+	app.panel.press()
+	assert_eq(app.slots.summary(1).status, SlotSummary.Status.EMPTY)
+	assert_not_null(app.slots_screen, "the slots are shown again, up to date")
+	assert_eq(app.slots_screen.line_text(1), "Libre")
+	assert_eq(app.slot, 2)
+	assert_eq(app.game.state.player_full_name(), "Wang Lan")
+
+
+func test_erasing_the_open_slot_leaves_a_fresh_game_there() -> void:
+	_two_games()
+	app.slots_screen.erase_buttons[2].pressed.emit()
+	app.panel.press()
+	assert_eq(app.slots.summary(2).status, SlotSummary.Status.EMPTY)
+	assert_false(app.game.state.begun)
+	app.slots_screen.back_button.pressed.emit()
+	assert_eq(app.title.mode, TitleScreen.Mode.NEW)
+
+
+func test_going_back_from_the_slots_shows_the_title() -> void:
+	_two_games()
+	app.slots_screen.back_button.pressed.emit()
+	assert_not_null(app.title)
+	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE)
+
+
+func test_a_damaged_slot_can_be_started_again_without_deleting_its_files() -> void:
+	_begin_game()
+	app.panel.press()
+	_return_to_title()
+	var third := app.slots.folder(3)
+	DirAccess.make_dir_recursive_absolute(third)
+	_write(third + "save.json", "broken")
+	app.title.new_game_button.pressed.emit()
+	assert_eq(app.slots_screen.line_text(3), "Partida dañada")
+	assert_true(app.slots_screen.start_buttons.has(3))
+	assert_true(app.slots_screen.erase_buttons.has(3))
+	app.slots_screen.start_buttons[3].pressed.emit()
+	assert_eq(app.panel.title_text(), "No se pudo leer tu partida")
+	assert_not_null(app.new_game)
+	var kept := 0
+	for file_name in DirAccess.get_files_at(third):
+		if file_name.contains(SaveStore.CORRUPT_MARK):
+			kept += 1
+	assert_eq(kept, 1, "set aside, not deleted")
+
+
+func test_a_slot_from_a_newer_version_offers_nothing() -> void:
+	_begin_game()
+	app.panel.press()
+	_return_to_title()
+	var second := app.slots.store(2)
+	second.save(app.game.state)
+	_write(second.save_path(), FileAccess.get_file_as_string(second.save_path()).replace('"version": %d' % SaveCodec.VERSION, '"version": 99'))
+	app.title.new_game_button.pressed.emit()
+	assert_eq(app.slots_screen.line_text(2), "De una versión más nueva")
+	assert_false(app.slots_screen.play_buttons.has(2))
+	assert_false(app.slots_screen.start_buttons.has(2))
+	assert_false(app.slots_screen.erase_buttons.has(2), "erasing it would lose a game the player can still update for")
+	app.play_slot(2)
+	app.start_in_slot(2)
+	app.ask_to_erase(2)
+	assert_not_null(app.slots_screen, "nothing happened")
+	assert_false(app.panel.is_open())
+
+
+func test_a_slot_with_a_game_cannot_be_started_over_without_erasing() -> void:
+	_two_games()
+	app.start_in_slot(1)
+	assert_not_null(app.slots_screen)
+	assert_eq(app.slots.summary(1).player_name, "Zhao Mei")
+
+
+func test_a_blocked_game_still_lets_the_player_start_in_another_slot() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.save_now()
+	_close_app()
+	var store := _slot_1()
+	_write(store.save_path(), FileAccess.get_file_as_string(store.save_path()).replace('"version": %d' % SaveCodec.VERSION, '"version": 99'))
+	app = _open_app()
+	assert_eq(app.title.mode, TitleScreen.Mode.BLOCKED)
+	app.title.new_game_button.pressed.emit()
+	assert_not_null(app.slots_screen, "the blocked slot is shown, so the slots are offered")
+	app.slots_screen.start_buttons[2].pressed.emit()
+	assert_not_null(app.new_game)
+	assert_false(app.game.is_blocked())
+
+
+func test_leaving_the_app_on_the_slots_loses_no_time() -> void:
+	_begin_game()
+	app.panel.press()
+	_return_to_title()
+	clock.pass_seconds(HOUR / 6.0)
+	app.title.new_game_button.pressed.emit()
+	app.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	clock.pass_seconds(HOUR / 6.0)
+	app.slots_screen.play_buttons[1].pressed.emit()
+	assert_almost_eq(app.game.state.character.qi, 100.0 / 3.0, 0.001)
+
+
 # --- problems with the save -------------------------------------------------
 
 func test_a_save_from_a_newer_game_leaves_no_way_in() -> void:
@@ -321,7 +507,8 @@ func test_a_save_from_a_newer_game_leaves_no_way_in() -> void:
 	_write(store.save_path(), text)
 	app = _open_app()
 	assert_eq(app.title.mode, TitleScreen.Mode.BLOCKED)
-	assert_null(app.title.main_button)
+	assert_null(app.title.continue_button)
+	assert_not_null(app.title.notice_label)
 	app.continue_game()
 	assert_null(app.shell)
 	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
@@ -371,17 +558,28 @@ func test_closing_the_window_saves() -> void:
 # --- the menu inside the game ----------------------------------------------
 
 func test_the_corner_says_menu_while_playing_and_settings_elsewhere() -> void:
-	assert_eq(app.corner_button.text, "Ajustes", "on the title")
+	assert_false(app.corner_button.visible, "the title has settings in its own menu")
 	_choose_names("Mei", "Zhao")
+	assert_true(app.corner_button.visible)
 	assert_eq(app.corner_button.text, "Ajustes", "in the opening")
 	app.story.skip()
 	assert_eq(app.corner_button.text, "Menú")
 	app.panel.press()
 	_return_to_title()
-	assert_eq(app.corner_button.text, "Ajustes")
+	assert_false(app.corner_button.visible)
+	app.title.main_button.pressed.emit()
+	assert_eq(app.corner_button.text, "Menú")
 
 
-func test_on_the_title_the_corner_opens_the_settings() -> void:
+func test_settings_on_the_title_opens_the_sound_settings() -> void:
+	app.title.settings_button.pressed.emit()
+	assert_true(app.sound_panel.visible)
+	assert_false(app.panel.is_open())
+	assert_not_null(app.title)
+
+
+func test_outside_the_game_the_corner_opens_the_settings() -> void:
+	_choose_names("Mei", "Zhao")
 	app.corner_button.pressed.emit()
 	assert_true(app.sound_panel.visible)
 	assert_false(app.panel.is_open())
@@ -519,6 +717,21 @@ func _choose_names(given_name: String, family_name: String) -> void:
 func _begin_game() -> void:
 	_choose_names("Mei", "Zhao")
 	app.story.skip()
+
+
+# Zhao Mei in slot 1 and Wang Lan in slot 2, which is open; the slots are shown.
+func _two_games() -> void:
+	_begin_game()
+	app.panel.press()
+	_return_to_title()
+	app.title.new_game_button.pressed.emit()
+	app.slots_screen.start_buttons[2].pressed.emit()
+	app.new_game.set_names("Lan", "Wang")
+	app.new_game.begin_button.pressed.emit()
+	app.story.skip()
+	app.panel.press()
+	_return_to_title()
+	app.title.new_game_button.pressed.emit()
 
 
 func _return_to_title() -> void:

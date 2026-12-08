@@ -4,7 +4,7 @@ extends RefCounted
 ##   --save-folder=user://somewhere/   keep this run away from the real save
 ##   --shot=/path/file.png             save a picture of the screen and quit
 ##   --shot-after=2.5                  seconds to wait before the picture
-##   --screen=title|new|story|play     open that screen (with a game going, the
+##   --screen=title|slots|new|story|play  open that screen (with a game going, the
 ##                                     game opens straight into it otherwise)
 ##   --story-page=3                    with --screen=story, the page to show
 ##   --place=family|hall|valley        with --screen=play, the place to show

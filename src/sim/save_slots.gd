@@ -82,6 +82,27 @@ func last_slot() -> int:
 	return slot if is_slot(slot) and float(slot) == float(value) else 0
 
 
+## The slot to open when the game starts: the one played last; if none is
+## remembered, the first with a game that can be played; otherwise slot 1.
+func slot_to_open() -> int:
+	var last := last_slot()
+	if last > 0:
+		return last
+	for summary in summaries():
+		if summary.is_playable():
+			return summary.slot
+	return 1
+
+
+## True when no slot holds anything: no game, nothing damaged, nothing from
+## a newer version.
+func all_empty() -> bool:
+	for summary in summaries():
+		if summary.status != SlotSummary.Status.EMPTY:
+			return false
+	return true
+
+
 ## Remembers the slot played last. False when there is no such slot or the
 ## file could not be written.
 func remember(slot: int) -> bool:
