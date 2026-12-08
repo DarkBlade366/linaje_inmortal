@@ -32,6 +32,10 @@ var good_lap_ratio: float
 ## The pulse stops after this many points in a row go by untouched. They do
 ## not cost impulse: stopping is not a mistake, only a wrong touch is.
 var untouched_to_stop: int
+## With the bar full, the impulse a touch cannot add overflows into qi: a
+## whole perfect touch's worth is this many seconds of the current speed.
+## Halved with the bonus once the full-bonus stretch of the day is used up.
+var overflow_seconds_per_perfect: float
 ## Impulse per second gained by holding the finger in calm mode.
 var calm_fill_per_second: float
 ## Calm mode cannot push the impulse above this.

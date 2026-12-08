@@ -131,11 +131,39 @@ func test_a_touch_shows_the_qi_gathered_since_the_one_before() -> void:
 
 func test_more_impulse_brings_more_qi_per_touch() -> void:
 	screen.panel.press()
+	screen.game.state.circulation.impulse = 90.0
+	screen.tap_point(0)
+	screen._process(1.2)
+	screen.tap_point(0)
+	assert_eq(screen._circuit_view.flash_text(), "Perfecto\n+0,06 qi", "almost double, and the bar does not overflow yet")
+
+
+func test_a_touch_with_the_bar_full_overflows_and_says_so() -> void:
+	screen.panel.press()
 	screen.game.state.circulation.impulse = 100.0
 	screen.tap_point(0)
 	screen._process(1.2)
 	screen.tap_point(0)
-	assert_eq(screen._circuit_view.flash_text(), "Perfecto\n+0,07 qi", "nearly double, the impulse fading a little")
+	# 0.066 since the touch before, and 0.9 of a whole overflow (0.033): the
+	# bar had faded to 99.6.
+	assert_eq(screen._circuit_view.flash_text(), "Perfecto · desborde\n+0,10 qi")
+	assert_eq(screen._circuit_view.flash_color(), Style.GOLD)
+	screen._process(0.1)
+	assert_almost_eq(screen.qi_since_touch, 0.1 * 200.0 / HOUR, 0.0001, "the overflow was already shown with its touch")
+
+
+func test_the_overflow_counts_whole_for_guided_cultivation_in_the_burst() -> void:
+	screen.panel.press()
+	screen.game.state.circulation.impulse = 100.0
+	screen.tap_point(0)
+	screen._process(1.2)
+	var before_qi := screen.burst_qi
+	var before_extra := screen.burst_extra
+	var touch := screen.runner.tap(0).touch
+	assert_gt(touch.overflow_qi, 0.0)
+	screen.show_tick(screen.game.tick(0.0001), 0.0001)
+	assert_almost_eq(screen.burst_qi - before_qi, touch.overflow_qi, 0.0001)
+	assert_almost_eq(screen.burst_extra - before_extra, touch.overflow_qi, 0.0001)
 
 
 func test_an_untouched_point_shows_no_qi() -> void:

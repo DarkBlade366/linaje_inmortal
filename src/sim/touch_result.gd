@@ -12,3 +12,6 @@ var judgment: Judgment = Judgment.IGNORED
 var lap_finished: bool = false
 var lap_was_good: bool = false
 var flame_gained: float = 0.0
+## Qi this touch overflowed with the bar full. It lands in the character
+## with the next moment of time.
+var overflow_qi: float = 0.0

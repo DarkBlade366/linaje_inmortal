@@ -436,3 +436,103 @@ func test_guided_cultivation_is_closed_until_its_stage() -> void:
 	state.character.stage = 1
 	state.progress_peak = 2
 	assert_not_null(session.circuit(), "and stays open after dropping back")
+
+
+# --- overflow: touching on with a full bar ----------------------------------
+
+# Qi of one whole overflow at stage 1 with the first-hour bonus: 0.6 s of the
+# speed with a full bar (200 qi per hour).
+const WHOLE_OVERFLOW := 0.6 * 200.0 / 3600.0
+
+
+func test_a_perfect_touch_with_the_bar_full_overflows_into_qi() -> void:
+	assert_eq(rules.circulation.overflow_seconds_per_perfect, 0.6)
+	state.circulation.impulse = 100.0
+	var touch := session.touch(PERFECT)
+	assert_almost_eq(touch.overflow_qi, WHOLE_OVERFLOW, 0.0000001)
+	assert_eq(state.circulation.impulse, 100.0, "the bar stays full")
+	assert_eq(state.character.qi, 0.0, "the qi lands with the next moment of time")
+	var result := session.advance(0.0)
+	assert_almost_eq(state.character.qi, WHOLE_OVERFLOW, 0.0000001)
+	assert_almost_eq(result.qi_gained, WHOLE_OVERFLOW, 0.0000001)
+	assert_almost_eq(result.overflow_qi, WHOLE_OVERFLOW, 0.0000001)
+
+
+func test_only_the_impulse_that_does_not_fit_overflows() -> void:
+	state.circulation.impulse = 98.0
+	assert_almost_eq(session.touch(PERFECT).overflow_qi, WHOLE_OVERFLOW / 2.0, 0.0000001)
+	state.circulation.impulse = 96.0
+	assert_eq(session.touch(PERFECT).overflow_qi, 0.0, "it just fits")
+
+
+func test_a_good_touch_overflows_half_as_much() -> void:
+	state.circulation.impulse = 100.0
+	assert_almost_eq(session.touch(GOOD).overflow_qi, WHOLE_OVERFLOW / 2.0, 0.0000001)
+
+
+func test_nothing_overflows_below_a_full_bar_or_with_a_miss() -> void:
+	state.circulation.impulse = 50.0
+	assert_eq(session.touch(PERFECT).overflow_qi, 0.0)
+	state.circulation.impulse = 100.0
+	assert_eq(session.miss().overflow_qi, 0.0)
+	assert_eq(session.touch(LATE).overflow_qi, 0.0)
+	assert_eq(session.pass_by().overflow_qi, 0.0)
+	session.advance(0.0)
+	assert_eq(state.character.qi, 0.0)
+
+
+func test_after_the_first_active_hour_the_overflow_is_halved_twice() -> void:
+	state.circulation.day = clock.today()
+	state.circulation.active_seconds_today = HOUR
+	state.circulation.impulse = 100.0
+	# The speed drops to 150 and the overflow to half of its share.
+	assert_almost_eq(session.touch(PERFECT).overflow_qi, 0.6 * 150.0 / 3600.0 * 0.5, 0.0000001)
+
+
+func test_the_overflow_lands_once() -> void:
+	state.circulation.impulse = 100.0
+	session.touch(PERFECT)
+	session.touch(PERFECT)
+	var first := session.advance(0.0)
+	assert_almost_eq(first.overflow_qi, WHOLE_OVERFLOW * 2.0, 0.0000001, "two touches add up")
+	var second := session.advance(0.0)
+	assert_eq(second.overflow_qi, 0.0)
+	assert_almost_eq(state.character.qi, WHOLE_OVERFLOW * 2.0, 0.0000001)
+
+
+func test_the_overflow_counts_for_the_foundation() -> void:
+	state.circulation.impulse = 100.0
+	session.touch(PERFECT)
+	session.advance(0.0)
+	assert_almost_eq(state.character.realm_qi_solid, WHOLE_OVERFLOW, 0.0000001)
+	assert_almost_eq(state.character.realm_qi_total, WHOLE_OVERFLOW, 0.0000001)
+
+
+func test_an_overflow_that_completes_a_stage_raises_it() -> void:
+	state.character.qi = 99.99
+	state.circulation.impulse = 100.0
+	session.touch(PERFECT)
+	var result := session.advance(0.0)
+	assert_eq(result.stages_gained, 1)
+	assert_eq(state.character.stage, 2)
+	assert_almost_eq(state.character.qi, 99.99 + WHOLE_OVERFLOW - 100.0, 0.0000001)
+
+
+func test_the_overflow_has_nowhere_to_go_at_the_peak_of_the_realm() -> void:
+	state.character.stage = RealmDef.STAGES_PER_REALM
+	var peak := Cultivation.new(table, rules).stage_cost(state.character)
+	state.character.qi = peak
+	state.circulation.impulse = 100.0
+	session.touch(PERFECT)
+	var result := session.advance(0.0)
+	assert_eq(state.character.qi, float(peak))
+	assert_eq(result.qi_gained, 0.0)
+	assert_eq(result.overflow_qi, 0.0)
+
+
+func test_stopping_drops_no_overflow_already_earned() -> void:
+	state.circulation.impulse = 100.0
+	session.touch(PERFECT)
+	session.stop_circulating()
+	session.advance(0.0)
+	assert_almost_eq(state.character.qi, WHOLE_OVERFLOW, 0.0000001)

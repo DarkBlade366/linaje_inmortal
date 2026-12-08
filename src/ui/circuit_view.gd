@@ -43,6 +43,7 @@ var _flash_judgment: TouchResult.Judgment = TouchResult.Judgment.IGNORED
 var _flash_left: float = 0.0
 # Qi the touch brought, shown under the word. Below zero, nothing is shown.
 var _flash_qi: float = -1.0
+var _flash_overflowed: bool = false
 
 
 func _ready() -> void:
@@ -77,11 +78,13 @@ func _process(delta: float) -> void:
 
 
 ## Shows the judgment of a point for a moment and, when [param qi] is not
-## negative, the qi gathered since the touch before.
-func flash(point_index: int, judgment: TouchResult.Judgment, qi: float = -1.0) -> void:
+## negative, the qi gathered since the touch before. [param overflowed] marks
+## a touch that overflowed a full bar.
+func flash(point_index: int, judgment: TouchResult.Judgment, qi: float = -1.0, overflowed: bool = false) -> void:
 	_flash_point = point_index
 	_flash_judgment = judgment
 	_flash_qi = qi
+	_flash_overflowed = overflowed
 	_flash_left = FLASH_SECONDS
 
 
@@ -193,7 +196,7 @@ func _draw_pulse() -> void:
 func _draw_flash() -> void:
 	if not _is_flashing():
 		return
-	var color: Color = FLASH_COLORS.get(_flash_judgment, Style.INK)
+	var color := flash_color()
 	var fade := _flash_left / FLASH_SECONDS
 	var at := point_position(_flash_point)
 	Style.draw_glow(self, at, POINT_RADIUS * (3.2 - fade), color, 2.0 * fade)
@@ -203,9 +206,18 @@ func _draw_flash() -> void:
 ## What the label over the last judged point says.
 func flash_text() -> String:
 	var word: String = FLASH_TEXTS.get(_flash_judgment, "")
+	if _flash_overflowed:
+		word += " · desborde"
 	if _flash_qi < 0.0:
 		return word
 	return "%s\n+%s qi" % [word, Format.decimal(_flash_qi)]
+
+
+## Colour of the last judgment: gold when the touch overflowed a full bar.
+func flash_color() -> Color:
+	if _flash_overflowed:
+		return Style.GOLD
+	return FLASH_COLORS.get(_flash_judgment, Style.INK)
 
 
 func _is_flashing() -> bool:
@@ -218,7 +230,7 @@ func _place_flash_label() -> void:
 	if not _flash_label.visible:
 		return
 	var fade := _flash_left / FLASH_SECONDS
-	var color: Color = FLASH_COLORS.get(_flash_judgment, Style.INK)
+	var color := flash_color()
 	_flash_label.text = flash_text()
 	_flash_label.add_theme_color_override("font_color", Color(color, fade))
 	var above := point_position(_flash_point) + Vector2(0, -POINT_RADIUS - 44.0 - (1.0 - fade) * 10.0)

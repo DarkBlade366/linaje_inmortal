@@ -21,6 +21,9 @@ var _buildings: BuildingRules
 # Touches of the lap in progress. Not saved: a lap does not survive a restart.
 var _lap_touches: int = 0
 var _lap_hits: int = 0
+# Qi overflowed by touches, waiting for the next moment of time. Not saved:
+# the next frame takes it.
+var _overflow_waiting: float = 0.0
 
 
 func _init(game_state: GameState, table: RealmTable, rules: GameRules, clock: Clock, buildings: BuildingRules = null) -> void:
@@ -57,6 +60,9 @@ func qi_per_hour() -> float:
 ## Lets [param seconds] pass with the game open.
 func advance(seconds: float) -> AdvanceResult:
 	var total := AdvanceResult.new()
+	if _overflow_waiting > 0.0:
+		total.overflow_qi = _cultivation.add_qi(state.character, _overflow_waiting, true, total)
+		_overflow_waiting = 0.0
 	if seconds <= 0.0:
 		return total
 	_start_new_day_if_needed()
@@ -148,7 +154,12 @@ func _count_touch(judgment: TouchResult.Judgment, impulse_change: float) -> Touc
 	_start_new_day_if_needed()
 	result.judgment = judgment
 	var circulation := state.circulation
-	circulation.impulse = clampf(circulation.impulse + impulse_change, 0.0, _rules.circulation.max_impulse)
+	var rules := _rules.circulation
+	var excess := circulation.impulse + impulse_change - rules.max_impulse
+	circulation.impulse = clampf(circulation.impulse + impulse_change, 0.0, rules.max_impulse)
+	if excess > EPSILON:
+		result.overflow_qi = _overflow(excess)
+		_overflow_waiting += result.overflow_qi
 	_lap_touches += 1
 	if judgment == TouchResult.Judgment.PERFECT or judgment == TouchResult.Judgment.GOOD:
 		_lap_hits += 1
@@ -159,6 +170,15 @@ func _count_touch(judgment: TouchResult.Judgment, impulse_change: float) -> Touc
 		if result.lap_was_good:
 			result.flame_gained = _count_good_lap()
 	return result
+
+
+# Qi overflowed by [param excess] impulse that did not fit in the full bar:
+# a share of a whole perfect touch, at the speed of the full bar, halved with
+# the bonus after the full-bonus stretch of the day.
+func _overflow(excess: float) -> float:
+	var rules := _rules.circulation
+	var share := excess / rules.impulse_perfect * _bonus_cap() / rules.bonus_first_hour
+	return share * rules.overflow_seconds_per_perfect * qi_per_hour() / Cultivation.SECONDS_PER_HOUR
 
 
 # Counts a good lap and returns the flame it gave: the first of the day gives

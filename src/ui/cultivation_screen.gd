@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 
 ## Shows what one frame of play did, and moves the pulse.
 func show_tick(report: TickReport, delta: float) -> void:
-	_count_burst(report.advance.qi_gained)
+	_count_burst(report.advance.qi_gained, report.advance.overflow_qi)
 	if report.advance.stages_gained > 0:
 		SoundBoard.cue("stage_up")
 		announce_stage()
@@ -163,7 +163,8 @@ func tap_point(index: int) -> void:
 		return
 	var beat := runner.tap(index)
 	if beat != null:
-		_circuit_view.flash(beat.point_index, beat.touch.judgment, qi_since_touch)
+		var overflow := beat.touch.overflow_qi
+		_circuit_view.flash(beat.point_index, beat.touch.judgment, qi_since_touch + overflow, overflow > 0.0)
 		qi_since_touch = 0.0
 		SoundBoard.cue(TOUCH_CUES.get(beat.touch.judgment, ""))
 		if beat.touch.lap_finished and beat.touch.lap_was_good:
@@ -171,16 +172,18 @@ func tap_point(index: int) -> void:
 
 
 # Adds the qi of a tick to what the touches and the burst show. The part
-# guided cultivation added is worked out from the bonus of the moment.
-func _count_burst(qi: float) -> void:
+# guided cultivation added is worked out from the bonus of the moment; the
+# overflow of a full bar is all of it, and its touch already showed it.
+func _count_burst(qi: float, overflow: float = 0.0) -> void:
 	if qi <= 0.0:
 		return
+	var flowing := qi - overflow
 	if runner.is_running():
-		qi_since_touch += qi
+		qi_since_touch += flowing
 	var bonus := game.session.bonus_now()
-	if runner.is_running() or bonus > 0.0:
+	if runner.is_running() or bonus > 0.0 or overflow > 0.0:
 		burst_qi += qi
-		burst_extra += qi * bonus / (1.0 + bonus)
+		burst_extra += flowing * bonus / (1.0 + bonus) + overflow
 
 
 func hold_centre(seconds: float) -> void:

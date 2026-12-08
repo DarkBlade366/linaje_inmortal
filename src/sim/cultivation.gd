@@ -95,14 +95,27 @@ func rest(character: Character, seconds: float) -> bool:
 	return false
 
 
+## Adds a lump of qi at once and rises every stage it pays for, like time
+## passing. Returns how much of it found a place.
+func add_qi(character: Character, amount: float, solid: bool, result: AdvanceResult) -> float:
+	var before := result.qi_gained
+	if amount > 0.0:
+		_add(character, amount, solid, result)
+	return result.qi_gained - before
+
+
 # Gathers qi at the character's current speed for a stretch of time in which
 # that speed does not change.
 func _gather(character: Character, seconds: float, bonus: float, solid: bool, multiplier: float, result: AdvanceResult) -> void:
+	_add(character, qi_per_hour(character, bonus, multiplier) * seconds / SECONDS_PER_HOUR, solid, result)
+
+
+func _add(character: Character, amount: float, solid: bool, result: AdvanceResult) -> void:
 	if stage_cost(character) == 0:
 		return
 	var qi_before := character.qi
 	var spent_on_stages := 0.0
-	character.qi += qi_per_hour(character, bonus, multiplier) * seconds / SECONDS_PER_HOUR
+	character.qi += amount
 	while character.qi >= stage_cost(character) - QI_EPSILON:
 		var cost := stage_cost(character)
 		if character.stage == RealmDef.STAGES_PER_REALM:
