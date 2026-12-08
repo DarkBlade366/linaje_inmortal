@@ -146,6 +146,20 @@ func _close() -> void:
 	result.elders_obeying = _obeying()
 	result.flame_end = _mean_flame()
 	result.player_flame = state.character.flame
+	_count_kin_level()
+
+
+func _count_kin_level() -> void:
+	var sum := 0.0
+	var count := 0
+	for member in game.state.family:
+		if not member.cultivates or member.role == FamilyMember.Role.GREAT_UNCLE:
+			continue
+		var level := (member.character.realm_order - 1) * RealmDef.STAGES_PER_REALM + member.character.stage
+		result.kin_best_stage = maxi(result.kin_best_stage, level)
+		sum += level
+		count += 1
+	result.kin_stage_mean = sum / count if count > 0 else 0.0
 
 
 func _obeying() -> int:

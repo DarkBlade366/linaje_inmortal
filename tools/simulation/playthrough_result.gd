@@ -90,3 +90,9 @@ static func from_dict(data: Dictionary) -> PlaythroughResult:
 		else:
 			result.set(property.name, value)
 	return result
+## Mean stage of the relatives who cultivate at the end, counted across
+## realms (stage 1 of the second realm is 10). The great-uncle is left out:
+## he does not advance.
+var kin_stage_mean: float = 0.0
+## Highest stage of a relative at the end, counted the same way.
+var kin_best_stage: int = 0

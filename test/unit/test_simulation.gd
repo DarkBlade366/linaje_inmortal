@@ -425,6 +425,48 @@ func test_the_summary_counts_and_takes_the_middle() -> void:
 	assert_true(report.text().begins_with("== steady =="))
 
 
+func test_the_summary_shows_how_far_apart_the_games_end() -> void:
+	var results: Array[PlaythroughResult] = []
+	for index in range(11):
+		var one := PlaythroughResult.new()
+		one.profile = "steady"
+		one.stones_earned = 100.0 + 10.0 * index
+		one.herbs_earned = 200.0 + index
+		one.roots_found = index
+		one.kin_stage_mean = 5.0 + 0.1 * index
+		one.kin_best_stage = 7 + (index % 3)
+		one.kin_breakthroughs = 1 if index < 2 else 0
+		one.stage_hours[9] = 24.0 * (2.0 + 0.1 * index)
+		results.append(one)
+	var report := SimulationReport.of(results)
+	assert_eq(report.value("Spread: days to stage 9 (p10 | median | p90)"), "2.1 | 2.5 | 2.9")
+	assert_eq(report.value("Spread: stones earned (p10 | median | p90)"), "110 | 150 | 190")
+	assert_eq(report.value("Spread: herbs earned (p10 | median | p90)"), "201 | 205 | 209")
+	assert_eq(report.value("Spread: roots found (p10 | median | p90)"), "1 | 5 | 9")
+	assert_eq(report.value("Spread: relatives' mean stage at the end (p10 | median | p90)"), "5.1 | 5.5 | 5.9")
+	assert_eq(report.value("Spread: best relative's stage at the end (p10 | median | p90)"), "7 | 8 | 9")
+	assert_eq(report.value("Games where a relative broke through"), "18 %")
+
+
+func test_the_level_of_the_relatives_is_counted_at_the_end() -> void:
+	var playthrough := Playthrough.new(book, PlayerProfile.steady(), 7)
+	var family := playthrough.game.state.family
+	var expected_best := 0
+	var sum := 0.0
+	var count := 0
+	for member in family:
+		if not member.cultivates or member.role == FamilyMember.Role.GREAT_UNCLE:
+			continue
+		var level := (member.character.realm_order - 1) * RealmDef.STAGES_PER_REALM + member.character.stage
+		expected_best = maxi(expected_best, level)
+		sum += level
+		count += 1
+	playthrough.run(0.0)
+	assert_gt(count, 0)
+	assert_eq(playthrough.result.kin_best_stage, expected_best)
+	assert_almost_eq(playthrough.result.kin_stage_mean, sum / count, 0.000001)
+
+
 # --- helpers --------------------------------------------------------------------
 
 func _at_the_peak() -> void:

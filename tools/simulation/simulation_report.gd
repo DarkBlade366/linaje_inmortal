@@ -74,6 +74,14 @@ static func of(results: Array[PlaythroughResult]) -> SimulationReport:
 	report._line("Player flame at the end (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return r.player_flame), 3))
 	report._line("Foundation at the peak (mean)", _number(_mean(at_peak, func(r: PlaythroughResult) -> float: return r.foundation)))
 	report._line("Relatives at the peak before the player (mean)", _number(_mean(at_peak, func(r: PlaythroughResult) -> float: return float(r.kin_at_peak)), 2))
+	# How far apart games of the same kind of player end up.
+	report._spread("days to stage 9", results, func(r: PlaythroughResult) -> float: return r.stage_hours.get(9, -1.0) / 24.0 if r.stage_hours.has(9) else -1.0, 1)
+	report._spread("stones earned", results, func(r: PlaythroughResult) -> float: return r.stones_earned)
+	report._spread("herbs earned", results, func(r: PlaythroughResult) -> float: return r.herbs_earned)
+	report._spread("roots found", results, func(r: PlaythroughResult) -> float: return float(r.roots_found))
+	report._spread("relatives' mean stage at the end", results, func(r: PlaythroughResult) -> float: return r.kin_stage_mean, 1)
+	report._spread("best relative's stage at the end", results, func(r: PlaythroughResult) -> float: return float(r.kin_best_stage))
+	report._line("Games where a relative broke through", _share(_count(results, func(r: PlaythroughResult) -> bool: return r.kin_breakthroughs > 0), report.games))
 	return report
 
 
@@ -87,8 +95,16 @@ func value(label: String) -> String:
 func text() -> String:
 	var out := "== %s ==\n" % profile
 	for line in lines:
-		out += "%-48s %s\n" % [line[0], line[1]]
+		out += "%-64s %s\n" % [line[0], line[1]]
 	return out
+
+
+# One line with the 10th percentile, the median and the 90th percentile.
+func _spread(what: String, results: Array[PlaythroughResult], field: Callable, decimals: int = 0) -> void:
+	var shown: PackedStringArray = []
+	for share in [0.1, 0.5, 0.9]:
+		shown.append(_number(_quantile(results, field, share), decimals))
+	_line("Spread: %s (p10 | median | p90)" % what, " | ".join(shown))
 
 
 func _line(label: String, shown: String) -> void:
