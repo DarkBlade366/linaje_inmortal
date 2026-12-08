@@ -150,6 +150,26 @@ func test_sending_a_relative_into_the_cave_completes_their_stage() -> void:
 	assert_eq(relative.character.stage, stage + 1)
 
 
+func test_a_cave_nobody_can_use_any_more_is_withdrawn() -> void:
+	var event := _force("hidden_cave", [0.0])
+	var relative := state.member(event.subjects[0])
+	state.character.stage = 9
+	state.character.qi = float(game.stage_cost())
+	relative.character.stage = 9
+	relative.character.qi = float(Cultivation.new(table, rules).stage_cost(relative.character))
+	_tick()
+	assert_false(state.events.has(event), "with both at the peak of the realm, nothing could be chosen")
+	assert_false(state.done_events.has("hidden_cave"), "nobody used it: it may still come back")
+
+
+func test_a_cave_stays_while_someone_can_use_it() -> void:
+	var event := _force("hidden_cave", [0.0])
+	state.character.stage = 9
+	state.character.qi = float(game.stage_cost())
+	_tick()
+	assert_true(state.events.has(event), "the relative can still go in")
+
+
 # --- the old herb ------------------------------------------------------------------------
 
 func test_the_old_herb_feeds_your_flame_or_a_relatives_or_is_sold() -> void:

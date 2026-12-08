@@ -72,7 +72,8 @@ func rare_chance(state: GameState) -> float:
 
 
 ## Takes away the waiting events that no longer make sense: one about a
-## relative who left the family, or the Shen offer once the debt is gone.
+## relative who left the family, the Shen offer once the debt is gone, or a
+## cave nobody can use any more.
 func drop_stale(state: GameState) -> void:
 	for index in range(state.events.size() - 1, -1, -1):
 		if _is_stale(state.events[index], state):
@@ -528,6 +529,10 @@ func _is_stale(event: PendingEvent, state: GameState) -> bool:
 	for id in event.subjects:
 		if state.member(id) == null:
 			return true
+	# A cave nobody can use any more would wait forever with no answer.
+	if event.kind == "hidden_cave":
+		var relative := _subject(event, 0, state)
+		return not _can_complete(state.character) and (relative == null or not _can_complete(relative.character))
 	return event.kind == "shen_offer" and state.debt <= 0.0
 
 
