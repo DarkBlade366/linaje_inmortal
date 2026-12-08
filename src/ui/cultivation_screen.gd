@@ -421,7 +421,12 @@ func _announce_return(summary: ReturnSummary) -> void:
 		if family.herbs > 0.0:
 			lines.append("Hierbas: %s" % Format.decimal(family.herbs))
 		if family.roots > 0:
-			lines.append("Raíces de niebla: %d" % family.roots)
+			var nests := ""
+			if family.nests == 1:
+				nests = " (un nido entero)"
+			elif family.nests > 1:
+				nests = " (%d nidos)" % family.nests
+			lines.append("Raíces de niebla: %d%s" % [family.roots, nests])
 	if not family.injured.is_empty():
 		var hurt: PackedStringArray = []
 		for id in family.injured:

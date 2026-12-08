@@ -8,7 +8,9 @@
   },
   "mountains": {
     "herbs_per_hour": 1,
-    "root_chance_per_hour": 0.08,
+    "root_chance_per_hour": 0.06,
+    "nest_chance": 0.3,
+    "nest_roots": [2, 3],
     "injury_chance_per_hour": 0.01,
     "slots": 3
   },

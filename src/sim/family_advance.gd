@@ -8,6 +8,8 @@ var injuries_ended: int = 0
 var stones: float = 0.0
 var herbs: float = 0.0
 var roots: int = 0
+## How many of the finds were whole nests of roots.
+var nests: int = 0
 ## Ids of the relatives injured at work, once per injury.
 var injured: Array[int] = []
 var loyalty_gained: float = 0.0

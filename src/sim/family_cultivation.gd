@@ -268,8 +268,11 @@ func _produce(member: FamilyMember, worked_seconds: float, state: GameState, led
 # An hour of the task is done: its risks and its finds are rolled.
 func _finish_hour(member: FamilyMember, state: GameState, ledger: FamilyAdvance) -> void:
 	if member.task == FamilyMember.Task.MOUNTAINS and _dice.roll() < _tasks.root_chance_per_hour:
-		state.roots += 1
-		ledger.roots += 1
+		var found := _tasks.roots_found(_dice)
+		state.roots += found
+		ledger.roots += found
+		if found > 1:
+			ledger.nests += 1
 	var chance := _tasks.injury_chance_of(member)
 	if chance > 0.0 and _dice.roll() < chance:
 		_injuries.injure(member.character)

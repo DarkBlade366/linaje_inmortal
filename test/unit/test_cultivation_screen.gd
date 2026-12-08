@@ -436,6 +436,28 @@ func test_coming_back_after_hours_tells_what_happened() -> void:
 	assert_string_contains(body, "Etapas subidas: 3")
 
 
+func test_coming_back_says_when_the_roots_were_a_whole_nest() -> void:
+	screen.panel.press()
+	var summary := ReturnSummary.new()
+	summary.seconds_away = 2.0 * HOUR
+	summary.seconds_counted = 2.0 * HOUR
+	summary.worth_showing = true
+	summary.family = FamilyAdvance.new()
+	summary.family.roots = 1
+	screen._announce_absence(summary)
+	assert_true(screen.panel.body_text().ends_with("Raíces de niebla: 1"), "a single root says nothing more")
+	screen.panel.press()
+	summary.family.roots = 3
+	summary.family.nests = 1
+	screen._announce_absence(summary)
+	assert_string_contains(screen.panel.body_text(), "Raíces de niebla: 3 (un nido entero)")
+	screen.panel.press()
+	summary.family.roots = 6
+	summary.family.nests = 2
+	screen._announce_absence(summary)
+	assert_string_contains(screen.panel.body_text(), "Raíces de niebla: 6 (2 nidos)")
+
+
 func test_coming_back_right_away_shows_no_panel() -> void:
 	screen.panel.press()
 	screen.game.save_now()

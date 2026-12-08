@@ -94,7 +94,10 @@ func test_the_real_tasks_file_matches_the_design_document() -> void:
 	assert_eq(tasks.vein_stones_per_hour, 2.0)
 	assert_eq(tasks.fields_herbs_per_hour, 2.0)
 	assert_eq(tasks.mountains_herbs_per_hour, 1.0)
-	assert_eq(tasks.root_chance_per_hour, 0.08)
+	assert_eq(tasks.root_chance_per_hour, 0.06)
+	assert_eq(tasks.nest_chance, 0.3)
+	assert_eq(tasks.nest_roots_lowest, 2)
+	assert_eq(tasks.nest_roots_highest, 3)
 	assert_eq(tasks.mountains_injury_chance_per_hour, 0.01)
 	assert_eq(tasks.guard_injury_chance_per_hour, 0.005)
 	assert_eq(tasks.teach_bonus_by_teachers, [0.2, 0.3] as Array[float])
@@ -114,15 +117,19 @@ func test_broken_task_numbers_are_reported_with_their_place() -> void:
 	var raw := _raw()
 	raw["vein"]["stones_per_hour"] = 0
 	raw["mountains"]["root_chance_per_hour"] = 1.5
+	raw["mountains"]["nest_chance"] = -0.1
+	raw["mountains"]["nest_roots"] = [3, 2]
 	raw["guard"]["slots"] = 2.5
 	raw["teach"]["bonus_by_teachers"] = [0.3, 0.2]
 	raw["start"]["stones"] = -1
 	raw["working_cultivation_multiplier"] = "half"
 	var broken := TaskRules.from_dict(raw)
 	var all := ", ".join(broken.errors)
-	assert_eq(broken.errors.size(), 6, all)
+	assert_eq(broken.errors.size(), 8, all)
 	assert_string_contains(all, "tasks.vein: 'stones_per_hour'")
 	assert_string_contains(all, "tasks.mountains: 'root_chance_per_hour'")
+	assert_string_contains(all, "tasks.mountains: 'nest_chance'")
+	assert_string_contains(all, "tasks.mountains: 'nest_roots'")
 	assert_string_contains(all, "tasks.guard: 'slots'")
 	assert_string_contains(all, "tasks.teach: 'bonus_by_teachers'")
 	assert_string_contains(all, "tasks.start: 'stones'")
@@ -175,14 +182,34 @@ func test_someone_who_only_cultivates_produces_nothing() -> void:
 
 func test_the_mountains_give_herbs_and_sometimes_a_root() -> void:
 	_worker(Task.MOUNTAINS)
-	# Each hour: one roll for the root, one for the injury.
-	dice.rolls = [0.5, 0.5, 0.079, 0.5, 0.08, 0.5]
+	# Each hour: one roll for the root, one more for a nest when a root is
+	# found, one for the injury.
+	dice.rolls = [0.5, 0.5, 0.059, 0.99, 0.5, 0.06, 0.5]
 	var advance := life.advance_all(home, 3.0 * HOUR)
 	assert_almost_eq(home.herbs, 3.0, 0.0001)
-	assert_eq(home.roots, 1, "only the roll under 8 % finds one")
+	assert_eq(home.roots, 1, "only the roll under 6 % finds one, and it was not a nest")
 	assert_eq(advance.roots, 1)
-	assert_eq(dice.rolls_made, 6)
+	assert_eq(advance.nests, 0)
+	assert_eq(dice.rolls_made, 7)
 	assert_true(advance.anything_happened())
+
+
+func test_a_root_is_sometimes_a_whole_nest() -> void:
+	_worker(Task.MOUNTAINS)
+	# Each hour: root found, nest or not (under 30 %), its size when it is one
+	# (the low half gives 2, the high half 3), and the injury.
+	dice.rolls = [0.0, 0.29, 0.49, 0.5, 0.0, 0.0, 0.5, 0.5, 0.0, 0.3, 0.5]
+	var advance := life.advance_all(home, HOUR)
+	assert_eq(home.roots, 2)
+	assert_eq(advance.roots, 2)
+	assert_eq(advance.nests, 1)
+	advance = life.advance_all(home, HOUR)
+	assert_eq(home.roots, 5, "the high half gives 3")
+	assert_eq(advance.nests, 1)
+	advance = life.advance_all(home, HOUR)
+	assert_eq(home.roots, 6, "30 % or more is a single root")
+	assert_eq(advance.nests, 0)
+	assert_eq(dice.rolls_made, dice.rolls.size())
 
 
 func test_an_unfinished_hour_rolls_nothing_and_is_remembered() -> void:
@@ -190,7 +217,7 @@ func test_an_unfinished_hour_rolls_nothing_and_is_remembered() -> void:
 	life.advance_all(home, 0.75 * HOUR)
 	assert_eq(dice.rolls_made, 0)
 	assert_almost_eq(gatherer.task_seconds, 0.75 * HOUR, 0.0001)
-	dice.rolls = [0.0, 0.5]
+	dice.rolls = [0.0, 0.5, 0.5]
 	life.advance_all(home, 0.25 * HOUR)
 	assert_eq(home.roots, 1)
 	assert_eq(gatherer.task_seconds, 0.0)

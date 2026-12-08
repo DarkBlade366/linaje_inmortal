@@ -14,6 +14,11 @@ var vein_stones_per_hour: float
 var fields_herbs_per_hour: float
 var mountains_herbs_per_hour: float
 var root_chance_per_hour: float
+## Chance that a root found is a whole nest, and how many roots a nest holds
+## (any whole number between both, each as likely).
+var nest_chance: float
+var nest_roots_lowest: int
+var nest_roots_highest: int
 var mountains_injury_chance_per_hour: float
 var mountains_slots: int
 var guard_injury_chance_per_hour: float
@@ -66,6 +71,8 @@ static func from_dict(data: Dictionary) -> TaskRules:
 	var mountains := rules._section(data, "mountains")
 	rules.mountains_herbs_per_hour = rules._positive(mountains, "herbs_per_hour", "tasks.mountains")
 	rules.root_chance_per_hour = rules._fraction(mountains, "root_chance_per_hour", "tasks.mountains")
+	rules.nest_chance = rules._fraction(mountains, "nest_chance", "tasks.mountains")
+	rules._read_nest_roots(mountains)
 	rules.mountains_injury_chance_per_hour = rules._fraction(mountains, "injury_chance_per_hour", "tasks.mountains")
 	rules.mountains_slots = rules._whole(mountains, "slots", "tasks.mountains")
 	var guard := rules._section(data, "guard")
@@ -200,6 +207,32 @@ func _whole(data: Dictionary, key: String, where: String) -> int:
 		errors.append("%s: '%s' must be a whole number above zero" % [where, key])
 		return 0
 	return int(value)
+
+
+# Two whole numbers from 2 up, the first not above the second.
+func _read_nest_roots(mountains: Dictionary) -> void:
+	if mountains.is_empty():
+		return
+	var raw: Variant = mountains.get("nest_roots")
+	var ok := typeof(raw) == TYPE_ARRAY and (raw as Array).size() == 2
+	if ok:
+		for value: Variant in raw:
+			var is_number := typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT
+			ok = ok and is_number and float(value) == floorf(float(value)) and float(value) >= 2.0
+	ok = ok and float(raw[0]) <= float(raw[1])
+	if not ok:
+		errors.append("tasks.mountains: 'nest_roots' must be two whole numbers from 2 up, the first not above the second")
+		return
+	nest_roots_lowest = int(raw[0])
+	nest_roots_highest = int(raw[1])
+
+
+## Roots in one find: usually one, sometimes a whole nest.
+func roots_found(dice: Dice) -> int:
+	if dice.roll() >= nest_chance:
+		return 1
+	var sizes := nest_roots_highest - nest_roots_lowest + 1
+	return nest_roots_lowest + mini(int(dice.roll() * sizes), sizes - 1)
 
 
 # A section that is missing was already reported: its keys are not, again.
