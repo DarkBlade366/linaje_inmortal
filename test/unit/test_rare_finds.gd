@@ -103,6 +103,27 @@ func test_rare_finds_come_as_often_as_their_chance_says() -> void:
 	assert_almost_eq(shares[2], 0.08125, 0.02, "at the second stage only the cave is ready, at the chance of stage 2")
 
 
+func test_a_rare_find_keeps_to_its_chance_even_with_nothing_else_ready() -> void:
+	var events := ValleyEvents.new(event_rules, null, null, null, dice)
+	events.cultivation = Cultivation.new(table, rules)
+	events.rules.no_repeat_last = 99
+	for kind in EventRules.KINDS:
+		if not EventRules.RARE_KINDS.has(kind):
+			state.recent_events.append(kind)
+	state.progress_peak = 2
+	state.event_seconds_left = 1.0
+	# The cave picks who found it, then the chance (8 % at stage 2) says no.
+	dice.rolls = [0.0, 0.5, 0.5]
+	dice.rolls_made = 0
+	assert_eq(events.advance(state, 2.0, true), 0)
+	state.event_seconds_left = 1.0
+	dice.rolls = [0.0, 0.0, 0.0, 0.5]
+	dice.rolls_made = 0
+	assert_eq(events.advance(state, 2.0, true), 1)
+	assert_eq(state.events[-1].kind, "hidden_cave")
+	event_rules.no_repeat_last = 2
+
+
 func test_a_rare_find_happens_once_a_game() -> void:
 	_force("master")
 	_answer("refuse")
@@ -129,6 +150,17 @@ func test_entering_the_cave_yourself_completes_your_stage() -> void:
 	assert_almost_eq(state.character.realm_qi_total, float(cost) - 10.0, 0.0001)
 	_tick()
 	assert_eq(state.character.stage, 4)
+
+
+func test_the_cave_does_not_change_your_foundation() -> void:
+	state.character.stage = 3
+	state.character.qi = 10.0
+	state.character.realm_qi_total = 300.0
+	state.character.realm_qi_solid = 6.0
+	var before := state.character.foundation()
+	_force("hidden_cave", [0.0])
+	_answer("go")
+	assert_almost_eq(state.character.foundation(), before, 0.000001)
 
 
 func test_the_cave_cannot_take_you_further_at_the_peak_of_the_realm() -> void:

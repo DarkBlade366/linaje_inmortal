@@ -180,7 +180,7 @@ func tick(real_seconds: float) -> TickReport:
 	if _blocked or real_seconds <= 0.0:
 		return report
 	var game_seconds := real_seconds * maxf(time_scale, 0.0)
-	_turn_tide()
+	var tide_turned := _turn_tide()
 	report.advance = session.advance(game_seconds)
 	report.family = _family.advance_all(state, game_seconds, _clock.today())
 	_elders.note_demonstrations(state)
@@ -190,7 +190,8 @@ func tick(real_seconds: float) -> TickReport:
 	appeared += _chapter.advance(state)
 	report.events_appeared = appeared
 	_seconds_since_save += real_seconds
-	var something_happened := report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened() or appeared > 0
+	# A new tide is saved at once: closing the game must not roll it again.
+	var something_happened := tide_turned or report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened() or appeared > 0
 	if something_happened or _seconds_since_save >= AUTOSAVE_SECONDS:
 		report.saved = save_now()
 	return report
@@ -230,7 +231,11 @@ func attempt_breakthrough(pills: int = 0) -> BreakthroughResult:
 		return result
 	var prep := _preparation(pills)
 	var realm := _realm_of(PLAYER)
+	var stage_before := Vector2i(state.character.realm_order, state.character.stage)
 	result = _breakthrough.attempt(state.character, prep)
+	# A new realm, or a stage lost to injuries, is a new stage with its streak.
+	if pace_dice != null and Vector2i(state.character.realm_order, state.character.stage) != stage_before:
+		_roll_player_pace(state.character)
 	result.pills_spent = prep.support_pills
 	state.support_pills -= prep.support_pills
 	_pay_breakthrough(result, realm)
@@ -812,12 +817,13 @@ func player_mood() -> FamilyRules.Mood:
 
 # A new day brings a new tide. The time away was already counted at the tide
 # that was in force when the player left.
-func _turn_tide() -> void:
+func _turn_tide() -> bool:
 	var today := _clock.today()
 	if state.tide_day == today:
-		return
+		return false
 	state.tide_day = today
 	state.tide_multiplier = _rules.tide.roll(tide_dice, state.progress_peak) if tide_dice != null else 1.0
+	return true
 
 
 # What the player's cultivation calls at every stage risen: a new streak.

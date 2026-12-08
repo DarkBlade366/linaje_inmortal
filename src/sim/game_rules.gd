@@ -141,10 +141,15 @@ func _read_tide(data: Dictionary) -> void:
 	tide.favorable_last_stage = _read_positive(data, "favorable_last_stage", where)
 	tide.adverse_first_stage = _read_fraction(data, "adverse_first_stage", where, false)
 	tide.adverse_last_stage = _read_fraction(data, "adverse_last_stage", where, false)
-	if tide.adverse_first_stage >= 1.0:
-		errors.append("tide: 'adverse_first_stage' must be below 1: an adverse day cannot stop cultivation")
-	if tide.adverse_last_stage >= 1.0:
-		errors.append("tide: 'adverse_last_stage' must be below 1: an adverse day cannot stop cultivation")
+	# The save holds tides between 0.01 and 10: no rule may roll outside.
+	var adverse := {"adverse_first_stage": tide.adverse_first_stage, "adverse_last_stage": tide.adverse_last_stage}
+	for key: String in adverse:
+		if adverse[key] > 1.0 - SaveCodec.TIDE_LOWEST:
+			errors.append("tide: '%s' must be at most %s: an adverse day cannot stop cultivation" % [key, str(1.0 - SaveCodec.TIDE_LOWEST)])
+	var favorable := {"favorable_first_stage": tide.favorable_first_stage, "favorable_last_stage": tide.favorable_last_stage}
+	for key: String in favorable:
+		if favorable[key] > SaveCodec.TIDE_HIGHEST - 1.0:
+			errors.append("tide: '%s' must be at most %s" % [key, str(SaveCodec.TIDE_HIGHEST - 1.0)])
 
 
 # Circuits must come in stage order and reach the last stage of a realm.

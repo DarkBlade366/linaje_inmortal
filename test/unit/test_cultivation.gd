@@ -230,3 +230,16 @@ func test_a_lump_of_qi_that_rises_a_stage_also_rolls_its_pace() -> void:
 	assert_eq(list.stages_seen, [2])
 	assert_eq(character.pace, 1.2)
 	assert_almost_eq(character.qi, 50.0, 0.000001, "a lump has no time: the leftover stays as it is")
+
+
+func test_a_lump_that_rises_several_stages_rolls_each_pace_at_its_own_stage() -> void:
+	var list := PaceList.new()
+	list.paces = [1.0, 1.0]
+	var result := AdvanceResult.new()
+	# 100 for stage 1, 150 for stage 2, and 10 into stage 3.
+	cultivation.add_qi(character, 260.0, false, result, list.next)
+	assert_eq(list.stages_seen, [2, 3])
+	assert_eq(character.stage, 3)
+	assert_almost_eq(character.qi, 10.0, 0.000001)
+	assert_eq(result.stages_gained, 2)
+	assert_almost_eq(result.qi_gained, 260.0, 0.000001)

@@ -82,6 +82,12 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 	# the moment the water comes back.
 	var digging := home.stream == ChapterRules.Stream.DIGGING
 	while left > EPSILON:
+		# A stage filled in one go (a cave) rises before any time runs on it.
+		var settled := _cultivation.settle(character, result)
+		for _stage in range(settled):
+			character.pace = _family_rules.roll_pace(_dice, character.stage)
+			if _flames != null:
+				_note(_flames.stage_risen(member, today), ledger)
 		var working := member.is_working()
 		var multiplier := cultivation_multiplier(member, home)
 		var piece := left

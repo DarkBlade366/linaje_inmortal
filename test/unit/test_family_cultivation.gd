@@ -297,3 +297,19 @@ func test_a_generated_family_lives_for_days_without_breaking_anything() -> void:
 	assert_eq(relatives[10].character.stage, 1, "the child has not started")
 	assert_gt(stages_after, stages_before + 15, "in 200 hours the family rose many stages")
 	assert_true(cultivation.is_at_realm_peak(relatives[2].character), "the uncle of stage 8 reached the peak")
+
+
+func test_a_stage_filled_at_once_rises_before_time_runs_on() -> void:
+	# A cave can fill a stage in one go: the rest of the time must already run
+	# at the pace of the next stage, however long the step is.
+	var long_member := _member(1, _cost(1))
+	var short_member := _member(1, _cost(1))
+	var long_life := FamilyCultivation.new(cultivation, family_rules, task_rules, Injuries.new(table, rules), SeededDice.new(5))
+	var short_life := FamilyCultivation.new(cultivation, family_rules, task_rules, Injuries.new(table, rules), SeededDice.new(5))
+	long_life.advance(long_member, 20.0 * HOUR)
+	for _i in range(1200):
+		short_life.advance(short_member, 60.0)
+	assert_gt(long_member.character.stage, 2)
+	assert_eq(long_member.character.stage, short_member.character.stage)
+	assert_almost_eq(long_member.character.qi, short_member.character.qi, 0.001)
+	assert_almost_eq(long_member.character.pace, short_member.character.pace, 0.000001)

@@ -176,6 +176,7 @@ func test_a_tick_passes_time() -> void:
 
 func test_the_game_saves_itself_every_thirty_seconds() -> void:
 	game.start()
+	assert_true(game.tick(0.001).saved, "the first moment of a day turns the tide and saves it")
 	var started_at := clock.now()
 	for _i in range(29):
 		clock.pass_seconds(1.0)
@@ -579,6 +580,18 @@ func test_the_streak_of_the_player_is_saved() -> void:
 	game.tick(2.0 * HOUR)
 	game.save_now()
 	assert_almost_eq(store.load().state.character.pace, 0.875, 0.000001)
+
+
+func test_dropping_a_stage_after_failed_breakthroughs_rolls_a_new_streak() -> void:
+	game.pace_dice = FixedDice.new([0.0, 0.0])
+	game.start()
+	_put_at_peak()
+	game.state.character.pace = 1.4
+	game.state.character.injury_streak = 2
+	dice.rolls = [0.99]
+	game.attempt_breakthrough()
+	assert_eq(game.state.character.stage, 8)
+	assert_almost_eq(game.state.character.pace, 0.725, 0.000001, "the lowest of stage 8, not the pace of stage 9")
 
 
 func test_an_overflow_that_rises_a_stage_rolls_the_streak() -> void:

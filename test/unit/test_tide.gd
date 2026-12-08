@@ -64,6 +64,15 @@ func test_the_kind_of_tide_is_read_from_its_multiplier() -> void:
 	assert_eq(TideRules.kind_of(1.0), TideRules.Kind.CALM)
 
 
+func test_a_tide_the_save_could_not_hold_is_refused() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	data["tide"]["adverse_last_stage"] = 0.995
+	assert_string_contains(", ".join(GameRules.from_dict(data).errors), "adverse_last_stage")
+	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	data["tide"]["favorable_last_stage"] = 10
+	assert_string_contains(", ".join(GameRules.from_dict(data).errors), "favorable_last_stage")
+
+
 func test_broken_tide_numbers_are_reported() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
 	data["tide"]["adverse_chance"] = 0.9
@@ -102,6 +111,16 @@ func test_the_tide_is_rolled_once_a_day() -> void:
 	assert_eq(game.state.tide_day, "2026-12-06")
 
 
+func test_a_new_tide_is_saved_at_once() -> void:
+	game.tide_dice = FixedDice.new([0.99, 0.2])
+	game.start()
+	game.tick(0.001)
+	game.tick(1.0)
+	clock.date = "2026-12-06"
+	assert_true(game.tick(0.001).saved, "closing the game now must not give a new roll")
+	assert_almost_eq(store.load().state.tide_multiplier, 0.95, 0.000001)
+
+
 func test_the_tide_speeds_up_the_player() -> void:
 	game.tide_dice = FixedDice.new([0.0])
 	game.start()
@@ -117,10 +136,9 @@ func test_the_tide_slows_down_the_relatives_too() -> void:
 	game.start()
 	game.tick(0.001)
 	var member := _cultivating_relative()
-	var calm_game := _game()
-	calm_game.start()
-	var calm := calm_game.state.member(member.id)
-	assert_almost_eq(game.cultivation_multiplier(member), calm_game.cultivation_multiplier(calm) * 0.95, 0.000001)
+	var with_tide := game.cultivation_multiplier(member)
+	game.state.tide_multiplier = 1.0
+	assert_almost_eq(with_tide, game.cultivation_multiplier(member) * 0.95, 0.000001)
 
 
 func test_time_away_counts_at_the_tide_that_was_in_force_and_then_a_new_one_rolls() -> void:

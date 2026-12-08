@@ -530,6 +530,24 @@ func test_the_overflow_has_nowhere_to_go_at_the_peak_of_the_realm() -> void:
 	assert_eq(result.overflow_qi, 0.0)
 
 
+func test_at_the_peak_of_the_realm_nothing_overflows() -> void:
+	state.character.stage = RealmDef.STAGES_PER_REALM
+	state.character.qi = Cultivation.new(table, rules).stage_cost(state.character)
+	state.circulation.impulse = 100.0
+	assert_eq(session.touch(PERFECT).overflow_qi, 0.0, "there is nowhere for it to go")
+
+
+func test_close_to_the_peak_only_what_fits_overflows() -> void:
+	state.character.stage = RealmDef.STAGES_PER_REALM
+	var cost := Cultivation.new(table, rules).stage_cost(state.character)
+	state.character.qi = cost - 0.01
+	state.circulation.impulse = 100.0
+	assert_almost_eq(session.touch(PERFECT).overflow_qi, 0.01, 0.0000001)
+	assert_eq(session.touch(PERFECT).overflow_qi, 0.0, "the first touch already filled it")
+	session.advance(0.0)
+	assert_eq(state.character.qi, float(cost))
+
+
 func test_stopping_drops_no_overflow_already_earned() -> void:
 	state.circulation.impulse = 100.0
 	session.touch(PERFECT)

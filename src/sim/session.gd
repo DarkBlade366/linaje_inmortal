@@ -181,7 +181,12 @@ func _count_touch(judgment: TouchResult.Judgment, impulse_change: float) -> Touc
 func _overflow(excess: float) -> float:
 	var rules := _rules.circulation
 	var share := excess / rules.impulse_perfect * _bonus_cap() / rules.bonus_first_hour
-	return share * rules.overflow_seconds_per_perfect * qi_per_hour() / Cultivation.SECONDS_PER_HOUR
+	var amount := share * rules.overflow_seconds_per_perfect * qi_per_hour() / Cultivation.SECONDS_PER_HOUR
+	# At the last stage of the realm only what still fits can overflow.
+	var character := state.character
+	if character.stage == RealmDef.STAGES_PER_REALM:
+		amount = minf(amount, maxf(_cultivation.stage_cost(character) - character.qi - _overflow_waiting, 0.0))
+	return amount
 
 
 # Counts a good lap and returns the flame it gave: the first of the day gives

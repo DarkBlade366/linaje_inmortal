@@ -88,8 +88,6 @@ func _answer_events() -> void:
 	while not game.events().is_empty() and guard < 20:
 		guard += 1
 		var event := game.events()[0]
-		if EventRules.RARE_KINDS.has(event.kind):
-			result.rare_finds += 1
 		match event.kind:
 			"merchant":
 				_trade()
@@ -98,6 +96,9 @@ func _answer_events() -> void:
 			_:
 				_answer(ANSWERS.get(event.kind, []))
 		result.events_answered += 1
+		# Counted once it is answered: one that stays is not counted again.
+		if EventRules.RARE_KINDS.has(event.kind) and not game.events().has(event):
+			result.rare_finds += 1
 
 
 # Gives the first answer of the list that can be given; the last option of

@@ -361,7 +361,7 @@ func _appear(state: GameState) -> bool:
 			rare.append(event)
 		else:
 			ready.append(event)
-	if not rare.is_empty() and (ready.is_empty() or _dice.roll() < rare_chance(state)):
+	if not rare.is_empty() and _dice.roll() < rare_chance(state):
 		ready = rare
 	if ready.is_empty():
 		return false
@@ -459,6 +459,10 @@ func _complete_stage(character: Character) -> void:
 	if not _can_complete(character):
 		return
 	var gift := cultivation.stage_cost(character) - character.qi
+	# The gift takes the share of solid qi already gathered: it neither
+	# thins the foundation nor builds it.
+	if character.realm_qi_total > 0.0:
+		character.realm_qi_solid += gift * character.realm_qi_solid / character.realm_qi_total
 	character.qi += gift
 	character.realm_qi_total += gift
 

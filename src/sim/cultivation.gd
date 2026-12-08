@@ -98,16 +98,34 @@ func rest(character: Character, seconds: float) -> bool:
 
 
 ## Adds a lump of qi at once and rises every stage it pays for, like time
-## passing. Returns how much of it found a place.
+## passing, calling [param on_stage_risen] at each stage risen, at that stage.
+## Returns how much of it found a place.
 func add_qi(character: Character, amount: float, solid: bool, result: AdvanceResult, on_stage_risen: Callable = Callable()) -> float:
 	var before := result.qi_gained
-	if amount > 0.0:
+	var left := amount
+	while left > 0.0:
+		var cost := stage_cost(character)
+		var room := cost - character.qi
+		if cost == 0 or character.stage == RealmDef.STAGES_PER_REALM or left < room:
+			_add(character, left, solid, result)
+			break
 		var stages_before := result.stages_gained
-		_add(character, amount, solid, result)
-		for _stage in range(result.stages_gained - stages_before):
-			if on_stage_risen.is_valid():
-				on_stage_risen.call(character)
+		_add(character, maxf(room, 0.0), solid, result)
+		left -= maxf(room, 0.0)
+		if result.stages_gained == stages_before:
+			break
+		if on_stage_risen.is_valid():
+			on_stage_risen.call(character)
 	return result.qi_gained - before
+
+
+## Rises the stage at once when its qi is already complete (something filled
+## it in one go), so the time that follows runs at the next stage. Returns
+## how many stages rose.
+func settle(character: Character, result: AdvanceResult) -> int:
+	var stages_before := result.stages_gained
+	_add(character, 0.0, false, result)
+	return result.stages_gained - stages_before
 
 
 # Gathers qi for a stretch of time in which nothing but the pace can change.
