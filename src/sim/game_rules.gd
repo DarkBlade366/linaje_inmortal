@@ -38,6 +38,7 @@ var offline_cap_seconds: float
 ## Shortest absence that deserves a "while you were away" summary.
 var offline_min_seconds_for_summary: float
 var circulation := CirculationRules.new()
+var tide := TideRules.new()
 ## Progress on the path that opens each feature, indexed by
 ## [enum Unlocks.Feature].
 var unlock_progress: Array[int] = []
@@ -91,6 +92,7 @@ static func from_dict(data: Dictionary) -> GameRules:
 	rules.offline_cap_seconds = rules._read_positive(offline, "cap_hours", "offline") * 3600.0
 	rules.offline_min_seconds_for_summary = rules._read_positive(offline, "min_seconds_for_summary", "offline")
 	rules._read_circulation(rules._read_section(data, "circulation"))
+	rules._read_tide(rules._read_section(data, "tide"))
 	var unlocks := rules._read_section(data, "unlocks")
 	for key: String in Unlocks.KEYS:
 		# A missing section is reported once, not once per feature.
@@ -127,6 +129,22 @@ func _read_circulation(data: Dictionary) -> void:
 	c.flame_per_extra_laps = _read_positive(data, "flame_per_extra_laps", where)
 	c.extra_laps_per_flame = _read_whole(data, "extra_laps_per_flame", where)
 	c.flame_daily_cap = _read_positive(data, "flame_daily_cap", where)
+
+
+func _read_tide(data: Dictionary) -> void:
+	var where := "tide"
+	tide.favorable_chance = _read_fraction(data, "favorable_chance", where, true)
+	tide.adverse_chance = _read_fraction(data, "adverse_chance", where, true)
+	if tide.favorable_chance + tide.adverse_chance > 1.0:
+		errors.append("tide: 'favorable_chance' and 'adverse_chance' cannot add up to more than 1")
+	tide.favorable_first_stage = _read_positive(data, "favorable_first_stage", where)
+	tide.favorable_last_stage = _read_positive(data, "favorable_last_stage", where)
+	tide.adverse_first_stage = _read_fraction(data, "adverse_first_stage", where, false)
+	tide.adverse_last_stage = _read_fraction(data, "adverse_last_stage", where, false)
+	if tide.adverse_first_stage >= 1.0:
+		errors.append("tide: 'adverse_first_stage' must be below 1: an adverse day cannot stop cultivation")
+	if tide.adverse_last_stage >= 1.0:
+		errors.append("tide: 'adverse_last_stage' must be below 1: an adverse day cannot stop cultivation")
 
 
 # Circuits must come in stage order and reach the last stage of a realm.

@@ -27,6 +27,8 @@ var family_dice: Dice
 ## Chance for the player's streaks. The real game rolls them; a test that
 ## decides the other dice gets none unless it sets these.
 var pace_dice: Dice
+## Chance for the tide of the valley, the same way.
+var tide_dice: Dice
 ## Development only: read from the command line unless a test sets it.
 var arguments: DevArguments
 
@@ -94,8 +96,11 @@ func _ready() -> void:
 		dice = RiggedDice.new()
 		if pace_dice == null:
 			pace_dice = Dice.new()
+		if tide_dice == null:
+			tide_dice = Dice.new()
 	game = Game.new(_table, _rules, _family_rules, _names, _task_rules, _building_rules, flame_rules, power_rules, authority_rules, event_rules, chapter_rules, SaveStore.new(save_folder), clock, dice, family_dice)
 	game.pace_dice = pace_dice
+	game.tide_dice = tide_dice
 	_report = game.start()
 	var is_fresh := _report.status == StartReport.Status.NEW_GAME or _report.status == StartReport.Status.STARTED_OVER
 	if is_fresh and game.state.begun:

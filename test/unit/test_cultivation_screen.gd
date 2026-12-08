@@ -403,6 +403,23 @@ func test_a_plain_streak_says_nothing_when_rising() -> void:
 	assert_false(screen.panel.body_text().contains("iluminación"))
 
 
+func test_the_tide_of_the_day_is_shown_and_counted() -> void:
+	screen.panel.press()
+	screen._process(0.001)
+	assert_eq(screen.tide_text(), "", "a calm day says nothing")
+	assert_false(_text("_status_label").contains("Marea"))
+	screen.game.state.tide_multiplier = 1.2
+	screen._process(0.001)
+	assert_string_contains(_text("_status_label"), "Marea propicia: + 20 % de qi para todos hoy")
+	screen.open_speed_breakdown()
+	assert_string_contains(screen.panel.body_text(), "Marea del valle: × 1,20")
+	assert_string_contains(screen.panel.body_text(), "Total: 120 de qi por hora")
+	screen.panel.press()
+	screen.game.state.tide_multiplier = 0.9
+	screen._process(0.001)
+	assert_string_contains(_text("_status_label"), "Marea aciaga: − 10 % de qi para todos hoy")
+
+
 # --- coming back ------------------------------------------------------------
 
 func test_coming_back_after_hours_tells_what_happened() -> void:

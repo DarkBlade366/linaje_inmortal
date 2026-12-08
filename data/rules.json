@@ -75,6 +75,14 @@
     "extra_laps_per_flame": 30,
     "flame_daily_cap": 0.05
   },
+  "tide": {
+    "favorable_chance": 0.2,
+    "adverse_chance": 0.15,
+    "favorable_first_stage": 0.1,
+    "favorable_last_stage": 0.3,
+    "adverse_first_stage": 0.05,
+    "adverse_last_stage": 0.2
+  },
   "unlocks": {
     "cultivate": 1,
     "family": 1,

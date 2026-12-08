@@ -28,6 +28,10 @@ var support_pills: int = 0
 ## the qi gather while it lasts (0.5 means +50 %).
 var bath_seconds_left: float = 0.0
 var bath_bonus: float = 0.0
+## Tide of qi in the valley today: what everyone's qi speed is multiplied by,
+## and the day it was rolled for.
+var tide_multiplier: float = 1.0
+var tide_day: String = ""
 ## Events of the valley waiting for the player, oldest first.
 var events: Array[PendingEvent] = []
 ## Counted time until the next event appears. Below 0: not decided yet.

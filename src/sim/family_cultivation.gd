@@ -161,6 +161,7 @@ func cultivation_multiplier(member: FamilyMember, state: GameState) -> float:
 		multiplier *= _buildings.qi_multiplier(state)
 	if member.bath_seconds_left > 0.0:
 		multiplier *= 1.0 + _tasks.bath_qi_bonus
+	multiplier *= state.tide_multiplier
 	return multiplier
 
 

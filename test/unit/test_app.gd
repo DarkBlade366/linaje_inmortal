@@ -359,10 +359,12 @@ func test_the_real_game_rolls_streaks_for_the_player() -> void:
 	dice = null
 	app = _open_app()
 	assert_not_null(app.game.pace_dice, "nothing was decided beforehand: real chance")
+	assert_not_null(app.game.tide_dice)
 	_close_app()
 	dice = FixedDice.new()
 	app = _open_app()
 	assert_null(app.game.pace_dice, "a test that decides the dice gets no streaks unless it asks")
+	assert_null(app.game.tide_dice, "nor tides")
 	_close_app()
 	app = load("res://src/ui/app.tscn").instantiate()
 	app.save_folder = FOLDER

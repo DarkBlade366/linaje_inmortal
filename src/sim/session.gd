@@ -213,9 +213,15 @@ func bath_multiplier() -> float:
 	return 1.0 + state.bath_bonus if state.bath_seconds_left > 0.0 else 1.0
 
 
-# What the family's buildings and a medicinal bath add to the player's qi speed.
+## What the tide of qi in the valley multiplies everyone's speed by today.
+func tide_multiplier() -> float:
+	return state.tide_multiplier
+
+
+# What the family's buildings, a medicinal bath and the tide of the valley do
+# to the player's qi speed.
 func _multiplier() -> float:
-	return hall_multiplier() * bath_multiplier()
+	return hall_multiplier() * bath_multiplier() * tide_multiplier()
 
 
 func _bonus_cap() -> float:

@@ -22,11 +22,15 @@ extends RefCounted
 ## matter of the Shen was settled.
 ## Version 13 (review of realm 1): the failed breakthroughs of each relative
 ## and the bath they are taking.
-const VERSION := 13
+## Version 14 (variety): the tide of qi in the valley.
+const VERSION := 14
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
 const PACE_HIGHEST := 10.0
+# No tide is ever rolled outside these.
+const TIDE_LOWEST := 0.01
+const TIDE_HIGHEST := 10.0
 
 var current_version: int = VERSION
 ## Share of a realm's qi that, gathered with a strong impulse, makes the
@@ -48,6 +52,7 @@ var migrations: Dictionary[int, Callable] = {
 	10: _upgrade_10_to_11,
 	11: _upgrade_11_to_12,
 	12: _upgrade_12_to_13,
+	13: _upgrade_13_to_14,
 }
 
 
@@ -77,6 +82,8 @@ func encode(state: GameState) -> Dictionary:
 		"support_pills": state.support_pills,
 		"bath_seconds_left": state.bath_seconds_left,
 		"bath_bonus": state.bath_bonus,
+		"tide_multiplier": state.tide_multiplier,
+		"tide_day": state.tide_day,
 		"events": events,
 		"event_seconds_left": state.event_seconds_left,
 		"recent_events": state.recent_events,
@@ -216,6 +223,11 @@ func decode(data: Dictionary) -> DecodeResult:
 	state.support_pills = _whole_in(upgraded.get("support_pills"), "support_pills", 0, 1_000_000, result.errors)
 	state.bath_seconds_left = _number(upgraded.get("bath_seconds_left"), "bath_seconds_left", 0.0, INF, result.errors)
 	state.bath_bonus = _number(upgraded.get("bath_bonus"), "bath_bonus", 0.0, INF, result.errors)
+	state.tide_multiplier = _number(upgraded.get("tide_multiplier"), "tide_multiplier", TIDE_LOWEST, TIDE_HIGHEST, result.errors)
+	if typeof(upgraded.get("tide_day")) != TYPE_STRING:
+		result.errors.append("'tide_day' must be a text")
+	else:
+		state.tide_day = upgraded.get("tide_day")
 	state.event_seconds_left = _number(upgraded.get("event_seconds_left"), "event_seconds_left", -1.0, INF, result.errors)
 	state.child_wait_seconds = _number(upgraded.get("child_wait_seconds"), "child_wait_seconds", 0.0, INF, result.errors)
 	state.measured_child = _whole_in(upgraded.get("measured_child"), "measured_child", 0, 1_000_000, result.errors)
@@ -647,6 +659,12 @@ func _upgrade_12_to_13(data: Dictionary) -> Dictionary:
 			if typeof(member) == TYPE_DICTIONARY:
 				member["failed_breakthroughs"] = 0
 				member["bath_seconds_left"] = 0.0
+	return data
+
+
+func _upgrade_13_to_14(data: Dictionary) -> Dictionary:
+	data["tide_multiplier"] = 1.0
+	data["tide_day"] = ""
 	return data
 
 

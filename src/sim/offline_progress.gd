@@ -34,6 +34,7 @@ func apply(state: GameState, now: float, today: String = "", on_stage_risen: Cal
 	summary.seconds_lost = elapsed - summary.seconds_counted
 	summary.worth_showing = elapsed >= _rules.offline_min_seconds_for_summary
 	var multiplier := _buildings.qi_multiplier(state) if _buildings != null else 1.0
+	multiplier *= state.tide_multiplier
 	# A bath taken before leaving keeps working for as long as it lasts.
 	var bathed := minf(state.bath_seconds_left, summary.seconds_counted)
 	var in_bath := _cultivation.advance(state.character, bathed, 0.0, false, multiplier * (1.0 + state.bath_bonus), on_stage_risen)

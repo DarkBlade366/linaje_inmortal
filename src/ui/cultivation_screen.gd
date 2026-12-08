@@ -47,6 +47,8 @@ var family_dice: Dice
 ## Chance for the player's streaks. The real game rolls them; a test that
 ## decides the other dice gets none unless it sets these.
 var pace_dice: Dice
+## Chance for the tide of the valley, the same way.
+var tide_dice: Dice
 
 var game: Game
 var runner: CircuitRunner
@@ -125,8 +127,11 @@ func _ready() -> void:
 		dice = RiggedDice.new()
 		if pace_dice == null:
 			pace_dice = Dice.new()
+		if tide_dice == null:
+			tide_dice = Dice.new()
 	game = Game.new(_table, _rules, family_rules, names, task_rules, building_rules, flame_rules, power_rules, authority_rules, event_rules, ChapterRules.load_from_file("res://data/chapter.json"), SaveStore.new(save_folder), clock, dice, family_dice)
 	game.pace_dice = pace_dice
+	game.tide_dice = tide_dice
 	announce_start(game.start())
 	runner = CircuitRunner.new(game.session, _rules)
 	_refresh()
@@ -247,6 +252,8 @@ func open_speed_breakdown() -> void:
 		lines.append("Sala de meditación: × %s" % Format.decimal(game.session.hall_multiplier()))
 	if game.session.bath_multiplier() != 1.0:
 		lines.append("Baño medicinal: × %s" % Format.decimal(game.session.bath_multiplier()))
+	if game.session.tide_multiplier() != 1.0:
+		lines.append("Marea del valle: × %s" % Format.decimal(game.session.tide_multiplier()))
 	if character.pace != 1.0:
 		lines.append("Racha de esta etapa: × %s%s" % [Format.decimal(character.pace), MOOD_NOTES[game.player_mood()]])
 	lines.append("Cultivo guiado: + %s" % Format.percent(game.session.bonus_now()))
@@ -540,7 +547,21 @@ func _status_text(character: Character) -> String:
 	if character.injury_streak > 0:
 		parts.append("Lesiones seguidas: %d de %d" % [character.injury_streak, _rules.injury_streak_to_drop_stage])
 	parts.append("Llama %s · Fundamento %d" % [Format.decimal(character.flame), roundi(character.foundation())])
+	var tide := tide_text()
+	if tide != "":
+		parts.append(tide)
 	return "   ·   ".join(parts)
+
+
+## How the tide of qi in the valley runs today, or nothing on a calm day.
+func tide_text() -> String:
+	var multiplier := game.session.tide_multiplier()
+	match TideRules.kind_of(multiplier):
+		TideRules.Kind.FAVORABLE:
+			return "Marea propicia: + %s de qi para todos hoy" % Format.percent(multiplier - 1.0)
+		TideRules.Kind.ADVERSE:
+			return "Marea aciaga: − %s de qi para todos hoy" % Format.percent(1.0 - multiplier)
+	return ""
 
 
 # False when there is no game to act on: the data tables are broken, or the

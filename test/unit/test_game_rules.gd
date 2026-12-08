@@ -339,6 +339,10 @@ func _rules() -> Dictionary:
 			"root_forge": {"chance": 0.1, "min_flame": 1.3, "min_foundation": 60},
 		},
 		"offline": {"cap_hours": 8, "min_seconds_for_summary": 60},
+		"tide": {
+			"favorable_chance": 0.2, "adverse_chance": 0.15, "favorable_first_stage": 0.1,
+			"favorable_last_stage": 0.3, "adverse_first_stage": 0.05, "adverse_last_stage": 0.2,
+		},
 		"circulation": {
 			"circuits": [
 				{"up_to_stage": 3, "points": 6, "seconds_between_points": 1.2},

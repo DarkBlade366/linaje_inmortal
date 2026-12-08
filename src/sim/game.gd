@@ -31,6 +31,9 @@ var pace_dice: Dice:
 		pace_dice = value
 		if session != null:
 			session.on_stage_risen = _player_stage_roller()
+## Chance for the tide of qi in the valley, rolled every day. Without it the
+## valley is always calm (tests that need exact amounts).
+var tide_dice: Dice
 ## Development only: game time runs this many times faster than real time.
 var time_scale: float = 1.0
 
@@ -108,6 +111,7 @@ func start() -> StartReport:
 			# Games begun before relatives existed get theirs now.
 			_ensure_family()
 			report.summary = _offline.apply(state, _clock.now(), _clock.today(), _player_stage_roller())
+			_turn_tide()
 			_after_absence(report.summary)
 		else:
 			report.status = StartReport.Status.NEW_GAME
@@ -175,6 +179,7 @@ func tick(real_seconds: float) -> TickReport:
 	if _blocked or real_seconds <= 0.0:
 		return report
 	var game_seconds := real_seconds * maxf(time_scale, 0.0)
+	_turn_tide()
 	report.advance = session.advance(game_seconds)
 	report.family = _family.advance_all(state, game_seconds, _clock.today())
 	_elders.note_demonstrations(state)
@@ -756,6 +761,7 @@ func resume() -> ReturnSummary:
 	if _blocked:
 		return ReturnSummary.new()
 	var summary := _offline.apply(state, _clock.now(), _clock.today(), _player_stage_roller())
+	_turn_tide()
 	_after_absence(summary)
 	session.stop_circulating()
 	save_now()
@@ -801,6 +807,16 @@ func _after_absence(summary: ReturnSummary) -> void:
 ## nothing to tell.
 func player_mood() -> FamilyRules.Mood:
 	return _family_rules.mood_of(state.character.pace)
+
+
+# A new day brings a new tide. The time away was already counted at the tide
+# that was in force when the player left.
+func _turn_tide() -> void:
+	var today := _clock.today()
+	if state.tide_day == today:
+		return
+	state.tide_day = today
+	state.tide_multiplier = _rules.tide.roll(tide_dice, state.progress_peak) if tide_dice != null else 1.0
 
 
 # What the player's cultivation calls at every stage risen: a new streak.
