@@ -34,45 +34,59 @@ const WATERFALL: Array[Vector2] = [
 ]
 
 ## figure, height, seconds to cross, offset of the start (0-1), direction it
-## flies (1 right, -1 left), direction the painting faces, colour of the trail
+## flies (1 right, -1 left), direction the painting faces, colour of the
+## trail, size at the left edge, size at the right edge: they come closer or
+## fly away as they cross.
 const FLYERS := [
-	["flyer_big", 450.0, 13.0, 0.15, 1, 1, Color(0.75, 0.95, 1.0)],
-	["flyer_high", 385.0, 17.0, 0.6, -1, -1, Color(0.55, 0.85, 1.0)],
-	["flyer_low", 545.0, 11.0, 0.85, 1, 1, Color(1.0, 0.85, 0.5)],
+	["flyer_big", 450.0, 13.0, 0.15, 1, 1, Color(0.75, 0.95, 1.0), 0.7, 1.2],
+	["flyer_high", 385.0, 17.0, 0.6, -1, -1, Color(0.55, 0.85, 1.0), 1.1, 0.65],
+	["flyer_low", 545.0, 11.0, 0.85, 1, 1, Color(1.0, 0.85, 0.5), 0.6, 0.95],
 ]
 ## Flyers start and end this far outside the painting, so they never pop in.
 const FLYER_MARGIN := 90.0
 const FLYER_SWAY := 14.0
+## How much lower a flyer is drawn for each unit of size it gains: closer is lower.
+const FLYER_DROP := 60.0
 const TRAIL_POINTS := 14
 const TRAIL_STEP := 0.035
 
-## figure, height, seconds to cross, offset, direction it flies
+## height, seconds to cross, offset, direction it flies, size
 const CRANES := [
-	["crane_a", 345.0, 34.0, 0.1, 1],
-	["crane_b", 380.0, 29.0, 0.45, 1],
-	["crane_c", 425.0, 40.0, 0.7, -1],
-	["crane_a", 470.0, 37.0, 0.3, -1],
-	["crane_c", 330.0, 45.0, 0.9, 1],
+	[345.0, 34.0, 0.1, 1, 1.0],
+	[380.0, 29.0, 0.45, 1, 0.9],
+	[425.0, 40.0, 0.7, -1, 0.7],
+	[470.0, 37.0, 0.3, -1, 0.8],
+	[330.0, 45.0, 0.9, 1, 0.6],
 ]
 const CRANE_MARGIN := 60.0
+## Two painted cranes make the wingbeat: one with the wings up, one with them
+## down. Each folds its wings onto the line of its body, where the other
+## unfolds them.
+const WINGS_UP := "crane_a"
+const WINGS_DOWN := "crane_b"
+## Where the body runs across each painting, as a part of its height.
+const BODY_LINE := {"crane_a": 0.8, "crane_b": 0.35}
+const WINGBEAT := 0.9
+const FOLDED := 0.15
 
-## Where the duel happens: the feet of the one on the left and on the right.
-const DUEL_LEFT := Vector2(512, 843)
-const DUEL_RIGHT := Vector2(584, 836)
-## One exchange: guard, the left one attacks, guard, the right one attacks,
-## and both leap over each other to change sides. Two exchanges bring them
-## back where they started.
-const DUEL_CYCLE := 6.0
+## Where the duel happens: the point between the two, and how far apart they
+## stand. They never change sides: they circle a little, come and go, and
+## trade blows.
+const DUEL_CENTRE := Vector2(548, 840)
+const DUEL_GAP := 72.0
+const DUEL_LOOP := 16.0
+const DRIFT := Vector2(12, 5)
 const LUNGE := 34.0
 const RECOIL := 8.0
-const LEAP_HEIGHT := 26.0
-## when the attack starts, and which side attacks (0 left, 1 right)
-const ATTACKS := [[1.2, 0], [3.2, 1]]
-const ATTACK_SECONDS := 0.4
-const RECOVER_SECONDS := 0.6
+const FLINCH := 12.0
+const PRESS := 16.0
+## The exchanges of one loop: when, who attacks (0 left, 1 right), and how.
+const MOVES := [
+	[1.0, 0, "lunge"], [3.0, 1, "feint"], [4.0, 1, "lunge"], [6.5, 0, "double"],
+	[9.0, 1, "press"], [11.5, 0, "feint"], [12.3, 0, "lunge"], [14.3, 1, "double"],
+]
+const MOVE_SECONDS := {"lunge": 1.0, "feint": 0.6, "double": 1.2, "press": 1.8}
 const SPARK_SECONDS := 0.35
-const LEAP_START := 4.6
-const LEAP_SECONDS := 1.0
 
 const STARS := 34
 const STAR_SKY_BOTTOM := 330.0
@@ -88,10 +102,12 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 void fragment() {
-	// Streaks that fall, faster lower down.
-	float fall = TIME * (160.0 + (spot.y - 840.0) * 0.25);
-	float streak = noise(vec2(spot.x * 0.35, (spot.y - fall) * 0.025));
-	float fine = noise(vec2(spot.x * 0.9, (spot.y - fall * 1.3) * 0.06));
+	// How far the water has fallen, stretched so it speeds up as it falls:
+	// a streak keeps its value of fallen - TIME * speed, so it moves down.
+	float fallen = sqrt(max(spot.y - 820.0, 0.0)) * 30.0;
+	float flow = fallen - TIME * 260.0;
+	float streak = noise(vec2(spot.x * 0.35, flow * 0.02));
+	float fine = noise(vec2(spot.x * 0.9 + 7.0, flow * 0.05));
 	float light = smoothstep(0.55, 0.95, streak * 0.7 + fine * 0.5);
 	float fade = smoothstep(840.0, 870.0, spot.y) * (1.0 - smoothstep(1110.0, 1175.0, spot.y));
 	COLOR = vec4(vec3(0.85, 0.95, 1.0) * light * fade * 0.55, 1.0);
@@ -147,6 +163,7 @@ func _ready() -> void:
 	picture.centered = false
 	_world.add_child(picture)
 	_world.add_child(_make_waterfall())
+	_world.add_child(_make_spray())
 	_painter(_draw_sky, false)
 	_painter(_draw_lights, true)
 	for spot in MEDITATORS:
@@ -185,7 +202,14 @@ static func flyer_position(flyer: int, time: float) -> Vector2:
 	var data: Array = FLYERS[flyer]
 	var along := _along(time, data[2], data[3], data[4])
 	var x := lerpf(-FLYER_MARGIN, PICTURE_SIZE.x + FLYER_MARGIN, along)
-	return Vector2(x, data[1] + sin(along * TAU * 1.5 + flyer) * FLYER_SWAY)
+	var sway := sin(along * TAU * 1.5 + flyer) * FLYER_SWAY
+	return Vector2(x, data[1] + sway + (flyer_size(flyer, time) - 1.0) * FLYER_DROP)
+
+
+## How big a flyer looks at `time`: bigger when closer.
+static func flyer_size(flyer: int, time: float) -> float:
+	var data: Array = FLYERS[flyer]
+	return lerpf(data[7], data[8], _along(time, data[2], data[3], data[4]))
 
 
 ## 1 when the painted flyer must be drawn as painted, -1 mirrored.
@@ -197,14 +221,21 @@ static func flyer_facing(flyer: int) -> int:
 ## Where a crane is at `time`.
 static func crane_position(crane: int, time: float) -> Vector2:
 	var data: Array = CRANES[crane]
-	var along := _along(time, data[2], data[3], data[4])
+	var along := _along(time, data[1], data[2], data[3])
 	var x := lerpf(-CRANE_MARGIN, PICTURE_SIZE.x + CRANE_MARGIN, along)
-	return Vector2(x, data[1] + sin(time * 0.7 + crane) * 6.0 + crane_flap(crane, time) * 2.0)
+	return Vector2(x, data[0] + sin(time * 0.7 + crane) * 6.0)
 
 
-## How open the wings of a crane are: 0.55 closed to 1 open.
-static func crane_flap(crane: int, time: float) -> float:
-	return 0.55 + 0.45 * absf(sin(time * 2.6 + crane * 1.3))
+## The wings of a crane at `time`: which painting ("figure") and how far its
+## wings are unfolded ("open", from FOLDED to 1). A beat goes up, folding,
+## down, folding, up.
+static func crane_wings(crane: int, time: float) -> Dictionary:
+	var beat := fposmod(time / WINGBEAT + crane * 0.37, 1.0)
+	var quarter := int(beat * 4.0)
+	var within := beat * 4.0 - quarter
+	var unfolding := quarter == 1 or quarter == 3
+	var open := lerpf(FOLDED, 1.0, smoothstep(0.0, 1.0, within if unfolding else 1.0 - within))
+	return {"figure": WINGS_DOWN if quarter == 1 or quarter == 2 else WINGS_UP, "open": open}
 
 
 ## How bright the glow of one who meditates is: slow breathing, 0.35 to 1.
@@ -226,61 +257,86 @@ static func _along(time: float, crossing: float, offset: float, direction: int) 
 ## - sparks: strength of the sparks of a clash (0 none, up to 1);
 ## - spark_at: where the swords meet.
 static func duel(time: float) -> Dictionary:
-	var cycle := int(floor(time / DUEL_CYCLE))
-	var t := fposmod(time, DUEL_CYCLE)
-	# Work with the one on the left side (a) and on the right side (b).
-	var a := DUEL_LEFT
-	var b := DUEL_RIGHT
-	var a_faces := 1
-	var b_faces := -1
-	var sway := sin(t * TAU / DUEL_CYCLE * 3.0) * 3.0
-	a += Vector2(sway, -absf(sin(t * TAU / DUEL_CYCLE * 4.0)) * 2.0)
-	b += Vector2(-sway, -absf(sin(t * TAU / DUEL_CYCLE * 4.0 + 1.0)) * 2.0)
+	var t := fposmod(time, DUEL_LOOP)
+	var turn := TAU / DUEL_LOOP
+	# They circle a little and come and go, always facing each other.
+	var centre := DUEL_CENTRE + Vector2(sin(turn * t) * DRIFT.x, -(0.5 + 0.5 * sin(2.0 * turn * t + 1.0)) * DRIFT.y)
+	var gap := DUEL_GAP + sin(3.0 * turn * t) * 8.0
+	var a := centre + Vector2(-gap / 2.0, 3.5 - absf(sin(turn * t * 12.0)) * 2.0)
+	var b := centre + Vector2(gap / 2.0, -3.5 - absf(sin(turn * t * 12.0 + 1.0)) * 2.0)
 	var slash_side := -1
 	var slash_progress := 0.0
 	var sparks := 0.0
-	for attack: Array in ATTACKS:
-		var start: float = attack[0]
-		var reach := 0.0
-		if t >= start and t < start + ATTACK_SECONDS:
-			slash_progress = (t - start) / ATTACK_SECONDS
-			reach = ease(slash_progress, 0.4)
-			slash_side = attack[1]
-		elif t >= start + ATTACK_SECONDS and t < start + ATTACK_SECONDS + RECOVER_SECONDS:
-			reach = 1.0 - smoothstep(0.0, 1.0, (t - start - ATTACK_SECONDS) / RECOVER_SECONDS)
-		var since_hit := t - start - ATTACK_SECONDS
-		if since_hit >= 0.0 and since_hit < SPARK_SECONDS:
-			sparks = 1.0 - since_hit / SPARK_SECONDS
-		var recoil := smoothstep(0.6, 1.0, reach) * RECOIL
-		if attack[1] == 0:
-			a.x += reach * LUNGE
-			b += Vector2(recoil, -recoil * 0.6)
+	for move: Array in MOVES:
+		var since: float = t - move[0]
+		if since < 0.0 or since >= MOVE_SECONDS[move[2]]:
+			continue
+		var now := duel_move(move[2], since)
+		var towards := 1.0 if move[1] == 0 else -1.0
+		var attacker := Vector2(towards * (now["reach"] * LUNGE + now["shift"]), 0)
+		var defender := Vector2(towards * (now["back"] + now["shift"]), -now["back"] * 0.6)
+		if move[1] == 0:
+			a += attacker
+			b += defender
 		else:
-			b.x -= reach * LUNGE
-			a += Vector2(-recoil, -recoil * 0.6)
-	var spark_at := (a + b) / 2.0 + Vector2(0, -26) if sparks > 0.0 else Vector2.ZERO
-	# The leap: both jump over each other and land on the other side.
-	if t >= LEAP_START:
-		var leap := smoothstep(0.0, 1.0, minf(1.0, (t - LEAP_START) / LEAP_SECONDS))
-		var height := sin(leap * PI) * LEAP_HEIGHT
-		var from := a
-		a = from.lerp(b, leap) + Vector2(0, -height)
-		b = b.lerp(from, leap) + Vector2(0, -height * 0.8)
-		if leap >= 0.5:
-			a_faces = -1
-			b_faces = 1
-	# Every other exchange the painted fighters stand the other way round.
-	var swapped := cycle % 2 == 1
+			b += attacker
+			a += defender
+		if now["slash"] >= 0.0:
+			slash_side = move[1]
+			slash_progress = now["slash"]
+		sparks = maxf(sparks, now["sparks"])
 	return {
-		"left": b if swapped else a,
-		"right": a if swapped else b,
-		"left_faces": b_faces if swapped else a_faces,
-		"right_faces": a_faces if swapped else b_faces,
-		"slash": (1 - slash_side if swapped else slash_side) if slash_side != -1 else -1,
-		"slash_progress": slash_progress,
-		"sparks": sparks,
-		"spark_at": spark_at,
+		"left": a, "right": b, "left_faces": 1, "right_faces": -1,
+		"slash": slash_side, "slash_progress": slash_progress,
+		"sparks": sparks, "spark_at": (a + b) / 2.0 + Vector2(0, -26) if sparks > 0.0 else Vector2.ZERO,
 	}
+
+
+## One exchange, `since` seconds after it starts. Keys: reach (how far the
+## attacker has stepped in, 0-1), back (how far the other gives way), shift
+## (both pushed along together), slash (progress of a cut, -1 when none) and
+## sparks.
+static func duel_move(kind: String, since: float) -> Dictionary:
+	var reach := 0.0
+	var shift := 0.0
+	var slash := -1.0
+	var sparks := 0.0
+	match kind:
+		"lunge":
+			if since < 0.4:
+				slash = since / 0.4
+				reach = ease(slash, 0.4)
+			else:
+				reach = 1.0 - smoothstep(0.0, 1.0, (since - 0.4) / 0.6)
+			sparks = _spark(since - 0.4)
+		"feint":
+			reach = 0.5 * sin(PI * since / 0.6)
+			return {"reach": reach, "back": reach * FLINCH, "shift": 0.0, "slash": -1.0, "sparks": 0.0}
+		"double":
+			if since < 0.25:
+				slash = since / 0.25
+				reach = 0.7 * ease(slash, 0.4)
+			elif since < 0.35:
+				reach = 0.7
+			elif since < 0.6:
+				slash = (since - 0.35) / 0.25
+				reach = 0.7 + 0.3 * ease(slash, 0.4)
+			else:
+				reach = 1.0 - smoothstep(0.0, 1.0, (since - 0.6) / 0.6)
+			sparks = maxf(_spark(since - 0.25), _spark(since - 0.6))
+		"press":
+			shift = PRESS * (smoothstep(0.0, 1.2, since) if since < 1.2 else 1.0 - smoothstep(1.2, 1.8, since))
+			for cut_at: float in [0.15, 0.65]:
+				var into := since - cut_at
+				if into >= 0.0 and into < 0.25:
+					slash = into / 0.25
+					reach = 0.5 * sin(PI * slash)
+				sparks = maxf(sparks, _spark(into - 0.25))
+	return {"reach": reach, "back": smoothstep(0.6, 1.0, reach) * RECOIL, "shift": shift, "slash": slash, "sparks": sparks}
+
+
+static func _spark(since_hit: float) -> float:
+	return 1.0 - since_hit / SPARK_SECONDS if since_hit >= 0.0 and since_hit < SPARK_SECONDS else 0.0
 
 
 ## Brightness of a lantern: a flame that flickers, 0.7 to 1.
@@ -296,19 +352,25 @@ func _draw_sky(canvas: _Painter) -> void:
 		canvas.draw_circle(Vector2(star.x, star.y), 1.1 + twinkle * 0.6, Color(1, 0.97, 0.85, 0.15 + twinkle * 0.6))
 	for crane in CRANES.size():
 		var data: Array = CRANES[crane]
-		_draw_figure(canvas, _figures[data[0]], crane_position(crane, seconds), data[4], Vector2(1, crane_flap(crane, seconds)), true)
+		var wings := crane_wings(crane, seconds)
+		var figure: String = wings["figure"]
+		var size: float = data[4]
+		_draw_figure(canvas, _figures[figure], crane_position(crane, seconds), Vector2(0.5, BODY_LINE[figure]), Vector2(size * data[3], size * wings["open"]))
 	for flyer in FLYERS.size():
 		var data: Array = FLYERS[flyer]
 		var colour: Color = data[6]
 		var last := flyer_position(flyer, seconds)
 		for step in range(1, TRAIL_POINTS):
-			var point := flyer_position(flyer, seconds - step * TRAIL_STEP)
+			var then := seconds - step * TRAIL_STEP
+			var point := flyer_position(flyer, then)
 			if point.distance_to(last) > 100.0:
 				break  # the flyer has just wrapped around: no trail across the sky
 			var fade := 1.0 - float(step) / TRAIL_POINTS
-			canvas.draw_line(last + Vector2(0, 6), point + Vector2(0, 6), Color(colour, 0.6 * fade), 1.0 + 3.0 * fade)
+			var size := flyer_size(flyer, then)
+			canvas.draw_line(last + Vector2(0, 6 * size), point + Vector2(0, 6 * size), Color(colour, 0.6 * fade), (1.0 + 3.0 * fade) * size)
 			last = point
-		_draw_figure(canvas, _figures[data[0]], flyer_position(flyer, seconds), flyer_facing(flyer), Vector2.ONE, true)
+		var grown := flyer_size(flyer, seconds)
+		_draw_figure(canvas, _figures[data[0]], flyer_position(flyer, seconds), Vector2(0.5, 0.5), Vector2(grown * flyer_facing(flyer), grown))
 
 
 func _draw_lights(canvas: _Painter) -> void:
@@ -325,14 +387,12 @@ func _draw_duel(canvas: _Painter) -> void:
 	var now := duel(seconds)
 	for side: String in ["left", "right"]:
 		var feet: Vector2 = now[side]
-		var ground := lerpf(DUEL_LEFT.y, DUEL_RIGHT.y, clampf((feet.x - DUEL_LEFT.x) / (DUEL_RIGHT.x - DUEL_LEFT.x), 0.0, 1.0))
-		var lift := clampf((ground - feet.y) / LEAP_HEIGHT, 0.0, 1.0)
-		canvas.draw_set_transform(Vector2(feet.x, ground), 0.0, Vector2(1, 0.3))
-		canvas.draw_circle(Vector2.ZERO, 16.0 * (1.0 - lift * 0.4), Color(0, 0, 0, 0.25 * (1.0 - lift * 0.5)))
+		canvas.draw_set_transform(feet + Vector2(0, 1), 0.0, Vector2(1, 0.3))
+		canvas.draw_circle(Vector2.ZERO, 16.0, Color(0, 0, 0, 0.25))
 	canvas.draw_set_transform(Vector2.ZERO)
 	# fighter_left is painted looking right, fighter_right looking left.
-	_draw_figure(canvas, _figures["fighter_left"], now["left"], now["left_faces"], Vector2.ONE, false)
-	_draw_figure(canvas, _figures["fighter_right"], now["right"], -now["right_faces"], Vector2.ONE, false)
+	_draw_figure(canvas, _figures["fighter_left"], now["left"], Vector2(0.5, 1.0), Vector2(now["left_faces"], 1))
+	_draw_figure(canvas, _figures["fighter_right"], now["right"], Vector2(0.5, 1.0), Vector2(-now["right_faces"], 1))
 	if now["slash"] != -1:
 		# A short crescent sweeping down in front of the attacker.
 		var who: String = "left" if now["slash"] == 0 else "right"
@@ -358,13 +418,11 @@ func _draw_duel(canvas: _Painter) -> void:
 		_draw_glow(canvas, centre, 22.0 * sparks, Color(1.0, 0.9, 0.6, sparks))
 
 
-## Draws a cut-out figure with its feet (or its centre, when `centred`) at
-## `spot`; a negative `facing` mirrors it.
-func _draw_figure(canvas: _Painter, texture: Texture2D, spot: Vector2, facing: int, stretch: Vector2, centred: bool) -> void:
-	var figure := texture.get_size()
-	var anchor := Vector2(figure.x / 2.0, figure.y / 2.0 if centred else figure.y)
-	canvas.draw_set_transform(spot, 0.0, Vector2(stretch.x * signf(facing), stretch.y))
-	canvas.draw_texture(texture, -anchor)
+## Draws a cut-out figure with the point `anchor` (a part of its width and
+## height) at `spot`, scaled by `scaling`; a negative x mirrors it.
+func _draw_figure(canvas: _Painter, texture: Texture2D, spot: Vector2, anchor: Vector2, scaling: Vector2) -> void:
+	canvas.draw_set_transform(spot, 0.0, scaling)
+	canvas.draw_texture(texture, -anchor * texture.get_size())
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
@@ -412,6 +470,31 @@ func _make_waterfall() -> Polygon2D:
 	water.polygon = PackedVector2Array(WATERFALL)
 	water.material = _shader_material(WATER)
 	return water
+
+
+## Spray where the waterfall falls into the clouds.
+func _make_spray() -> CPUParticles2D:
+	var spray := CPUParticles2D.new()
+	spray.position = Vector2(290, 1150)
+	spray.texture = _glow
+	spray.amount = 16
+	spray.lifetime = 1.8
+	spray.preprocess = 1.8
+	spray.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	spray.emission_rect_extents = Vector2(32, 6)
+	spray.direction = Vector2.UP
+	spray.spread = 70.0
+	spray.gravity = Vector2(0, 10)
+	spray.initial_velocity_min = 10.0
+	spray.initial_velocity_max = 26.0
+	spray.scale_amount_min = 0.3
+	spray.scale_amount_max = 0.6
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.92, 0.96, 1.0, 0.0))
+	fade.set_color(1, Color(0.92, 0.96, 1.0, 0.0))
+	fade.add_point(0.3, Color(0.92, 0.96, 1.0, 0.35))
+	spray.color_ramp = fade
+	return spray
 
 
 func _make_qi(spot: Vector2) -> CPUParticles2D:
