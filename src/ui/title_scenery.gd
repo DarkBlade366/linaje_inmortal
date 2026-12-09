@@ -7,8 +7,9 @@ extends Control
 ## Every motion is a function of `seconds`, so tests can ask where anything is
 ## at any moment.
 ##
-## Positions are in pixels of the painting (PICTURE_SIZE); `_world` scales the
-## painting to cover the screen. The figures were cut out of the painting by
+## Positions are in pixels of the painting as Gemini gave it (PICTURE_SIZE),
+## whatever the resolution of the files: an enlarged painting is simply drawn
+## smaller. `_world` scales the painting to cover the screen. The figures were cut out of the painting by
 ## tools/art/cut_title.py.
 ##
 ## Depth: going up the picture is going away. Whatever flies is smaller the
@@ -110,8 +111,27 @@ const MOVE_WEIGHTS := {"lunge": 35, "double": 25, "feint": 20, "press": 20}
 const PAUSE := Vector2(0.3, 1.4)
 const SPARK_SECONDS := 0.35
 
-const STARS := 34
-const STAR_SKY_BOTTOM := 330.0
+## The stars painted in the sky, and the sparks of qi painted rising above
+## the pavilion: found in the painting, they twinkle.
+const PAINTED_STARS: Array[Vector2] = [
+	Vector2(568, 12), Vector2(535, 17), Vector2(142, 27), Vector2(67, 28), Vector2(69, 44),
+	Vector2(533, 49), Vector2(521, 51), Vector2(207, 57), Vector2(213, 68), Vector2(90, 84),
+	Vector2(138, 86), Vector2(693, 103), Vector2(81, 108), Vector2(212, 148), Vector2(577, 148),
+	Vector2(221, 157), Vector2(546, 171), Vector2(425, 174), Vector2(295, 219),
+]
+const PAINTED_SPARKS: Array[Vector2] = [
+	Vector2(411, 291), Vector2(410, 315), Vector2(384, 339), Vector2(364, 354), Vector2(395, 360),
+	Vector2(380, 376), Vector2(406, 394), Vector2(405, 409), Vector2(367, 425), Vector2(423, 437),
+	Vector2(348, 450), Vector2(397, 450), Vector2(357, 458), Vector2(332, 460), Vector2(407, 464),
+	Vector2(409, 471),
+]
+## A shooting star now and then: one chance every SHOOTING_EVERY seconds,
+## lasting SHOOTING_SECONDS, somewhere in the high sky.
+const SHOOTING_EVERY := 9.0
+const SHOOTING_SECONDS := 0.9
+const SHOOTING_CHANCE := 0.7
+const SHOOTING_LENGTH := 230.0
+const SHOOTING_SKY := Rect2(80, 20, 600, 200)
 
 const WATER := "
 shader_type canvas_item;
@@ -165,10 +185,11 @@ var far_layer: Node2D
 var close_layer: Node2D
 var shade: TextureRect
 var _world: Node2D
+## Size in the painting of one pixel of the files (0.5 for files twice as big).
+var _texel := 1.0
 var _figures := {}
 var _glow: Texture2D
 var _noise := FastNoiseLite.new()
-var _stars: Array[Vector3] = []
 var _painters: Array[_Painter] = []
 
 
@@ -181,13 +202,14 @@ func _ready() -> void:
 	_glow = _make_glow()
 	for figure in FIGURES:
 		_figures[figure] = load(FOLDER + figure + ".png")
-	_make_stars()
 
 	_world = Node2D.new()
 	add_child(_world)
 	picture = Sprite2D.new()
 	picture.texture = load(FOLDER + "background.jpg")
 	picture.centered = false
+	_texel = texel()
+	picture.scale = Vector2.ONE * _texel
 	_world.add_child(picture)
 	_world.add_child(_make_waterfall())
 	_world.add_child(_make_spray())
@@ -211,6 +233,17 @@ func _process(delta: float) -> void:
 	seconds += delta
 	for canvas in _painters:
 		canvas.queue_redraw()
+
+
+## Size in the painting of one pixel of the files: 1 when the files are as
+## big as the painting, 0.5 when they were enlarged twice.
+static func texel() -> float:
+	return PICTURE_SIZE.x / float(load(FOLDER + "background.jpg").get_width())
+
+
+## How big a cut-out figure is, in pixels of the painting.
+static func figure_size(figure: String) -> Vector2:
+	return load(FOLDER + figure + ".png").get_size() * texel()
 
 
 ## How much the painting is scaled to cover the screen.
@@ -274,6 +307,32 @@ static func crane_wings(crane: int, time: float) -> Dictionary:
 	var unfolding := quarter == 1 or quarter == 3
 	var open := lerpf(FOLDED, 1.0, smoothstep(0.0, 1.0, within if unfolding else 1.0 - within))
 	return {"figure": WINGS_DOWN if quarter == 1 or quarter == 2 else WINGS_UP, "open": open}
+
+
+## How bright a painted light is at `time`: each twinkles at its own pace,
+## from 0 (just the painting) to 1.
+static func twinkle(light: int, time: float) -> float:
+	var pace := 0.8 + fposmod(light * 0.618, 1.0) * 1.4
+	return pow(maxf(0.0, sin(time * pace + light * 2.4)), 3.0)
+
+
+## The shooting star at `time`. Keys: active, head (Vector2), tail (Vector2),
+## brightness (0-1).
+static func shooting_star(time: float) -> Dictionary:
+	var turn := int(floor(time / SHOOTING_EVERY))
+	var since := time - turn * SHOOTING_EVERY
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(turn * 104729 + 7)
+	var falls := dice.randf() < SHOOTING_CHANCE
+	var delay := dice.randf_range(0.0, SHOOTING_EVERY - SHOOTING_SECONDS)
+	var start := Vector2(dice.randf_range(SHOOTING_SKY.position.x, SHOOTING_SKY.end.x), dice.randf_range(SHOOTING_SKY.position.y, SHOOTING_SKY.position.y + SHOOTING_SKY.size.y * 0.4))
+	var going := Vector2(-1.0 if start.x > SHOOTING_SKY.get_center().x else 1.0, dice.randf_range(0.35, 0.6)).normalized()
+	var progress := (since - delay) / SHOOTING_SECONDS
+	if not falls or progress < 0.0 or progress >= 1.0:
+		return {"active": false, "head": Vector2.ZERO, "tail": Vector2.ZERO, "brightness": 0.0}
+	var head := start + going * SHOOTING_LENGTH * ease(progress, 0.6)
+	var tail := start + going * SHOOTING_LENGTH * maxf(0.0, ease(progress, 0.6) - 0.35)
+	return {"active": true, "head": head, "tail": tail, "brightness": sin(PI * progress)}
 
 
 ## How bright the glow of one who meditates is: slow breathing, 0.35 to 1.
@@ -418,9 +477,22 @@ func lantern(index: int, time: float) -> float:
 
 ## Behind the pavilion: the stars, the cranes and the flyers far away.
 func _draw_far(canvas: _Painter) -> void:
-	for star in _stars:
-		var twinkle := pow(maxf(0.0, sin(seconds * star.z + star.x)), 3.0)
-		canvas.draw_circle(Vector2(star.x, star.y), 1.1 + twinkle * 0.6, Color(1, 0.97, 0.85, 0.15 + twinkle * 0.6))
+	for index in PAINTED_STARS.size():
+		var shine := twinkle(index, seconds)
+		_draw_glow(canvas, PAINTED_STARS[index], 4.0 + shine * 5.0, Color(1.0, 0.98, 0.9, 0.25 + shine * 0.6))
+	for index in PAINTED_SPARKS.size():
+		var shine := twinkle(index + PAINTED_STARS.size(), seconds)
+		_draw_glow(canvas, PAINTED_SPARKS[index], 4.0 + shine * 6.0, Color(1.0, 0.85, 0.45, 0.2 + shine * 0.65))
+	var falling := shooting_star(seconds)
+	if falling["active"]:
+		var head: Vector2 = falling["head"]
+		var tail: Vector2 = falling["tail"]
+		var bright: float = falling["brightness"]
+		for piece in 8:
+			var from := tail.lerp(head, piece / 8.0)
+			var to := tail.lerp(head, (piece + 1) / 8.0)
+			canvas.draw_line(from, to, Color(1.0, 0.97, 0.88, bright * (piece + 1) / 8.0), 0.6 + 1.6 * (piece + 1) / 8.0)
+		_draw_glow(canvas, head, 7.0, Color(1, 1, 0.95, bright))
 	for crane in CRANES.size():
 		var wings := crane_wings(crane, seconds)
 		var figure: String = wings["figure"]
@@ -517,7 +589,7 @@ func _draw_sweep(canvas: _Painter, shoulder: Vector2, faces: int, progress: floa
 ## Draws a cut-out figure with the point `anchor` (a part of its width and
 ## height) at `spot`, scaled by `scaling`; a negative x mirrors it.
 func _draw_figure(canvas: _Painter, texture: Texture2D, spot: Vector2, anchor: Vector2, scaling: Vector2) -> void:
-	canvas.draw_set_transform(spot, 0.0, scaling)
+	canvas.draw_set_transform(spot, 0.0, scaling * _texel)
 	canvas.draw_texture(texture, -anchor * texture.get_size())
 	canvas.draw_set_transform(Vector2.ZERO)
 
@@ -545,7 +617,10 @@ func _make_pavilion() -> Polygon2D:
 	var copy := Polygon2D.new()
 	copy.texture = picture.texture
 	copy.polygon = PackedVector2Array(PAVILION)
-	copy.uv = PackedVector2Array(PAVILION)
+	var on_file := PackedVector2Array()
+	for corner in PAVILION:
+		on_file.append(corner / _texel)
+	copy.uv = on_file
 	return copy
 
 
@@ -562,13 +637,6 @@ func _make_glow() -> Texture2D:
 	texture.width = 64
 	texture.height = 64
 	return texture
-
-
-func _make_stars() -> void:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 7
-	for star in STARS:
-		_stars.append(Vector3(dice.randf_range(10, PICTURE_SIZE.x - 10), dice.randf_range(10, STAR_SKY_BOTTOM), dice.randf_range(0.6, 1.8)))
 
 
 func _make_waterfall() -> Polygon2D:

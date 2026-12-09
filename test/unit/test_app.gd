@@ -708,6 +708,50 @@ func test_the_game_can_be_opened_straight_into_playing() -> void:
 
 # --- helpers ----------------------------------------------------------------
 
+func test_leaving_a_screen_fades_it_away_under_the_new_one() -> void:
+	app.show_title()
+	var leaving := app.title
+	leaving.main_button.pressed.emit()
+	assert_null(app.title, "the app has moved on at once")
+	var arrived: Control = app._stage.get_child(app._stage.get_child_count() - 1)
+	assert_ne(arrived, leaving)
+	assert_true(is_instance_valid(leaving), "the old screen is still there, fading")
+	assert_eq(leaving.process_mode, Node.PROCESS_MODE_DISABLED, "nothing in it runs any more")
+	var blocker: Control = leaving.get_child(leaving.get_child_count() - 1)
+	assert_eq(blocker.mouse_filter, Control.MOUSE_FILTER_STOP, "and nothing in it can be touched")
+	assert_lt(leaving.get_index(), arrived.get_index(), "the new screen is on top")
+	await wait_seconds(App.FADE_SECONDS / 2.0)
+	assert_between(leaving.modulate.a, 0.01, 0.99, "half faded")
+	await wait_seconds(App.FADE_SECONDS / 2.0 + 0.15)
+	assert_false(is_instance_valid(leaving), "freed once faded")
+	assert_almost_eq(arrived.modulate.a, 1.0, 0.001, "the new one has fully appeared")
+
+
+func test_quick_changes_of_screen_leave_only_the_last_one() -> void:
+	app.show_title()
+	app.show_slots()
+	app.show_title()
+	app.show_slots()
+	await wait_seconds(App.FADE_SECONDS + 0.2)
+	var screens := app._stage.get_children()
+	assert_eq(screens.size(), 1)
+	assert_eq(screens[0], app.slots_screen)
+	assert_almost_eq(app.slots_screen.modulate.a, 1.0, 0.001)
+
+
+func test_a_fading_game_no_longer_plays() -> void:
+	_begin_game()
+	app.panel.press()
+	var leaving := app.shell
+	assert_not_null(leaving)
+	_return_to_title()
+	var qi_then := app.game.state.character.qi
+	await wait_frames(10)
+	assert_true(is_instance_valid(leaving))
+	assert_eq(leaving.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(app.game.state.character.qi, qi_then, "the old game screen does not keep the game going, or that time would count twice")
+
+
 func _choose_names(given_name: String, family_name: String) -> void:
 	app.title.main_button.pressed.emit()
 	app.new_game.set_names(given_name, family_name)

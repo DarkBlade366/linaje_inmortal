@@ -351,11 +351,10 @@ func _show_shell() -> void:
 
 
 func _show(screen: Control) -> void:
-	# The screen being left stays hidden in the tree until the engine frees it
-	# at the end of the frame.
+	# The screen being left fades away under the new one: it stops at once
+	# (nothing in it runs or can be touched) and is freed when it has faded.
 	for old in _stage.get_children():
-		(old as Control).visible = false
-		old.queue_free()
+		_fade_away(old as Control)
 	if screen != title:
 		title = null
 	if screen != slots_screen:
@@ -373,6 +372,20 @@ func _show(screen: Control) -> void:
 	_stage.add_child(screen)
 	screen.modulate.a = 0.0
 	create_tween().tween_property(screen, "modulate:a", 1.0, FADE_SECONDS)
+
+
+func _fade_away(old: Control) -> void:
+	if old.has_meta("leaving"):
+		return
+	old.set_meta("leaving", true)
+	old.process_mode = Node.PROCESS_MODE_DISABLED
+	var blocker := Control.new()
+	blocker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	blocker.mouse_filter = Control.MOUSE_FILTER_STOP
+	old.add_child(blocker)
+	var tween := create_tween()
+	tween.tween_property(old, "modulate:a", 0.0, FADE_SECONDS)
+	tween.tween_callback(old.queue_free)
 
 
 func _where_the_player_is() -> String:

@@ -8,6 +8,12 @@ version that still has it, with an alpha made from that difference.
     python3 -I tools/art/cut_title.py
 
 Writes assets/title/background.jpg and one PNG per figure.
+
+Sharper files: when art_bases/title/x4/ holds the bases enlarged four times
+(same names, .png, made with Real-ESRGAN; see
+docs 006-Arte-y-Sonido/003-arte-con-ia), they are brought down to twice the
+size of the painting and used instead. The boxes below stay in pixels of
+the painting as Gemini gave it (756 x 1344); they are scaled to the files.
 """
 import os
 import shutil
@@ -35,13 +41,35 @@ FIGURES = [
     ("crane_b", NO_FIGHTERS, EMPTY, (175, 371, 223, 397)),
 ]
 
+PAINTING = (756, 1344)
+SHARP = 2  # how many times bigger the files are when the enlarged bases exist
+
 LOW = 14.0   # difference under this is noise of the JPEG: fully transparent
 HIGH = 46.0  # difference over this is the figure: fully opaque
 
 
+def enlarged(base: str) -> str:
+    return os.path.join(BASES, "x4", os.path.splitext(base)[0] + ".png")
+
+
+def sharp() -> bool:
+    return all(os.path.exists(enlarged(base)) for base in (WITH_FIGHTERS, NO_FIGHTERS, EMPTY))
+
+
+def open_base(base: str) -> Image.Image:
+    """A base at the size the game uses: the enlarged one brought down to
+    SHARP times the painting, or the one Gemini gave."""
+    if sharp():
+        big = Image.open(enlarged(base)).convert("RGB")
+        return big.resize((PAINTING[0] * SHARP, PAINTING[1] * SHARP), Image.LANCZOS)
+    return Image.open(os.path.join(BASES, base)).convert("RGB")
+
+
 def cut(name: str, source: str, clean: str, box: tuple) -> None:
-    with_it = Image.open(os.path.join(BASES, source)).convert("RGB").crop(box)
-    without = Image.open(os.path.join(BASES, clean)).convert("RGB").crop(box)
+    factor = SHARP if sharp() else 1
+    box = tuple(side * factor for side in box)
+    with_it = open_base(source).crop(box)
+    without = open_base(clean).crop(box)
     diff = ImageChops.difference(with_it, without)
     channels = diff.split()
     strongest = ImageChops.lighter(ImageChops.lighter(channels[0], channels[1]), channels[2])
@@ -61,10 +89,13 @@ def main() -> int:
             print("missing base:", base)
             return 1
     os.makedirs(OUT, exist_ok=True)
-    shutil.copyfile(os.path.join(BASES, EMPTY), os.path.join(OUT, "background.jpg"))
+    if sharp():
+        open_base(EMPTY).save(os.path.join(OUT, "background.jpg"), quality=90)
+    else:
+        shutil.copyfile(os.path.join(BASES, EMPTY), os.path.join(OUT, "background.jpg"))
     for name, source, clean, box in FIGURES:
         cut(name, source, clean, box)
-    print("wrote", len(FIGURES) + 1, "files to", OUT)
+    print("wrote", len(FIGURES) + 1, "files to", OUT, "(sharp, x%d)" % SHARP if sharp() else "(as Gemini gave it)")
     return 0
 
 

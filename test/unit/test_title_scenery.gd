@@ -19,7 +19,9 @@ func before_each() -> void:
 
 func test_the_painting_and_every_figure_load() -> void:
 	assert_not_null(scenery.picture.texture)
-	assert_eq(scenery.picture.texture.get_size(), TitleScenery.PICTURE_SIZE)
+	var on_screen := scenery.picture.texture.get_size() * scenery.picture.scale
+	assert_almost_eq(on_screen, TitleScenery.PICTURE_SIZE, Vector2.ONE * 0.5, "drawn at the size of the painting, whatever its files")
+	assert_gte(scenery.picture.texture.get_width(), int(TitleScenery.PICTURE_SIZE.x), "never smaller than Gemini gave it")
 	for figure in TitleScenery.FIGURES:
 		assert_not_null(load(TitleScenery.FOLDER + figure + ".png"), figure)
 
@@ -55,7 +57,8 @@ func test_every_light_and_outline_is_inside_the_painting() -> void:
 
 func test_the_copy_of_the_pavilion_lies_exactly_over_the_painting() -> void:
 	assert_eq(scenery.pavilion.texture, scenery.picture.texture)
-	assert_eq(scenery.pavilion.polygon, scenery.pavilion.uv, "each corner shows its own spot of the painting")
+	for corner in scenery.pavilion.polygon.size():
+		assert_almost_eq(scenery.pavilion.uv[corner] * TitleScenery.texel(), scenery.pavilion.polygon[corner], Vector2.ONE * 0.01, "each corner shows its own spot of the painting")
 	assert_gt(scenery.pavilion.get_index(), 0)
 
 
@@ -86,6 +89,80 @@ func test_lanterns_flicker_but_never_go_out() -> void:
 			assert_between(scenery.lantern(lantern, step * 0.05), 0.7, 1.0)
 
 
+func test_the_painted_stars_are_in_the_high_sky_and_the_sparks_rise_above_the_pavilion() -> void:
+	for star in TitleScenery.PAINTED_STARS:
+		assert_lt(star.y, 240.0, str(star))
+	var roof_top := 492.0
+	for spark in TitleScenery.PAINTED_SPARKS:
+		assert_lt(spark.y, roof_top, "above the roof: " + str(spark))
+		assert_between(spark.x, 320.0, 480.0, "over the pavilion: " + str(spark))
+
+
+func test_painted_lights_twinkle_each_at_its_own_pace() -> void:
+	var lights := TitleScenery.PAINTED_STARS.size() + TitleScenery.PAINTED_SPARKS.size()
+	var at_once := 0
+	for light in lights:
+		var lowest := 1.0
+		var highest := 0.0
+		for step in 400:
+			var shine := TitleScenery.twinkle(light, step * 0.05)
+			assert_between(shine, 0.0, 1.0)
+			lowest = minf(lowest, shine)
+			highest = maxf(highest, shine)
+		assert_lt(lowest, 0.05, "light %d dims" % light)
+		assert_gt(highest, 0.9, "and shines")
+		if TitleScenery.twinkle(light, 3.0) > 0.8:
+			at_once += 1
+	assert_lt(at_once, lights / 2, "they do not all shine together")
+
+
+func test_a_shooting_star_crosses_the_high_sky_now_and_then() -> void:
+	var seen := 0
+	var turns := 30
+	for turn in turns:
+		var crossed := false
+		var time := turn * TitleScenery.SHOOTING_EVERY
+		while time < (turn + 1) * TitleScenery.SHOOTING_EVERY:
+			var star := TitleScenery.shooting_star(time)
+			if star["active"]:
+				crossed = true
+				var head: Vector2 = star["head"]
+				var tail: Vector2 = star["tail"]
+				assert_between(head.y, 0.0, 330.0, "in the high sky")
+				assert_between(head.x, -60.0, TitleScenery.PICTURE_SIZE.x + 60.0)
+				assert_gte(head.y, tail.y, "it falls")
+				assert_between(star["brightness"], 0.0, 1.0)
+			time += 0.05
+		if crossed:
+			seen += 1
+	assert_between(seen, 12, 28, "often, but not every time")
+
+
+func test_a_shooting_star_lasts_a_moment_and_is_the_same_for_the_same_time() -> void:
+	for turn in 30:
+		var lit := 0
+		var time := turn * TitleScenery.SHOOTING_EVERY
+		while time < (turn + 1) * TitleScenery.SHOOTING_EVERY:
+			if TitleScenery.shooting_star(time)["active"]:
+				lit += 1
+			time += 0.05
+		assert_lte(lit * 0.05, TitleScenery.SHOOTING_SECONDS + 0.06)
+	assert_eq(TitleScenery.shooting_star(40.3), TitleScenery.shooting_star(40.3))
+
+
+func test_shooting_stars_fall_in_different_places() -> void:
+	var places := {}
+	for turn in 30:
+		var time := turn * TitleScenery.SHOOTING_EVERY
+		while time < (turn + 1) * TitleScenery.SHOOTING_EVERY:
+			var star := TitleScenery.shooting_star(time)
+			if star["active"]:
+				places[int(star["tail"].x / 50.0)] = true
+				break
+			time += 0.05
+	assert_gt(places.size(), 4)
+
+
 # --- Flyers -----------------------------------------------------------------------
 
 func test_flyers_come_back_in_a_loop() -> void:
@@ -100,7 +177,7 @@ func test_flyers_come_back_in_a_loop() -> void:
 func test_flyers_start_and_end_wholly_outside_the_picture() -> void:
 	for flyer in TitleScenery.FLYERS.size():
 		var data: Array = TitleScenery.FLYERS[flyer]
-		var width: float = load(TitleScenery.FOLDER + data[0] + ".png").get_width()
+		var width: float = TitleScenery.figure_size(data[0]).x
 		for end: Vector3 in [data[1], data[2]]:
 			var outside := end.x + width / 2.0 * end.z < 0.0 or end.x - width / 2.0 * end.z > TitleScenery.PICTURE_SIZE.x
 			assert_true(outside, "flyer %d ends at %s" % [flyer, end])
@@ -184,7 +261,7 @@ func test_cranes_cross_without_popping_in_and_loop() -> void:
 	for crane in TitleScenery.CRANES.size():
 		var data: Array = TitleScenery.CRANES[crane]
 		for figure: String in [TitleScenery.WINGS_UP, TitleScenery.WINGS_DOWN]:
-			var half_width: float = load(TitleScenery.FOLDER + figure + ".png").get_width() / 2.0
+			var half_width: float = TitleScenery.figure_size(figure).x / 2.0
 			for end: Vector3 in [data[0], data[1]]:
 				assert_true(end.x + half_width * end.z < 0.0 or end.x - half_width * end.z > TitleScenery.PICTURE_SIZE.x)
 		var now := TitleScenery.crane_at(crane, 3.0)
@@ -443,7 +520,7 @@ func _clashes(kind: String) -> int:
 func _over_pavilion(flyer: int, time: float) -> bool:
 	var data: Array = TitleScenery.FLYERS[flyer]
 	var spot := TitleScenery.flyer_at(flyer, time)
-	var figure: Vector2 = load(TitleScenery.FOLDER + data[0] + ".png").get_size() * spot.z
+	var figure: Vector2 = TitleScenery.figure_size(data[0]) * spot.z
 	var box := PackedVector2Array([
 		Vector2(spot.x - figure.x / 2.0, spot.y - figure.y / 2.0), Vector2(spot.x + figure.x / 2.0, spot.y - figure.y / 2.0),
 		Vector2(spot.x + figure.x / 2.0, spot.y + figure.y / 2.0), Vector2(spot.x - figure.x / 2.0, spot.y + figure.y / 2.0),
