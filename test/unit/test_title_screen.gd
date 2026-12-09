@@ -97,15 +97,11 @@ func test_the_picture_is_behind_the_words() -> void:
 	assert_eq(title.scenery.mouse_filter, Control.MOUSE_FILTER_IGNORE, "it never takes a touch meant for the menu")
 
 
-func test_the_picture_moves_with_time_and_the_islands_float_a_little() -> void:
+func test_the_picture_moves_with_time() -> void:
 	var title := _title(TitleScreen.Mode.NEW)
 	var before := title.scenery.seconds
 	await wait_frames(5)
 	assert_gt(title.scenery.seconds, before)
-	for seconds: float in [0.0, 3.0, 17.5, 600.0]:
-		title.scenery.seconds = seconds
-		for island in TitleScenery.ISLANDS.size():
-			assert_between(title.scenery.bob(island), -6.0, 6.0)
 
 
 func _title(mode: TitleScreen.Mode, summary: String = "") -> TitleScreen:

@@ -8,3 +8,5 @@ export_presets.cfg
 *.aab
 # OS
 .DS_Store
+# Source art (AI bases, kept out of the repo)
+/art_bases/
