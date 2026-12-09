@@ -3,6 +3,8 @@ extends GutTest
 
 const LOOP := TitleScenery.DUEL_LOOP
 const FRAME := 1.0 / 60.0
+## Enough rounds of the duel to see what chance does.
+const ROUNDS := 40
 
 var scenery: TitleScenery
 
@@ -12,6 +14,8 @@ func before_each() -> void:
 	scenery.size = Vector2(720, 1280)
 	add_child_autofree(scenery)
 
+
+# --- The painting -------------------------------------------------------------
 
 func test_the_painting_and_every_figure_load() -> void:
 	assert_not_null(scenery.picture.texture)
@@ -42,73 +46,159 @@ func test_the_picture_moves_with_time() -> void:
 	assert_gt(scenery.seconds, before)
 
 
-func test_flyers_cross_the_whole_sky_and_come_back_in_a_loop() -> void:
+func test_every_light_and_outline_is_inside_the_painting() -> void:
+	var painting := Rect2(Vector2.ZERO, TitleScenery.PICTURE_SIZE)
+	for spot in TitleScenery.LANTERNS + TitleScenery.MEDITATORS + TitleScenery.WATERFALL + TitleScenery.PAVILION:
+		assert_true(painting.has_point(spot), str(spot))
+	assert_true(painting.has_point(TitleScenery.DOOR))
+
+
+func test_the_copy_of_the_pavilion_lies_exactly_over_the_painting() -> void:
+	assert_eq(scenery.pavilion.texture, scenery.picture.texture)
+	assert_eq(scenery.pavilion.polygon, scenery.pavilion.uv, "each corner shows its own spot of the painting")
+	assert_gt(scenery.pavilion.get_index(), 0)
+
+
+func test_the_pavilion_outline_holds_the_lanterns_and_the_door() -> void:
+	var outline := PackedVector2Array(TitleScenery.PAVILION)
+	assert_true(Geometry2D.is_point_in_polygon(TitleScenery.DOOR, outline))
+	for lantern in TitleScenery.LANTERNS:
+		assert_true(Geometry2D.is_point_in_polygon(lantern, outline), str(lantern))
+
+
+# --- Lights -----------------------------------------------------------------------
+
+func test_those_who_meditate_breathe_with_their_glow() -> void:
+	for meditator in TitleScenery.MEDITATORS.size():
+		var lowest := 1.0
+		var highest := 0.0
+		for step in 120:
+			var glow := TitleScenery.aura(meditator, step * 0.1)
+			lowest = minf(lowest, glow)
+			highest = maxf(highest, glow)
+		assert_between(lowest, 0.35, 0.45)
+		assert_between(highest, 0.9, 1.0)
+
+
+func test_lanterns_flicker_but_never_go_out() -> void:
+	for lantern in TitleScenery.LANTERNS.size():
+		for step in 200:
+			assert_between(scenery.lantern(lantern, step * 0.05), 0.7, 1.0)
+
+
+# --- Flyers -----------------------------------------------------------------------
+
+func test_flyers_come_back_in_a_loop() -> void:
 	for flyer in TitleScenery.FLYERS.size():
-		var data: Array = TitleScenery.FLYERS[flyer]
-		var crossing: float = data[2]
+		var crossing: float = TitleScenery.FLYERS[flyer][3]
 		for time: float in [0.0, 1.3, 7.7, 250.0]:
-			assert_almost_eq(TitleScenery.flyer_position(flyer, time), TitleScenery.flyer_position(flyer, time + crossing), Vector2.ONE * 0.01, "flyer %d at %s" % [flyer, time])
+			var now := TitleScenery.flyer_at(flyer, time)
+			var later := TitleScenery.flyer_at(flyer, time + crossing)
+			assert_almost_eq(Vector2(now.x, now.y), Vector2(later.x, later.y), Vector2.ONE * 0.05, "flyer %d at %s" % [flyer, time])
 
 
-func test_flyers_stay_at_their_height_and_never_pop_in_inside_the_picture() -> void:
+func test_flyers_start_and_end_wholly_outside_the_picture() -> void:
 	for flyer in TitleScenery.FLYERS.size():
 		var data: Array = TitleScenery.FLYERS[flyer]
-		var biggest := maxf(data[7], data[8])
-		var half_width: float = load(TitleScenery.FOLDER + data[0] + ".png").get_width() / 2.0 * biggest
-		assert_gt(TitleScenery.FLYER_MARGIN, half_width, "the figure is wholly outside when it wraps")
-		var reach: float = TitleScenery.FLYER_SWAY + absf(biggest - 1.0) * TitleScenery.FLYER_DROP + absf(minf(data[7], data[8]) - 1.0) * TitleScenery.FLYER_DROP
-		var time := 0.0
-		while time < data[2]:
-			var spot := TitleScenery.flyer_position(flyer, time)
-			assert_between(spot.y, data[1] - reach, data[1] + reach)
-			assert_between(spot.x, -TitleScenery.FLYER_MARGIN, TitleScenery.PICTURE_SIZE.x + TitleScenery.FLYER_MARGIN)
-			time += 0.25
+		var width: float = load(TitleScenery.FOLDER + data[0] + ".png").get_width()
+		for end: Vector3 in [data[1], data[2]]:
+			var outside := end.x + width / 2.0 * end.z < 0.0 or end.x - width / 2.0 * end.z > TitleScenery.PICTURE_SIZE.x
+			assert_true(outside, "flyer %d ends at %s" % [flyer, end])
 
 
-func test_flyers_grow_as_they_come_closer_and_shrink_as_they_fly_away() -> void:
+func test_flyers_fly_on_a_slant_not_flat() -> void:
 	for flyer in TitleScenery.FLYERS.size():
 		var data: Array = TitleScenery.FLYERS[flyer]
-		var crossing: float = data[2]
-		var sizes: Array[float] = []
+		var rise := absf(data[2].y - data[1].y)
+		assert_gt(rise, 60.0, "flyer %d climbs or dives across the picture" % flyer)
+
+
+func test_going_up_is_going_away_and_going_down_is_coming_closer() -> void:
+	for flyer in TitleScenery.FLYERS.size():
+		var data: Array = TitleScenery.FLYERS[flyer]
+		var goes_down: bool = data[2].y > data[1].y
+		var grows: bool = data[2].z > data[1].z
+		assert_eq(grows, goes_down, "flyer %d" % flyer)
+	for crane in TitleScenery.CRANES.size():
+		var data: Array = TitleScenery.CRANES[crane]
+		assert_eq(data[1].z > data[0].z, data[1].y > data[0].y, "crane %d" % crane)
+
+
+func test_flyers_change_size_without_exaggerating() -> void:
+	for flyer in TitleScenery.FLYERS.size():
+		var data: Array = TitleScenery.FLYERS[flyer]
+		assert_gt(absf(data[2].z - data[1].z), 0.25, "flyer %d changes size on the way" % flyer)
+		for end: Vector3 in [data[1], data[2]]:
+			assert_between(end.z, 0.4, 1.3)
+
+
+func test_flyers_look_where_they_fly() -> void:
+	for flyer in TitleScenery.FLYERS.size():
+		var data: Array = TitleScenery.FLYERS[flyer]
+		var here := TitleScenery.flyer_at(flyer, 0.5)
+		var then := TitleScenery.flyer_at(flyer, 0.6)
+		var going := signf(then.x - here.x)
+		assert_eq(going, signf(data[2].x - data[1].x))
+		assert_eq(TitleScenery.flyer_facing(flyer) * int(data[5]), int(going), "flyer %d looks where it flies" % flyer)
+
+
+func test_over_the_pavilion_a_flyer_is_wholly_far_or_wholly_close() -> void:
+	# Whoever crosses the pavilion never changes between behind and in front
+	# while over it: no popping through the roof.
+	for flyer in TitleScenery.FLYERS.size():
+		var crossing: float = TitleScenery.FLYERS[flyer][3]
+		var seen := {}
 		var time := 0.0
 		while time < crossing:
-			var size := TitleScenery.flyer_size(flyer, time)
-			assert_between(size, minf(data[7], data[8]), maxf(data[7], data[8]))
-			sizes.append(size)
-			time += 0.25
-		assert_gt(sizes.max() - sizes.min(), 0.25, "flyer %d changes size on the way" % flyer)
-		assert_between(sizes.min(), 0.5, 1.0, "never tiny")
-		assert_between(sizes.max(), 0.9, 1.3, "never huge")
-		# Closer means lower: a bigger flyer is drawn further down.
-		var left_edge := TitleScenery.flyer_position(flyer, _time_at(flyer, 0.25))
-		var right_edge := TitleScenery.flyer_position(flyer, _time_at(flyer, 0.75))
-		var grows_right: bool = data[8] > data[7]
-		var sway_left := sin(0.25 * TAU * 1.5 + flyer) * TitleScenery.FLYER_SWAY
-		var sway_right := sin(0.75 * TAU * 1.5 + flyer) * TitleScenery.FLYER_SWAY
-		assert_eq((right_edge.y - sway_right) > (left_edge.y - sway_left), grows_right, "flyer %d" % flyer)
+			if _over_pavilion(flyer, time):
+				seen[TitleScenery.flyer_is_close(flyer, time)] = true
+			time += 0.02
+		assert_lte(seen.size(), 1, "flyer %d" % flyer)
 
 
-func test_flyers_fly_the_way_they_look() -> void:
+func test_a_far_flyer_passes_behind_the_pavilion_and_a_close_one_in_front() -> void:
+	var behind := false
+	var in_front := false
 	for flyer in TitleScenery.FLYERS.size():
-		var data: Array = TitleScenery.FLYERS[flyer]
-		var here := TitleScenery.flyer_position(flyer, 0.5)
-		var then := TitleScenery.flyer_position(flyer, 0.6)
-		assert_eq(signf(then.x - here.x), float(data[4]), "flyer %d flies its way" % flyer)
-		assert_eq(TitleScenery.flyer_facing(flyer) * int(data[5]), int(data[4]), "and looks where it flies")
+		var crossing: float = TitleScenery.FLYERS[flyer][3]
+		var time := 0.0
+		while time < crossing:
+			if _over_pavilion(flyer, time):
+				if TitleScenery.flyer_is_close(flyer, time):
+					in_front = true
+				else:
+					behind = true
+			time += 0.05
+	assert_true(behind, "one passes behind the roof")
+	assert_true(in_front, "one passes in front of it")
 
 
-func test_cranes_cross_without_popping_in() -> void:
+func test_the_far_and_close_layers_sit_around_the_pavilion() -> void:
+	assert_lt(scenery.far_layer.get_index(), scenery.pavilion.get_index(), "the far ones are drawn before the pavilion")
+	assert_gt(scenery.close_layer.get_index(), scenery.pavilion.get_index(), "the close ones after it")
+
+
+# --- Cranes ------------------------------------------------------------------------
+
+func test_cranes_cross_without_popping_in_and_loop() -> void:
 	for crane in TitleScenery.CRANES.size():
 		var data: Array = TitleScenery.CRANES[crane]
 		for figure: String in [TitleScenery.WINGS_UP, TitleScenery.WINGS_DOWN]:
-			var half_width: float = load(TitleScenery.FOLDER + figure + ".png").get_width() / 2.0 * data[4]
-			assert_gt(TitleScenery.CRANE_MARGIN, half_width)
-		var time := 0.0
-		while time < data[1]:
-			var spot := TitleScenery.crane_position(crane, time)
-			assert_between(spot.y, data[0] - 6.0, data[0] + 6.0)
-			assert_between(spot.x, -TitleScenery.CRANE_MARGIN, TitleScenery.PICTURE_SIZE.x + TitleScenery.CRANE_MARGIN)
-			time += 0.1
+			var half_width: float = load(TitleScenery.FOLDER + figure + ".png").get_width() / 2.0
+			for end: Vector3 in [data[0], data[1]]:
+				assert_true(end.x + half_width * end.z < 0.0 or end.x - half_width * end.z > TitleScenery.PICTURE_SIZE.x)
+		var now := TitleScenery.crane_at(crane, 3.0)
+		var later := TitleScenery.crane_at(crane, 3.0 + data[2])
+		assert_almost_eq(Vector2(now.x, now.y), Vector2(later.x, later.y), Vector2.ONE * 0.05)
+
+
+func test_cranes_fly_on_a_slant_and_look_where_they_fly() -> void:
+	for crane in TitleScenery.CRANES.size():
+		var data: Array = TitleScenery.CRANES[crane]
+		assert_gt(absf(data[1].y - data[0].y), 40.0)
+		var here := TitleScenery.crane_at(crane, 1.0)
+		var then := TitleScenery.crane_at(crane, 1.2)
+		assert_eq(int(signf(then.x - here.x)), TitleScenery.crane_facing(crane))
 
 
 func test_a_wingbeat_goes_up_folds_down_folds_and_up_again() -> void:
@@ -116,12 +206,10 @@ func test_a_wingbeat_goes_up_folds_down_folds_and_up_again() -> void:
 	var time := 0.0
 	var beat := TitleScenery.WINGBEAT
 	while time < beat:
-		var wings := TitleScenery.crane_wings(0, time)
-		var shape: String = wings["figure"]
+		var shape: String = TitleScenery.crane_wings(0, time)["figure"]
 		if seen.is_empty() or seen.back() != shape:
 			seen.append(shape)
 		time += beat / 200.0
-	# Crane 0 starts its beat at the start: up, down, up.
 	assert_eq(seen, [TitleScenery.WINGS_UP, TitleScenery.WINGS_DOWN, TitleScenery.WINGS_UP] as Array[String])
 
 
@@ -151,56 +239,72 @@ func test_the_wings_open_fully_both_up_and_down() -> void:
 	assert_gt(widest[TitleScenery.WINGS_DOWN], 0.98)
 
 
-func test_every_crane_painting_knows_where_its_body_runs() -> void:
-	for figure: String in [TitleScenery.WINGS_UP, TitleScenery.WINGS_DOWN]:
-		assert_true(TitleScenery.BODY_LINE.has(figure))
-		assert_between(TitleScenery.BODY_LINE[figure], 0.0, 1.0)
+# --- The duel ----------------------------------------------------------------------
+
+func test_the_duel_is_the_same_for_the_same_moment() -> void:
+	for time: float in [0.0, 5.5, 33.3, 160.2]:
+		assert_eq(TitleScenery.duel(time), TitleScenery.duel(time))
 
 
-func test_those_who_meditate_breathe_with_their_glow() -> void:
-	for meditator in TitleScenery.MEDITATORS.size():
-		var lowest := 1.0
-		var highest := 0.0
-		for step in 120:
-			var glow := TitleScenery.aura(meditator, step * 0.1)
-			lowest = minf(lowest, glow)
-			highest = maxf(highest, glow)
-		assert_between(lowest, 0.35, 0.45)
-		assert_between(highest, 0.9, 1.0)
+func test_each_round_draws_its_own_exchanges() -> void:
+	var different := 0
+	for round_number in range(1, ROUNDS):
+		if TitleScenery.duel_moves(round_number) != TitleScenery.duel_moves(0):
+			different += 1
+	assert_gt(different, ROUNDS - 5, "rounds are not all alike")
 
 
-func test_lanterns_flicker_but_never_go_out() -> void:
-	for lantern in TitleScenery.LANTERNS.size():
-		for step in 200:
-			assert_between(scenery.lantern(lantern, step * 0.05), 0.7, 1.0)
+func test_exchanges_never_overlap_and_fit_in_their_round() -> void:
+	for round_number in ROUNDS:
+		var moves := TitleScenery.duel_moves(round_number)
+		assert_gt(moves.size(), 3, "round %d has enough blows" % round_number)
+		var previous_end := 0.0
+		for move: Array in moves:
+			assert_gte(move[0], previous_end, "round %d" % round_number)
+			previous_end = move[0] + TitleScenery.MOVE_SECONDS[move[2]]
+		assert_lte(previous_end, LOOP)
 
 
-func test_every_light_and_glow_is_inside_the_painting() -> void:
-	var painting := Rect2(Vector2.ZERO, TitleScenery.PICTURE_SIZE)
-	for spot in TitleScenery.LANTERNS + TitleScenery.MEDITATORS + TitleScenery.WATERFALL:
-		assert_true(painting.has_point(spot), str(spot))
-	assert_true(painting.has_point(TitleScenery.DOOR))
+func test_who_attacks_is_drawn_so_one_may_attack_several_times_running() -> void:
+	var repeats := 0
+	var turns := 0
+	var attacks := {0: 0, 1: 0}
+	for round_number in ROUNDS:
+		var moves := TitleScenery.duel_moves(round_number)
+		for index in moves.size():
+			attacks[moves[index][1]] += 1
+			if index > 0:
+				if moves[index][1] == moves[index - 1][1]:
+					repeats += 1
+				else:
+					turns += 1
+	assert_gt(repeats, 20, "the same one attacks again")
+	assert_gt(turns, 20, "and they also take turns")
+	assert_gt(attacks[0], 60)
+	assert_gt(attacks[1], 60)
 
 
-func test_the_duel_starts_with_each_fighter_on_its_painted_side() -> void:
-	var now := TitleScenery.duel(0.0)
-	assert_lt(now["left"].x, now["right"].x)
-	assert_eq(now["left_faces"], 1)
-	assert_eq(now["right_faces"], -1)
+func test_the_answer_does_not_copy_the_attack() -> void:
+	var answers := {}
+	for round_number in ROUNDS:
+		var moves := TitleScenery.duel_moves(round_number)
+		for index in range(1, moves.size()):
+			if moves[index][1] != moves[index - 1][1] and moves[index - 1][2] == "double":
+				answers[moves[index][2]] = true
+	assert_gt(answers.size(), 1, "a double cut is answered in more than one way")
 
 
-func test_the_duel_repeats_every_loop() -> void:
-	for time: float in [0.0, 1.3, 2.9, 4.7, 6.8, 9.5, 12.5, 15.9]:
-		var now := TitleScenery.duel(time)
-		var later := TitleScenery.duel(time + LOOP)
-		assert_almost_eq(now["left"], later["left"], Vector2.ONE * 0.01, str(time))
-		assert_almost_eq(now["right"], later["right"], Vector2.ONE * 0.01, str(time))
-		assert_eq(now["slash"], later["slash"])
+func test_every_kind_of_exchange_is_drawn() -> void:
+	var kinds := {}
+	for round_number in ROUNDS:
+		for move: Array in TitleScenery.duel_moves(round_number):
+			kinds[move[2]] = true
+	assert_eq(kinds.keys().size(), TitleScenery.MOVE_SECONDS.size())
 
 
 func test_fighters_never_change_sides_and_always_face_each_other() -> void:
 	var time := 0.0
-	while time < LOOP:
+	while time < LOOP * 4.0:
 		var now := TitleScenery.duel(time)
 		assert_gt(now["right"].x - now["left"].x, 30.0, "apart and in order at %.2f" % time)
 		assert_eq(now["left_faces"], 1)
@@ -211,7 +315,7 @@ func test_fighters_never_change_sides_and_always_face_each_other() -> void:
 func test_fighters_never_jump_from_one_spot_to_another() -> void:
 	var before := TitleScenery.duel(0.0)
 	var time := FRAME
-	while time < LOOP * 2.0:
+	while time < LOOP * 4.0:
 		var now := TitleScenery.duel(time)
 		for side: String in ["left", "right"]:
 			assert_lt(now[side].distance_to(before[side]), 6.0, "%s at %.3f" % [side, time])
@@ -221,7 +325,7 @@ func test_fighters_never_jump_from_one_spot_to_another() -> void:
 
 func test_fighters_stay_on_the_terrace_without_big_jumps() -> void:
 	var time := 0.0
-	while time < LOOP:
+	while time < LOOP * 4.0:
 		var now := TitleScenery.duel(time)
 		for side: String in ["left", "right"]:
 			var feet: Vector2 = now[side]
@@ -235,32 +339,15 @@ func test_they_move_around_the_terrace_not_only_on_the_spot() -> void:
 	var highest := -INF
 	var time := 0.0
 	while time < LOOP:
-		var middle: float = (TitleScenery.duel(time)["left"].x + TitleScenery.duel(time)["right"].x) / 2.0
+		var now := TitleScenery.duel(time)
+		var middle: float = (now["left"].x + now["right"].x) / 2.0
 		lowest = minf(lowest, middle)
 		highest = maxf(highest, middle)
 		time += 0.05
 	assert_gt(highest - lowest, 30.0, "the pair travels across the terrace")
 
 
-func test_every_kind_of_exchange_happens_and_both_attack() -> void:
-	var kinds := {}
-	var attackers := {}
-	for move: Array in TitleScenery.MOVES:
-		kinds[move[2]] = true
-		attackers[move[1]] = true
-	assert_eq(kinds.keys().size(), 4)
-	assert_eq(attackers.keys().size(), 2)
-
-
-func test_exchanges_never_overlap_and_fit_in_the_loop() -> void:
-	var previous_end := 0.0
-	for move: Array in TitleScenery.MOVES:
-		assert_gte(move[0], previous_end, "a move starts after the last one ends")
-		previous_end = move[0] + TitleScenery.MOVE_SECONDS[move[2]]
-	assert_lte(previous_end, LOOP)
-
-
-func test_each_exchange_ends_where_it_started() -> void:
+func test_each_exchange_starts_and_ends_at_rest() -> void:
 	for kind: String in TitleScenery.MOVE_SECONDS:
 		var start := TitleScenery.duel_move(kind, 0.0)
 		var end := TitleScenery.duel_move(kind, TitleScenery.MOVE_SECONDS[kind] - 0.0001)
@@ -269,16 +356,34 @@ func test_each_exchange_ends_where_it_started() -> void:
 			assert_almost_eq(end[key], 0.0, 0.02, "%s ends at rest (%s)" % [kind, key])
 
 
-func test_a_lunge_slashes_then_the_swords_clash_between_them() -> void:
-	var start: float = TitleScenery.MOVES[0][0]
+func test_a_lunge_is_a_thrust_that_ends_in_a_clash_between_them() -> void:
+	var found := _first("lunge")
+	var start: float = found[0]
 	var during := TitleScenery.duel(start + 0.2)
-	assert_eq(during["slash"], 0)
+	assert_eq(during["slash"], found[1])
+	assert_eq(during["cut"], "thrust", "a lunge stabs straight ahead")
 	assert_eq(during["sparks"], 0.0, "no sparks before the hit")
 	var hit := TitleScenery.duel(start + 0.41)
 	assert_eq(hit["slash"], -1)
 	assert_gt(hit["sparks"], 0.9)
 	assert_between(hit["spark_at"].x, hit["left"].x, hit["right"].x, "the swords meet between them")
-	assert_eq(TitleScenery.duel(start + 0.4 + TitleScenery.SPARK_SECONDS + 0.01)["sparks"], 0.0)
+
+
+func test_other_cuts_sweep() -> void:
+	for kind: String in ["double", "press"]:
+		var found := _first(kind)
+		var time: float = found[0] + (0.1 if kind == "double" else 0.25)
+		var now := TitleScenery.duel(time)
+		assert_eq(now["slash"], found[1], kind)
+		assert_eq(now["cut"], "sweep", kind)
+
+
+func test_the_lunge_reaches_far() -> void:
+	var found := _first("lunge")
+	var calm := TitleScenery.duel(found[0])
+	var deep := TitleScenery.duel(found[0] + 0.399)
+	var attacker: String = "left" if found[1] == 0 else "right"
+	assert_gt(absf(deep[attacker].x - calm[attacker].x), TitleScenery.LUNGE * 0.7)
 
 
 func test_a_feint_never_clashes_and_the_other_flinches() -> void:
@@ -293,32 +398,32 @@ func test_a_feint_never_clashes_and_the_other_flinches() -> void:
 	assert_gt(biggest_back, 4.0)
 
 
-func test_a_double_cut_clashes_twice() -> void:
+func test_double_cuts_and_presses_clash_twice_and_a_lunge_once() -> void:
 	assert_eq(_clashes("double"), 2)
 	assert_eq(_clashes("press"), 2)
 	assert_eq(_clashes("lunge"), 1)
 
 
 func test_a_press_pushes_both_towards_the_one_who_gives_way() -> void:
-	var start: float = -1.0
-	var side := -1
-	for move: Array in TitleScenery.MOVES:
-		if move[2] == "press":
-			start = move[0]
-			side = move[1]
-	var calm := TitleScenery.duel(start)
-	var pushed := TitleScenery.duel(start + 1.2)
-	var towards := 1.0 if side == 0 else -1.0
-	var defender: String = "right" if side == 0 else "left"
+	var found := _first("press")
+	var calm := TitleScenery.duel(found[0])
+	var pushed := TitleScenery.duel(found[0] + 1.2)
+	var towards := 1.0 if found[1] == 0 else -1.0
+	var defender: String = "right" if found[1] == 0 else "left"
 	assert_gt((pushed[defender].x - calm[defender].x) * towards, TitleScenery.PRESS * 0.6)
 
 
-func test_the_attacker_steps_in_and_the_other_steps_back() -> void:
-	var start: float = TitleScenery.MOVES[0][0]
-	var calm := TitleScenery.duel(start)
-	var lunge := TitleScenery.duel(start + 0.399)
-	assert_gt(lunge["left"].x - calm["left"].x, TitleScenery.LUNGE * 0.7, "the one on the left lunges right")
-	assert_gt(lunge["right"].x, calm["right"].x, "the other is pushed back")
+# --- Helpers -------------------------------------------------------------------------
+
+## The first exchange of that kind in the first round: its start (in seconds
+## from the very beginning) and who attacks.
+func _first(kind: String) -> Array:
+	for round_number in ROUNDS:
+		for move: Array in TitleScenery.duel_moves(round_number):
+			if move[2] == kind:
+				return [round_number * LOOP + move[0], move[1]]
+	fail_test("no %s in %d rounds" % [kind, ROUNDS])
+	return [0.0, 0]
 
 
 func _clashes(kind: String) -> int:
@@ -334,10 +439,13 @@ func _clashes(kind: String) -> int:
 	return count
 
 
-## The moment a flyer is at `along` of its crossing (0 left edge, 1 right edge).
-func _time_at(flyer: int, along: float) -> float:
+## Whether the drawn figure of a flyer touches the outline of the pavilion.
+func _over_pavilion(flyer: int, time: float) -> bool:
 	var data: Array = TitleScenery.FLYERS[flyer]
-	var crossing: float = data[2]
-	var offset: float = data[3]
-	var wanted := along if data[4] > 0 else 1.0 - along
-	return fposmod(wanted - offset, 1.0) * crossing
+	var spot := TitleScenery.flyer_at(flyer, time)
+	var figure: Vector2 = load(TitleScenery.FOLDER + data[0] + ".png").get_size() * spot.z
+	var box := PackedVector2Array([
+		Vector2(spot.x - figure.x / 2.0, spot.y - figure.y / 2.0), Vector2(spot.x + figure.x / 2.0, spot.y - figure.y / 2.0),
+		Vector2(spot.x + figure.x / 2.0, spot.y + figure.y / 2.0), Vector2(spot.x - figure.x / 2.0, spot.y + figure.y / 2.0),
+	])
+	return not Geometry2D.intersect_polygons(box, PackedVector2Array(TitleScenery.PAVILION)).is_empty()

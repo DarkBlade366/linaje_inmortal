@@ -104,6 +104,121 @@ func test_the_picture_moves_with_time() -> void:
 	assert_gt(title.scenery.seconds, before)
 
 
+func test_the_motto_reads_over_the_sky() -> void:
+	var title := _title(TitleScreen.Mode.NEW)
+	assert_eq(title.motto_label.text, "El talento se agota; la llama no.")
+	assert_eq(title.motto_label.get_theme_color("font_color"), Style.OLD_FLAME, "a light warm colour")
+	assert_gte(title.motto_label.get_theme_constant("outline_size"), 6, "with a dark edge")
+	assert_eq(title.motto_label.get_theme_color("font_outline_color").v, Style.NIGHT.v)
+
+
+func test_at_first_the_name_lights_and_the_menu_is_on_its_way() -> void:
+	var title := _title(TitleScreen.Mode.CONTINUE, "Zhao Mei")
+	assert_true(title.is_introducing())
+	assert_lt(title.reveal, 1.0)
+	assert_lt(title.motto_label.modulate.a, 1.0)
+
+
+func test_a_touch_anywhere_during_the_intro_shows_everything_at_once() -> void:
+	var title := _title(TitleScreen.Mode.CONTINUE, "Zhao Mei")
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	title._input(touch)
+	assert_false(title.is_introducing())
+	assert_eq(title.reveal, 1.0, "every letter lit")
+	assert_eq(title.motto_label.modulate.a, 1.0)
+	assert_eq(title.continue_button.get_parent().modulate.a, 1.0, "the menu is there")
+
+
+func test_a_click_also_skips_the_intro_and_a_release_does_not() -> void:
+	var title := _title(TitleScreen.Mode.NEW)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	title._input(release)
+	assert_true(title.is_introducing(), "letting go is not a touch")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	title._input(click)
+	assert_false(title.is_introducing())
+	assert_eq(title.reveal, 1.0)
+
+
+func test_skipping_stays_skipped_and_a_later_touch_changes_nothing() -> void:
+	var title := _title(TitleScreen.Mode.NEW)
+	title.skip_intro()
+	await wait_seconds(0.2)
+	assert_eq(title.reveal, 1.0, "the name is not lit again from the start")
+	assert_eq(title.motto_label.modulate.a, 1.0)
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	title._input(touch)
+	assert_eq(title.reveal, 1.0)
+
+
+func test_without_a_touch_the_intro_ends_on_its_own() -> void:
+	var title := _title(TitleScreen.Mode.NEW)
+	await wait_seconds(TitleScreen.REVEAL_DELAY + TitleScreen.REVEAL_SECONDS + 0.9)
+	assert_false(title.is_introducing())
+	assert_almost_eq(title.reveal, 1.0, 0.001)
+	assert_almost_eq(title.main_button.get_parent().modulate.a, 1.0, 0.001)
+
+
+func test_the_menu_words_are_listed_top_to_bottom() -> void:
+	var title := _title(TitleScreen.Mode.CONTINUE, "Zhao Mei")
+	assert_eq(title.menu_buttons(), [title.continue_button, title.new_game_button, title.settings_button] as Array[Button])
+	var fresh := _title(TitleScreen.Mode.NEW)
+	assert_eq(fresh.menu_buttons(), [fresh.new_game_button, fresh.settings_button] as Array[Button])
+
+
+func test_a_word_grows_and_lights_under_the_pointer_and_settles_when_it_leaves() -> void:
+	var title := _title(TitleScreen.Mode.CONTINUE, "Zhao Mei")
+	await wait_frames(2)
+	var word := title.continue_button
+	assert_almost_eq(word.pivot_offset, word.size / 2.0, Vector2.ONE * 0.01, "it grows from its centre")
+	word.mouse_entered.emit()
+	await wait_seconds(TitleScreen.ANSWER_SECONDS + 0.1)
+	assert_almost_eq(word.scale, Vector2.ONE * TitleScreen.HOVER_SCALE, Vector2.ONE * 0.01)
+	assert_gt(word.self_modulate.r, 1.0, "brighter")
+	word.mouse_exited.emit()
+	await wait_seconds(TitleScreen.ANSWER_SECONDS + 0.1)
+	assert_almost_eq(word.scale, Vector2.ONE, Vector2.ONE * 0.01)
+	assert_eq(word.self_modulate, Color.WHITE)
+
+
+func test_a_word_sinks_and_flashes_while_pressed_on_every_word() -> void:
+	var title := _title(TitleScreen.Mode.CONTINUE, "Zhao Mei")
+	for word in title.menu_buttons():
+		word.button_down.emit()
+		await wait_seconds(TitleScreen.ANSWER_SECONDS + 0.1)
+		assert_almost_eq(word.scale, Vector2.ONE * TitleScreen.PRESS_SCALE, Vector2.ONE * 0.01, word.text)
+		assert_gt(word.self_modulate.r, TitleScreen.HOVER_LIGHT.r - 0.01, "a flash: " + word.text)
+		word.button_up.emit()
+		await wait_seconds(TitleScreen.ANSWER_SECONDS + 0.1)
+		assert_lte(word.scale.x, TitleScreen.HOVER_SCALE + 0.01, "it comes back up: " + word.text)
+		assert_gte(word.scale.x, 1.0 - 0.01)
+
+
+func test_choosing_a_word_with_the_keys_answers_like_the_pointer() -> void:
+	var title := _title(TitleScreen.Mode.NEW)
+	var word := title.settings_button
+	word.focus_entered.emit()
+	await wait_seconds(TitleScreen.ANSWER_SECONDS + 0.1)
+	assert_almost_eq(word.scale, Vector2.ONE * TitleScreen.HOVER_SCALE, Vector2.ONE * 0.01)
+	word.focus_exited.emit()
+	await wait_seconds(TitleScreen.ANSWER_SECONDS + 0.1)
+	assert_almost_eq(word.scale, Vector2.ONE, Vector2.ONE * 0.01)
+
+
+func test_pressing_a_word_still_does_its_job_at_once() -> void:
+	var title := _title(TitleScreen.Mode.CONTINUE, "Zhao Mei")
+	title.settings_pressed.connect(func() -> void: pressed.append("settings"))
+	title.settings_button.button_down.emit()
+	title.settings_button.pressed.emit()
+	assert_eq(pressed, ["settings"] as Array[String], "the answer is only a look, never a wait")
+
+
 func _title(mode: TitleScreen.Mode, summary: String = "") -> TitleScreen:
 	var title := TitleScreen.new()
 	title.mode = mode

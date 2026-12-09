@@ -33,7 +33,6 @@ FIGURES = [
     ("flyer_low", NO_FIGHTERS, EMPTY, (160, 530, 201, 567)),
     ("crane_a", NO_FIGHTERS, EMPTY, (119, 334, 163, 365)),
     ("crane_b", NO_FIGHTERS, EMPTY, (175, 371, 223, 397)),
-    ("crane_c", NO_FIGHTERS, EMPTY, (630, 419, 657, 442)),
 ]
 
 LOW = 14.0   # difference under this is noise of the JPEG: fully transparent

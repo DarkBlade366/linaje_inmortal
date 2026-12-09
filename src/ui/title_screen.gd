@@ -55,6 +55,13 @@ void fragment() {
 	COLOR = vec4(colour, letter.a * COLOR.a * max(lit, spark));
 }
 "
+## How a word of the menu answers: it grows under the pointer and sinks
+## while pressed.
+const HOVER_SCALE := 1.08
+const PRESS_SCALE := 0.9
+const HOVER_LIGHT := Color(1.3, 1.25, 1.15)
+const PRESS_LIGHT := Color(1.7, 1.6, 1.4)
+const ANSWER_SECONDS := 0.12
 const SIZE_CONTINUE := 46
 const SIZE_NEW_GAME := 30
 const SIZE_SETTINGS := 25
@@ -73,6 +80,7 @@ var settings_button: Button
 var summary_label: Label
 var notice_label: Label
 var name_label: Label
+var motto_label: Label
 var scenery: TitleScenery
 ## Lights the letters of the name; 1 once they are all lit.
 var reveal: float = 0.0:
@@ -81,6 +89,8 @@ var reveal: float = 0.0:
 		if _name_material != null:
 			_name_material.set_shader_parameter("reveal", value)
 var _name_material: ShaderMaterial
+var _menu: Control
+var _intro: Array[Tween] = []
 
 
 func _ready() -> void:
@@ -104,7 +114,10 @@ func _ready() -> void:
 	name_label = _label(column, GAME_NAME, 60, Style.GOLD, Style.display())
 	_light_the_name()
 	halo.target = name_label
-	var motto := _label(column, "El talento se agota; la llama no.", Style.SIZE_BODY, Style.INK_DIM, Style.italic())
+	motto_label = _label(column, "El talento se agota; la llama no.", Style.SIZE_BODY, Style.OLD_FLAME, Style.italic())
+	# A dark edge, so it reads over the sky and the clouds.
+	motto_label.add_theme_constant_override("outline_size", 8)
+	motto_label.add_theme_color_override("font_outline_color", Color(Style.NIGHT, 0.85))
 
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -129,12 +142,71 @@ func _ready() -> void:
 	settings_button = _word(menu, "Ajustes", SIZE_SETTINGS, Style.INK_DIM)
 	settings_button.pressed.connect(func() -> void: settings_pressed.emit())
 	main_button = continue_button if continue_button != null else new_game_button
+	for button: Button in menu_buttons():
+		_answer_touches(button)
 	# The name lights first; the motto and the menu come after it. The menu
-	# can be touched while it fades in.
-	for part: Control in [motto, menu]:
+	# can be touched while it fades in, and a touch anywhere shows it at once.
+	_menu = menu
+	for part: Control in [motto_label, menu]:
 		part.modulate.a = 0.0
-	create_tween().tween_property(motto, "modulate:a", 1.0, 1.0).set_delay(REVEAL_DELAY + REVEAL_SECONDS * 0.75)
-	create_tween().tween_property(menu, "modulate:a", 1.0, 0.8).set_delay(REVEAL_DELAY + REVEAL_SECONDS)
+	_intro.append(create_tween())
+	_intro.back().tween_property(motto_label, "modulate:a", 1.0, 1.0).set_delay(REVEAL_DELAY + REVEAL_SECONDS * 0.75)
+	_intro.append(create_tween())
+	_intro.back().tween_property(menu, "modulate:a", 1.0, 0.8).set_delay(REVEAL_DELAY + REVEAL_SECONDS)
+
+
+func _input(event: InputEvent) -> void:
+	var touched: bool = (event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed) or (event is InputEventKey and event.pressed)
+	if touched and is_introducing():
+		skip_intro()
+
+
+## Whether the name is still lighting or the menu still appearing.
+func is_introducing() -> bool:
+	for tween in _intro:
+		if tween.is_valid() and tween.is_running():
+			return true
+	return false
+
+
+## Shows everything at once: the name lit, the motto and the menu.
+func skip_intro() -> void:
+	for tween in _intro:
+		tween.kill()
+	_intro.clear()
+	reveal = 1.0
+	motto_label.modulate.a = 1.0
+	_menu.modulate.a = 1.0
+
+
+## The words of the menu that can be touched, top to bottom.
+func menu_buttons() -> Array[Button]:
+	var buttons: Array[Button] = []
+	for button: Button in [continue_button, new_game_button, settings_button]:
+		if button != null:
+			buttons.append(button)
+	return buttons
+
+
+## A word grows and lights under the pointer (or when chosen with the keys)
+## and sinks while pressed, so a touch is always seen.
+func _answer_touches(button: Button) -> void:
+	button.pivot_offset = button.size / 2.0
+	button.resized.connect(func() -> void: button.pivot_offset = button.size / 2.0)
+	button.mouse_entered.connect(func() -> void: _answer(button, HOVER_SCALE, HOVER_LIGHT))
+	button.mouse_exited.connect(func() -> void: _answer(button, 1.0, Color.WHITE))
+	button.focus_entered.connect(func() -> void: _answer(button, HOVER_SCALE, HOVER_LIGHT))
+	button.focus_exited.connect(func() -> void: _answer(button, 1.0, Color.WHITE))
+	button.button_down.connect(func() -> void: _answer(button, PRESS_SCALE, PRESS_LIGHT))
+	button.button_up.connect(func() -> void:
+		var over := button.get_global_rect().has_point(button.get_global_mouse_position())
+		_answer(button, HOVER_SCALE if over else 1.0, HOVER_LIGHT if over else Color.WHITE))
+
+
+func _answer(button: Button, to_scale: float, light: Color) -> void:
+	var tween := button.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(button, "scale", Vector2.ONE * to_scale, ANSWER_SECONDS)
+	tween.tween_property(button, "self_modulate", light, ANSWER_SECONDS)
 
 
 func _light_the_name() -> void:
@@ -148,7 +220,8 @@ func _light_the_name() -> void:
 	name_label.material = _name_material
 	name_label.resized.connect(func() -> void: _name_material.set_shader_parameter("box", name_label.size))
 	reveal = 0.0
-	create_tween().tween_property(self, "reveal", 1.0, REVEAL_SECONDS).set_delay(REVEAL_DELAY)
+	_intro.append(create_tween())
+	_intro.back().tween_property(self, "reveal", 1.0, REVEAL_SECONDS).set_delay(REVEAL_DELAY)
 
 
 ## Words that are a button, with a dark edge so they read over the picture.

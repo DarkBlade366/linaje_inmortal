@@ -10,11 +10,15 @@ extends Control
 ## Positions are in pixels of the painting (PICTURE_SIZE); `_world` scales the
 ## painting to cover the screen. The figures were cut out of the painting by
 ## tools/art/cut_title.py.
+##
+## Depth: going up the picture is going away. Whatever flies is smaller the
+## further it is; those far away pass behind the pavilion (a copy of the
+## pavilion is drawn over them), those close pass in front.
 
 const PICTURE_SIZE := Vector2(756, 1344)
 const FOLDER := "res://assets/title/"
 const FIGURES: Array[String] = [
-	"flyer_big", "flyer_high", "flyer_low", "crane_a", "crane_b", "crane_c",
+	"flyer_big", "flyer_high", "flyer_low", "crane_a", "crane_b",
 	"fighter_left", "fighter_right",
 ]
 
@@ -32,31 +36,51 @@ const WATERFALL: Array[Vector2] = [
 	Vector2(320, 1100), Vector2(324, 1175), Vector2(255, 1175), Vector2(260, 1080),
 	Vector2(264, 980), Vector2(268, 900),
 ]
+## The outline of the pavilion, both roofs and its body down to the terrace:
+## what is far away passes behind it.
+const PAVILION: Array[Vector2] = [
+	Vector2(236, 553), Vector2(270, 548), Vector2(296, 535), Vector2(312, 510),
+	Vector2(320, 492), Vector2(330, 500), Vector2(418, 504), Vector2(426, 495),
+	Vector2(440, 515), Vector2(458, 535), Vector2(486, 548), Vector2(513, 553),
+	Vector2(508, 563), Vector2(472, 568), Vector2(472, 608),
+	# the lantern hanging from the right of the upper roof
+	Vector2(487, 609), Vector2(487, 570), Vector2(500, 570), Vector2(500, 610),
+	Vector2(545, 614), Vector2(540, 640),
+	# the lantern hanging from the right of the lower roof
+	Vector2(527, 643), Vector2(527, 670), Vector2(520, 670),
+	Vector2(520, 735), Vector2(250, 735), Vector2(250, 648),
+	# the lantern hanging from the left of the lower roof
+	Vector2(236, 646), Vector2(236, 670), Vector2(222, 670), Vector2(222, 643),
+	Vector2(212, 640), Vector2(207, 614),
+	# the lantern hanging from the left of the upper roof
+	Vector2(249, 610), Vector2(249, 570), Vector2(262, 570), Vector2(262, 609),
+	Vector2(280, 608), Vector2(280, 568), Vector2(243, 563),
+]
+## Size from which something flying counts as close: it passes in front.
+const CLOSE := 1.0
 
-## figure, height, seconds to cross, offset of the start (0-1), direction it
-## flies (1 right, -1 left), direction the painting faces, colour of the
-## trail, size at the left edge, size at the right edge: they come closer or
-## fly away as they cross.
+## figure, from (x, y, size), to (x, y, size), seconds to cross, offset of the
+## start (0-1), direction the painting faces, colour of the trail, how far the
+## path bends to one side.
 const FLYERS := [
-	["flyer_big", 450.0, 13.0, 0.15, 1, 1, Color(0.75, 0.95, 1.0), 0.7, 1.2],
-	["flyer_high", 385.0, 17.0, 0.6, -1, -1, Color(0.55, 0.85, 1.0), 1.1, 0.65],
-	["flyer_low", 545.0, 11.0, 0.85, 1, 1, Color(1.0, 0.85, 0.5), 0.6, 0.95],
+	["flyer_high", Vector3(846, 640, 0.72), Vector3(-90, 420, 0.42), 16.0, 0.6, -1, Color(0.55, 0.85, 1.0), 40.0],
+	["flyer_big", Vector3(-90, 440, 1.02), Vector3(846, 700, 1.3), 12.0, 0.15, 1, Color(0.75, 0.95, 1.0), -30.0],
+	["flyer_low", Vector3(-90, 335, 0.75), Vector3(846, 255, 0.45), 14.0, 0.85, 1, Color(1.0, 0.85, 0.5), 25.0],
 ]
 ## Flyers start and end this far outside the painting, so they never pop in.
 const FLYER_MARGIN := 90.0
-const FLYER_SWAY := 14.0
-## How much lower a flyer is drawn for each unit of size it gains: closer is lower.
-const FLYER_DROP := 60.0
+const FLYER_SWAY := 6.0
 const TRAIL_POINTS := 14
 const TRAIL_STEP := 0.035
 
-## height, seconds to cross, offset, direction it flies, size
+## from (x, y, size), to (x, y, size), seconds to cross, offset. Cranes are
+## always far: they pass behind the pavilion.
 const CRANES := [
-	[345.0, 34.0, 0.1, 1, 1.0],
-	[380.0, 29.0, 0.45, 1, 0.9],
-	[425.0, 40.0, 0.7, -1, 0.7],
-	[470.0, 37.0, 0.3, -1, 0.8],
-	[330.0, 45.0, 0.9, 1, 0.6],
+	[Vector3(-60, 300, 0.6), Vector3(816, 400, 0.9), 34.0, 0.1],
+	[Vector3(-60, 430, 0.9), Vector3(816, 330, 0.6), 29.0, 0.45],
+	[Vector3(816, 350, 0.55), Vector3(-60, 470, 0.85), 40.0, 0.7],
+	[Vector3(816, 480, 0.8), Vector3(-60, 380, 0.5), 37.0, 0.3],
+	[Vector3(-60, 262, 0.5), Vector3(816, 312, 0.65), 45.0, 0.9],
 ]
 const CRANE_MARGIN := 60.0
 ## Two painted cranes make the wingbeat: one with the wings up, one with them
@@ -71,7 +95,7 @@ const FOLDED := 0.15
 
 ## Where the duel happens: the point between the two, and how far apart they
 ## stand. They never change sides: they circle a little, come and go, and
-## trade blows.
+## trade blows in an order drawn at random for every round.
 const DUEL_CENTRE := Vector2(548, 840)
 const DUEL_GAP := 72.0
 const DUEL_LOOP := 16.0
@@ -80,12 +104,10 @@ const LUNGE := 34.0
 const RECOIL := 8.0
 const FLINCH := 12.0
 const PRESS := 16.0
-## The exchanges of one loop: when, who attacks (0 left, 1 right), and how.
-const MOVES := [
-	[1.0, 0, "lunge"], [3.0, 1, "feint"], [4.0, 1, "lunge"], [6.5, 0, "double"],
-	[9.0, 1, "press"], [11.5, 0, "feint"], [12.3, 0, "lunge"], [14.3, 1, "double"],
-]
 const MOVE_SECONDS := {"lunge": 1.0, "feint": 0.6, "double": 1.2, "press": 1.8}
+## How often each kind of exchange is drawn, out of 100.
+const MOVE_WEIGHTS := {"lunge": 35, "double": 25, "feint": 20, "press": 20}
+const PAUSE := Vector2(0.3, 1.4)
 const SPARK_SECONDS := 0.35
 
 const STARS := 34
@@ -136,6 +158,11 @@ void fragment() {
 ## Seconds since the picture appeared: everything moves from it.
 var seconds := 0.0
 var picture: Sprite2D
+## The copy of the pavilion drawn over what flies far away.
+var pavilion: Polygon2D
+## What flies far away (drawn before the pavilion) and close by (after it).
+var far_layer: Node2D
+var close_layer: Node2D
 var shade: TextureRect
 var _world: Node2D
 var _figures := {}
@@ -164,13 +191,16 @@ func _ready() -> void:
 	_world.add_child(picture)
 	_world.add_child(_make_waterfall())
 	_world.add_child(_make_spray())
-	_painter(_draw_sky, false)
+	far_layer = _painter(_draw_far, false)
+	pavilion = _make_pavilion()
+	_world.add_child(pavilion)
 	_painter(_draw_lights, true)
 	for spot in MEDITATORS:
 		_world.add_child(_make_qi(spot))
 	_painter(_draw_duel, false)
 	_world.add_child(_make_mist(Vector2(-40, 880), Vector2(836, 300), 0.012, 0.35))
 	_world.add_child(_make_mist(Vector2(-40, 1060), Vector2(836, 320), 0.02, 0.55))
+	close_layer = _painter(_draw_close, false)
 	shade = _make_shade()
 	add_child(shade)
 	resized.connect(_fit)
@@ -197,33 +227,41 @@ func _fit() -> void:
 
 # --- What moves, as functions of time -----------------------------------------
 
-## Where a flyer is at `time`, in pixels of the painting.
-static func flyer_position(flyer: int, time: float) -> Vector2:
+## Where a flyer is at `time` (x, y in pixels of the painting) and how big it
+## looks (z): bigger is closer.
+static func flyer_at(flyer: int, time: float) -> Vector3:
 	var data: Array = FLYERS[flyer]
-	var along := _along(time, data[2], data[3], data[4])
-	var x := lerpf(-FLYER_MARGIN, PICTURE_SIZE.x + FLYER_MARGIN, along)
-	var sway := sin(along * TAU * 1.5 + flyer) * FLYER_SWAY
-	return Vector2(x, data[1] + sway + (flyer_size(flyer, time) - 1.0) * FLYER_DROP)
-
-
-## How big a flyer looks at `time`: bigger when closer.
-static func flyer_size(flyer: int, time: float) -> float:
-	var data: Array = FLYERS[flyer]
-	return lerpf(data[7], data[8], _along(time, data[2], data[3], data[4]))
+	var along := fposmod(time / data[3] + data[4], 1.0)
+	var spot := _on_path(data[1], data[2], along, data[7])
+	spot.y += sin(along * TAU * 3.0 + flyer) * FLYER_SWAY * spot.z
+	return spot
 
 
 ## 1 when the painted flyer must be drawn as painted, -1 mirrored.
 static func flyer_facing(flyer: int) -> int:
 	var data: Array = FLYERS[flyer]
-	return data[4] * data[5]
+	var going := 1 if data[2].x > data[1].x else -1
+	return going * data[5]
 
 
-## Where a crane is at `time`.
-static func crane_position(crane: int, time: float) -> Vector2:
+## Whether a flyer is close enough to pass in front of the pavilion.
+static func flyer_is_close(flyer: int, time: float) -> bool:
+	return flyer_at(flyer, time).z >= CLOSE
+
+
+## Where a crane is at `time` (x, y) and how big it looks (z).
+static func crane_at(crane: int, time: float) -> Vector3:
 	var data: Array = CRANES[crane]
-	var along := _along(time, data[1], data[2], data[3])
-	var x := lerpf(-CRANE_MARGIN, PICTURE_SIZE.x + CRANE_MARGIN, along)
-	return Vector2(x, data[0] + sin(time * 0.7 + crane) * 6.0)
+	var along := fposmod(time / data[2] + data[3], 1.0)
+	var spot := _on_path(data[0], data[1], along, 0.0)
+	spot.y += sin(along * TAU * 4.0 + crane) * 5.0 * spot.z
+	return spot
+
+
+## 1 when a crane flies right, -1 left (the cranes are painted looking right).
+static func crane_facing(crane: int) -> int:
+	var data: Array = CRANES[crane]
+	return 1 if data[1].x > data[0].x else -1
 
 
 ## The wings of a crane at `time`: which painting ("figure") and how far its
@@ -243,17 +281,20 @@ static func aura(meditator: int, time: float) -> float:
 	return 0.675 + 0.325 * sin(time * 1.1 + meditator * 1.7)
 
 
-## How far along its crossing something is, 0 at the left edge, 1 at the right.
-static func _along(time: float, crossing: float, offset: float, direction: int) -> float:
-	var along := fposmod(time / crossing + offset, 1.0)
-	return along if direction > 0 else 1.0 - along
+## A point `along` a path from `from` to `to`, bent to one side by `bend`.
+static func _on_path(from: Vector3, to: Vector3, along: float, bend: float) -> Vector3:
+	var spot := from.lerp(to, along)
+	var across := Vector2(to.x - from.x, to.y - from.y).orthogonal().normalized()
+	var bulge := across * sin(PI * along) * bend
+	return Vector3(spot.x + bulge.x, spot.y + bulge.y, spot.z)
 
 
 ## The duel at `time`. Keys:
 ## - left, right: feet of fighter_left and fighter_right (Vector2);
 ## - left_faces, right_faces: where each looks (1 right, -1 left);
-## - slash: who slashes (-1 nobody, 0 fighter_left, 1 fighter_right);
-## - slash_progress: how far along the slash is (0-1);
+## - slash: who cuts (-1 nobody, 0 fighter_left, 1 fighter_right);
+## - slash_progress: how far along the cut is (0-1);
+## - cut: "thrust" (a straight stab, in a lunge) or "sweep" (a curved cut);
 ## - sparks: strength of the sparks of a clash (0 none, up to 1);
 ## - spark_at: where the swords meet.
 static func duel(time: float) -> Dictionary:
@@ -266,8 +307,9 @@ static func duel(time: float) -> Dictionary:
 	var b := centre + Vector2(gap / 2.0, -3.5 - absf(sin(turn * t * 12.0 + 1.0)) * 2.0)
 	var slash_side := -1
 	var slash_progress := 0.0
+	var cut := "sweep"
 	var sparks := 0.0
-	for move: Array in MOVES:
+	for move: Array in duel_moves(int(floor(time / DUEL_LOOP))):
 		var since: float = t - move[0]
 		if since < 0.0 or since >= MOVE_SECONDS[move[2]]:
 			continue
@@ -284,12 +326,40 @@ static func duel(time: float) -> Dictionary:
 		if now["slash"] >= 0.0:
 			slash_side = move[1]
 			slash_progress = now["slash"]
+			cut = "thrust" if move[2] == "lunge" else "sweep"
 		sparks = maxf(sparks, now["sparks"])
 	return {
 		"left": a, "right": b, "left_faces": 1, "right_faces": -1,
-		"slash": slash_side, "slash_progress": slash_progress,
+		"slash": slash_side, "slash_progress": slash_progress, "cut": cut,
 		"sparks": sparks, "spark_at": (a + b) / 2.0 + Vector2(0, -26) if sparks > 0.0 else Vector2.ZERO,
 	}
+
+
+## The exchanges of one round of the duel, drawn at random but always the
+## same for the same round: [start, who attacks (0 left, 1 right), kind].
+## Who attacks and how are drawn each time, so the same one may attack
+## several times running, and an answer does not copy the attack.
+static func duel_moves(round_number: int) -> Array:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(round_number * 7919 + 13)
+	var moves := []
+	var start := dice.randf_range(0.4, 1.0)
+	while true:
+		var kind := _draw_kind(dice)
+		if start + MOVE_SECONDS[kind] > DUEL_LOOP - 0.2:
+			break
+		moves.append([start, dice.randi_range(0, 1), kind])
+		start += MOVE_SECONDS[kind] + dice.randf_range(PAUSE.x, PAUSE.y)
+	return moves
+
+
+static func _draw_kind(dice: RandomNumberGenerator) -> String:
+	var roll := dice.randi_range(1, 100)
+	for kind: String in MOVE_WEIGHTS:
+		roll -= MOVE_WEIGHTS[kind]
+		if roll <= 0:
+			return kind
+	return "lunge"
 
 
 ## One exchange, `since` seconds after it starts. Keys: reach (how far the
@@ -346,31 +416,41 @@ func lantern(index: int, time: float) -> float:
 
 # --- Drawing --------------------------------------------------------------------
 
-func _draw_sky(canvas: _Painter) -> void:
+## Behind the pavilion: the stars, the cranes and the flyers far away.
+func _draw_far(canvas: _Painter) -> void:
 	for star in _stars:
 		var twinkle := pow(maxf(0.0, sin(seconds * star.z + star.x)), 3.0)
 		canvas.draw_circle(Vector2(star.x, star.y), 1.1 + twinkle * 0.6, Color(1, 0.97, 0.85, 0.15 + twinkle * 0.6))
 	for crane in CRANES.size():
-		var data: Array = CRANES[crane]
 		var wings := crane_wings(crane, seconds)
 		var figure: String = wings["figure"]
-		var size: float = data[4]
-		_draw_figure(canvas, _figures[figure], crane_position(crane, seconds), Vector2(0.5, BODY_LINE[figure]), Vector2(size * data[3], size * wings["open"]))
+		var spot := crane_at(crane, seconds)
+		_draw_figure(canvas, _figures[figure], Vector2(spot.x, spot.y), Vector2(0.5, BODY_LINE[figure]), Vector2(spot.z * crane_facing(crane), spot.z * wings["open"]))
 	for flyer in FLYERS.size():
-		var data: Array = FLYERS[flyer]
-		var colour: Color = data[6]
-		var last := flyer_position(flyer, seconds)
-		for step in range(1, TRAIL_POINTS):
-			var then := seconds - step * TRAIL_STEP
-			var point := flyer_position(flyer, then)
-			if point.distance_to(last) > 100.0:
-				break  # the flyer has just wrapped around: no trail across the sky
-			var fade := 1.0 - float(step) / TRAIL_POINTS
-			var size := flyer_size(flyer, then)
-			canvas.draw_line(last + Vector2(0, 6 * size), point + Vector2(0, 6 * size), Color(colour, 0.6 * fade), (1.0 + 3.0 * fade) * size)
-			last = point
-		var grown := flyer_size(flyer, seconds)
-		_draw_figure(canvas, _figures[data[0]], flyer_position(flyer, seconds), Vector2(0.5, 0.5), Vector2(grown * flyer_facing(flyer), grown))
+		if not flyer_is_close(flyer, seconds):
+			_draw_flyer(canvas, flyer)
+
+
+## In front of everything: the flyers close by.
+func _draw_close(canvas: _Painter) -> void:
+	for flyer in FLYERS.size():
+		if flyer_is_close(flyer, seconds):
+			_draw_flyer(canvas, flyer)
+
+
+func _draw_flyer(canvas: _Painter, flyer: int) -> void:
+	var data: Array = FLYERS[flyer]
+	var colour: Color = data[6]
+	var last := flyer_at(flyer, seconds)
+	for step in range(1, TRAIL_POINTS):
+		var point := flyer_at(flyer, seconds - step * TRAIL_STEP)
+		if Vector2(point.x, point.y).distance_to(Vector2(last.x, last.y)) > 100.0:
+			break  # the flyer has just wrapped around: no trail across the sky
+		var fade := 1.0 - float(step) / TRAIL_POINTS
+		canvas.draw_line(Vector2(last.x, last.y + 6.0 * last.z), Vector2(point.x, point.y + 6.0 * point.z), Color(colour, 0.6 * fade), (1.0 + 3.0 * fade) * point.z)
+		last = point
+	var spot := flyer_at(flyer, seconds)
+	_draw_figure(canvas, _figures[data[0]], Vector2(spot.x, spot.y), Vector2(0.5, 0.5), Vector2(spot.z * flyer_facing(flyer), spot.z))
 
 
 func _draw_lights(canvas: _Painter) -> void:
@@ -394,20 +474,13 @@ func _draw_duel(canvas: _Painter) -> void:
 	_draw_figure(canvas, _figures["fighter_left"], now["left"], Vector2(0.5, 1.0), Vector2(now["left_faces"], 1))
 	_draw_figure(canvas, _figures["fighter_right"], now["right"], Vector2(0.5, 1.0), Vector2(-now["right_faces"], 1))
 	if now["slash"] != -1:
-		# A short crescent sweeping down in front of the attacker.
 		var who: String = "left" if now["slash"] == 0 else "right"
 		var faces: int = now[who + "_faces"]
-		var shoulder: Vector2 = now[who] + Vector2(faces * 14.0, -30.0)
 		var progress: float = now["slash_progress"]
-		var head := lerpf(-1.9, 0.6, progress)
-		var tail := maxf(-1.9, head - 1.2)
-		if faces < 0:
-			var mirrored := PI - head
-			head = PI - tail
-			tail = mirrored
-		var alpha := 0.9 * (1.0 - progress * 0.4)
-		canvas.draw_arc(shoulder, 20.0, tail, head, 12, Color(0.8, 0.95, 1.0, alpha), 3.0)
-		canvas.draw_arc(shoulder, 17.0, tail, head, 12, Color(1, 1, 1, alpha * 0.6), 1.2)
+		if now["cut"] == "thrust":
+			_draw_thrust(canvas, now[who] + Vector2(faces * 10.0, -27.0), faces, progress)
+		else:
+			_draw_sweep(canvas, now[who] + Vector2(faces * 14.0, -30.0), faces, progress)
 	var sparks: float = now["sparks"]
 	if sparks > 0.0:
 		var centre: Vector2 = now["spark_at"]
@@ -416,6 +489,29 @@ func _draw_duel(canvas: _Painter) -> void:
 			var inner := (1.0 - sparks) * 14.0
 			canvas.draw_line(centre + direction * inner, centre + direction * (inner + 4.0 + sparks * 8.0), Color(1.0, 0.9, 0.55, sparks), 1.5)
 		_draw_glow(canvas, centre, 22.0 * sparks, Color(1.0, 0.9, 0.6, sparks))
+
+
+## A stab: a streak of light shooting straight ahead, brightest at its tip.
+func _draw_thrust(canvas: _Painter, hand: Vector2, faces: int, progress: float) -> void:
+	var length := 12.0 + 30.0 * ease(progress, 0.5)
+	var tip := hand + Vector2(faces * length, -2.0)
+	var alpha := 0.95 * (1.0 - progress * 0.3)
+	canvas.draw_line(hand, tip, Color(0.75, 0.93, 1.0, alpha * 0.55), 6.0)
+	canvas.draw_line(hand, tip, Color(1, 1, 1, alpha), 2.0)
+	_draw_glow(canvas, tip, 10.0, Color(0.85, 0.97, 1.0, alpha))
+
+
+## A cut: a crescent sweeping down in front of the attacker.
+func _draw_sweep(canvas: _Painter, shoulder: Vector2, faces: int, progress: float) -> void:
+	var head := lerpf(-1.9, 0.6, progress)
+	var tail := maxf(-1.9, head - 1.2)
+	if faces < 0:
+		var mirrored := PI - head
+		head = PI - tail
+		tail = mirrored
+	var alpha := 0.95 * (1.0 - progress * 0.4)
+	canvas.draw_arc(shoulder, 22.0, tail, head, 14, Color(0.8, 0.95, 1.0, alpha), 3.5)
+	canvas.draw_arc(shoulder, 19.0, tail, head, 14, Color(1, 1, 1, alpha * 0.7), 1.5)
 
 
 ## Draws a cut-out figure with the point `anchor` (a part of its width and
@@ -432,7 +528,7 @@ func _draw_glow(canvas: _Painter, centre: Vector2, radius: float, colour: Color)
 
 # --- Building the layers ----------------------------------------------------------
 
-func _painter(how: Callable, additive: bool) -> void:
+func _painter(how: Callable, additive: bool) -> _Painter:
 	var canvas := _Painter.new()
 	canvas.paint = how
 	if additive:
@@ -441,6 +537,16 @@ func _painter(how: Callable, additive: bool) -> void:
 		canvas.material = material
 	_world.add_child(canvas)
 	_painters.append(canvas)
+	return canvas
+
+
+## The pavilion cut out of the painting, laid exactly over itself.
+func _make_pavilion() -> Polygon2D:
+	var copy := Polygon2D.new()
+	copy.texture = picture.texture
+	copy.polygon = PackedVector2Array(PAVILION)
+	copy.uv = PackedVector2Array(PAVILION)
+	return copy
 
 
 func _make_glow() -> Texture2D:
