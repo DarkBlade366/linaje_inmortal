@@ -205,13 +205,17 @@ func test_full_volume_is_zero_decibels_and_half_is_quieter() -> void:
 
 func test_every_cue_has_notes_that_can_be_played() -> void:
 	_board()
-	assert_eq(SoundBoard.CUES.size(), 16)
+	assert_eq(SoundBoard.CUES.size(), 17)
 	for cue_name: String in SoundBoard.CUES:
+		# The notes stand in whenever the file is missing, so they must work
+		# even for the cues that have a file today.
 		var seconds := ToneMaker.seconds_of(SoundBoard.CUES[cue_name])
 		assert_between(seconds, 0.03, 2.0, cue_name)
+		assert_almost_eq(ToneMaker.make(SoundBoard.CUES[cue_name]).get_length(), seconds, 0.01, cue_name)
 		var stream := board.stream_of(cue_name)
 		assert_not_null(stream, cue_name)
-		assert_almost_eq(stream.get_length(), seconds, 0.01, cue_name)
+		if not board.has_file(cue_name):
+			assert_almost_eq(stream.get_length(), seconds, 0.01, cue_name)
 		assert_true(board.play(cue_name), cue_name)
 
 
@@ -236,11 +240,44 @@ func test_the_board_remembers_what_was_asked_lately() -> void:
 	assert_eq(board.heard.size(), SoundBoard.REMEMBERED)
 
 
-func test_there_are_no_real_files_yet_so_every_cue_is_a_stand_in() -> void:
+## The cues with a real file today (see assets/SOUND_CREDITS.md and docs
+## 006-Arte-y-Sonido/001-sonido). Adding a file makes this fail on purpose,
+## to keep the list of assets up to date.
+const REAL_FILES: Array[String] = ["button", "title_bell"]
+
+
+func test_only_the_chosen_cues_have_real_files_and_the_rest_stand_in() -> void:
 	_board()
 	for cue_name: String in SoundBoard.CUES:
-		assert_false(board.has_file(cue_name), "%s has a file: update the list of assets" % cue_name)
-		assert_true(board.stream_of(cue_name) is AudioStreamWAV)
+		if cue_name in REAL_FILES:
+			assert_true(board.has_file(cue_name), cue_name)
+			assert_eq(board.stream_of(cue_name).resource_path, SoundBoard.SOUNDS_FOLDER + cue_name + ".wav", "plays its file: " + cue_name)
+		else:
+			assert_false(board.has_file(cue_name), "%s has a file: update the list of assets" % cue_name)
+			assert_true(board.stream_of(cue_name) is AudioStreamWAV)
+
+
+func test_the_real_sounds_are_short_where_they_must_be() -> void:
+	_board()
+	assert_between(board.stream_of("button").get_length(), 0.2, 1.0, "a touch must not drag")
+	assert_between(board.stream_of("title_bell").get_length(), 5.0, 20.0, "the bell rings out")
+
+
+func test_the_title_track_is_the_wind_and_it_loops() -> void:
+	_board()
+	assert_true(board.play_music("title"))
+	assert_eq(board.music_track, "title")
+	assert_between(board._music.stream.get_length(), 30.0, 120.0)
+	var wind := board._music.stream as AudioStreamWAV
+	assert_eq(wind.loop_mode, AudioStreamWAV.LOOP_FORWARD, "the file itself loops, with no gap")
+
+
+func test_the_bell_rings_when_the_title_appears() -> void:
+	_board()
+	board.heard.clear()
+	var title := TitleScreen.new()
+	add_child_autofree(title)
+	assert_has(board.heard, "title_bell")
 
 
 func test_the_board_has_a_bus_for_music_and_one_for_effects() -> void:

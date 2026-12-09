@@ -113,6 +113,8 @@ func _ready() -> void:
 
 	name_label = _label(column, GAME_NAME, 60, Style.GOLD, Style.display())
 	_light_the_name()
+	# A deep bell as the name begins to light.
+	SoundBoard.cue("title_bell")
 	halo.target = name_label
 	motto_label = _label(column, "El talento se agota; la llama no.", Style.SIZE_BODY, Style.OLD_FLAME, Style.italic())
 	# A dark edge, so it reads over the sky and the clouds.
