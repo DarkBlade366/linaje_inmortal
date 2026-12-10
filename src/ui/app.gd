@@ -41,6 +41,10 @@ var panel: ModalPanel
 ## Everything that is heard, and the panel that sets how loud.
 var sound: SoundBoard
 var sound_panel: SoundPanel
+# Where "Volver" leads from the names ("slots" or the title), and the slot
+# that was open before a free one was opened to begin in it.
+var _names_back_to := ""
+var _slot_before_names := 0
 ## The button in the top corner: "Menú" while playing, "Ajustes" elsewhere.
 var corner_button: Button
 ## The screen being shown. Only one of these is set at a time.
@@ -231,6 +235,7 @@ func show_title() -> void:
 ## the names come straight away; otherwise the slots are shown.
 func choose_new_game() -> void:
 	if slots.all_empty() and not game.is_blocked():
+		_names_back_to = ""
 		show_new_game()
 	else:
 		show_slots()
@@ -264,6 +269,8 @@ func start_in_slot(chosen: int) -> void:
 	var status := slots.summary(chosen).status
 	if status != SlotSummary.Status.EMPTY and status != SlotSummary.Status.DAMAGED:
 		return
+	_names_back_to = "slots"
+	_slot_before_names = slot
 	open_slot(chosen)
 	show_new_game()
 
@@ -294,7 +301,20 @@ func show_new_game() -> void:
 	new_game.lists = _names
 	new_game.dice = dice
 	new_game.names_chosen.connect(_on_names_chosen)
+	new_game.back_pressed.connect(_on_names_back)
 	_show(new_game)
+
+
+## "Volver" from the names: back to the slots if they led there, else to the
+## title. A slot opened only to begin in it gives way to the game that was
+## open before, so "Continuar" is still there.
+func _on_names_back() -> void:
+	if _names_back_to == "slots":
+		if not game.state.begun and slots.is_slot(_slot_before_names) and _slot_before_names != slot and slots.summary(_slot_before_names).is_playable():
+			open_slot(_slot_before_names)
+		show_slots()
+	else:
+		show_title()
 
 
 func show_story(first_page: int = 1) -> void:

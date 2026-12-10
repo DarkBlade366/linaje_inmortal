@@ -44,6 +44,41 @@ func test_beginning_asks_for_the_names_with_a_suggestion() -> void:
 	assert_false(app.new_game.begin_button.disabled)
 
 
+func test_back_from_the_names_with_no_game_goes_to_the_title() -> void:
+	app.title.main_button.pressed.emit()
+	app.new_game.back_button.pressed.emit()
+	assert_not_null(app.title)
+	assert_null(app.story)
+	assert_eq(app.title.mode, TitleScreen.Mode.NEW, "still nothing to continue")
+
+
+func test_back_from_the_names_of_a_free_slot_goes_to_the_slots_and_keeps_the_open_game() -> void:
+	_begin_game()
+	app.panel.press()
+	_return_to_title()
+	app.title.new_game_button.pressed.emit()
+	app.slots_screen.start_buttons[2].pressed.emit()
+	assert_not_null(app.new_game)
+	app.new_game.back_button.pressed.emit()
+	assert_not_null(app.slots_screen, "back where it came from")
+	assert_eq(app.slots_screen.line_text(1), "Zhao Mei")
+	assert_true(app.slots_screen.is_highlighted(1), "the game that was open is still the last one")
+	assert_eq(app.slots_screen.line_text(2), "Libre", "nothing was begun there")
+	app.slots_screen.back_button.pressed.emit()
+	assert_eq(app.title.mode, TitleScreen.Mode.CONTINUE, "Continuar is still there")
+	app.title.continue_button.pressed.emit()
+	assert_eq(app.game.state.player_full_name(), "Zhao Mei")
+
+
+func test_the_story_begins_only_once_the_lamp_burns() -> void:
+	app.title.main_button.pressed.emit()
+	app.new_game.begin_button.pressed.emit()
+	assert_null(app.story, "the lamp is still lighting")
+	assert_true(app.new_game.is_lighting())
+	await wait_seconds(NewGameScreen.LIGHT_SECONDS + 0.2)
+	assert_not_null(app.story)
+
+
 func test_another_suggestion_can_be_asked_for() -> void:
 	app.title.main_button.pressed.emit()
 	app.new_game.suggest()
@@ -55,7 +90,8 @@ func test_names_that_cannot_be_used_do_not_let_the_player_begin() -> void:
 	for bad: Array in [["", "Zhao"], ["Mei", ""], ["M3i", "Zhao"], ["   ", "Zhao"]]:
 		app.new_game.set_names(bad[0], bad[1])
 		assert_true(app.new_game.begin_button.disabled, str(bad))
-		assert_string_contains(app.new_game.preview.text, "Solo letras")
+		assert_ne(app.new_game.problem_label.text, "", "it says why: " + str(bad))
+		assert_eq(app.new_game.preview.text, NewGameScreen.WAITING)
 		app.new_game.submit()
 		assert_null(app.story, "the story did not open")
 
@@ -303,7 +339,8 @@ func test_with_a_game_somewhere_a_new_game_shows_the_slots() -> void:
 	app.title.new_game_button.pressed.emit()
 	assert_not_null(app.slots_screen)
 	assert_eq(app.slots_screen.line_text(1), "Zhao Mei")
-	assert_eq(app.slots_screen.detail_text(1), "Temple del Cuerpo, etapa 1 · jugada hace un momento")
+	assert_eq(app.slots_screen.detail_text(1), "Temple del Cuerpo, etapa 1")
+	assert_eq(app.slots_screen.when_text(1), "Jugada hace un momento")
 	assert_true(app.slots_screen.play_buttons.has(1))
 	assert_true(app.slots_screen.erase_buttons.has(1))
 	assert_false(app.slots_screen.start_buttons.has(1), "a slot with a game must be erased first")
@@ -320,7 +357,7 @@ func test_the_slots_say_how_long_ago_each_was_played() -> void:
 	_return_to_title()
 	clock.pass_seconds(2.0 * HOUR)
 	app.title.new_game_button.pressed.emit()
-	assert_string_contains(app.slots_screen.detail_text(1), "jugada hace 2 h")
+	assert_string_contains(app.slots_screen.when_text(1), "Jugada hace 2 h")
 
 
 func test_a_new_game_in_another_slot_leaves_the_first_one_alone() -> void:
@@ -333,6 +370,7 @@ func test_a_new_game_in_another_slot_leaves_the_first_one_alone() -> void:
 	assert_not_null(app.new_game)
 	app.new_game.set_names("Lan", "Wang")
 	app.new_game.begin_button.pressed.emit()
+	app.new_game.finish_lighting()
 	app.story.skip()
 	assert_eq(app.game.state.player_full_name(), "Wang Lan")
 	assert_eq(app.slots.last_slot(), 2)
@@ -348,6 +386,7 @@ func test_the_game_opens_the_slot_played_last_next_time() -> void:
 	app.slots_screen.start_buttons[3].pressed.emit()
 	app.new_game.set_names("Lan", "Wang")
 	app.new_game.begin_button.pressed.emit()
+	app.new_game.finish_lighting()
 	app.story.skip()
 	app.panel.press()
 	_close_app()
@@ -777,6 +816,7 @@ func _choose_names(given_name: String, family_name: String) -> void:
 	app.title.main_button.pressed.emit()
 	app.new_game.set_names(given_name, family_name)
 	app.new_game.begin_button.pressed.emit()
+	app.new_game.finish_lighting()
 
 
 func _begin_game() -> void:
@@ -793,6 +833,7 @@ func _two_games() -> void:
 	app.slots_screen.start_buttons[2].pressed.emit()
 	app.new_game.set_names("Lan", "Wang")
 	app.new_game.begin_button.pressed.emit()
+	app.new_game.finish_lighting()
 	app.story.skip()
 	app.panel.press()
 	_return_to_title()

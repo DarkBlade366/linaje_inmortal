@@ -39,6 +39,7 @@ func before_each() -> void:
 	app.title.main_button.pressed.emit()
 	app.new_game.set_names("Mei", "Zhao")
 	app.new_game.begin_button.pressed.emit()
+	app.new_game.finish_lighting()
 	app.story.skip()
 	app.panel.press()
 	app.game.kin_dice = kin_dice

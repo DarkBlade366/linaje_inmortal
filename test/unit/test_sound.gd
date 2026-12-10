@@ -54,6 +54,7 @@ func _play() -> void:
 	app.title.main_button.pressed.emit()
 	app.new_game.set_names("Mei", "Zhao")
 	app.new_game.begin_button.pressed.emit()
+	app.new_game.finish_lighting()
 	app.story.skip()
 	app.panel.press()
 	state = app.game.state
