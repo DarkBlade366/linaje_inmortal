@@ -113,18 +113,50 @@ func test_the_last_page_of_the_opening_begins_the_game() -> void:
 	assert_eq(app.story.page_number(), 6)
 	app.story.advance()
 	assert_null(app.story)
+	assert_not_null(app.chapter_card, "the card of the chapter comes between the story and the game")
+	assert_null(app.shell)
+	assert_true(app.game.state.begun, "the game has begun under the card")
+	assert_eq(_slot_1().load().state.player_full_name(), "Zhao Mei", "and is saved, in case the game closes on the card")
+	app.finish_chapter_card()
+	assert_null(app.chapter_card)
 	assert_not_null(app.shell)
-	assert_true(app.game.state.begun)
 	assert_eq(app.game.state.player_full_name(), "Zhao Mei")
 	assert_eq(app.panel.title_text(), "Etapa 1: Piel")
-	assert_eq(_slot_1().load().state.player_full_name(), "Zhao Mei")
 
 
 func test_the_opening_can_be_skipped() -> void:
 	_choose_names("Mei", "Zhao")
 	app.story.skip_button.pressed.emit()
+	assert_not_null(app.chapter_card, "skipping the story still shows the card")
+	app.finish_chapter_card()
 	assert_not_null(app.shell)
 	assert_true(app.game.state.begun)
+
+
+func test_the_card_of_the_chapter_names_it_hides_the_corner_and_ends_by_itself() -> void:
+	_choose_names("Mei", "Zhao")
+	app.story.skip()
+	var card := app.chapter_card
+	assert_eq(card.number_label.text, "Capítulo 1")
+	assert_eq(card.name_label.text, "El valle")
+	assert_false(app.corner_button.visible, "nothing in the corner over the card")
+	await wait_seconds(ChapterCard.SHOW_SECONDS + 0.3)
+	assert_null(app.chapter_card, "the card ends by itself")
+	assert_not_null(app.shell)
+	assert_true(app.corner_button.visible)
+	assert_eq(app.corner_button.text, "Menú")
+	assert_eq(app.panel.title_text(), "Etapa 1: Piel", "the arrival is told once the game shows")
+
+
+func test_ending_the_card_twice_shows_the_game_once() -> void:
+	_choose_names("Mei", "Zhao")
+	app.story.skip()
+	var card := app.chapter_card
+	app.finish_chapter_card()
+	var shell := app.shell
+	card.finish()
+	app.finish_chapter_card()
+	assert_same(app.shell, shell, "the game is not rebuilt")
 
 
 func test_the_lamps_follow_the_story() -> void:
@@ -370,6 +402,7 @@ func test_a_new_game_in_another_slot_leaves_the_first_one_alone() -> void:
 	app.new_game.begin_button.pressed.emit()
 	app.new_game.finish_lighting()
 	app.story.skip()
+	app.finish_chapter_card()
 	assert_eq(app.game.state.player_full_name(), "Wang Lan")
 	assert_eq(app.slots.last_slot(), 2)
 	assert_eq(app.slots.summary(1).player_name, "Zhao Mei")
@@ -386,6 +419,7 @@ func test_the_game_opens_the_slot_played_last_next_time() -> void:
 	app.new_game.begin_button.pressed.emit()
 	app.new_game.finish_lighting()
 	app.story.skip()
+	app.finish_chapter_card()
 	app.panel.press()
 	_close_app()
 	app = _open_app()
@@ -600,6 +634,7 @@ func test_the_corner_says_menu_while_playing_and_settings_elsewhere() -> void:
 	assert_true(app.corner_button.visible)
 	assert_eq(app.corner_button.text, "Ajustes", "in the opening")
 	app.story.skip()
+	app.finish_chapter_card()
 	assert_eq(app.corner_button.text, "Menú")
 	app.panel.press()
 	_return_to_title()
@@ -820,6 +855,7 @@ func _choose_names(given_name: String, family_name: String) -> void:
 func _begin_game() -> void:
 	_choose_names("Mei", "Zhao")
 	app.story.skip()
+	app.finish_chapter_card()
 
 
 # Zhao Mei in slot 1 and Wang Lan in slot 2, which is open; the slots are shown.
@@ -833,6 +869,7 @@ func _two_games() -> void:
 	app.new_game.begin_button.pressed.emit()
 	app.new_game.finish_lighting()
 	app.story.skip()
+	app.finish_chapter_card()
 	app.panel.press()
 	_return_to_title()
 	app.title.new_game_button.pressed.emit()

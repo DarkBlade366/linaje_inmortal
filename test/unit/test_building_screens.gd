@@ -26,6 +26,7 @@ func before_each() -> void:
 	app.new_game.begin_button.pressed.emit()
 	app.new_game.finish_lighting()
 	app.story.skip()
+	app.finish_chapter_card()
 	app.panel.press()
 	shell = app.shell
 	valley = shell.valley

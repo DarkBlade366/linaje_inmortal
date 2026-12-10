@@ -56,6 +56,7 @@ func _play() -> void:
 	app.new_game.begin_button.pressed.emit()
 	app.new_game.finish_lighting()
 	app.story.skip()
+	app.finish_chapter_card()
 	app.panel.press()
 	state = app.game.state
 	state.event_seconds_left = 100000.0 * HOUR

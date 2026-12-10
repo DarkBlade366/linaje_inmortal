@@ -52,6 +52,8 @@ var title: TitleScreen
 var slots_screen: SlotsScreen
 var new_game: NewGameScreen
 var story: StoryScreen
+## The card of the chapter between the opening and the game, while shown.
+var chapter_card: ChapterCard
 var shell: GameShell
 
 var _table: RealmTable
@@ -352,9 +354,24 @@ func _on_story_finished() -> void:
 		show_new_game()
 		return
 	slots.remember(slot)
+	chapter_card = ChapterCard.new()
+	chapter_card.finished.connect(_on_chapter_card_finished)
+	_show(chapter_card)
+
+
+# The game begins under the card; it is shown when the card ends.
+func _on_chapter_card_finished() -> void:
+	if chapter_card == null:
+		return
 	_show_shell()
 	shell.cultivation.announce_stage()
 	_start_told()
+
+
+## Ends the card of the chapter at once, as a touch does.
+func finish_chapter_card() -> void:
+	if chapter_card != null:
+		chapter_card.finish()
 
 
 # What happened when the game opened is told once: coming back from the
@@ -385,12 +402,14 @@ func _show(screen: Control) -> void:
 		new_game = null
 	if screen != story:
 		story = null
+	if screen != chapter_card:
+		chapter_card = null
 	if screen != shell:
 		shell = null
 	sound.play_music("valley" if screen == shell else "title")
 	corner_button.text = "Menú" if screen == shell else "Ajustes"
 	# The title has "Ajustes" in its own menu.
-	corner_button.visible = screen != title
+	corner_button.visible = screen != title and screen != chapter_card
 	_stage.add_child(screen)
 	screen.modulate.a = 0.0
 	create_tween().tween_property(screen, "modulate:a", 1.0, FADE_SECONDS)
