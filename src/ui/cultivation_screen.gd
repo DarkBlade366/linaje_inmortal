@@ -53,6 +53,9 @@ var tide_dice: Dice
 var game: Game
 var runner: CircuitRunner
 var panel: ModalPanel
+## Something else that may cover the screen, like the settings window: while
+## it says so the pulse waits and touches do not go through.
+var other_cover: Callable = Callable()
 
 var _table: RealmTable
 var _rules: GameRules
@@ -152,7 +155,7 @@ func show_tick(report: TickReport, delta: float) -> void:
 		announce_stage()
 	# The pulse waits while a panel is open: the player cannot touch then, so
 	# the points going by must not count as misses.
-	if not panel.is_open():
+	if not is_covered():
 		for missed in runner.update(delta):
 			_circuit_view.flash(missed.point_index, missed.touch.judgment)
 	if game.is_content_finished() and not _end_announced:
@@ -175,8 +178,15 @@ func _notification(what: int) -> void:
 
 # --- what the player does ---------------------------------------------------
 
+## Whether something covers the screen: a panel, or the settings window.
+func is_covered() -> bool:
+	if panel.is_open():
+		return true
+	return other_cover.is_valid() and bool(other_cover.call())
+
+
 func tap_point(index: int) -> void:
-	if panel.is_open() or not _can_play():
+	if is_covered() or not _can_play():
 		return
 	if not runner.is_running():
 		if runner.start():
@@ -210,14 +220,14 @@ func _count_burst(qi: float, overflow: float = 0.0) -> void:
 
 
 func hold_centre(seconds: float) -> void:
-	if panel.is_open() or not _can_play():
+	if is_covered() or not _can_play():
 		return
 	game.session.hold(seconds)
 
 
 ## Heals the player's injury with herbs.
 func heal() -> void:
-	if panel.is_open() or not _can_play():
+	if is_covered() or not _can_play():
 		return
 	if game.heal(Game.PLAYER) == TaskRules.Refusal.NONE:
 		SoundBoard.cue("heal")
@@ -226,7 +236,7 @@ func heal() -> void:
 
 ## Takes a medicinal bath with herbs.
 func take_bath() -> void:
-	if panel.is_open() or not _can_play():
+	if is_covered() or not _can_play():
 		return
 	if game.take_bath() == TaskRules.Refusal.NONE:
 		SoundBoard.cue("heal")

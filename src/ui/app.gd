@@ -348,6 +348,8 @@ func _show_shell() -> void:
 	shell = GameShell.new(game, _table, _rules, _family_rules, panel)
 	shell.story = _story
 	_show(shell)
+	# The pulse waits under the settings window as under any panel.
+	shell.cultivation.other_cover = sound_panel.is_open
 
 
 func _show(screen: Control) -> void:

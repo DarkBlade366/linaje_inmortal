@@ -603,6 +603,27 @@ func test_going_on_closes_the_menu_and_stays_in_the_game() -> void:
 	assert_not_null(app.shell)
 
 
+func test_the_pulse_waits_while_the_settings_are_open() -> void:
+	_begin_game()
+	app.panel.press()
+	var screen := app.shell.cultivation
+	app.game.state.circulation.impulse = 50.0
+	screen.tap_point(0)
+	assert_true(screen.runner.is_running())
+	app.open_menu()
+	app.panel.press_text("Ajustes")
+	assert_false(app.panel.is_open(), "the menu gave way to the settings")
+	assert_true(app.sound_panel.is_open())
+	screen.show_tick(app.game.tick(5.0), 5.0)
+	assert_eq(screen.runner.next_point(), 0, "no point was left behind while the settings were open")
+	screen.tap_point(1)
+	assert_eq(screen.runner.next_point(), 0, "and no touch goes through them")
+	app.sound_panel.close()
+	screen.show_tick(app.game.tick(1.2), 1.2)
+	screen.tap_point(0)
+	assert_eq(screen.runner.next_point(), 1, "the pulse went on from where it was")
+
+
 func test_settings_from_the_menu_opens_the_sound_settings() -> void:
 	_begin_game()
 	app.panel.press()
