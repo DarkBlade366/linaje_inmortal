@@ -191,6 +191,75 @@ func test_silence_comes_from_the_mute_or_from_a_volume_of_zero() -> void:
 	assert_true(settings.effects_are_silent())
 
 
+func test_the_general_volume_starts_full_and_no_row_is_silenced() -> void:
+	var settings := SoundSettings.new()
+	assert_eq(settings.general, 1.0)
+	assert_false(settings.music_muted)
+	assert_false(settings.effects_muted)
+
+
+func test_what_is_heard_is_the_general_volume_times_that_of_each_row() -> void:
+	var settings := SoundSettings.new()
+	settings.general = 0.5
+	settings.music = 0.6
+	settings.effects = 1.0
+	assert_almost_eq(settings.music_db(), linear_to_db(0.3), 0.0001)
+	assert_almost_eq(settings.effects_db(), linear_to_db(0.5), 0.0001)
+	settings.general = 0.0
+	assert_true(settings.music_is_silent(), "general at zero silences everything")
+	assert_true(settings.effects_are_silent())
+
+
+func test_each_row_can_be_silenced_on_its_own_without_losing_its_volume() -> void:
+	var settings := SoundSettings.new()
+	settings.music_muted = true
+	assert_true(settings.music_is_silent())
+	assert_false(settings.effects_are_silent(), "the effects keep sounding")
+	assert_eq(settings.music, SoundSettings.DEFAULT_MUSIC, "the volume is kept to come back to")
+	settings.music_muted = false
+	settings.effects_muted = true
+	assert_false(settings.music_is_silent())
+	assert_true(settings.effects_are_silent())
+
+
+func test_the_general_volume_and_each_silence_come_back_as_saved() -> void:
+	var settings := SoundSettings.new()
+	settings.general = 0.35
+	settings.music_muted = true
+	settings.effects_muted = true
+	assert_true(settings.save_to(FOLDER))
+	var back := SoundSettings.load_from(FOLDER)
+	assert_eq(back.general, 0.35)
+	assert_true(back.music_muted)
+	assert_true(back.effects_muted)
+	assert_false(back.muted)
+
+
+func test_settings_saved_before_the_rows_had_their_own_silence_still_read() -> void:
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	var file := FileAccess.open(FOLDER + SoundSettings.FILE_NAME, FileAccess.WRITE)
+	file.store_string("{\"sound\": {\"music\": 0.4, \"effects\": 0.7, \"muted\": true}}")
+	file.close()
+	var back := SoundSettings.load_from(FOLDER)
+	assert_true(back.muted, "the old silence for everything is the general silence")
+	assert_eq(back.general, 1.0)
+	assert_eq(back.music, 0.4)
+	assert_eq(back.effects, 0.7)
+	assert_false(back.music_muted)
+	assert_false(back.effects_muted)
+
+
+func test_damaged_new_values_fall_back_to_the_usual_ones() -> void:
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	var file := FileAccess.open(FOLDER + SoundSettings.FILE_NAME, FileAccess.WRITE)
+	file.store_string("{\"sound\": {\"general\": \"loud\", \"music_muted\": 1, \"effects_muted\": \"yes\"}}")
+	file.close()
+	var back := SoundSettings.load_from(FOLDER)
+	assert_eq(back.general, SoundSettings.DEFAULT_GENERAL)
+	assert_false(back.music_muted)
+	assert_false(back.effects_muted)
+
+
 func test_full_volume_is_zero_decibels_and_half_is_quieter() -> void:
 	var settings := SoundSettings.new()
 	settings.music = 1.0
@@ -451,14 +520,14 @@ func test_the_sound_panel_changes_the_settings_and_keeps_them() -> void:
 	_play()
 	app.open_sound()
 	assert_true(app.sound_panel.is_open())
-	assert_eq(app.sound_panel.music_slider.value, SoundSettings.DEFAULT_MUSIC)
-	assert_eq(app.sound_panel.effects_slider.value, SoundSettings.DEFAULT_EFFECTS)
-	assert_false(app.sound_panel.mute_box.button_pressed)
-	app.sound_panel.music_slider.value = 0.2
-	app.sound_panel.effects_slider.value = 0.5
+	assert_eq(app.sound_panel.bars["music"].value, SoundSettings.DEFAULT_MUSIC)
+	assert_eq(app.sound_panel.bars["effects"].value, SoundSettings.DEFAULT_EFFECTS)
+	assert_false(app.sound_panel.speakers["general"].button_pressed)
+	app.sound_panel.bars["music"].value = 0.2
+	app.sound_panel.bars["effects"].value = 0.5
 	assert_eq(app.sound.settings.music, 0.2)
 	assert_almost_eq(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(SoundBoard.BUS_EFFECTS)), -6.0206, 0.001)
-	app.sound_panel.mute_box.button_pressed = true
+	app.sound_panel.speakers["general"].button_pressed = true
 	assert_true(AudioServer.is_bus_mute(AudioServer.get_bus_index(SoundBoard.BUS_MUSIC)))
 	app.sound_panel.close()
 	assert_false(app.sound_panel.is_open())
@@ -466,6 +535,31 @@ func test_the_sound_panel_changes_the_settings_and_keeps_them() -> void:
 	assert_eq(kept.music, 0.2)
 	assert_eq(kept.effects, 0.5)
 	assert_true(kept.muted)
+
+
+func test_letting_go_of_the_effects_bar_plays_a_touch_to_hear_it() -> void:
+	_play()
+	app.open_sound()
+	app.sound.heard.clear()
+	var effects: HSlider = app.sound_panel.bars["effects"]
+	effects.value = 0.3
+	effects.value = 0.35
+	assert_eq(app.sound.heard, [] as Array[String], "not at every step of the bar")
+	effects.drag_ended.emit(true)
+	assert_eq(app.sound.heard, ["button"] as Array[String])
+	effects.drag_ended.emit(false)
+	assert_eq(app.sound.heard, ["button"] as Array[String], "nothing when the bar was not moved")
+	(app.sound_panel.bars["music"] as HSlider).drag_ended.emit(true)
+	assert_eq(app.sound.heard, ["button"] as Array[String], "the music bar is heard through the music")
+
+
+func test_silencing_the_music_row_mutes_only_the_music_bus() -> void:
+	_play()
+	app.open_sound()
+	(app.sound_panel.speakers["music"] as Button).button_pressed = true
+	assert_true(AudioServer.is_bus_mute(AudioServer.get_bus_index(SoundBoard.BUS_MUSIC)))
+	assert_false(AudioServer.is_bus_mute(AudioServer.get_bus_index(SoundBoard.BUS_EFFECTS)))
+	assert_true(SoundSettings.load_from(FOLDER).music_muted, "kept at once")
 
 
 func test_opening_the_sound_panel_changes_nothing_by_itself() -> void:
@@ -478,7 +572,7 @@ func test_opening_the_sound_panel_changes_nothing_by_itself() -> void:
 func test_the_settings_outlive_starting_the_game_over() -> void:
 	_play()
 	app.open_sound()
-	app.sound_panel.effects_slider.value = 0.3
+	app.sound_panel.bars["effects"].value = 0.3
 	app.game.erase_and_restart()
 	assert_eq(SoundSettings.load_from(FOLDER).effects, 0.3)
 	remove_child(app)

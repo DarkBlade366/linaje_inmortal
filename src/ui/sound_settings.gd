@@ -6,11 +6,18 @@ extends RefCounted
 const FILE_NAME := "settings.json"
 const DEFAULT_MUSIC := 0.6
 const DEFAULT_EFFECTS := 0.8
+const DEFAULT_GENERAL := 1.0
 
-## From 0 (silent) to 1.
+## From 0 (silent) to 1. What is heard is the general volume times that of
+## the music or of the effects.
+var general: float = DEFAULT_GENERAL
 var music: float = DEFAULT_MUSIC
 var effects: float = DEFAULT_EFFECTS
+## Silence for everything (the general row), and for each row on its own.
+## Silencing keeps the volume, so it comes back where it was.
 var muted: bool = false
+var music_muted: bool = false
+var effects_muted: bool = false
 
 
 ## Reads the settings of that folder. Anything missing or broken keeps its
@@ -27,10 +34,14 @@ static func load_from(folder: String) -> SoundSettings:
 	var sound: Variant = parsed.get("sound")
 	if typeof(sound) != TYPE_DICTIONARY:
 		return settings
+	settings.general = _volume((sound as Dictionary).get("general"), DEFAULT_GENERAL)
 	settings.music = _volume((sound as Dictionary).get("music"), DEFAULT_MUSIC)
 	settings.effects = _volume((sound as Dictionary).get("effects"), DEFAULT_EFFECTS)
-	var is_muted: Variant = (sound as Dictionary).get("muted")
-	settings.muted = is_muted if typeof(is_muted) == TYPE_BOOL else false
+	# Settings written before the rows had their own silence only have
+	# "muted", which was silence for everything: it still is.
+	settings.muted = _flag((sound as Dictionary).get("muted"))
+	settings.music_muted = _flag((sound as Dictionary).get("music_muted"))
+	settings.effects_muted = _flag((sound as Dictionary).get("effects_muted"))
 	return settings
 
 
@@ -41,29 +52,44 @@ func save_to(folder: String) -> bool:
 	var file := FileAccess.open(_path(folder), FileAccess.WRITE)
 	if file == null:
 		return false
-	var data := {"sound": {"music": clampf(music, 0.0, 1.0), "effects": clampf(effects, 0.0, 1.0), "muted": muted}}
+	var data := {"sound": {
+		"general": clampf(general, 0.0, 1.0),
+		"music": clampf(music, 0.0, 1.0),
+		"effects": clampf(effects, 0.0, 1.0),
+		"muted": muted,
+		"music_muted": music_muted,
+		"effects_muted": effects_muted,
+	}}
 	return file.store_string(JSON.stringify(data, "\t"))
 
 
 ## The loudness a bus gets, in decibels, and whether it is silent.
 func music_db() -> float:
-	return linear_to_db(maxf(clampf(music, 0.0, 1.0), 0.0001))
+	return linear_to_db(maxf(_heard(music), 0.0001))
 
 
 func effects_db() -> float:
-	return linear_to_db(maxf(clampf(effects, 0.0, 1.0), 0.0001))
+	return linear_to_db(maxf(_heard(effects), 0.0001))
 
 
 func music_is_silent() -> bool:
-	return muted or music <= 0.0
+	return muted or music_muted or _heard(music) <= 0.0
 
 
 func effects_are_silent() -> bool:
-	return muted or effects <= 0.0
+	return muted or effects_muted or _heard(effects) <= 0.0
+
+
+func _heard(volume: float) -> float:
+	return clampf(general, 0.0, 1.0) * clampf(volume, 0.0, 1.0)
 
 
 static func _path(folder: String) -> String:
 	return (folder if folder.ends_with("/") else folder + "/") + FILE_NAME
+
+
+static func _flag(value: Variant) -> bool:
+	return value if typeof(value) == TYPE_BOOL else false
 
 
 static func _volume(value: Variant, usual: float) -> float:
