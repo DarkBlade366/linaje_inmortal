@@ -405,8 +405,9 @@ func _show(screen: Control) -> void:
 		shell = null
 	sound.play_music(_track_for(screen))
 	corner_button.kind = CornerIcon.Kind.MENU if screen == shell else CornerIcon.Kind.GEAR
-	# The title has "Ajustes" in its own menu.
-	corner_button.visible = screen != title and screen != chapter_card
+	# The title has "Ajustes" in its own menu; the story and its card are
+	# left clear, nothing over the pictures.
+	corner_button.visible = not (screen == title or screen == story or screen == chapter_card)
 	_stage.add_child(screen)
 	screen.modulate.a = 0.0
 	create_tween().tween_property(screen, "modulate:a", 1.0, FADE_SECONDS)

@@ -661,9 +661,16 @@ func test_closing_the_window_saves() -> void:
 
 func test_the_corner_says_menu_while_playing_and_settings_elsewhere() -> void:
 	assert_false(app.corner_button.visible, "the title has settings in its own menu")
-	_choose_names("Mei", "Zhao")
+	app.title.main_button.pressed.emit()
 	assert_true(app.corner_button.visible)
-	assert_eq(app.corner_button.kind, CornerIcon.Kind.GEAR, "the gear in the opening")
+	assert_eq(app.corner_button.kind, CornerIcon.Kind.GEAR, "the gear on the names")
+	app.new_game.set_names("Mei", "Zhao")
+	app.new_game.begin_button.pressed.emit()
+	app.new_game.finish_lighting()
+	assert_not_null(app.story)
+	assert_false(app.corner_button.visible, "nothing in the corner over the story")
+	app.story.advance()
+	assert_false(app.corner_button.visible, "on any page")
 	app.story.skip()
 	app.finish_chapter_card()
 	assert_eq(app.corner_button.kind, CornerIcon.Kind.MENU)
@@ -682,7 +689,8 @@ func test_settings_on_the_title_opens_the_sound_settings() -> void:
 
 
 func test_outside_the_game_the_corner_opens_the_settings() -> void:
-	_choose_names("Mei", "Zhao")
+	app.title.main_button.pressed.emit()
+	assert_not_null(app.new_game)
 	app.corner_button.pressed.emit()
 	assert_true(app.sound_panel.visible)
 	assert_false(app.panel.is_open())
