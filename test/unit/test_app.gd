@@ -144,7 +144,7 @@ func test_the_card_of_the_chapter_names_it_hides_the_corner_and_ends_by_itself()
 	assert_null(app.chapter_card, "the card ends by itself")
 	assert_not_null(app.shell)
 	assert_true(app.corner_button.visible)
-	assert_eq(app.corner_button.text, "Menú")
+	assert_eq(app.corner_button.kind, CornerIcon.Kind.MENU)
 	assert_eq(app.panel.title_text(), "Etapa 1: Piel", "the arrival is told once the game shows")
 
 
@@ -663,15 +663,15 @@ func test_the_corner_says_menu_while_playing_and_settings_elsewhere() -> void:
 	assert_false(app.corner_button.visible, "the title has settings in its own menu")
 	_choose_names("Mei", "Zhao")
 	assert_true(app.corner_button.visible)
-	assert_eq(app.corner_button.text, "Ajustes", "in the opening")
+	assert_eq(app.corner_button.kind, CornerIcon.Kind.GEAR, "the gear in the opening")
 	app.story.skip()
 	app.finish_chapter_card()
-	assert_eq(app.corner_button.text, "Menú")
+	assert_eq(app.corner_button.kind, CornerIcon.Kind.MENU)
 	app.panel.press()
 	_return_to_title()
 	assert_false(app.corner_button.visible)
 	app.title.main_button.pressed.emit()
-	assert_eq(app.corner_button.text, "Menú")
+	assert_eq(app.corner_button.kind, CornerIcon.Kind.MENU)
 
 
 func test_settings_on_the_title_opens_the_sound_settings() -> void:

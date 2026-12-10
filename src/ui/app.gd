@@ -47,7 +47,7 @@ var erase_window: EraseWindow
 var _names_back_to := ""
 var _slot_before_names := 0
 ## The button in the top corner: "Menú" while playing, "Ajustes" elsewhere.
-var corner_button: Button
+var corner_button: CornerIcon
 ## The screen being shown. Only one of these is set at a time.
 var title: TitleScreen
 var slots_screen: SlotsScreen
@@ -149,13 +149,10 @@ func _build_sound() -> void:
 	# Every button of the game clicks, wherever it is made.
 	get_tree().node_added.connect(_give_click)
 
-	corner_button = Button.new()
-	corner_button.text = "Ajustes"
-	corner_button.add_theme_font_size_override("font_size", Style.SIZE_TINY)
-	Style.make_plain(corner_button)
+	corner_button = CornerIcon.new()
 	corner_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	corner_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	corner_button.position += Vector2(-12, 8)
+	corner_button.position += Vector2(-12, 10)
 	corner_button.pressed.connect(_on_corner_pressed)
 	add_child(corner_button)
 	move_child(corner_button, panel.get_index())
@@ -407,7 +404,7 @@ func _show(screen: Control) -> void:
 	if screen != shell:
 		shell = null
 	sound.play_music(_track_for(screen))
-	corner_button.text = "Menú" if screen == shell else "Ajustes"
+	corner_button.kind = CornerIcon.Kind.MENU if screen == shell else CornerIcon.Kind.GEAR
 	# The title has "Ajustes" in its own menu.
 	corner_button.visible = screen != title and screen != chapter_card
 	_stage.add_child(screen)

@@ -80,9 +80,12 @@ func test_skip_ends_the_story_once_from_any_page() -> void:
 	assert_eq(ended, 1)
 
 
-func test_skip_is_a_word_that_answers_like_every_other() -> void:
-	assert_eq(screen.skip_button.text, "Saltar ››")
+func test_skip_is_a_word_that_answers_like_every_other_with_its_chevrons_inside() -> void:
+	assert_eq(screen.skip_button.text, "Saltar")
 	assert_true(screen.skip_button.has_meta("answers"))
+	assert_eq(screen.skip_mark.get_parent(), screen.skip_button, "touching the chevrons skips too")
+	assert_false(screen.skip_mark.moving, "the chevrons of Saltar stay still")
+	assert_eq(screen.skip_mark.colour, Style.DULL_GOLD, "in the colour of the word")
 
 
 func test_the_first_page_shows_its_lamps_as_they_are() -> void:
@@ -146,18 +149,36 @@ func test_the_arrow_is_gone_once_the_story_ends() -> void:
 	assert_false(screen.next_mark.visible)
 
 
-func test_the_arrow_bobs_softly_and_comes_back_without_a_jump() -> void:
-	var NextMark := StoryScreen.NextMark
-	assert_almost_eq(NextMark.drop(0.0), 0.0, 0.001, "starts at rest")
-	var period := 1.0 / NextMark.BEATS
-	assert_almost_eq(NextMark.drop(period * 0.5), NextMark.BOB, 0.001, "lowest at half a beat")
-	assert_almost_eq(NextMark.drop(period), 0.0, 0.001, "back at rest after one beat")
-	var last := NextMark.drop(0.0)
+func test_the_chevrons_slide_softly_right_and_back_without_a_jump() -> void:
+	assert_almost_eq(Chevrons.shift(0.0), 0.0, 0.001, "starts at rest")
+	var period := 1.0 / Chevrons.BEATS
+	assert_almost_eq(Chevrons.shift(period * 0.5), Chevrons.SLIDE, 0.001, "furthest right at half a beat")
+	assert_almost_eq(Chevrons.shift(period), 0.0, 0.001, "back at rest after one beat")
+	var last := Chevrons.shift(0.0)
 	for step in range(1, 121):
-		var now := NextMark.drop(step / 60.0)
-		assert_between(now, 0.0, NextMark.BOB)
+		var now := Chevrons.shift(step / 60.0)
+		assert_between(now, 0.0, Chevrons.SLIDE)
 		assert_lt(absf(now - last), 0.6, "no jump between frames")
 		last = now
+
+
+func test_the_chevrons_point_right_and_fit_their_height() -> void:
+	var strokes := Chevrons.strokes(28.0, 0.0)
+	assert_eq(strokes.size(), 2, "two chevrons")
+	for stroke in strokes:
+		assert_eq(stroke.size(), 3)
+		assert_gt(stroke[1].x, stroke[0].x, "the tip is on the right")
+		assert_almost_eq(stroke[0].x, stroke[2].x, 0.001, "top and bottom line up")
+		assert_almost_eq(stroke[1].y, 14.0, 0.001, "the tip in the middle")
+		assert_between(stroke[0].y, 0.0, 28.0)
+		assert_between(stroke[2].y, 0.0, 28.0)
+	assert_gt(strokes[1][0].x, strokes[0][0].x, "the second after the first")
+	assert_almost_eq(Chevrons.width_for(28.0), strokes[1][1].x, 0.001, "the width reaches the last tip")
+
+
+func test_the_moving_chevrons_are_as_tall_as_a_line_of_text() -> void:
+	assert_true(screen.next_mark.moving)
+	assert_almost_eq(screen.next_mark.custom_minimum_size.y, float(Style.SIZE_LARGE), 0.5)
 
 
 func test_skip_sits_at_the_bottom_right_and_the_arrow_on_the_right() -> void:

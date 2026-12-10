@@ -3,15 +3,18 @@ extends Control
 ## The story told page by page, as a manhwa: the painted picture of the page
 ## above, travelling slowly while it is read, and the text below. A touch or
 ## a click anywhere turns the page; "Saltar ››" at the bottom right ends the
-## story. Once the text of a page has appeared, a small arrow beats under it,
-## as in visual novels, to say that a touch goes on.
+## story. Once the text of a page has appeared, two gold chevrons slide
+## gently under it, as in visual novels, to say that a touch goes on.
 
 signal finished
 
 const FADE_SECONDS := 0.9
 ## The picture's share of the height of the screen.
 const PICTURE_SHARE := 0.6
-const SKIP_TEXT := "Saltar ››"
+const SKIP_TEXT := "Saltar"
+## The chevrons are as tall as a line of the text.
+const MARK_HEIGHT := 28.0
+const SKIP_MARK_HEIGHT := 18.0
 
 var pages: Array[StoryPage] = []
 var given_name: String = ""
@@ -21,7 +24,8 @@ var first_page: int = 1
 
 var picture: StoryPicture
 var skip_button: Button
-var next_mark: NextMark
+var next_mark: Chevrons
+var skip_mark: Chevrons
 var _text: Label
 var _index: int = 0
 var _fade: float = 1.0
@@ -63,8 +67,9 @@ func _ready() -> void:
 	_text.add_theme_constant_override("line_spacing", 8)
 	lower.add_child(_text)
 
-	next_mark = NextMark.new()
-	next_mark.custom_minimum_size = Vector2(NextMark.WIDTH, NextMark.HEIGHT)
+	next_mark = Chevrons.new()
+	next_mark.moving = true
+	next_mark.custom_minimum_size = Vector2(Chevrons.width_for(MARK_HEIGHT) + Chevrons.SLIDE + 8.0, MARK_HEIGHT)
 	next_mark.size_flags_horizontal = Control.SIZE_SHRINK_END
 	next_mark.visible = false
 	lower.add_child(next_mark)
@@ -75,6 +80,25 @@ func _ready() -> void:
 	lower.add_child(row)
 	skip_button = MenuFrame.word(row, SKIP_TEXT, Style.SIZE_SMALL, Style.DULL_GOLD)
 	skip_button.pressed.connect(skip)
+	# "Saltar ››": the chevrons drawn inside the word's button, after the
+	# word, so touching them skips too.
+	var mark_room := Chevrons.width_for(SKIP_MARK_HEIGHT) + Chevrons.SLIDE + 10.0
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		var room := StyleBoxEmpty.new()
+		room.content_margin_right = mark_room
+		skip_button.add_theme_stylebox_override(state, room)
+	skip_mark = Chevrons.new()
+	skip_mark.colour = Style.DULL_GOLD
+	skip_mark.line_width = 2.0
+	skip_mark.anchor_left = 1.0
+	skip_mark.anchor_right = 1.0
+	skip_mark.anchor_top = 0.5
+	skip_mark.anchor_bottom = 0.5
+	skip_mark.offset_left = -mark_room
+	skip_mark.offset_right = 0.0
+	skip_mark.offset_top = -SKIP_MARK_HEIGHT / 2.0
+	skip_mark.offset_bottom = SKIP_MARK_HEIGHT / 2.0
+	skip_button.add_child(skip_mark)
 
 	_index = clampi(first_page - 1, 0, maxi(pages.size() - 1, 0))
 	_show_page(true)
@@ -144,36 +168,3 @@ func _show_page(first: bool) -> void:
 	_fade = 0.0
 	next_mark.visible = false
 
-
-## The small gold arrow that beats under a page once its text is in: a touch
-## goes on. Drawn, not written, because the fonts of the game lack the glyph.
-class NextMark extends Control:
-	const WIDTH := 28.0
-	const HEIGHT := 22.0
-	## How far it bobs down and back, and how many times a second.
-	const BOB := 4.0
-	const BEATS := 1.2
-
-	var seconds: float = 0.0
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _process(delta: float) -> void:
-		if not visible:
-			seconds = 0.0
-			return
-		seconds += delta
-		queue_redraw()
-
-	## How far down the arrow is at a time: 0 at rest, BOB at the bottom.
-	static func drop(time: float) -> float:
-		return BOB * 0.5 * (1.0 - cos(time * BEATS * TAU))
-
-	func _draw() -> void:
-		var top := drop(seconds) + 2.0
-		var half := WIDTH * 0.32
-		var middle := size.x - WIDTH * 0.5
-		var tip := Vector2(middle, top + half * 1.1)
-		var points := PackedVector2Array([Vector2(middle - half, top), Vector2(middle + half, top), tip])
-		draw_colored_polygon(points, Style.GOLD)
