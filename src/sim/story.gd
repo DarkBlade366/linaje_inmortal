@@ -96,4 +96,33 @@ func _read_page(raw: Variant, where: String) -> void:
 		errors.append("%s: 'old_lamp' must be one of %s" % [where, ", ".join(StoryPage.OLD_LAMP_KEYS)])
 	else:
 		page.old_lamp = old_lamp as StoryPage.OldLamp
+	var picture := str(raw.get("picture"))
+	if not picture in StoryPage.PICTURE_KEYS:
+		errors.append("%s: 'picture' must be one of %s" % [where, ", ".join(StoryPage.PICTURE_KEYS)])
+	else:
+		page.picture = picture
+	if raw.has("pan"):
+		var pan: Variant = _read_pair(raw.get("pan"), 0.0, 1.0)
+		if pan == null:
+			errors.append("%s: 'pan' must be two numbers from 0 to 1" % where)
+		else:
+			page.pan = pan
+	if raw.has("zoom"):
+		var zoom: Variant = _read_pair(raw.get("zoom"), 1.0, StoryPage.ZOOM_MAX)
+		if zoom == null:
+			errors.append("%s: 'zoom' must be two numbers from 1 to %s" % [where, StoryPage.ZOOM_MAX])
+		else:
+			page.zoom = zoom
 	opening.append(page)
+
+
+## Two numbers within [low, high], as a Vector2; null when they are not.
+func _read_pair(raw: Variant, low: float, high: float) -> Variant:
+	if typeof(raw) != TYPE_ARRAY or (raw as Array).size() != 2:
+		return null
+	for value: Variant in raw:
+		if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+			return null
+		if float(value) < low or float(value) > high:
+			return null
+	return Vector2(float(raw[0]), float(raw[1]))

@@ -33,8 +33,8 @@ func test_a_story_without_opening_is_reported() -> void:
 func test_a_broken_page_is_reported_with_its_place() -> void:
 	var real: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/story.json"))
 	var story := Story.from_dict({"moments": real["moments"], "opening": [
-		{"text": "Bien", "lamp": "out", "old_lamp": "hidden"},
-		{"text": "  ", "lamp": "bright", "old_lamp": 3},
+		{"text": "Bien", "lamp": "out", "old_lamp": "hidden", "picture": "hall"},
+		{"text": "  ", "lamp": "bright", "old_lamp": 3, "picture": "hall"},
 		"not a page",
 	]})
 	assert_eq(story.errors.size(), 4)
@@ -42,6 +42,32 @@ func test_a_broken_page_is_reported_with_its_place() -> void:
 	assert_string_contains(story.errors[1], "story.opening[1]: 'lamp'")
 	assert_string_contains(story.errors[2], "story.opening[1]: 'old_lamp'")
 	assert_string_contains(story.errors[3], "story.opening[2]: must be an object")
+
+
+func test_a_page_needs_a_known_picture_and_sane_travel_and_zoom() -> void:
+	var real: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/story.json"))
+	var page := {"text": "Bien", "lamp": "out", "old_lamp": "hidden"}
+	var story := Story.from_dict({"moments": real["moments"], "opening": [
+		page,
+		page.merged({"picture": "beach"}),
+		page.merged({"picture": "hall", "pan": [0.2, 1.4]}),
+		page.merged({"picture": "hall", "pan": "top"}),
+		page.merged({"picture": "hall", "zoom": [0.5, 1.0]}),
+		page.merged({"picture": "hall", "zoom": [1.0, 2.0, 3.0]}),
+		page.merged({"picture": "hall", "pan": [0, 1], "zoom": [1, 2.5]}),
+	]})
+	assert_eq(story.errors.size(), 6, ", ".join(story.errors))
+	assert_string_contains(story.errors[0], "story.opening[0]: 'picture'")
+	assert_string_contains(story.errors[1], "story.opening[1]: 'picture'")
+	assert_string_contains(story.errors[2], "story.opening[2]: 'pan'")
+	assert_string_contains(story.errors[3], "story.opening[3]: 'pan'")
+	assert_string_contains(story.errors[4], "story.opening[4]: 'zoom'")
+	assert_string_contains(story.errors[5], "story.opening[5]: 'zoom'")
+	var good := story.opening[6]
+	assert_eq(good.pan, Vector2(0, 1))
+	assert_eq(good.zoom, Vector2(1, 2.5))
+	assert_eq(story.opening[1].pan, Vector2(0.5, 0.5), "a page without travel stays in the middle")
+	assert_eq(story.opening[1].zoom, Vector2.ONE)
 
 
 func test_the_real_name_lists_are_valid() -> void:

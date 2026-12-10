@@ -3,32 +3,45 @@
     {
       "lamp": "out",
       "old_lamp": "hidden",
-      "text": "Llueve tres días sobre el valle de Niebla Quieta. Al cuarto, la familia {apellido} entierra a su cabeza de familia.\n\nSu lámpara se apagó en el Salón la misma noche. Así lo supieron todos, antes de que nadie lo dijera."
+      "text": "Llueve tres días sobre el valle de Niebla Quieta. Al cuarto, la familia {apellido} entierra a su cabeza de familia.\n\nSu lámpara se apagó en el Salón la misma noche. Así lo supieron todos, antes de que nadie lo dijera.",
+      "picture": "funeral",
+      "pan": [0.05, 0.5]
     },
     {
       "lamp": "out",
       "old_lamp": "hidden",
-      "text": "Era tu padre. Ahora el puesto es tuyo, {nombre}.\n\nEres joven y apenas has empezado a templar la piel. Tus tíos llevan media vida cultivando. Te miran desde el fondo del Salón y no dicen nada."
+      "text": "Era tu padre. Ahora el puesto es tuyo, {nombre}.\n\nEres joven y apenas has empezado a templar la piel. Tus tíos llevan media vida cultivando. Te miran desde el fondo del Salón y no dicen nada.",
+      "picture": "hall_heir",
+      "pan": [0.3, 0.95]
     },
     {
       "lamp": "out",
       "old_lamp": "still",
-      "text": "El Salón de las Lámparas es pequeño y viejo. Casi todas están apagadas: sus dueños murieron hace mucho.\n\nArden las de los vivos, unas tenues, otras firmes. Y al fondo arde una más antigua, que nadie sabe de quién es."
+      "text": "El Salón de las Lámparas es pequeño y viejo. Casi todas están apagadas: sus dueños murieron hace mucho.\n\nArden las de los vivos, unas tenues, otras firmes. Y al fondo arde una más antigua, que nadie sabe de quién es.",
+      "picture": "hall",
+      "pan": [0.1, 0.42]
     },
     {
       "lamp": "lit",
       "old_lamp": "still",
-      "text": "Pones la mano sobre la lámpara del cabeza de familia y le das tu qi, lo poco que tienes. Prende.\n\nLos mayores recitan la doctrina, como siempre, sin entenderla del todo:\n\nEl Cielo reparte el talento.\nLa llama la enciende cada uno."
+      "text": "Pones la mano sobre la lámpara del cabeza de familia y le das tu qi, lo poco que tienes. Prende.\n\nLos mayores recitan la doctrina, como siempre, sin entenderla del todo:\n\nEl Cielo reparte el talento.\nLa llama la enciende cada uno.",
+      "picture": "qi_lamp",
+      "pan": [0.15, 0.55]
     },
     {
       "lamp": "lit",
       "old_lamp": "leaning",
-      "text": "Entonces la llama antigua, la del fondo, se inclina hacia la tuya.\n\nNo hay viento en el Salón. Nadie más lo ha visto."
+      "text": "Entonces la llama antigua, la del fondo, se inclina hacia la tuya.\n\nNo hay viento en el Salón. Nadie más lo ha visto.",
+      "picture": "hall",
+      "pan": [0.4, 0.44],
+      "zoom": [1.0, 1.6]
     },
     {
       "lamp": "lit",
       "old_lamp": "leaning",
-      "text": "A la mañana siguiente llega un mensajero de los Shen, la otra familia del valle. No trae el pésame: trae la cuenta.\n\nSesenta piedras espirituales. Tu familia tiene cinco.\n\nEmpieza por lo único que depende solo de ti: cultivar."
+      "text": "A la mañana siguiente llega un mensajero de los Shen, la otra familia del valle. No trae el pésame: trae la cuenta.\n\nSesenta piedras espirituales. Tu familia tiene cinco.\n\nEmpieza por lo único que depende solo de ti: cultivar.",
+      "picture": "shen_messenger",
+      "pan": [0.3, 0.75]
     }
   ],
   "moments": {
