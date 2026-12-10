@@ -42,7 +42,7 @@ static func page(screen: Control) -> VBoxContainer:
 
 ## "‹ Volver", at the top left.
 static func back_button(column: VBoxContainer) -> Button:
-	var button := Style.word_button("‹  Volver", SIZE_BACK, Style.DULL_GOLD, true)
+	var button := Style.word_button("‹  Volver", SIZE_BACK, Style.GOLD, true)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	button.add_theme_constant_override("outline_size", 6)
 	column.add_child(button)

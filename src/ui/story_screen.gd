@@ -3,8 +3,8 @@ extends Control
 ## The story told page by page, as a manhwa: the painted picture of the page
 ## above, travelling slowly while it is read, and the text below. A touch or
 ## a click anywhere turns the page; "Saltar ››" at the bottom right ends the
-## story. Once the text of a page has appeared, two gold chevrons slide
-## gently under it, as in visual novels, to say that a touch goes on.
+## story; its two chevrons slide gently right and back, the only mark on the
+## page that it goes on.
 
 signal finished
 
@@ -12,9 +12,7 @@ const FADE_SECONDS := 0.9
 ## The picture's share of the height of the screen.
 const PICTURE_SHARE := 0.6
 const SKIP_TEXT := "Saltar"
-## The chevrons are as tall as a line of the text.
-const MARK_HEIGHT := 28.0
-const SKIP_MARK_HEIGHT := 18.0
+const SKIP_MARK_HEIGHT := 20.0
 
 var pages: Array[StoryPage] = []
 var given_name: String = ""
@@ -24,7 +22,6 @@ var first_page: int = 1
 
 var picture: StoryPicture
 var skip_button: Button
-var next_mark: Chevrons
 var skip_mark: Chevrons
 var _text: Label
 var _index: int = 0
@@ -67,13 +64,6 @@ func _ready() -> void:
 	_text.add_theme_constant_override("line_spacing", 8)
 	lower.add_child(_text)
 
-	next_mark = Chevrons.new()
-	next_mark.moving = true
-	next_mark.custom_minimum_size = Vector2(Chevrons.width_for(MARK_HEIGHT) + Chevrons.SLIDE + 8.0, MARK_HEIGHT)
-	next_mark.size_flags_horizontal = Control.SIZE_SHRINK_END
-	next_mark.visible = false
-	lower.add_child(next_mark)
-
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.alignment = BoxContainer.ALIGNMENT_END
@@ -89,7 +79,8 @@ func _ready() -> void:
 		skip_button.add_theme_stylebox_override(state, room)
 	skip_mark = Chevrons.new()
 	skip_mark.colour = Style.DULL_GOLD
-	skip_mark.line_width = 2.0
+	skip_mark.line_width = 2.5
+	skip_mark.moving = true
 	skip_mark.anchor_left = 1.0
 	skip_mark.anchor_right = 1.0
 	skip_mark.anchor_top = 0.5
@@ -107,7 +98,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_fade = minf(_fade + delta / FADE_SECONDS, 1.0)
 	_text.modulate.a = _fade
-	next_mark.visible = _fade >= 1.0 and not _done
 
 
 ## A touch or a click anywhere but on "Saltar" turns the page, when the finger
@@ -166,5 +156,4 @@ func _show_page(first: bool) -> void:
 	_text.text = page.text_for(given_name, family_name)
 	picture.show_page(page, first)
 	_fade = 0.0
-	next_mark.visible = false
 

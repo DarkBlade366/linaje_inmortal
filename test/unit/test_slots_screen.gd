@@ -149,6 +149,7 @@ func test_back_is_at_the_top_and_answers_touches() -> void:
 	screen.back_pressed.connect(func() -> void: back_pressed[0] = true)
 	assert_string_contains(screen.back_button.text, "Volver")
 	assert_true(screen.back_button.has_meta("answers"))
+	assert_eq(screen.back_button.get_theme_color("font_color"), Style.GOLD, "as bright as the gear of the corner")
 	screen.back_button.pressed.emit()
 	assert_true(back_pressed[0])
 	await wait_process_frames(2)

@@ -84,8 +84,26 @@ func test_skip_is_a_word_that_answers_like_every_other_with_its_chevrons_inside(
 	assert_eq(screen.skip_button.text, "Saltar")
 	assert_true(screen.skip_button.has_meta("answers"))
 	assert_eq(screen.skip_mark.get_parent(), screen.skip_button, "touching the chevrons skips too")
-	assert_false(screen.skip_mark.moving, "the chevrons of Saltar stay still")
+	assert_true(screen.skip_mark.moving, "the chevrons of Saltar slide, the mark that it goes on")
 	assert_eq(screen.skip_mark.colour, Style.DULL_GOLD, "in the colour of the word")
+
+
+func test_there_is_one_set_of_chevrons_only_that_of_saltar() -> void:
+	var found: Array[Chevrons] = []
+	var pending: Array[Node] = [screen]
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		if node is Chevrons:
+			found.append(node as Chevrons)
+		pending.append_array(node.get_children())
+	assert_eq(found.size(), 1)
+	assert_same(found[0], screen.skip_mark)
+
+
+func test_saltar_is_there_from_the_start_of_each_page() -> void:
+	assert_true(screen.skip_button.is_visible_in_tree(), "not waiting for the text")
+	_click(false)
+	assert_true(screen.skip_button.is_visible_in_tree())
 
 
 func test_the_first_page_shows_its_lamps_as_they_are() -> void:
@@ -132,23 +150,6 @@ func test_no_counter_and_no_touch_hint_on_any_page() -> void:
 			_click(false)
 
 
-func test_the_arrow_waits_for_the_text_and_hides_on_each_new_page() -> void:
-	assert_false(screen.next_mark.visible, "hidden while the text fades in")
-	await wait_seconds(StoryScreen.FADE_SECONDS + 0.2)
-	assert_true(screen.next_mark.visible, "shown once the text is in")
-	_click(false)
-	assert_false(screen.next_mark.visible, "hidden again as the next page begins")
-	await wait_seconds(StoryScreen.FADE_SECONDS + 0.2)
-	assert_true(screen.next_mark.visible)
-
-
-func test_the_arrow_is_gone_once_the_story_ends() -> void:
-	await wait_seconds(StoryScreen.FADE_SECONDS + 0.2)
-	screen.skip_button.pressed.emit()
-	await wait_process_frames(2)
-	assert_false(screen.next_mark.visible)
-
-
 func test_the_chevrons_slide_softly_right_and_back_without_a_jump() -> void:
 	assert_almost_eq(Chevrons.shift(0.0), 0.0, 0.001, "starts at rest")
 	var period := 1.0 / Chevrons.BEATS
@@ -176,12 +177,7 @@ func test_the_chevrons_point_right_and_fit_their_height() -> void:
 	assert_almost_eq(Chevrons.width_for(28.0), strokes[1][1].x, 0.001, "the width reaches the last tip")
 
 
-func test_the_moving_chevrons_are_as_tall_as_a_line_of_text() -> void:
-	assert_true(screen.next_mark.moving)
-	assert_almost_eq(screen.next_mark.custom_minimum_size.y, float(Style.SIZE_LARGE), 0.5)
-
-
-func test_skip_sits_at_the_bottom_right_and_the_arrow_on_the_right() -> void:
+func test_skip_sits_at_the_bottom_right_with_its_chevrons_inside() -> void:
 	var holder := Control.new()
 	holder.size = Vector2(720, 1280)
 	add_child_autofree(holder)
@@ -192,7 +188,6 @@ func test_skip_sits_at_the_bottom_right_and_the_arrow_on_the_right() -> void:
 	assert_gt(skip.position.x, 720.0 * 0.6, "skip on the right")
 	assert_gt(skip.position.y, 1280.0 * 0.85, "skip at the bottom")
 	assert_lt(skip.end.x, 720.0, "skip inside the screen")
-	var mark := screen.next_mark.get_global_rect()
-	assert_gt(mark.position.x, 720.0 * 0.8, "arrow on the right")
-	assert_lt(mark.end.y, skip.position.y + 1.0, "arrow above skip")
-	assert_gt(mark.position.y, screen._text.get_global_rect().position.y, "arrow under the text")
+	var mark := screen.skip_mark.get_global_rect()
+	assert_true(skip.grow(0.5).encloses(mark), "the chevrons sit inside the word's button, room for their slide included")
+	assert_gt(mark.position.x, skip.position.x + skip.size.x * 0.5, "after the word")
