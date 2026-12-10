@@ -396,7 +396,7 @@ func test_who_paid_is_offered_the_duel_of_revenge() -> void:
 	assert_string_contains(app.panel.body_text(), "deja en tu puerta 60 piedras")
 	app.panel.press()
 	shell.advance(0.001)
-	assert_string_contains(shell.resources_text(), "Piedras 60")
+	assert_eq(shell.resource_amount("stones"), "60")
 	assert_false(valley.duel_button().visible)
 	assert_eq(valley.shen_text(), "")
 

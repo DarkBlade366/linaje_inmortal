@@ -84,14 +84,14 @@ func test_with_nothing_waiting_the_valley_says_so() -> void:
 	_reach(2)
 	assert_eq(valley.event_buttons().size(), 0)
 	assert_true(valley._no_events.visible)
-	assert_eq(shell.nav.title(GameShell.PLACE_VALLEY), "Valle")
+	assert_eq(shell.nav.badge(GameShell.PLACE_VALLEY), 0)
 
 
 func test_a_waiting_event_shows_on_the_bar_and_in_the_valley() -> void:
 	_reach(2)
 	_force("beast")
 	_force("merchant")
-	assert_eq(shell.nav.title(GameShell.PLACE_VALLEY), "Valle · 2")
+	assert_eq(shell.nav.badge(GameShell.PLACE_VALLEY), 2)
 	assert_eq(valley.event_buttons().size(), 2)
 	assert_eq(valley.event_buttons()[0].text, "Una bestia en los campos de un aldeano  ›")
 	assert_eq(valley.event_buttons()[1].text, "Un mercader de paso  ›")
@@ -126,8 +126,8 @@ func test_answering_shows_what_happened_and_then_goes_back() -> void:
 	assert_false(valley.is_event_open())
 	assert_eq(valley.event_buttons().size(), 0)
 	shell.advance(0.001)
-	assert_eq(shell.nav.title(GameShell.PLACE_VALLEY), "Valle")
-	assert_string_contains(shell.resources_text(), "Hierbas 4")
+	assert_eq(shell.nav.badge(GameShell.PLACE_VALLEY), 0)
+	assert_eq(shell.resource_amount("herbs"), "4")
 
 
 func test_the_beast_lists_who_can_go_with_their_odds() -> void:
@@ -231,7 +231,7 @@ func test_coming_back_tells_that_something_waits_in_the_valley() -> void:
 	app.panel.press()
 	_take(app)
 	shell.advance(0.001)
-	assert_eq(shell.nav.title(GameShell.PLACE_VALLEY), "Valle · 1")
+	assert_eq(shell.nav.badge(GameShell.PLACE_VALLEY), 1)
 
 
 # --- the bath ---------------------------------------------------------------------

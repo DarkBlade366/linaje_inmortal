@@ -1,0 +1,68 @@
+class_name GameIcons
+extends RefCounted
+## The painted icons of the game, cut from one AI sheet by
+## tools/art/cut_icons.py: the places of the bar and the resources.
+##
+## An icon can be shown faded: less colour and less light, so the place on
+## screen stands out and the closed ones look asleep. The fade is a shader on
+## the icon alone, so marks drawn over it keep their colour.
+
+const FOLDER := "res://assets/icons/"
+const NAMES: Array[String] = [
+	"valley", "cultivation", "family", "hall", "storage",
+	"stones", "herbs", "roots", "pills",
+]
+const FADE_SHADER := """
+shader_type canvas_item;
+uniform float grey : hint_range(0.0, 1.0) = 0.0;
+uniform float light : hint_range(0.0, 2.0) = 1.0;
+void fragment() {
+	// COLOR already holds the texture times the modulate.
+	float l = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114));
+	COLOR.rgb = mix(COLOR.rgb, vec3(l), grey) * light;
+}
+"""
+
+static var _shader: Shader
+
+
+static func has(icon: String) -> bool:
+	return icon in NAMES
+
+
+static func texture(icon: String) -> Texture2D:
+	if not has(icon):
+		return null
+	return load(FOLDER + icon + ".png")
+
+
+## A picture of [param icon] that keeps its shape in whatever box it gets,
+## with its own fade.
+static func view(icon: String) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.texture = texture(icon)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = FADE_SHADER
+	var material := ShaderMaterial.new()
+	material.shader = _shader
+	picture.material = material
+	return picture
+
+
+static func fade(picture: TextureRect, grey: float, light: float) -> void:
+	var material := picture.material as ShaderMaterial
+	material.set_shader_parameter("grey", grey)
+	material.set_shader_parameter("light", light)
+
+
+static func grey_of(picture: TextureRect) -> float:
+	return (picture.material as ShaderMaterial).get_shader_parameter("grey")
+
+
+static func light_of(picture: TextureRect) -> float:
+	return (picture.material as ShaderMaterial).get_shader_parameter("light")

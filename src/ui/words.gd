@@ -259,10 +259,6 @@ static func building_verb(which: BuildingRules.Building, level: int) -> String:
 
 
 ## What the family owns, in one line.
-static func resources(state: GameState) -> String:
-	return "Piedras %s  ·  Hierbas %s  ·  Raíces de niebla %d" % [Format.whole(floorf(state.stones)), Format.whole(floorf(state.herbs)), state.roots]
-
-
 static func years(age: int) -> String:
 	return "1 año" if age == 1 else "%d años" % age
 

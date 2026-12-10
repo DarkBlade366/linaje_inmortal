@@ -119,7 +119,7 @@ func test_pressing_pays_and_the_building_is_there_at_once() -> void:
 	assert_true(valley.improve_button(Building.MEDITATION).disabled, "the stones are gone")
 	assert_string_contains(valley.gives_text(Building.FIELDS), "Puestos para trabajar los campos: 2.")
 	shell.advance(0.001)
-	assert_string_contains(shell.resources_text(), "Piedras 2 ")
+	assert_eq(shell.resource_amount("stones"), "2")
 
 
 func test_a_disabled_button_spends_nothing_even_if_pressed() -> void:

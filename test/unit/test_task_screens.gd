@@ -62,13 +62,18 @@ func _open_tasks() -> void:
 
 
 func test_what_the_family_owns_is_always_written_at_the_top() -> void:
-	assert_eq(shell.resources_text(), "Piedras 5  ·  Hierbas 0  ·  Raíces de niebla 0")
+	assert_eq(shell.resource_amount("stones"), "5")
+	assert_eq(shell.resource_amount("herbs"), "0")
+	assert_eq(shell.resource_amount("roots"), "0")
+	assert_eq(shell.resource_amount("pills"), "0")
 	app.game.state.stones = 1234.9
 	app.game.state.herbs = 7.2
 	app.game.state.roots = 2
 	shell.nav.choose(GameShell.PLACE_FAMILY)
 	shell.advance(0.001)
-	assert_eq(shell.resources_text(), "Piedras 1.234  ·  Hierbas 7  ·  Raíces de niebla 2")
+	assert_eq(shell.resource_amount("stones"), "1.234")
+	assert_eq(shell.resource_amount("herbs"), "7")
+	assert_eq(shell.resource_amount("roots"), "2")
 
 
 func test_before_the_third_stage_the_sheet_says_when_tasks_open() -> void:
@@ -127,7 +132,9 @@ func test_working_fills_the_stores_on_screen() -> void:
 	app.game.assign_task(family[3].id, Task.VEIN)
 	app.game.assign_task(family[4].id, Task.FIELDS)
 	shell.advance(2.0 * HOUR)
-	assert_eq(shell.resources_text(), "Piedras 9  ·  Hierbas 4  ·  Raíces de niebla 0")
+	assert_eq(shell.resource_amount("stones"), "9")
+	assert_eq(shell.resource_amount("herbs"), "4")
+	assert_eq(shell.resource_amount("roots"), "0")
 
 
 func test_an_injured_relative_can_be_healed_from_the_sheet() -> void:

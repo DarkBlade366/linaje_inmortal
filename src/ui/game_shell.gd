@@ -32,7 +32,7 @@ var _family_rules: FamilyRules
 var _panel: ModalPanel
 var _places: Dictionary[String, Control] = {}
 var _stage: Control
-var _resources: Label
+var resources: ResourceBar
 # Who is in the family and as what: when it changes, its places are built again.
 var _family_mark: String = ""
 # Moments of the story on their way through the panel.
@@ -54,13 +54,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_theme_constant_override("separation", 0)
 
-	_resources = Label.new()
-	_resources.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_resources.add_theme_font_size_override("font_size", Style.SIZE_TINY)
-	_resources.add_theme_color_override("font_color", Style.INK_DIM)
-	_resources.custom_minimum_size = Vector2(0, 34)
-	_resources.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	add_child(_resources)
+	resources = ResourceBar.new()
+	add_child(resources)
 
 	var stage := Control.new()
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -89,7 +84,7 @@ func _ready() -> void:
 	nav.closed_place_touched.connect(_on_closed_place)
 	nav.place_chosen.connect(_on_place_chosen)
 	nav.choose(PLACE_CULTIVATION)
-	_resources.text = Words.resources(_game.state)
+	resources.show_state(_game.state)
 
 
 # The places that show the relatives are built for the family of the game.
@@ -130,11 +125,11 @@ func advance(delta: float) -> void:
 	if _events_waiting >= 0 and (waiting > _events_waiting or report.events_appeared > 0):
 		SoundBoard.cue("event")
 	_events_waiting = waiting
-	nav.set_title(PLACE_VALLEY, "Valle" if waiting == 0 else "Valle · %d" % waiting)
+	nav.set_badge(PLACE_VALLEY, waiting)
 	_tell_moments()
 	var asking := _game.breakthrough_requests().size()
-	nav.set_title(PLACE_FAMILY, "Familia" if asking == 0 else "Familia · %d" % asking)
-	_resources.text = Words.resources(_game.state)
+	nav.set_badge(PLACE_FAMILY, asking)
+	resources.show_state(_game.state)
 	if family.visible:
 		family.refresh()
 	if hall.visible:
@@ -203,9 +198,9 @@ func _mark_of_family() -> String:
 	return ",".join(parts)
 
 
-## What the family owns, as written at the top.
-func resources_text() -> String:
-	return _resources.text
+## How much of one kind the family owns, as written at the top.
+func resource_amount(kind: String) -> String:
+	return resources.amount_text(kind)
 
 
 ## Goes to the family and opens the sheet of that relative.

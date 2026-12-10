@@ -217,8 +217,8 @@ func test_an_attempt_spends_the_pills_set_aside_and_says_what_it_cost() -> void:
 	assert_eq(cultivation.pills_chosen, 0, "the next attempt starts with none set aside")
 	app.panel.press()
 	shell.advance(0.001)
-	assert_string_contains(shell.resources_text(), "Piedras 30")
-	assert_string_contains(shell.resources_text(), "Raíces de niebla 4")
+	assert_eq(shell.resource_amount("stones"), "30")
+	assert_eq(shell.resource_amount("roots"), "4")
 
 
 func test_a_success_says_what_it_cost_and_a_forced_one_says_so() -> void:
@@ -245,13 +245,13 @@ func test_a_success_says_what_it_cost_and_a_forced_one_says_so() -> void:
 func test_nobody_asks_at_first() -> void:
 	_open_sheet(adult)
 	assert_eq(screen.request_text(), "")
-	assert_eq(shell.nav.title(GameShell.PLACE_FAMILY), "Familia")
+	assert_eq(shell.nav.badge(GameShell.PLACE_FAMILY), 0)
 
 
 func test_a_relative_at_the_peak_asks_on_the_bar_the_row_and_the_sheet() -> void:
 	_peak(adult.character)
 	_stock(50.0, 5)
-	assert_eq(shell.nav.title(GameShell.PLACE_FAMILY), "Familia · 1")
+	assert_eq(shell.nav.badge(GameShell.PLACE_FAMILY), 1)
 	shell.nav.choose(GameShell.PLACE_FAMILY)
 	shell.advance(0.001)
 	assert_string_contains(screen.row_text(adult.id), "Pide los materiales para romper el reino")
@@ -315,9 +315,9 @@ func test_a_relative_who_succeeds_is_told_and_stops_asking() -> void:
 	assert_eq(screen.request_text(), "")
 	assert_string_contains(screen.sheet_text(), "Condensación de Qi")
 	assert_string_contains(screen.sheet_text(), "Poder: 100 marcas")
-	assert_eq(shell.nav.title(GameShell.PLACE_FAMILY), "Familia")
-	assert_string_contains(shell.resources_text(), "Piedras 30")
-	assert_string_contains(shell.resources_text(), "Raíces de niebla 2")
+	assert_eq(shell.nav.badge(GameShell.PLACE_FAMILY), 0)
+	assert_eq(shell.resource_amount("stones"), "30")
+	assert_eq(shell.resource_amount("roots"), "2")
 
 
 func test_a_relative_who_fails_is_told_and_asks_again_when_healed() -> void:
@@ -334,7 +334,7 @@ func test_a_relative_who_fails_is_told_and_asks_again_when_healed() -> void:
 	assert_eq(screen.request_text(), "")
 	assert_string_contains(screen.sheet_text(), "En la cima del reino: pedirá la ruptura cuando se cure")
 	assert_string_contains(screen.history_text(), "Su llama se debilitó: su ruptura falló.")
-	assert_string_contains(shell.resources_text(), "Raíces de niebla 4")
+	assert_eq(shell.resource_amount("roots"), "4")
 	adult.character.injury_seconds_left = 0.0
 	shell.advance(0.001)
 	assert_string_contains(screen.request_text(), "20 piedras")
@@ -395,10 +395,10 @@ func test_two_relatives_asking_are_both_counted_on_the_bar() -> void:
 	_peak(adult.character)
 	_peak(higher.character)
 	shell.advance(0.001)
-	assert_eq(shell.nav.title(GameShell.PLACE_FAMILY), "Familia · 2")
+	assert_eq(shell.nav.badge(GameShell.PLACE_FAMILY), 2)
 	higher.character.injury_seconds_left = HOUR
 	shell.advance(0.001)
-	assert_eq(shell.nav.title(GameShell.PLACE_FAMILY), "Familia · 1")
+	assert_eq(shell.nav.badge(GameShell.PLACE_FAMILY), 1)
 
 
 # --- the progress report ---------------------------------------------------------------
