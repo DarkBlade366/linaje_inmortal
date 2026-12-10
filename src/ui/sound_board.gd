@@ -33,6 +33,7 @@ const CUES: Dictionary[String, Array] = {
 	"heal": [[659.25, 0.2, 0.4], [880.0, 0.4, 0.4]],
 	"recognize": [[880.0, 0.12, 0.45], [1174.66, 0.4, 0.45]],
 	"title_bell": [[130.81, 1.6, 0.5]],
+	"lamp_light": [[349.23, 0.3, 0.4]],
 }
 
 ## The board in use, if any: screens ask for cues through [method cue] and

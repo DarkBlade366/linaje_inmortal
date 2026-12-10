@@ -128,6 +128,7 @@ func submit() -> void:
 	suggest_button.disabled = true
 	given_field.editable = false
 	family_field.editable = false
+	SoundBoard.cue("lamp_light")
 	_tween = create_tween()
 	_tween.tween_property(lamp, "burning", 1.0, LIGHT_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_tween.tween_callback(_choose)

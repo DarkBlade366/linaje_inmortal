@@ -275,7 +275,7 @@ func test_full_volume_is_zero_decibels_and_half_is_quieter() -> void:
 
 func test_every_cue_has_notes_that_can_be_played() -> void:
 	_board()
-	assert_eq(SoundBoard.CUES.size(), 17)
+	assert_eq(SoundBoard.CUES.size(), 18)
 	for cue_name: String in SoundBoard.CUES:
 		# The notes stand in whenever the file is missing, so they must work
 		# even for the cues that have a file today.
@@ -313,7 +313,7 @@ func test_the_board_remembers_what_was_asked_lately() -> void:
 ## The cues with a real file today (see assets/SOUND_CREDITS.md and docs
 ## 006-Arte-y-Sonido/001-sonido). Adding a file makes this fail on purpose,
 ## to keep the list of assets up to date.
-const REAL_FILES: Array[String] = ["button", "title_bell"]
+const REAL_FILES: Array[String] = ["button", "title_bell", "lamp_light"]
 
 
 func test_only_the_chosen_cues_have_real_files_and_the_rest_stand_in() -> void:
@@ -331,6 +331,7 @@ func test_the_real_sounds_are_short_where_they_must_be() -> void:
 	_board()
 	assert_between(board.stream_of("button").get_length(), 0.2, 1.0, "a touch must not drag")
 	assert_between(board.stream_of("title_bell").get_length(), 5.0, 20.0, "the bell rings out")
+	assert_between(board.stream_of("lamp_light").get_length(), 0.2, 1.0, "as long as the lamp takes to light")
 
 
 func test_the_title_track_is_the_wind_and_it_loops() -> void:
@@ -348,6 +349,22 @@ func test_the_bell_rings_when_the_title_appears() -> void:
 	var title := TitleScreen.new()
 	add_child_autofree(title)
 	assert_has(board.heard, "title_bell")
+
+
+func test_the_flame_sounds_once_when_the_lamp_starts_to_light() -> void:
+	_board()
+	var screen := NewGameScreen.new()
+	add_child_autofree(screen)
+	board.heard.clear()
+	screen.set_names("", "Zhao")
+	screen.submit()
+	assert_does_not_have(board.heard, "lamp_light", "names that cannot be used light nothing")
+	screen.set_names("Xin", "Zhao")
+	screen.submit()
+	assert_eq(board.heard.count("lamp_light"), 1)
+	screen.submit()
+	screen.finish_lighting()
+	assert_eq(board.heard.count("lamp_light"), 1, "pressing again or finishing at once does not sound it again")
 
 
 func test_the_board_has_a_bus_for_music_and_one_for_effects() -> void:
