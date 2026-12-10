@@ -143,6 +143,73 @@ func test_a_damaged_or_strange_index_remembers_nothing() -> void:
 		assert_eq(slots.last_slot(), 0, "index: %s" % text)
 
 
+# --- the place each slot was left in ---------------------------------------
+
+func test_with_nothing_remembered_no_place_is_known() -> void:
+	for slot in [1, 2, 3]:
+		assert_eq(slots.place(slot), "")
+
+
+func test_each_slot_remembers_its_own_place() -> void:
+	assert_true(slots.remember_place(1, "valley"))
+	assert_true(slots.remember_place(2, "family"))
+	assert_eq(slots.place(1), "valley")
+	assert_eq(slots.place(2), "family")
+	assert_eq(slots.place(3), "")
+	assert_eq(SaveSlots.new(ROOT).place(1), "valley", "it survives closing the game")
+	assert_true(slots.remember_place(1, "hall"))
+	assert_eq(slots.place(1), "hall")
+
+
+func test_remembering_a_place_keeps_the_slot_played_last_and_back() -> void:
+	slots.remember(2)
+	slots.remember_place(1, "valley")
+	assert_eq(slots.last_slot(), 2)
+	slots.remember(3)
+	assert_eq(slots.place(1), "valley")
+
+
+func test_a_slot_that_does_not_exist_has_no_place() -> void:
+	assert_false(slots.remember_place(0, "valley"))
+	assert_false(slots.remember_place(4, "valley"))
+	assert_eq(slots.place(0), "")
+	assert_eq(slots.place(4), "")
+
+
+func test_erasing_a_slot_forgets_its_place_and_keeps_the_others() -> void:
+	slots.remember_place(1, "valley")
+	slots.remember_place(2, "family")
+	slots.remember(2)
+	slots.erase(1)
+	assert_eq(slots.place(1), "")
+	assert_eq(slots.place(2), "family")
+	assert_eq(slots.last_slot(), 2)
+	slots.erase(2)
+	assert_eq(slots.place(2), "")
+	assert_eq(slots.last_slot(), 0)
+
+
+func test_an_index_from_before_places_reads_and_keeps_its_slot() -> void:
+	DirAccess.make_dir_recursive_absolute(ROOT)
+	_write(ROOT + SaveSlots.INDEX_NAME, '{"last": 2}')
+	assert_eq(slots.place(2), "")
+	assert_true(slots.remember_place(2, "valley"))
+	assert_eq(slots.last_slot(), 2)
+	assert_eq(slots.place(2), "valley")
+
+
+func test_strange_places_in_the_index_are_ignored() -> void:
+	DirAccess.make_dir_recursive_absolute(ROOT)
+	for text: String in ["{ broken", '{"last": 1, "places": []}', '{"last": 1, "places": {"1": 7}}', '{"last": 1, "places": {"1": null}}']:
+		_write(ROOT + SaveSlots.INDEX_NAME, text)
+		assert_eq(slots.place(1), "", "index: %s" % text)
+	_write(ROOT + SaveSlots.INDEX_NAME, '{"last": 1, "places": {"1": 7, "9": "hall", "x": "hall", "1.0": "hall", "2": "family"}}')
+	assert_true(slots.remember_place(3, "valley"))
+	var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + SaveSlots.INDEX_NAME))
+	assert_eq(index["places"], {"2": "family", "3": "valley"}, "only what makes sense is written back")
+	assert_eq(slots.last_slot(), 1)
+
+
 # --- which slot opens ---------------------------------------------------------
 
 func test_with_nothing_at_all_slot_1_opens() -> void:

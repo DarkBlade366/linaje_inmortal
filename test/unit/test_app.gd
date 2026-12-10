@@ -827,7 +827,9 @@ func test_the_game_can_be_opened_on_a_place_and_a_sheet() -> void:
 	app = _open_app(DevArguments.parse(["--screen=play", "--skip-panels", "--place=nowhere", "--stage=4"]))
 	assert_eq(app.game.state.character.stage, 4)
 	assert_true(app.game.is_open(Unlocks.Feature.TASKS))
-	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION, "an unknown place is ignored")
+	# An unknown place is ignored: the game opens where it was left, the family
+	# chosen on the first opening.
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_FAMILY, "an unknown place is ignored")
 
 
 func test_the_game_can_be_opened_straight_into_playing() -> void:
@@ -940,6 +942,113 @@ func test_the_real_game_rolls_streaks_for_the_player() -> void:
 	app.arguments = DevArguments.new()
 	add_child(app)
 	assert_eq(app.game.pace_dice, app.pace_dice)
+
+
+# --- the places of the game and the one it was left in ------------------------
+
+func test_the_bar_has_five_places_with_the_valley_first() -> void:
+	_begin_game()
+	var ids: Array[String] = []
+	for child: Node in app.shell.nav.get_children():
+		ids.append((child as NavBar.Place).id)
+	assert_eq(ids, [GameShell.PLACE_VALLEY, GameShell.PLACE_CULTIVATION, GameShell.PLACE_FAMILY, GameShell.PLACE_HALL, GameShell.PLACE_STORAGE] as Array[String])
+	assert_eq(app.shell.nav.title(GameShell.PLACE_STORAGE), "Almacén")
+
+
+func test_a_new_game_starts_in_cultivation() -> void:
+	_begin_game()
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION)
+
+
+func test_the_storehouse_opens_with_the_valley_and_shows_what_is_kept() -> void:
+	_begin_game()
+	app.panel.press()
+	assert_false(app.shell.nav.is_open(GameShell.PLACE_STORAGE))
+	app.game.state.character.stage = 2
+	app.game.state.herbs = 12.0
+	app.shell.advance(0.001)
+	assert_true(app.shell.nav.is_open(GameShell.PLACE_STORAGE))
+	assert_eq(app.shell.nav.is_open(GameShell.PLACE_STORAGE), app.shell.nav.is_open(GameShell.PLACE_VALLEY))
+	app.shell.nav.choose(GameShell.PLACE_STORAGE)
+	assert_true(app.shell.storage.visible)
+	assert_false(app.shell.valley.visible)
+	assert_eq(app.shell.storage.amount_text("herbs"), "12")
+	app.game.state.herbs = 15.0
+	app.shell.advance(0.001)
+	assert_eq(app.shell.storage.amount_text("herbs"), "15", "it follows the game while on screen")
+
+
+func test_the_storehouse_lists_each_thing_with_its_icon_and_the_debt_in_ember() -> void:
+	_begin_game()
+	app.panel.press()
+	var storage := app.shell.storage
+	storage.refresh()
+	assert_eq(storage.store_text(), "Piedras espirituales: 5\nHierbas: 0\nRaíces de niebla: 0\nPíldoras de apoyo: 0\nDeuda con los Shen: 60 piedras")
+	# The painted icons; the scroll keeps pictures of its own inside.
+	var icons := storage.find_children("*", "TextureRect", true, false).filter(func(picture: TextureRect) -> bool: return picture.material is ShaderMaterial)
+	assert_eq(icons.size(), StorageScreen.THINGS.size())
+	for i in icons.size():
+		assert_eq((icons[i] as TextureRect).texture, GameIcons.texture(StorageScreen.THINGS[i][0]))
+	assert_eq(storage.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == storage.debt_text())[0].get_theme_color("font_color"), Style.EMBER)
+	app.game.state.debt = 0.0
+	storage.refresh()
+	assert_eq(storage.debt_text(), "Deuda con los Shen: 0 piedras")
+	assert_eq(storage.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == storage.debt_text())[0].get_theme_color("font_color"), Style.INK_DIM)
+
+
+func test_the_game_opens_again_in_the_place_it_was_left_in() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.state.character.stage = 2
+	app.shell.advance(0.001)
+	app.shell.nav.choose(GameShell.PLACE_VALLEY)
+	assert_eq(SaveSlots.new(FOLDER).place(1), GameShell.PLACE_VALLEY)
+	app.game.save_now()
+	_close_app()
+	app = _open_app()
+	assert_not_null(app.shell)
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_VALLEY)
+	assert_true(app.shell.valley.visible)
+	assert_false(app.shell.cultivation.visible)
+
+
+func test_coming_back_from_the_title_goes_to_the_place_it_was_left_in() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.state.character.stage = 2
+	app.shell.advance(0.001)
+	app.shell.nav.choose(GameShell.PLACE_STORAGE)
+	_return_to_title()
+	app.title.main_button.pressed.emit()
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_STORAGE)
+
+
+func test_a_place_left_in_that_is_not_open_starts_in_cultivation() -> void:
+	_begin_game()
+	app.panel.press()
+	SaveSlots.new(FOLDER).remember_place(1, GameShell.PLACE_HALL)
+	_return_to_title()
+	app.title.main_button.pressed.emit()
+	assert_false(app.shell.nav.is_open(GameShell.PLACE_HALL))
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION)
+
+
+func test_a_place_that_does_not_exist_starts_in_cultivation() -> void:
+	_begin_game()
+	app.panel.press()
+	SaveSlots.new(FOLDER).remember_place(1, "dragon_lair")
+	_return_to_title()
+	app.title.main_button.pressed.emit()
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION)
+
+
+func test_each_slot_remembers_its_own_place() -> void:
+	_two_games()
+	var saved := SaveSlots.new(FOLDER)
+	saved.remember_place(1, GameShell.PLACE_FAMILY)
+	assert_eq(saved.place(2), "")
+	app.slots_screen.play_buttons[2].pressed.emit()
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION, "slot 2 was never left anywhere")
 
 
 ## The store of slot 1, where a game begun in a test is saved.

@@ -1,7 +1,8 @@
 class_name SaveSlots
 extends RefCounted
 ## The three save slots: each one is a folder with its own save and backup.
-## A small file next to them remembers which slot was played last.
+## A small file next to them remembers which slot was played last, and the
+## place of the game each slot was left in.
 ##
 ## Before slots existed the save lived straight in the root folder. That save
 ## is moved into slot 1 the first time; see [method move_old_save].
@@ -69,13 +70,7 @@ func summaries() -> Array[SlotSummary]:
 
 ## The slot played last, or 0 when none is remembered.
 func last_slot() -> int:
-	var path := _root + INDEX_NAME
-	if not FileAccess.file_exists(path):
-		return 0
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
-		return 0
-	var value: Variant = json.data.get("last", 0)
+	var value: Variant = _index().get("last", 0)
 	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
 		return 0
 	var slot := int(value)
@@ -103,6 +98,30 @@ func all_empty() -> bool:
 	return true
 
 
+## The place of the game a slot was left in (its id on the bar), or "" when
+## none is remembered.
+func place(slot: int) -> String:
+	if not is_slot(slot):
+		return ""
+	var places: Variant = _index().get("places", {})
+	if typeof(places) != TYPE_DICTIONARY:
+		return ""
+	var value: Variant = places.get(str(slot), "")
+	return value if typeof(value) == TYPE_STRING else ""
+
+
+## Remembers the place of the game a slot was left in. False when there is no
+## such slot or the file could not be written.
+func remember_place(slot: int, place_id: String) -> bool:
+	if not is_slot(slot):
+		return false
+	if place(slot) == place_id:
+		return true
+	var places := _places()
+	places[str(slot)] = place_id
+	return _write_index(last_slot(), places)
+
+
 ## Remembers the slot played last. False when there is no such slot or the
 ## file could not be written.
 func remember(slot: int) -> bool:
@@ -117,8 +136,12 @@ func erase(slot: int) -> bool:
 	if not is_slot(slot):
 		return false
 	store(slot).erase()
+	var places := _places()
+	var had_place := places.erase(str(slot))
 	if last_slot() == slot:
-		_write_last(0)
+		_write_index(0, places)
+	elif had_place:
+		_write_index(last_slot(), places)
 	return true
 
 
@@ -142,12 +165,42 @@ func move_old_save() -> bool:
 	return moved
 
 
+# What the small file says, or nothing when it is missing or cannot be read.
+func _index() -> Dictionary:
+	var path := _root + INDEX_NAME
+	if not FileAccess.file_exists(path):
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		return {}
+	return json.data
+
+
+# The places remembered, keeping only those that make sense.
+func _places() -> Dictionary:
+	var places: Variant = _index().get("places", {})
+	var kept := {}
+	if typeof(places) != TYPE_DICTIONARY:
+		return kept
+	for key: Variant in places:
+		if typeof(key) == TYPE_STRING and is_slot(int(key)) and str(int(key)) == key and typeof(places[key]) == TYPE_STRING:
+			kept[key] = places[key]
+	return kept
+
+
 func _write_last(slot: int) -> bool:
+	return _write_index(slot, _places())
+
+
+func _write_index(slot: int, places: Dictionary) -> bool:
 	if DirAccess.make_dir_recursive_absolute(_root) != OK:
 		return false
 	var file := FileAccess.open(_root + INDEX_NAME, FileAccess.WRITE)
 	if file == null:
 		return false
-	var stored := file.store_string(JSON.stringify({"last": slot}))
+	var content := {"last": slot}
+	if not places.is_empty():
+		content["places"] = places
+	var stored := file.store_string(JSON.stringify(content))
 	file.close()
 	return stored

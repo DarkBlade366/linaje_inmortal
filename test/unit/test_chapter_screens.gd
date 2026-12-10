@@ -196,8 +196,8 @@ func test_the_debt_goes_down_part_by_part() -> void:
 	_go_to_valley()
 	valley.debt_buttons()[0].pressed.emit()
 	assert_eq(valley.shen_text(), "Les debes 50 piedras.")
-	assert_string_contains(valley.store_text(), "Deuda con los Shen: 50 piedras")
-	assert_string_contains(valley.store_text(), "Piedras espirituales: 15")
+	assert_string_contains(_storehouse(), "Deuda con los Shen: 50 piedras")
+	assert_string_contains(_storehouse(), "Piedras espirituales: 15")
 	assert_false(app.panel.is_open())
 	valley.debt_buttons()[0].pressed.emit()
 	assert_eq(state.debt, 40.0)
@@ -377,7 +377,7 @@ func test_losing_and_winning_the_duel_for_the_debt_are_told() -> void:
 	app.panel.press()
 	assert_eq(valley.shen_text(), "")
 	assert_false(valley.duel_button().visible)
-	assert_string_contains(valley.store_text(), "Deuda con los Shen: 0 piedras")
+	assert_string_contains(_storehouse(), "Deuda con los Shen: 0 piedras")
 
 
 func test_who_paid_is_offered_the_duel_of_revenge() -> void:
@@ -439,3 +439,10 @@ func test_the_chapter_ends_when_both_things_are_done() -> void:
 	assert_string_contains(all, "Esta vez tu %s %s también lo ve." % [Words.role(great).to_lower(), great.character.name])
 	shell.advance(1.0)
 	assert_false(app.panel.is_open(), "told once")
+
+
+# What the storehouse says now: it is read as the player would see it on
+# opening its place.
+func _storehouse() -> String:
+	shell.storage.refresh()
+	return shell.storage.store_text()

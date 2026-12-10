@@ -7,20 +7,26 @@ const PLACE_CULTIVATION := "cultivation"
 const PLACE_FAMILY := "family"
 const PLACE_HALL := "hall"
 const PLACE_VALLEY := "valley"
+const PLACE_STORAGE := "storage"
 ## What has to be open for each place to be visited.
 const PLACE_FEATURES: Dictionary[String, Unlocks.Feature] = {
 	PLACE_CULTIVATION: Unlocks.Feature.CULTIVATE,
 	PLACE_FAMILY: Unlocks.Feature.FAMILY,
 	PLACE_HALL: Unlocks.Feature.HALL,
-	# The valley opens with its events.
+	# The valley opens with its events, and the storehouse with it.
 	PLACE_VALLEY: Unlocks.Feature.EVENTS,
+	PLACE_STORAGE: Unlocks.Feature.EVENTS,
 }
 
 var cultivation: CultivationScreen
 var family: FamilyScreen
 var hall: HallScreen
 var valley: ValleyScreen
+var storage: StorageScreen
 var nav: NavBar
+## The place to show first: the one the player was in last time. If it is
+## not open (or not known), the game starts in cultivation.
+var start_place: String = PLACE_CULTIVATION
 ## The written story. Set by whoever makes the shell; without it the
 ## moments of the story come without being told.
 var story: Story
@@ -72,18 +78,22 @@ func _ready() -> void:
 	valley.panel = _panel
 	valley.visible = false
 	stage.add_child(valley)
+	storage = StorageScreen.new(_game)
+	storage.visible = false
+	stage.add_child(storage)
 	_build_family_places()
 
 	nav = NavBar.new()
 	add_child(nav)
+	nav.add_place(PLACE_VALLEY, "Valle", false)
 	nav.add_place(PLACE_CULTIVATION, "Cultivo", false)
 	nav.add_place(PLACE_FAMILY, "Familia", false)
 	nav.add_place(PLACE_HALL, "Salón", false)
-	nav.add_place(PLACE_VALLEY, "Valle", false)
+	nav.add_place(PLACE_STORAGE, "Almacén", false)
 	_open_places()
 	nav.closed_place_touched.connect(_on_closed_place)
 	nav.place_chosen.connect(_on_place_chosen)
-	nav.choose(PLACE_CULTIVATION)
+	nav.choose(start_place if nav.is_open(start_place) else PLACE_CULTIVATION)
 	resources.show_state(_game.state)
 
 
@@ -100,7 +110,7 @@ func _build_family_places() -> void:
 	hall = HallScreen.new(_game, _family_rules)
 	hall.member_chosen.connect(show_member)
 	_stage.add_child(hall)
-	_places = {PLACE_CULTIVATION: cultivation, PLACE_FAMILY: family, PLACE_HALL: hall, PLACE_VALLEY: valley}
+	_places = {PLACE_CULTIVATION: cultivation, PLACE_FAMILY: family, PLACE_HALL: hall, PLACE_VALLEY: valley, PLACE_STORAGE: storage}
 	_family_mark = _mark_of_family()
 	if nav != null:
 		nav.choose(PLACE_CULTIVATION)
@@ -136,6 +146,8 @@ func advance(delta: float) -> void:
 		hall.refresh()
 	if valley.visible:
 		valley.refresh()
+	if storage.visible:
+		storage.refresh()
 
 
 # Tells the moments of the story that came, page by page. A moment counts
@@ -223,6 +235,8 @@ func _on_place_chosen(id: String) -> void:
 	elif id == PLACE_VALLEY:
 		valley.close_event()
 		valley.refresh()
+	elif id == PLACE_STORAGE:
+		storage.refresh()
 
 
 # Places open on the bar as the player reaches the stage that opens them.

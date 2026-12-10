@@ -166,7 +166,7 @@ func test_the_merchant_stays_until_he_is_let_go() -> void:
 	assert_true(valley.option_buttons()[0].disabled)
 	valley.option_buttons()[1].pressed.emit()
 	assert_eq(state.support_pills, 1)
-	assert_string_contains(valley.store_text(), "Píldoras de apoyo: 1")
+	assert_string_contains(_storehouse(), "Píldoras de apoyo: 1")
 	valley.option_buttons()[2].pressed.emit()
 	assert_true(valley.continue_button().visible)
 	assert_eq(state.events.size(), 0)
@@ -216,7 +216,7 @@ func test_a_relative_who_leaves_disappears_from_the_family_and_the_hall() -> voi
 	assert_eq(shell.family.row_text(child.id), "")
 	assert_null(shell.hall.cell(child.id))
 	assert_eq(shell.hall.cell_count(), state.family.size() + 1)
-	assert_string_contains(valley.store_text(), "Deuda con los Shen: ")
+	assert_string_contains(_storehouse(), "Deuda con los Shen: ")
 
 
 func test_coming_back_tells_that_something_waits_in_the_valley() -> void:
@@ -289,3 +289,10 @@ func test_talking_to_an_elder_shows_what_they_say_each_day_something_new() -> vo
 	clock.date = "2026-12-06"
 	shell.family.talk_shown()
 	assert_eq(app.panel.body_text(), shell.family.talks.line(FamilyMember.Elder.GREAT_UNCLE, 2))
+
+
+# What the storehouse says now: it is read as the player would see it on
+# opening its place.
+func _storehouse() -> String:
+	shell.storage.refresh()
+	return shell.storage.store_text()

@@ -75,7 +75,7 @@ func test_the_storehouse_lists_what_the_family_has() -> void:
 	app.game.state.herbs = 7.2
 	app.game.state.roots = 2
 	shell.advance(0.001)
-	assert_eq(valley.store_text(), "Piedras espirituales: 1.234\nHierbas: 7\nRaíces de niebla: 2\nPíldoras de apoyo: 0\nDeuda con los Shen: 60 piedras")
+	assert_eq(_storehouse(), "Piedras espirituales: 1.234\nHierbas: 7\nRaíces de niebla: 2\nPíldoras de apoyo: 0\nDeuda con los Shen: 60 piedras")
 
 
 func test_at_the_third_stage_buildings_are_shown_but_cannot_be_improved_yet() -> void:
@@ -115,7 +115,7 @@ func test_pressing_pays_and_the_building_is_there_at_once() -> void:
 	assert_eq(app.game.state.fields_level, 2)
 	assert_eq(valley.status_text(Building.FIELDS), "Nivel 2 de 3")
 	assert_eq(valley.improve_button(Building.FIELDS).text, "Mejorar por 30 piedras")
-	assert_eq(valley.store_text().get_slice("\n", 0), "Piedras espirituales: 2")
+	assert_eq(_storehouse().get_slice("\n", 0), "Piedras espirituales: 2")
 	assert_true(valley.improve_button(Building.MEDITATION).disabled, "the stones are gone")
 	assert_string_contains(valley.gives_text(Building.FIELDS), "Puestos para trabajar los campos: 2.")
 	shell.advance(0.001)
@@ -196,3 +196,10 @@ func test_the_sheet_tells_the_lamp_only_once_the_hall_is_repaired() -> void:
 	shell.family.refresh()
 	assert_string_contains(shell.family.sheet_text(), "Su lámpara arde viva en el Salón.")
 	assert_false(shell.family.sheet_text().contains("1,3"), "never the number")
+
+
+# What the storehouse says now: it is read as the player would see it on
+# opening its place.
+func _storehouse() -> String:
+	shell.storage.refresh()
+	return shell.storage.store_text()

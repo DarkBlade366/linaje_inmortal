@@ -1,13 +1,12 @@
 class_name ValleyScreen
 extends Control
-## The valley of the family: what it has stored and the buildings that can
-## be improved with stones.
+## The valley of the family: its events, the Shen and the buildings that can
+## be improved with stones. What it keeps is in the storehouse.
 
 const Building := BuildingRules.Building
 
 var _game: Game
 var _rules: GameRules
-var _store: Label
 var _main: ScrollContainer
 var _events_box: VBoxContainer
 var _no_events: Label
@@ -49,11 +48,6 @@ func _ready() -> void:
 	refresh()
 
 
-## What the storehouse says the family has.
-func store_text() -> String:
-	return _store.text
-
-
 ## The line that says when buildings open, while they are closed.
 func closed_note() -> Label:
 	return _closed_note
@@ -79,8 +73,6 @@ func improve(building: BuildingRules.Building) -> void:
 
 
 func refresh() -> void:
-	var state := _game.state
-	_store.text = "Piedras espirituales: %s\nHierbas: %s\nRaíces de niebla: %d\nPíldoras de apoyo: %d\nDeuda con los Shen: %s piedras" % [Format.whole(floorf(state.stones)), Format.whole(floorf(state.herbs)), state.roots, state.support_pills, Format.whole(state.debt)]
 	_refresh_events()
 	_refresh_shen()
 	var open := _game.is_open(Unlocks.Feature.BUILDINGS)
@@ -288,10 +280,6 @@ func _build() -> void:
 	_debt_part = _shen_button(pay_debt.bind(false))
 	_debt_all = _shen_button(pay_debt.bind(true))
 	_duel_button = _shen_button(duel)
-	_space(column, 14)
-	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Almacén"
-	_rule(column)
-	_store = _label(column, Style.SIZE_BODY)
 	_space(column, 14)
 	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Edificios"
 	_rule(column)

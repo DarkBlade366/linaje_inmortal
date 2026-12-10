@@ -381,7 +381,13 @@ func _start_told() -> void:
 func _show_shell() -> void:
 	shell = GameShell.new(game, _table, _rules, _family_rules, panel)
 	shell.story = _story
+	# The game opens in the place it was left in; the first time, in cultivation.
+	var left_in := slots.place(slot)
+	if left_in != "":
+		shell.start_place = left_in
 	_show(shell)
+	var playing := slot
+	shell.nav.place_chosen.connect(func(id: String) -> void: slots.remember_place(playing, id))
 	# The pulse waits under the settings window as under any panel.
 	shell.cultivation.other_cover = sound_panel.is_open
 
