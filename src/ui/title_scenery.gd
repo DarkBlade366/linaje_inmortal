@@ -3,7 +3,8 @@ extends Control
 ## The picture behind the title: a sect among the clouds, painted, brought to
 ## life by code. The waterfall runs, mist drifts, lanterns flicker, the light
 ## of the door breathes, those who meditate glow and give off qi, cultivators
-## fly on their swords, cranes cross the sky and two more duel on the terrace.
+## fly on their swords, cranes cross the sky, two more duel on the terrace and
+## two talk on the path below.
 ## Every motion is a function of `seconds`, so tests can ask where anything is
 ## at any moment.
 ##
@@ -20,7 +21,7 @@ const PICTURE_SIZE := Vector2(756, 1344)
 const FOLDER := "res://assets/title/"
 const FIGURES: Array[String] = [
 	"flyer_big", "flyer_high", "flyer_low", "crane_a", "crane_b",
-	"fighter_left", "fighter_right",
+	"fighter_left", "fighter_right", "talker_left", "talker_left_gesture", "talker_right",
 ]
 
 const LANTERNS: Array[Vector2] = [
@@ -110,6 +111,27 @@ const MOVE_SECONDS := {"lunge": 1.0, "feint": 0.6, "double": 1.2, "press": 1.8}
 const MOVE_WEIGHTS := {"lunge": 35, "double": 25, "feint": 20, "press": 20}
 const PAUSE := Vector2(0.3, 1.4)
 const SPARK_SECONDS := 0.35
+
+## The two who talk on the path, each laid in the box it was cut from
+## (tools/art/cut_title.py keeps the same boxes). The one on the left also
+## has a pose raising a hand, GESTURE, cut in the same box.
+const TALKERS := {
+	"talker_left": Rect2(650, 860, 33, 66),
+	"talker_right": Rect2(685, 862, 37, 68),
+}
+const GESTURE := "talker_left_gesture"
+## Each round of talk draws by chance when the one on the left gestures.
+const TALK_LOOP := 20.0
+const GESTURE_SECONDS := Vector2(1.2, 2.4)
+const GESTURE_FADE := 0.2
+const TALK_PAUSE := Vector2(1.5, 4.5)
+## After each gesture the one on the right nods: a slight lean towards the other.
+const NOD_DELAY := 0.25
+const NOD_SECONDS := 0.8
+const NOD_TILT := 0.035
+## Both breathe: they grow this much taller and back, each at its own pace.
+const BREATH := 0.012
+const BREATH_SECONDS := Vector2(3.6, 4.3)
 
 ## The stars painted in the sky, and the sparks of qi painted rising above
 ## the pavilion: found in the painting, they twinkle.
@@ -220,6 +242,7 @@ func _ready() -> void:
 	for spot in MEDITATORS:
 		_world.add_child(_make_qi(spot))
 	_painter(_draw_duel, false)
+	_painter(_draw_talk, false)
 	_world.add_child(_make_mist(Vector2(-40, 880), Vector2(836, 300), 0.012, 0.35))
 	_world.add_child(_make_mist(Vector2(-40, 1060), Vector2(836, 320), 0.02, 0.55))
 	close_layer = _painter(_draw_close, false)
@@ -398,6 +421,48 @@ static func duel(time: float) -> Dictionary:
 ## same for the same round: [start, who attacks (0 left, 1 right), kind].
 ## Who attacks and how are drawn each time, so the same one may attack
 ## several times running, and an answer does not copy the attack.
+## The two on the path at `time`: how far the one on the left has raised a
+## hand (gesture, 0-1), how far the one on the right leans in a nod (0-1),
+## and how tall each one is while breathing (1 is as painted).
+static func talk(time: float) -> Dictionary:
+	var round_number := floori(time / TALK_LOOP)
+	var since := time - round_number * TALK_LOOP
+	var gesture := 0.0
+	var nod := 0.0
+	for each: Array in talk_gestures(round_number):
+		var start: float = each[0]
+		var length: float = each[1]
+		if since >= start and since <= start + length:
+			gesture = clampf(minf(since - start, start + length - since) / GESTURE_FADE, 0.0, 1.0)
+		var nodding := (since - start - length - NOD_DELAY) / NOD_SECONDS
+		if nodding > 0.0 and nodding < 1.0:
+			nod = sin(nodding * PI)
+	return {
+		"gesture": gesture,
+		"nod": nod,
+		"left_breath": 1.0 + BREATH * sin(time * TAU / BREATH_SECONDS.x),
+		"right_breath": 1.0 + BREATH * sin(time * TAU / BREATH_SECONDS.y + 2.0),
+	}
+
+
+## The gestures of one round of talk, drawn by chance but the same for the
+## same round: [start, length] in seconds from the start of the round, each
+## followed by its nod, all inside the round.
+static func talk_gestures(round_number: int) -> Array:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(round_number * 6271 + 41)
+	var gestures := []
+	var start := dice.randf_range(0.5, 2.0)
+	while true:
+		var length := dice.randf_range(GESTURE_SECONDS.x, GESTURE_SECONDS.y)
+		var free_from := start + length + NOD_DELAY + NOD_SECONDS
+		if free_from > TALK_LOOP:
+			break
+		gestures.append([start, length])
+		start = free_from + dice.randf_range(TALK_PAUSE.x, TALK_PAUSE.y)
+	return gestures
+
+
 static func duel_moves(round_number: int) -> Array:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash(round_number * 7919 + 13)
@@ -563,6 +628,21 @@ func _draw_duel(canvas: _Painter) -> void:
 		_draw_glow(canvas, centre, 22.0 * sparks, Color(1.0, 0.9, 0.6, sparks))
 
 
+## The two on the path, standing where they were painted: the gesture is
+## laid over the pose at rest, both share one mask so nothing shows through.
+func _draw_talk(canvas: _Painter) -> void:
+	var now := talk(seconds)
+	var left: Rect2 = TALKERS["talker_left"]
+	var right: Rect2 = TALKERS["talker_right"]
+	var left_feet := left.position + Vector2(left.size.x / 2.0, left.size.y)
+	var right_feet := right.position + Vector2(right.size.x / 2.0, right.size.y)
+	var left_size := Vector2(1, now["left_breath"])
+	_draw_figure(canvas, _figures["talker_left"], left_feet, Vector2(0.5, 1.0), left_size)
+	if now["gesture"] > 0.0:
+		_draw_figure(canvas, _figures[GESTURE], left_feet, Vector2(0.5, 1.0), left_size, 0.0, Color(1, 1, 1, now["gesture"]))
+	_draw_figure(canvas, _figures["talker_right"], right_feet, Vector2(0.5, 1.0), Vector2(1, now["right_breath"]), -NOD_TILT * now["nod"])
+
+
 ## A stab: a streak of light shooting straight ahead, brightest at its tip.
 func _draw_thrust(canvas: _Painter, hand: Vector2, faces: int, progress: float) -> void:
 	var length := 12.0 + 30.0 * ease(progress, 0.5)
@@ -587,10 +667,11 @@ func _draw_sweep(canvas: _Painter, shoulder: Vector2, faces: int, progress: floa
 
 
 ## Draws a cut-out figure with the point `anchor` (a part of its width and
-## height) at `spot`, scaled by `scaling`; a negative x mirrors it.
-func _draw_figure(canvas: _Painter, texture: Texture2D, spot: Vector2, anchor: Vector2, scaling: Vector2) -> void:
-	canvas.draw_set_transform(spot, 0.0, scaling * _texel)
-	canvas.draw_texture(texture, -anchor * texture.get_size())
+## height) at `spot`, scaled by `scaling`; a negative x mirrors it. `turn`
+## leans it around that point (negative to the left) and `colour` tints it.
+func _draw_figure(canvas: _Painter, texture: Texture2D, spot: Vector2, anchor: Vector2, scaling: Vector2, turn := 0.0, colour := Color.WHITE) -> void:
+	canvas.draw_set_transform(spot, turn, scaling * _texel)
+	canvas.draw_texture(texture, -anchor * texture.get_size(), colour)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 

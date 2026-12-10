@@ -44,7 +44,7 @@ func test_the_shade_darkens_only_the_lower_part_where_the_menu_is() -> void:
 
 func test_the_picture_moves_with_time() -> void:
 	var before := scenery.seconds
-	await wait_frames(3)
+	await wait_process_frames(3)
 	assert_gt(scenery.seconds, before)
 
 
@@ -488,6 +488,101 @@ func test_a_press_pushes_both_towards_the_one_who_gives_way() -> void:
 	var towards := 1.0 if found[1] == 0 else -1.0
 	var defender: String = "right" if found[1] == 0 else "left"
 	assert_gt((pushed[defender].x - calm[defender].x) * towards, TitleScenery.PRESS * 0.6)
+
+
+# --- The two who talk on the path ------------------------------------------------
+
+func test_the_talkers_are_drawn_from_boxes_as_big_as_their_cuts() -> void:
+	for talker: String in TitleScenery.TALKERS:
+		var box: Rect2 = TitleScenery.TALKERS[talker]
+		assert_almost_eq(TitleScenery.figure_size(talker), box.size, Vector2.ONE * 0.01, talker + " is laid where it was painted")
+	assert_eq(TitleScenery.figure_size(TitleScenery.GESTURE), TitleScenery.figure_size("talker_left"), "both poses share one box")
+	assert_has(TitleScenery.FIGURES, TitleScenery.GESTURE)
+
+
+func test_the_talkers_stand_side_by_side_without_overlapping() -> void:
+	var left: Rect2 = TitleScenery.TALKERS["talker_left"]
+	var right: Rect2 = TitleScenery.TALKERS["talker_right"]
+	assert_false(left.intersects(right), "neither carries a piece of the other")
+	assert_lt(left.end.x, right.position.x + 3.0)
+	assert_almost_eq(left.end.y, right.end.y, 6.0, "both stand on the same path")
+
+
+func test_talk_is_the_same_for_the_same_moment() -> void:
+	assert_eq(TitleScenery.talk(37.3), TitleScenery.talk(37.3))
+	assert_eq(TitleScenery.talk_gestures(5), TitleScenery.talk_gestures(5))
+
+
+func test_each_round_of_talk_has_its_own_gestures() -> void:
+	var different := 0
+	for round_number in range(1, ROUNDS):
+		if TitleScenery.talk_gestures(round_number) != TitleScenery.talk_gestures(0):
+			different += 1
+	assert_gt(different, ROUNDS / 2, "not the same talk over and over")
+
+
+func test_gestures_never_overlap_and_leave_room_for_the_nod_in_their_round() -> void:
+	var lengths := {}
+	for round_number in ROUNDS:
+		var gestures := TitleScenery.talk_gestures(round_number)
+		assert_gte(gestures.size(), 1, "someone always says something")
+		var free_from := 0.0
+		for gesture: Array in gestures:
+			var start: float = gesture[0]
+			var length: float = gesture[1]
+			assert_gte(start, free_from, "round %d: starts after the last nod" % round_number)
+			assert_between(length, TitleScenery.GESTURE_SECONDS.x, TitleScenery.GESTURE_SECONDS.y)
+			lengths[snappedf(length, 0.1)] = true
+			free_from = start + length + TitleScenery.NOD_DELAY + TitleScenery.NOD_SECONDS
+		assert_lte(free_from, TitleScenery.TALK_LOOP, "round %d: the last nod ends inside it" % round_number)
+	assert_gt(lengths.size(), 3, "gestures do not all last the same")
+
+
+func test_a_gesture_fades_in_holds_and_fades_out() -> void:
+	var gesture: Array = TitleScenery.talk_gestures(0)[0]
+	var start: float = gesture[0]
+	var length: float = gesture[1]
+	var fade := TitleScenery.GESTURE_FADE
+	assert_eq(TitleScenery.talk(start - 0.05)["gesture"], 0.0, "not before")
+	assert_almost_eq(TitleScenery.talk(start + fade / 2.0)["gesture"], 0.5, 0.01, "fading in")
+	assert_eq(TitleScenery.talk(start + length / 2.0)["gesture"], 1.0, "held")
+	assert_almost_eq(TitleScenery.talk(start + length - fade / 2.0)["gesture"], 0.5, 0.01, "fading out")
+	assert_eq(TitleScenery.talk(start + length + 0.05)["gesture"], 0.0, "never left half way")
+
+
+func test_the_one_who_listens_nods_after_each_gesture_and_never_during_it() -> void:
+	for round_number in 5:
+		for gesture: Array in TitleScenery.talk_gestures(round_number):
+			var start: float = round_number * TitleScenery.TALK_LOOP + gesture[0]
+			var ends: float = start + gesture[1]
+			assert_eq(TitleScenery.talk(start + gesture[1] / 2.0)["nod"], 0.0, "listens still while the other speaks")
+			var nod_middle: float = ends + TitleScenery.NOD_DELAY + TitleScenery.NOD_SECONDS / 2.0
+			assert_almost_eq(TitleScenery.talk(nod_middle)["nod"], 1.0, 0.01, "nods once the other is done")
+			assert_eq(TitleScenery.talk(ends + TitleScenery.NOD_DELAY + TitleScenery.NOD_SECONDS + 0.05)["nod"], 0.0)
+
+
+func test_talk_never_jumps_even_from_one_round_to_the_next() -> void:
+	var before := TitleScenery.talk(0.0)
+	var time := FRAME
+	while time < TitleScenery.TALK_LOOP * 3.0:
+		var now := TitleScenery.talk(time)
+		for key: String in ["gesture", "nod"]:
+			assert_between(float(now[key]), 0.0, 1.0)
+			assert_lt(absf(now[key] - before[key]), FRAME / TitleScenery.GESTURE_FADE + 0.01, "%s at %.2f" % [key, time])
+		for key: String in ["left_breath", "right_breath"]:
+			assert_almost_eq(float(now[key]), 1.0, TitleScenery.BREATH + 0.0001)
+			assert_lt(absf(now[key] - before[key]), 0.001, "%s at %.2f" % [key, time])
+		before = now
+		time += FRAME
+
+
+func test_the_two_breathe_out_of_step() -> void:
+	var apart := 0
+	for step in 40:
+		var now := TitleScenery.talk(step * 0.25)
+		if absf(now["left_breath"] - now["right_breath"]) > TitleScenery.BREATH * 0.5:
+			apart += 1
+	assert_gt(apart, 5)
 
 
 # --- Helpers -------------------------------------------------------------------------
