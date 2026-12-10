@@ -148,6 +148,17 @@ func test_the_card_of_the_chapter_names_it_hides_the_corner_and_ends_by_itself()
 	assert_eq(app.panel.title_text(), "Etapa 1: Piel", "the arrival is told once the game shows")
 
 
+func test_each_part_of_the_beginning_has_its_music() -> void:
+	assert_not_null(app.title)
+	assert_eq(app.sound.music_track, "title", "the calm piece under the title")
+	_choose_names("Mei", "Zhao")
+	assert_eq(app.sound.music_track, "story", "the sad piece through the story")
+	app.story.skip()
+	assert_eq(app.sound.music_track, "story", "and on through the chapter card")
+	app.finish_chapter_card()
+	assert_eq(app.sound.music_track, "", "the game asks for the valley, which has no file yet: silence")
+
+
 func test_ending_the_card_twice_shows_the_game_once() -> void:
 	_choose_names("Mei", "Zhao")
 	app.story.skip()

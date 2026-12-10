@@ -406,13 +406,23 @@ func _show(screen: Control) -> void:
 		chapter_card = null
 	if screen != shell:
 		shell = null
-	sound.play_music("valley" if screen == shell else "title")
+	sound.play_music(_track_for(screen))
 	corner_button.text = "Menú" if screen == shell else "Ajustes"
 	# The title has "Ajustes" in its own menu.
 	corner_button.visible = screen != title and screen != chapter_card
 	_stage.add_child(screen)
 	screen.modulate.a = 0.0
 	create_tween().tween_property(screen, "modulate:a", 1.0, FADE_SECONDS)
+
+
+## The music under a screen: the valley in the game, the sad track through
+## the story and its chapter card, the calm one everywhere else.
+func _track_for(screen: Control) -> String:
+	if screen == shell:
+		return "valley"
+	if screen == story or screen == chapter_card:
+		return "story"
+	return "title"
 
 
 func _fade_away(old: Control) -> void:

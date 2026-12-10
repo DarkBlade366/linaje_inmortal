@@ -335,13 +335,15 @@ func test_the_real_sounds_are_short_where_they_must_be() -> void:
 	assert_between(board.stream_of("lamp_light").get_length(), 0.2, 1.0, "as long as the lamp takes to light")
 
 
-func test_the_title_track_is_the_wind_and_it_loops() -> void:
+func test_the_title_and_story_tracks_are_real_music_that_loops() -> void:
 	_board()
-	assert_true(board.play_music("title"))
-	assert_eq(board.music_track, "title")
-	assert_between(board._music.stream.get_length(), 30.0, 120.0)
-	var wind := board._music.stream as AudioStreamWAV
-	assert_eq(wind.loop_mode, AudioStreamWAV.LOOP_FORWARD, "the file itself loops, with no gap")
+	for track: String in ["title", "story"]:
+		assert_true(board.play_music(track), track)
+		assert_eq(board.music_track, track)
+		assert_between(board._music.stream.get_length(), 60.0, 300.0, "%s is a whole piece, not a short sound" % track)
+		var music := board._music.stream as AudioStreamOggVorbis
+		assert_not_null(music, "%s is an ogg" % track)
+		assert_true(music.loop, "%s loops by itself, with no gap" % track)
 
 
 func test_the_bell_rings_when_the_title_appears() -> void:
