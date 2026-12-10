@@ -38,6 +38,25 @@ func test_where_the_player_is_sits_right_under_continue() -> void:
 	assert_eq(title.summary_label.get_parent().get_theme_constant("separation"), 0, "and no gap")
 
 
+func test_where_the_player_is_reads_over_the_mist() -> void:
+	var title := _title(TitleScreen.Mode.CONTINUE, "Zhao Mei · Temple del Cuerpo, etapa 4")
+	var label := title.summary_label
+	assert_gt(label.get_theme_color("font_color").get_luminance(), 0.8, "light letters")
+	assert_gte(label.get_theme_constant("outline_size"), 8, "with a dark edge")
+	assert_lt(label.get_theme_color("font_outline_color").get_luminance(), 0.1)
+	assert_gte(label.get_theme_font_size("font_size"), 20, "not small")
+	assert_eq(label.get_theme_font("font"), Style.regular(), "upright, not italic")
+
+
+func test_new_game_and_settings_sit_close_under_continue() -> void:
+	var title := _title(TitleScreen.Mode.CONTINUE, "Zhao Mei · Temple del Cuerpo, etapa 4")
+	var menu := title.summary_label.get_parent()
+	var gap := menu.get_child(title.summary_label.get_index() + 1) as Control
+	assert_eq(gap.get_index() + 1, title.new_game_button.get_index(), "only a small gap before \"Nueva partida\"")
+	assert_lte(gap.custom_minimum_size.y, 16.0)
+	assert_eq(title.settings_button.get_index(), title.new_game_button.get_index() + 1, "and \"Ajustes\" right after it")
+
+
 func test_the_menu_is_words_without_boxes() -> void:
 	var title := _title(TitleScreen.Mode.CONTINUE, "Zhao Mei")
 	for button: Button in [title.continue_button, title.new_game_button, title.settings_button]:

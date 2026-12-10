@@ -65,6 +65,13 @@ const ANSWER_SECONDS := 0.12
 const SIZE_CONTINUE := 46
 const SIZE_NEW_GAME := 30
 const SIZE_SETTINGS := 25
+## Who you are and how far you got, just under "Continuar": light, with a dark
+## edge, to read over the mist.
+const SIZE_SUMMARY := 21
+const SUMMARY_COLOUR := Style.INK
+const SUMMARY_EDGE := 8
+## Between that line and "Nueva partida".
+const GAP_AFTER_SUMMARY := 14.0
 
 var mode: Mode = Mode.NEW
 ## Who and where, shown just under "Continuar".
@@ -135,10 +142,10 @@ func _ready() -> void:
 		continue_button = _word(menu, "Continuar", SIZE_CONTINUE, Style.GOLD)
 		continue_button.pressed.connect(func() -> void: continue_pressed.emit())
 		# Just under "Continuar": it belongs to it.
-		summary_label = _label(menu, summary, 18, Style.INK_DIM, Style.italic())
-		summary_label.add_theme_constant_override("outline_size", 6)
-		summary_label.add_theme_color_override("font_outline_color", Color(Style.NIGHT, 0.8))
-		_space(menu, 26)
+		summary_label = _label(menu, summary, SIZE_SUMMARY, SUMMARY_COLOUR, Style.regular())
+		summary_label.add_theme_constant_override("outline_size", SUMMARY_EDGE)
+		summary_label.add_theme_color_override("font_outline_color", Color(Style.NIGHT, 0.95))
+		_space(menu, GAP_AFTER_SUMMARY)
 	new_game_button = _word(menu, "Nueva partida", SIZE_NEW_GAME if mode == Mode.CONTINUE else SIZE_CONTINUE - 6, Style.INK if mode == Mode.CONTINUE else Style.GOLD)
 	new_game_button.pressed.connect(func() -> void: new_game_pressed.emit())
 	settings_button = _word(menu, "Ajustes", SIZE_SETTINGS, Style.INK_DIM)
