@@ -103,7 +103,6 @@ func test_the_names_lead_to_the_opening_which_names_the_player() -> void:
 	assert_string_contains(app.story.page_text(), "la familia Zhao")
 	app.story.advance()
 	assert_string_contains(app.story.page_text(), "es tuyo, Mei")
-	assert_eq(app.story.hint_text(), StoryScreen.HINT_NEXT)
 	assert_false(app.game.state.begun, "the game has not begun yet")
 
 
@@ -112,7 +111,6 @@ func test_the_last_page_of_the_opening_begins_the_game() -> void:
 	for _page in range(5):
 		app.story.advance()
 	assert_eq(app.story.page_number(), 6)
-	assert_eq(app.story.hint_text(), StoryScreen.HINT_LAST)
 	app.story.advance()
 	assert_null(app.story)
 	assert_not_null(app.shell)

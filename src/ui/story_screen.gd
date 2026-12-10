@@ -2,15 +2,16 @@ class_name StoryScreen
 extends Control
 ## The story told page by page, as a manhwa: the painted picture of the page
 ## above, travelling slowly while it is read, and the text below. A touch or
-## a click anywhere turns the page; "Saltar" at the bottom ends the story.
+## a click anywhere turns the page; "Saltar ››" at the bottom right ends the
+## story. Once the text of a page has appeared, a small arrow beats under it,
+## as in visual novels, to say that a touch goes on.
 
 signal finished
 
 const FADE_SECONDS := 0.9
 ## The picture's share of the height of the screen.
 const PICTURE_SHARE := 0.6
-const HINT_NEXT := "Toca para seguir"
-const HINT_LAST := "Toca para empezar"
+const SKIP_TEXT := "Saltar ››"
 
 var pages: Array[StoryPage] = []
 var given_name: String = ""
@@ -20,9 +21,8 @@ var first_page: int = 1
 
 var picture: StoryPicture
 var skip_button: Button
-var hint_label: Label
+var next_mark: NextMark
 var _text: Label
-var _counter: Label
 var _index: int = 0
 var _fade: float = 1.0
 var _done: bool = false
@@ -63,21 +63,18 @@ func _ready() -> void:
 	_text.add_theme_constant_override("line_spacing", 8)
 	lower.add_child(_text)
 
+	next_mark = NextMark.new()
+	next_mark.custom_minimum_size = Vector2(NextMark.WIDTH, NextMark.HEIGHT)
+	next_mark.size_flags_horizontal = Control.SIZE_SHRINK_END
+	next_mark.visible = false
+	lower.add_child(next_mark)
+
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_END
 	lower.add_child(row)
-	skip_button = MenuFrame.word(row, "Saltar", Style.SIZE_SMALL, Style.DULL_GOLD)
+	skip_button = MenuFrame.word(row, SKIP_TEXT, Style.SIZE_SMALL, Style.DULL_GOLD)
 	skip_button.pressed.connect(skip)
-	_counter = Label.new()
-	_counter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_counter.add_theme_font_size_override("font_size", Style.SIZE_TINY)
-	_counter.add_theme_color_override("font_color", Style.INK_FAINT)
-	row.add_child(_counter)
-	hint_label = Label.new()
-	hint_label.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-	hint_label.add_theme_color_override("font_color", Style.INK_DIM)
-	row.add_child(hint_label)
 
 	_index = clampi(first_page - 1, 0, maxi(pages.size() - 1, 0))
 	_show_page(true)
@@ -86,7 +83,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_fade = minf(_fade + delta / FADE_SECONDS, 1.0)
 	_text.modulate.a = _fade
-	hint_label.modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() / 1000.0 * 2.2)
+	next_mark.visible = _fade >= 1.0 and not _done
 
 
 ## A touch or a click anywhere but on "Saltar" turns the page, when the finger
@@ -117,10 +114,6 @@ func page_text() -> String:
 	return _text.text
 
 
-func hint_text() -> String:
-	return hint_label.text
-
-
 ## Goes to the next page, or ends the story after the last one.
 func advance() -> void:
 	if _done:
@@ -148,6 +141,39 @@ func _show_page(first: bool) -> void:
 	var page := pages[_index]
 	_text.text = page.text_for(given_name, family_name)
 	picture.show_page(page, first)
-	_counter.text = "%d / %d" % [_index + 1, pages.size()]
-	hint_label.text = HINT_LAST if _index == pages.size() - 1 else HINT_NEXT
 	_fade = 0.0
+	next_mark.visible = false
+
+
+## The small gold arrow that beats under a page once its text is in: a touch
+## goes on. Drawn, not written, because the fonts of the game lack the glyph.
+class NextMark extends Control:
+	const WIDTH := 28.0
+	const HEIGHT := 22.0
+	## How far it bobs down and back, and how many times a second.
+	const BOB := 4.0
+	const BEATS := 1.2
+
+	var seconds: float = 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		if not visible:
+			seconds = 0.0
+			return
+		seconds += delta
+		queue_redraw()
+
+	## How far down the arrow is at a time: 0 at rest, BOB at the bottom.
+	static func drop(time: float) -> float:
+		return BOB * 0.5 * (1.0 - cos(time * BEATS * TAU))
+
+	func _draw() -> void:
+		var top := drop(seconds) + 2.0
+		var half := WIDTH * 0.32
+		var middle := size.x - WIDTH * 0.5
+		var tip := Vector2(middle, top + half * 1.1)
+		var points := PackedVector2Array([Vector2(middle - half, top), Vector2(middle + half, top), tip])
+		draw_colored_polygon(points, Style.GOLD)

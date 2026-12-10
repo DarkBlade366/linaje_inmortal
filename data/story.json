@@ -3,7 +3,7 @@
     {
       "lamp": "out",
       "old_lamp": "hidden",
-      "text": "Llueve tres días sobre el valle de Niebla Quieta. Al cuarto, la familia {apellido} entierra a su cabeza de familia.\n\nSu lámpara se apagó en el Salón la misma noche. Así lo supieron todos, antes de que nadie lo dijera.",
+      "text": "Hace tres días que llueve sobre el valle de Niebla Quieta. Hoy, la familia {apellido} entierra a su cabeza de familia.\n\nSu lámpara se apagó en el Salón la noche en que murió. Así lo supieron todos, antes de que nadie lo dijera.",
       "picture": "funeral",
       "pan": [0.05, 0.5]
     },
