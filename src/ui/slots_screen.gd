@@ -174,12 +174,22 @@ func _on_card_input(event: InputEvent, slot: int) -> void:
 
 
 func _place(summary: SlotSummary) -> String:
-	var realm := table.realm(summary.realm_order) if table != null else null
-	return "%s, etapa %d" % [realm.name, summary.stage] if realm != null else "Etapa %d" % summary.stage
+	return place_of(summary, table)
 
 
 func _when(summary: SlotSummary) -> String:
-	var away := now - summary.saved_at
+	return when_of(summary, now)
+
+
+## Where the lineage of a slot is: "Temple del Cuerpo, etapa 3".
+static func place_of(summary: SlotSummary, realms: RealmTable) -> String:
+	var realm := realms.realm(summary.realm_order) if realms != null else null
+	return "%s, etapa %d" % [realm.name, summary.stage] if realm != null else "Etapa %d" % summary.stage
+
+
+## When a slot was last played, from that moment: "Jugada hace 2 h".
+static func when_of(summary: SlotSummary, at: float) -> String:
+	var away := at - summary.saved_at
 	if away < 60.0:
 		return "Jugada hace un momento"
 	return "Jugada hace " + Format.duration(away)

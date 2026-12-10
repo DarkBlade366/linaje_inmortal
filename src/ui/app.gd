@@ -41,6 +41,7 @@ var panel: ModalPanel
 ## Everything that is heard, and the panel that sets how loud.
 var sound: SoundBoard
 var sound_panel: SoundPanel
+var erase_window: EraseWindow
 # Where "Volver" leads from the names ("slots" or the title), and the slot
 # that was open before a free one was opened to begin in it.
 var _names_back_to := ""
@@ -163,6 +164,10 @@ func _build_sound() -> void:
 	sound_panel.changed.connect(_on_sound_changed)
 	add_child(sound_panel)
 
+	erase_window = EraseWindow.new()
+	erase_window.confirmed.connect(_erase)
+	add_child(erase_window)
+
 
 ## Opens the sound settings.
 func open_sound() -> void:
@@ -279,15 +284,10 @@ func start_in_slot(chosen: int) -> void:
 
 func ask_to_erase(chosen: int) -> void:
 	var summary := slots.summary(chosen)
-	var what := ""
-	match summary.status:
-		SlotSummary.Status.READY, SlotSummary.Status.RECOVERED:
-			what = "la partida de %s" % summary.player_name
-		SlotSummary.Status.DAMAGED:
-			what = "la partida dañada"
-		_:
-			return
-	panel.ask("Borrar partida", "Se borrará %s, de la ranura %d, con todo su progreso. No se puede deshacer." % [what, chosen], "Borrar", func() -> void: _erase(chosen), "Conservarla")
+	if not summary.is_playable() and summary.status != SlotSummary.Status.DAMAGED:
+		return
+	var now := clock.now()
+	erase_window.open(chosen, summary, SlotsScreen.place_of(summary, _table), SlotsScreen.when_of(summary, now))
 
 
 func _erase(chosen: int) -> void:

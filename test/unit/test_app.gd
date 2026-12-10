@@ -467,17 +467,35 @@ func test_a_slot_says_which_one_is_being_played() -> void:
 func test_erasing_asks_first_and_declining_keeps_the_game() -> void:
 	_two_games()
 	app.slots_screen.erase_buttons[1].pressed.emit()
-	assert_eq(app.panel.title_text(), "Borrar partida")
-	assert_string_contains(app.panel.body_text(), "la partida de Zhao Mei, de la ranura 1")
-	app.panel.press(false)
+	assert_true(app.erase_window.is_open())
+	assert_false(app.panel.is_open(), "no generic panel any more")
+	assert_eq(app.erase_window.name_label.text, "Zhao Mei")
+	assert_string_starts_with(app.erase_window.place_label.text, "Ranura 1 · ")
+	assert_string_starts_with(app.erase_window.when_label.text, "Jugada hace")
+	assert_eq(app.erase_window.lamp.burning, 1.0, "its lamp burns")
+	app.erase_window.keep_button.pressed.emit()
+	assert_false(app.erase_window.is_open())
 	assert_eq(app.slots.summary(1).player_name, "Zhao Mei")
 	assert_not_null(app.slots_screen)
+
+
+func test_erasing_waits_for_the_lamp_to_go_out() -> void:
+	_two_games()
+	app.slots_screen.erase_buttons[1].pressed.emit()
+	app.erase_window.erase_button.pressed.emit()
+	assert_true(app.erase_window.is_erasing())
+	assert_eq(app.slots.summary(1).player_name, "Zhao Mei", "nothing is erased while the lamp goes out")
+	await wait_seconds(EraseWindow.GOING_OUT_SECONDS + 0.3)
+	assert_eq(app.slots.summary(1).status, SlotSummary.Status.EMPTY, "erased once it is out")
+	assert_false(app.erase_window.is_open())
+	assert_eq(app.slots_screen.line_text(1), "Libre")
 
 
 func test_erasing_another_slot_keeps_the_open_game() -> void:
 	_two_games()
 	app.slots_screen.erase_buttons[1].pressed.emit()
-	app.panel.press()
+	app.erase_window.erase_button.pressed.emit()
+	app.erase_window.finish_erasing()
 	assert_eq(app.slots.summary(1).status, SlotSummary.Status.EMPTY)
 	assert_not_null(app.slots_screen, "the slots are shown again, up to date")
 	assert_eq(app.slots_screen.line_text(1), "Libre")
@@ -488,7 +506,8 @@ func test_erasing_another_slot_keeps_the_open_game() -> void:
 func test_erasing_the_open_slot_leaves_a_fresh_game_there() -> void:
 	_two_games()
 	app.slots_screen.erase_buttons[2].pressed.emit()
-	app.panel.press()
+	app.erase_window.erase_button.pressed.emit()
+	app.erase_window.finish_erasing()
 	assert_eq(app.slots.summary(2).status, SlotSummary.Status.EMPTY)
 	assert_false(app.game.state.begun)
 	app.slots_screen.back_button.pressed.emit()
@@ -540,6 +559,7 @@ func test_a_slot_from_a_newer_version_offers_nothing() -> void:
 	app.ask_to_erase(2)
 	assert_not_null(app.slots_screen, "nothing happened")
 	assert_false(app.panel.is_open())
+	assert_false(app.erase_window.is_open())
 
 
 func test_a_slot_with_a_game_cannot_be_started_over_without_erasing() -> void:

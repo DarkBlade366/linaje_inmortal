@@ -14,7 +14,6 @@ const CLOSE_SECONDS := 0.12
 ## The window grows from this size as it opens.
 const OPEN_FROM := 0.94
 const WINDOW_WIDTH := 620.0
-const WINDOW_COLOUR := Color("10161a")
 const KNOB := 15.0
 
 ## Per row: speaker (a toggle: pressed is silenced), bar and number.
@@ -50,7 +49,7 @@ func _ready() -> void:
 
 	window = PanelContainer.new()
 	window.custom_minimum_size = Vector2(WINDOW_WIDTH, 0)
-	window.add_theme_stylebox_override("panel", _window_box())
+	window.add_theme_stylebox_override("panel", WindowFrame.box())
 	window.resized.connect(func() -> void: window.pivot_offset = window.size / 2.0)
 	center.add_child(window)
 
@@ -117,12 +116,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_shade_input(event: InputEvent) -> void:
-	var touched := false
-	if event is InputEventMouseButton:
-		touched = (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
-	elif event is InputEventScreenTouch:
-		touched = (event as InputEventScreenTouch).pressed
-	if touched and _open:
+	if WindowFrame.touches_outside(event) and _open:
 		close()
 
 
@@ -177,32 +171,9 @@ func _refresh() -> void:
 # --- Building the window ----------------------------------------------------------
 
 func _header(column: VBoxContainer) -> void:
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 12)
-	column.add_child(top)
-	var balance := Control.new()
-	balance.custom_minimum_size = Vector2(56, 56)
-	top.add_child(balance)
-	top.add_child(_ornament(false))
-	var title := Label.new()
-	title.text = "Ajustes"
-	title.add_theme_font_override("font", Style.display())
-	title.add_theme_font_size_override("font_size", 40)
-	title.add_theme_color_override("font_color", Style.GOLD)
-	title.add_theme_color_override("font_outline_color", Color(Style.NIGHT, 0.9))
-	title.add_theme_constant_override("outline_size", 6)
-	top.add_child(title)
-	top.add_child(_ornament(true))
-	close_button = Button.new()
-	close_button.custom_minimum_size = Vector2(56, 56)
-	close_button.focus_mode = Control.FOCUS_ALL
-	close_button.tooltip_text = "Cerrar"
-	_plain(close_button)
-	close_button.draw.connect(_draw_cross)
-	close_button.mouse_entered.connect(close_button.queue_redraw)
-	close_button.mouse_exited.connect(close_button.queue_redraw)
+	var parts := WindowFrame.header(column, "Ajustes")
+	close_button = parts["cross"] as Button
 	close_button.pressed.connect(close)
-	top.add_child(close_button)
 
 
 func _section(column: VBoxContainer, text: String) -> void:
@@ -235,7 +206,7 @@ func _row(column: VBoxContainer, row: String) -> void:
 	speaker.custom_minimum_size = Vector2(56, 56)
 	speaker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	speaker.tooltip_text = "Silenciar"
-	_plain(speaker)
+	WindowFrame.plain(speaker)
 	speaker.draw.connect(_draw_speaker.bind(row))
 	speaker.toggled.connect(func(_on: bool) -> void: _took())
 	line.add_child(speaker)
@@ -278,29 +249,6 @@ func _row(column: VBoxContainer, row: String) -> void:
 
 ## A button that shows only what is drawn on it: no box in any state, so a
 ## silenced speaker never lights up.
-func _plain(button: Button) -> void:
-	Style.make_plain(button)
-	for state: String in ["hover_pressed", "focus"]:
-		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-
-
-func _window_box() -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = WINDOW_COLOUR
-	box.border_color = Style.GOLD_DEEP
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(14)
-	box.shadow_color = Color(0, 0, 0, 0.6)
-	box.shadow_size = 24
-	box.content_margin_left = 40
-	box.content_margin_right = 40
-	box.content_margin_top = 28
-	box.content_margin_bottom = 30
-	return box
-
-
-## The bar: a dark track, a gold fill (grey when silenced) and no painted
-## grabber: the knob is drawn over it, a jade bead.
 func _style_bar(bar: HSlider) -> void:
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color("05080a")
@@ -326,22 +274,6 @@ func _fill(muted: bool) -> StyleBoxFlat:
 	fill.content_margin_top = 6
 	fill.content_margin_bottom = 6
 	return fill
-
-
-func _ornament(leftward: bool) -> Control:
-	var line := Control.new()
-	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.draw.connect(func() -> void:
-		var y := line.size.y / 2.0
-		var steps := 24
-		for i in steps:
-			var along := float(i) / steps
-			var fade := 1.0 - along if leftward else along
-			line.draw_line(Vector2(line.size.x * along, y), Vector2(line.size.x * (along + 1.0 / steps), y), Color(Style.GOLD_DEEP, fade), 1.5)
-		var tip := Vector2(4, y) if leftward else Vector2(line.size.x - 4, y)
-		line.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -5), tip + Vector2(5, 0), tip + Vector2(0, 5), tip + Vector2(-5, 0)]), Style.GOLD))
-	return line
 
 
 # --- Drawing --------------------------------------------------------------------
@@ -381,15 +313,6 @@ func _draw_speaker(row: String) -> void:
 ## The colour of a row's speaker: gold when it sounds, grey when silenced.
 func speaker_colour(row: String) -> Color:
 	return Style.INK_DIM if looks_muted(row) else Style.GOLD
-
-
-func _draw_cross() -> void:
-	var c := close_button.size / 2.0
-	var bright := close_button.is_hovered() or close_button.has_focus()
-	close_button.draw_circle(c, 24.0, Color(Style.NIGHT, 0.6))
-	close_button.draw_arc(c, 24.0, 0, TAU, 40, Style.GOLD if bright else Color(Style.GOLD_DEEP, 0.8), 1.5, true)
-	close_button.draw_line(c + Vector2(-9, -9), c + Vector2(9, 9), Style.GOLD, 3.0, true)
-	close_button.draw_line(c + Vector2(9, -9), c + Vector2(-9, 9), Style.GOLD, 3.0, true)
 
 
 static func _volume_of(settings: SoundSettings, row: String) -> float:
