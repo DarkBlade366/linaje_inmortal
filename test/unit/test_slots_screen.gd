@@ -56,14 +56,14 @@ func test_a_card_with_a_game_shows_who_where_and_when_with_its_lamp_lit() -> voi
 	assert_eq(screen.detail_text(1), "Etapa 4", "without the table of realms only the stage is known")
 	assert_string_contains(screen.when_text(1), "Jugada hace 2 h")
 	assert_eq(screen.when_text(2), "Jugada hace un momento")
-	assert_eq((screen.lamps[1] as MenuFrame.Lamp).burning, 1.0)
+	assert_eq((screen.lamps[1] as SoulLamp).burning, 1.0)
 
 
 func test_a_free_card_has_its_lamp_out_and_offers_to_begin() -> void:
 	assert_eq(screen.line_text(3), "Libre")
 	assert_string_contains(screen.detail_text(3), "esperando un linaje")
 	assert_eq(screen.when_text(3), "")
-	assert_eq((screen.lamps[3] as MenuFrame.Lamp).burning, 0.0)
+	assert_eq((screen.lamps[3] as SoulLamp).burning, 0.0)
 	assert_true(screen.start_buttons.has(3))
 	assert_false(screen.play_buttons.has(3))
 	assert_false(screen.erase_buttons.has(3), "nothing to erase")
@@ -141,7 +141,7 @@ func test_a_damaged_slot_can_be_begun_again_or_erased_and_a_newer_one_touched_no
 	screen.press_card(2)
 	assert_eq(played.size() + started.size(), 0, "a newer game cannot be touched")
 	assert_string_contains(screen.when_text(3), "recuperada del respaldo")
-	assert_eq((screen.lamps[2] as MenuFrame.Lamp).burning, 0.0)
+	assert_eq((screen.lamps[2] as SoulLamp).burning, 0.0)
 
 
 func test_back_is_at_the_top_and_answers_touches() -> void:

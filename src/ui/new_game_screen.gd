@@ -28,7 +28,7 @@ var preview: Label
 var problem_label: Label
 var suggest_button: Button
 var begin_button: Button
-var lamp: MenuFrame.Lamp
+var lamp: SoulLamp
 ## The line of light under "Encender mi lámpara", shown when it can be pressed.
 var begin_glow: Control
 
@@ -55,10 +55,9 @@ func _ready() -> void:
 	inner.add_theme_constant_override("separation", 14)
 	card.add_child(inner)
 
-	lamp = MenuFrame.Lamp.new()
+	lamp = SoulLamp.new()
 	lamp.burning = 0.0
-	lamp.size_by = 2.2
-	lamp.custom_minimum_size = Vector2(0, 190)
+	lamp.custom_minimum_size = Vector2(0, 210)
 	inner.add_child(lamp)
 	preview = MenuFrame.text(inner, "", SIZE_PREVIEW, Style.GOLD, Style.display(), true)
 

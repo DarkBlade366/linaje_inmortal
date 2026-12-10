@@ -125,27 +125,3 @@ static func word(parent: Control, words: String, font_size: int, colour: Color) 
 	parent.add_child(button)
 	WordAnswer.attach(button)
 	return button
-
-
-## A lamp drawn by code, lit as far as [member burning] says (0 is out).
-class Lamp extends Control:
-	var burning := 1.0:
-		set(value):
-			burning = value
-			queue_redraw()
-	var size_by := 1.0
-	var seconds := 0.0
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _process(delta: float) -> void:
-		if burning > 0.0:
-			seconds += delta
-			queue_redraw()
-
-	func _draw() -> void:
-		var base := Vector2(size.x / 2.0, size.y * 0.86)
-		if burning > 0.0:
-			Style.draw_glow(self, base + Vector2(0, -34.0 * size_by), 46.0 * size_by * (0.6 + 0.4 * burning), Style.GOLD, 0.45 * burning)
-		Style.draw_lamp(self, base, size_by, burning, Style.GOLD, 0.0, seconds, 1.0)

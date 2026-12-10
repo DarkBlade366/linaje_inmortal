@@ -102,7 +102,7 @@ func _add_slot(list: VBoxContainer, summary: SlotSummary) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(row)
 
-	var lamp := MenuFrame.Lamp.new()
+	var lamp := SoulLamp.new()
 	lamp.burning = 1.0 if playable else 0.0
 	lamp.custom_minimum_size = Vector2(84, 120)
 	row.add_child(lamp)
