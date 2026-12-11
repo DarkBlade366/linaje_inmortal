@@ -1,9 +1,9 @@
 #!/bin/bash
 # run.sh <garment.glb> <color> <anims...> : runs the cloth test and builds the two sheets
 S=${SCRATCH:?set SCRATCH to a work folder}; G=$1; C=$2; shift 2
-cd ~/WorkSpace/Personal/LinajeInmortal; Q="$PWD/art_bases/quaternius"; rm -f $S/cloth/f1/*
-timeout 580 godot --path . --fixed-fps 30 -s $PWD/tools/prototypes/cloth/cloth_test.gd -- ${BODY:-$S/vroid/hombredesnudo.glb} $G "$Q/ual1/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb" "$Q/ual2/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb" $S/cloth/f1 "$C" "$@" 2>&1 | grep -E "SCRIPT ERROR|hidden|REPORT"
-cd $S/cloth/f1 && python3 -I - "$@" <<'PY'
+cd ~/WorkSpace/Personal/LinajeInmortal; Q="$PWD/art_bases/quaternius"; O=${OUT:-$S/cloth/f1}; mkdir -p $O; rm -f $O/*
+timeout 580 godot --path . --fixed-fps 30 -s $PWD/tools/prototypes/cloth/cloth_test.gd -- ${BODY:-$S/vroid/hombredesnudo.glb} $G "$Q/ual1/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb" "$Q/ual2/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb" $O "$C" "$@" 2>&1 | grep -E "SCRIPT ERROR|hidden|REPORT"
+cd $O && python3 -I - "$@" <<'PY'
 import sys, glob
 from PIL import Image
 anims=[a.split(':')[1] for a in sys.argv[1:]]

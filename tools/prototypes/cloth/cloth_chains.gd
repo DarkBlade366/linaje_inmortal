@@ -32,11 +32,17 @@ var point_radius := 0.012  # thickness kept between the cloth and a collider
 var bend_keep := 0.72      # cloth does not fold: a point stays this far, over the two segments, from the one two above
 var iterations := 4
 var substeps := 6
+## Motion limit: a free point never strays further than this (at the hem; less higher up) from
+## where the body would hold it, so the cloth cannot stay lifted or flap open when the body moves.
+var max_dist := 0.0
+## The garment layer underneath (a sleeve over the skirt): this cloth is always kept outside it.
+var under: Node = null
+var layer_gap := 0.02
 
 const TARGET_SEWING := 6   # passes that keep the carried shape sewn together
 const SWING_FROM := 0.08  # a thigh starts carrying the cloth once it swings this far (sine) its way
 const SWING_FULL := 0.25  # and carries it fully this much further
-const CARRY_RAMP := 0.07   # below the hip joint, the stretch over which the thigh takes the cloth
+const CARRY_RAMP := 0.14   # below the hip joint, the stretch over which the thigh takes the cloth
 
 var _chains: Array = []    # per chain: PackedInt32Array of bone indices
 var _rest: Array = []      # per chain: PackedVector3Array of points in the anchor's rest space
@@ -52,6 +58,13 @@ var _hip_rows := 0         # the first joints of every chain, down to the hip jo
 var _prev_caps: Array = []
 var _targets: Array = []
 var _ready_sim := false
+var _free_from := PackedInt32Array()   # per chain: the first joint the simulation moves
+# the shape of this cloth as a layer for the one over it: centre, up, and per chain its points
+var _center := Vector3.ZERO
+var _up := Vector3.UP
+var _side := Vector3.RIGHT
+var _top_h := 0.0
+var _hem_h := 0.0
 
 
 func setup() -> void:
@@ -87,6 +100,11 @@ func setup() -> void:
 		for k in _chains.size():
 			row.append((_rest[k] as PackedVector3Array)[j].distance_to((_rest[(k + 1) % _chains.size()] as PackedVector3Array)[j]))
 		_ring.append(row)
+	_free_from.clear()
+	for k in _chains.size():
+		var f := 1
+		while f < (_rest[k] as PackedVector3Array).size() and _carried(_w[k], f): f += 1
+		_free_from.append(f)
 	_ready_sim = false
 
 
@@ -167,6 +185,9 @@ func _process_modification_with_delta(delta: float) -> void:
 		for j in r.size():
 			var carry := (ws[j * 2] + ws[j * 2 + 1]) / leg_hold if carry_legs else 0.0
 			var ph := axs[c] * r[j]
+			if carry_legs and j >= _hip_rows and carry <= 0.0 and j > 0:
+				# below the knee: hanging straight down from wherever the row above is held
+				tg.append(tg[j - 1] + hang_xf.basis * (r[j] - r[j - 1])); continue
 			if carry <= 0.0 or j < _hip_rows:
 				tg.append(ph); continue
 			# each thigh carries the cloth on the side it swings toward, the more the further it
@@ -190,6 +211,12 @@ func _process_modification_with_delta(delta: float) -> void:
 		_step(axs, g, dt, mid)
 	_prev_caps = caps
 	_pose_bones(sk, axs)
+	_center = hp.origin; _up = up; _side = (hang_xf.basis * Vector3.RIGHT).normalized()
+	_top_h = -INF; _hem_h = INF
+	for c in _chains.size():
+		var x: PackedVector3Array = _x[c]
+		_top_h = maxf(_top_h, (x[0] - _center).dot(_up))
+		for p in x: _hem_h = minf(_hem_h, (p - _center).dot(_up))
 
 
 ## The carried shape is cloth too: two neighbouring chains never part wider than it allows,
@@ -272,7 +299,17 @@ func _step(axs: Array[Transform3D], g: Vector3, dt: float, caps: Array) -> void:
 					elif fa: a[j] += fix
 					else: b[j] -= fix
 					_x[c] = a; _x[k] = b
-		# 3. nothing inside the limbs or the body: neither the points nor the cloth between them
+		# 3. never further from where the body holds it than the motion limit (the colliders, after, win)
+		if max_dist > 0.0:
+			for c in n:
+				var x: PackedVector3Array = _x[c]; var tg: PackedVector3Array = _targets[c]
+				var f0 := _free_from[c]; var span := float(x.size() - f0)
+				for j in range(f0, x.size()):
+					var lim := max_dist * float(j - f0 + 1) / span
+					var d := x[j] - tg[j]; var dl := d.length()
+					if dl > lim: x[j] = tg[j] + d * (lim / dl)
+				_x[c] = x
+		# 4. nothing inside the limbs or the body: neither the points nor the cloth between them
 		for c in n:
 			var x: PackedVector3Array = _x[c]; var ws: PackedFloat32Array = _w[c]
 			for j in range(1, x.size()):
@@ -280,6 +317,75 @@ func _step(axs: Array[Transform3D], g: Vector3, dt: float, caps: Array) -> void:
 				x[j] = _push_out(x[j], caps)
 				x[j] = _push_segment(x[j - 1], x[j], caps)
 			_x[c] = x
+		# 5. nor the cloth between two neighbouring chains: a leg cannot slip between them
+		for j in range(1, (_x[0] as PackedVector3Array).size()):
+			for c in (n if closed else n - 1):
+				var k := (c + 1) % n
+				var fa := not _carried(_w[c], j); var fb := not _carried(_w[k], j)
+				if not (fa or fb): continue
+				var a: PackedVector3Array = _x[c]; var b: PackedVector3Array = _x[k]
+				var pr := _push_pair(a[j], b[j], caps)
+				if fa: a[j] = pr[0]
+				if fb: b[j] = pr[1]
+				_x[c] = a; _x[k] = b
+	# 6. always outside the layer underneath
+	if under != null:
+		for c in n:
+			var x: PackedVector3Array = _x[c]
+			if under.inside(x[0], 0.0): continue   # the arm itself is in the skirt: leave the sleeve be
+			for j in range(1, x.size()): x[j] = under.push_outside(x[j], layer_gap)
+			_x[c] = x
+
+
+## Pushes both ends of a segment out of the colliders it passes through.
+func _push_pair(a: Vector3, b: Vector3, caps: Array) -> Array:
+	for cap in caps:
+		var ca: Vector3 = cap[0]; var cb: Vector3 = cap[1]; var rad: float = cap[2] + point_radius
+		var pts := Geometry3D.get_closest_points_between_segments(a, b, ca, cb)
+		var d: Vector3 = pts[0] - pts[1]; var dl := d.length()
+		if dl >= rad: continue
+		if dl < 1e-5: continue
+		var push := d / dl * minf(rad - dl, 0.04)
+		a += push; b += push
+	return [a, b]
+
+
+## This cloth as a tube around the hips: how far out it reaches at a height and a direction.
+## Returns -1 where it does not reach (above its top or below its hem).
+func _reach(h: float, dir: Vector3) -> float:
+	if h > _top_h or h < _hem_h: return -1.0
+	var e2 := _up.cross(_side)
+	var want := atan2(dir.dot(e2), dir.dot(_side))
+	var best_lo := -1.0; var best_hi := -1.0; var d_lo := -INF; var d_hi := INF
+	for c in _chains.size():
+		var x: PackedVector3Array = _x[c]
+		for j in range(1, x.size()):
+			var h0 := (x[j - 1] - _center).dot(_up); var h1 := (x[j] - _center).dot(_up)
+			if (h0 - h) * (h1 - h) > 0.0 or is_equal_approx(h0, h1): continue
+			var p := x[j - 1].lerp(x[j], (h - h0) / (h1 - h0)) - _center
+			var hor := p - _up * p.dot(_up)
+			var da := wrapf(atan2(hor.dot(e2), hor.dot(_side)) - want, -PI, PI)
+			if da <= 0.0 and da > d_lo: d_lo = da; best_lo = hor.length()
+			if da > 0.0 and da < d_hi: d_hi = da; best_hi = hor.length()
+			break
+	if best_lo < 0.0 or best_hi < 0.0: return maxf(best_lo, best_hi)
+	return lerpf(best_lo, best_hi, -d_lo / (d_hi - d_lo))
+
+
+func inside(p: Vector3, gap: float) -> bool:
+	var rel := p - _center; var h := rel.dot(_up); var hor := rel - _up * h
+	if hor.length() < 1e-4: return true
+	var r := _reach(h, hor.normalized())
+	return r > 0.0 and hor.length() < r + gap
+
+
+## Moves a point of the layer above out to this cloth's outside, keeping its height.
+func push_outside(p: Vector3, gap: float) -> Vector3:
+	var rel := p - _center; var h := rel.dot(_up); var hor := rel - _up * h
+	if hor.length() < 1e-4: return p
+	var r := _reach(h, hor.normalized())
+	if r <= 0.0 or hor.length() >= r + gap: return p
+	return _center + _up * h + hor.normalized() * (r + gap)
 
 
 ## A point that goes with the hips (above the hip joints) or that the thighs carry fully is

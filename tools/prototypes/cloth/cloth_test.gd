@@ -94,10 +94,12 @@ func _cloth() -> void:
 		["J_Bip_L_LowerLeg", "J_Bip_L_Foot", 0.0], ["J_Bip_R_LowerLeg", "J_Bip_R_Foot", 0.0],
 		["J_Bip_L_Foot", "J_Bip_L_ToeBase", 0.0], ["J_Bip_R_Foot", "J_Bip_R_ToeBase", 0.0],
 		["J_Bip_C_Hips", "J_Bip_C_Spine", 0.0],
+		["J_Bip_L_Hand", "J_Bip_L_Middle1", 0.0], ["J_Bip_R_Hand", "J_Bip_R_Middle1", 0.0],
 	]
 	cc.capsules = []
 	for l in limbs: cc.capsules.append([l[0], l[1], _limb_radius(l[0], l[1]), l[2]])
 	print("capsules ", cc.capsules.map(func(c): return "%s %.3f" % [c[0].trim_prefix("J_Bip_"), c[2]]))
+	cc.max_dist = float(OS.get_environment("SKIRT_MAX")) if OS.has_environment("SKIRT_MAX") else 0.12
 	bs.add_child(cc); cc.setup()
 	# the hanging part of each wide sleeve: chains along the arm, pushed off the arms, the body
 	# and the legs, never sewn into a ring
@@ -114,6 +116,8 @@ func _cloth() -> void:
 		sl.prefix = "x_Sleeve%s_" % side; sl.closed = false; sl.carry_legs = false
 		sl.capsules = []
 		for l in body: sl.capsules.append([l[0], l[1], _limb_radius(l[0], l[1]), l[2]])
+		sl.max_dist = float(OS.get_environment("SLEEVE_MAX")) if OS.has_environment("SLEEVE_MAX") else 0.07
+		sl.under = cc
 		bs.add_child(sl); sl.setup()
 
 
@@ -394,19 +398,22 @@ func _init() -> void:
 	var report := []
 	var frame := 0
 	var seq := 0
+	var labels := FileAccess.open("%s/labels.txt" % a[4], FileAccess.WRITE)
 	for spec in a.slice(6):
 		var name := spec.split(":")[1]
 		# as in the game: a short blend into the move, and a looping move runs once before it counts
 		tap.play(name, 0.25)
 		var anim_len := lib.get_animation(name).length
 		var frames := int(ceil(anim_len * 30.0))
-		var lead := 8 + (frames if name.ends_with("_Loop") else 0)
+		var lead := 8 + (frames if name.ends_with("_Loop") and not OS.has_environment("ONE_LOOP") else 0)
 		var worst := 0; var worst_f := 0; var where := {}
 		var track := []   # per frame: the watched bones' and the cloth's points, for the jumps
 		for f in frames + lead:
 			await process_frame
 			# the whole run, blends included, as one sequence (for a continuous GIF)
-			if seq % 2 == 0: view.get_texture().get_image().save_png("%s/seq_%04d.png" % [a[4], seq / 2])
+			if seq % 2 == 0:
+				view.get_texture().get_image().save_png("%s/seq_%04d.png" % [a[4], seq / 2])
+				labels.store_line("%04d %s" % [seq / 2, name])
 			seq += 1
 			if f < lead: continue
 			f -= lead - 20
@@ -446,5 +453,6 @@ func _init() -> void:
 			frame += 1
 		report.append("%s: frames %d, worst %d skin vertices out (frame %d) %s" % [name, frames, worst, worst_f, where])
 		report.append("%s: %s" % [name, _jumps(track)])
+	labels.close()
 	for r in report: print("REPORT ", r)
 	quit()
