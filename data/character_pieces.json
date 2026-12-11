@@ -1,0 +1,78 @@
+{
+  "note": "Provisional: only the young man is complete. Each 2D piece names its 3D pair. Dress classes: rags, work, common, martial, fine.",
+  "classes": ["rags", "work", "common", "martial", "fine"],
+  "class_weights": {"rags": 1, "work": 1, "common": 2, "martial": 1, "fine": 2},
+  "near": {
+    "rags": ["rags", "work"],
+    "work": ["rags", "work", "common"],
+    "common": ["work", "common", "martial", "fine"],
+    "martial": ["common", "martial"],
+    "fine": ["common", "fine"]
+  },
+  "robe_chance": 0.35,
+  "bodies": {
+    "young_man": {
+      "hair": {
+        "ponytail": "hair_long", "loose_long": "hair_long", "topknot": "hair_bun", "spiky": "hair_short",
+        "side_part": "hair_short", "half_up": "hair_long", "fringe": "hair_short", "braid": "hair_long",
+        "low_ponytail": "hair_long", "wild": "hair_long", "cropped": "hair_cropped", "front_locks": "hair_long"
+      },
+      "face": ["sharp", "gentle", "sleepy", "fierce", "cheerful", "calm", "serious", "kind"],
+      "top": {
+        "short_jacket": {"class": "common", "3d": "top_jacket"},
+        "wide_sleeves": {"class": "fine", "3d": "top_wide"},
+        "vest": {"class": "work", "3d": "top_vest"},
+        "martial": {"class": "martial", "3d": "top_jacket"},
+        "bound_sleeves": {"class": "martial", "3d": "top_jacket"},
+        "mantle": {"class": "common", "3d": "top_jacket"},
+        "scholar": {"class": "fine", "3d": "top_wide"},
+        "ragged": {"class": "rags", "3d": "top_vest"},
+        "farmer": {"class": "work", "3d": "top_rolled"},
+        "winter": {"class": "common", "3d": "top_jacket"}
+      },
+      "bottom": {
+        "wide": {"class": "common", "3d": "bottom_pants"},
+        "ankle_bound": {"class": "martial", "3d": "bottom_pants"},
+        "rolled": {"class": "work", "3d": "bottom_short"},
+        "skirt_over": {"class": "fine", "3d": "bottom_skirt_knee"},
+        "leg_wraps": {"class": "martial", "3d": "bottom_pants"},
+        "breeches": {"class": "work", "3d": "bottom_short"},
+        "scholar_skirt": {"class": "fine", "3d": "bottom_skirt_long"},
+        "ragged": {"class": "rags", "3d": "bottom_short"}
+      },
+      "robe": {
+        "disciple": {"class": "common", "3d": "robe_knee"},
+        "cultivator": {"class": "fine", "3d": "robe_long_wide"},
+        "open": {"class": "fine", "3d": "robe_long_wide"},
+        "scholar": {"class": "fine", "3d": "robe_long_wide"},
+        "martial": {"class": "martial", "3d": "robe_knee"},
+        "hemp": {"class": "rags", "3d": "robe_knee"}
+      },
+      "shoes": {
+        "cloth": {"classes": ["work", "common", "martial", "fine"], "3d": "shoes_low"},
+        "tall_boots": {"classes": ["common", "martial", "fine"], "3d": "shoes_boots"},
+        "straw_sandals": {"classes": ["rags", "work", "common"], "3d": "shoes_sandals"},
+        "travel_boots": {"classes": ["work", "common", "martial"], "3d": "shoes_low"}
+      }
+    }
+  },
+  "hair_colors": [
+    [[8, 8, 12], [38, 36, 42], [92, 92, 104]],
+    [[6, 8, 18], [28, 34, 58], [80, 96, 140]],
+    [[18, 10, 6], [58, 34, 22], [118, 80, 56]],
+    [[30, 16, 8], [96, 58, 30], [168, 120, 78]],
+    [[30, 8, 8], [102, 34, 28], [170, 82, 62]],
+    [[40, 10, 4], [150, 50, 24], [222, 120, 70]],
+    [[40, 40, 42], [120, 118, 116], [196, 194, 190]],
+    [[84, 84, 92], [206, 206, 212], [252, 252, 255]],
+    [[6, 10, 30], [30, 52, 110], [96, 140, 210]],
+    [[6, 24, 18], [30, 96, 74], [110, 190, 150]]
+  ],
+  "cloth_colors": {
+    "rags": [[120, 108, 90], [96, 90, 80], [130, 118, 96], [88, 80, 70]],
+    "work": [[120, 90, 60], [90, 100, 80], [70, 80, 100], [140, 110, 70], [100, 70, 50]],
+    "common": [[40, 70, 140], [40, 110, 70], [150, 40, 40], [110, 60, 140], [90, 130, 160], [60, 60, 66]],
+    "martial": [[40, 40, 46], [120, 30, 30], [30, 50, 90], [60, 70, 60], [140, 100, 50]],
+    "fine": [[220, 220, 215], [30, 110, 100], [180, 150, 60], [120, 40, 70], [60, 90, 160], [200, 120, 130]]
+  }
+}

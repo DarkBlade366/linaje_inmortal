@@ -390,6 +390,19 @@ func _show_shell() -> void:
 	shell.nav.place_chosen.connect(func(id: String) -> void: slots.remember_place(playing, id))
 	# The pulse waits under the settings window as under any panel.
 	shell.cultivation.other_cover = sound_panel.is_open
+	# Provisional: the 3D map of the family opens over the game. It only
+	# draws, so it is left out where nothing is drawn (the tests).
+	if DisplayServer.get_name() != "headless":
+		open_map()
+
+
+## Provisional: shows the family's 3D map over the game.
+func open_map() -> FamilyMap:
+	var map := FamilyMap.new(game)
+	map.top_level = true
+	shell.add_child(map)
+	map.closed.connect(map.queue_free)
+	return map
 
 
 func _show(screen: Control) -> void:
