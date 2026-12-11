@@ -10,3 +10,5 @@ export_presets.cfg
 .DS_Store
 # Source art (AI bases, kept out of the repo)
 /art_bases/
+# Python caches
+__pycache__/

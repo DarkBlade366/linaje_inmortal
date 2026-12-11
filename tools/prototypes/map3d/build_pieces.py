@@ -1,8 +1,8 @@
 """Export the 3D pieces of one body, each in its own .glb on the shared
 Quaternius skeleton, so the game can put any of them together.
 
-Run: blender --background --python build_pieces.py -- <body> <out_dir>
-     body: male | female
+Run: blender --background --python build_pieces.py -- <body> <out_dir> [parts...]
+     body: male | female; parts: body hair garments shoes (all by default)
 
 Writes <out_dir>/body.glb (skin, face, brows, skeleton and animations) and
 one .glb per hairstyle, garment and pair of shoes. Every surface is named
@@ -13,11 +13,16 @@ import os
 import sys
 
 import bpy
+from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_character as bc  # noqa: E402
 
 GREY = (0.6, 0.6, 0.6)
+# Where a hair's crown goes: this far above the skull's top, and this far
+# behind its middle (+y is the back of the head).
+HAIR_LIFT = 0.012
+HAIR_BACK = 0.006
 HAIRS = {"short": "SimpleParted", "long": "Long", "bun": "Buns", "cropped": "Buzzed"}
 
 
@@ -78,16 +83,60 @@ def build_body(kind, out):
     export([body, brows] + face, arm, os.path.join(out, "body.glb"), animations=True)
 
 
+def head_box(body):
+    """The skull of the body (vertices mostly moved by the head bone), as
+    (min, max) corners in world space."""
+    g = body.vertex_groups.get("Head")
+    pts = []
+    for v in body.data.vertices:
+        for e in v.groups:
+            if e.group == g.index and e.weight > 0.6:
+                pts.append(body.matrix_world @ v.co)
+    return [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
+
+
+def fit_hair(body, hair):
+    """Moves and scales a hairstyle so its crown sits on this body's skull:
+    the Quaternius hairs were each made for one head, and slimming the body
+    changes it. The crown is the top 6 cm of the hair."""
+    (lo, hi) = head_box(body)
+    pts = [o.matrix_world @ v.co for o in hair for v in o.data.vertices]
+    top = max(p.z for p in pts)
+    crown = [p for p in pts if p.z > top - 0.06]
+    cx = (min(p.x for p in crown) + max(p.x for p in crown)) / 2
+    cy = (min(p.y for p in crown) + max(p.y for p in crown)) / 2
+    width = max(p.x for p in crown) - min(p.x for p in crown)
+    # The crown is about 80 % as wide as the skull, a little above it.
+    head_w = hi[0] - lo[0]
+    k = max(0.8, min(1.4, head_w * 0.8 / max(width, 1e-4)))
+    target = Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2 + HAIR_BACK, hi[2] + HAIR_LIFT))
+    for o in hair:
+        mw = o.matrix_world.copy()
+        inv = mw.inverted()
+        for v in o.data.vertices:
+            w = mw @ v.co
+            w = Vector(((w.x - cx) * k, (w.y - cy) * k, (w.z - top) * k)) + target
+            v.co = inv @ w
+    return k
+
+
 def build_hair(kind, out):
     for key, name in HAIRS.items():
         arm, body, eyes, brows = fresh(kind)
         hair = []
         for o in bc.import_gltf(bc.HAIR % name):
-            if o.type == "MESH":
-                o.data.materials.clear()
-                o.data.materials.append(bc.mat("hair", GREY))
-                bc.attach_to(arm, o, "Head")
-                hair.append(o)
+            if o.type != "MESH":
+                continue
+            if not o.name.startswith("Hair"):
+                # The hair files carry a helper sphere that is not hair.
+                bpy.data.objects.remove(o, do_unlink=True)
+                continue
+            o.data.materials.clear()
+            o.data.materials.append(bc.mat("hair", GREY))
+            hair.append(o)
+        print("hair %s fitted, scale %.2f" % (key, fit_hair(body, hair)))
+        for o in hair:
+            bc.attach_to(arm, o, "Head")
         export(hair, arm, os.path.join(out, "hair_%s.glb" % key))
 
 
@@ -168,11 +217,10 @@ def build_shoes(kind, out):
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     kind, out = args[0], args[1]
+    only = args[2:] or ["body", "hair", "garments", "shoes"]
     os.makedirs(out, exist_ok=True)
-    build_body(kind, out)
-    build_hair(kind, out)
-    build_garments(kind, out)
-    build_shoes(kind, out)
+    for part in only:
+        {"body": build_body, "hair": build_hair, "garments": build_garments, "shoes": build_shoes}[part](kind, out)
     print("wrote pieces to", out)
 
 

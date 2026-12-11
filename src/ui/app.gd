@@ -398,7 +398,7 @@ func _show_shell() -> void:
 
 ## Provisional: shows the family's 3D map over the game.
 func open_map() -> FamilyMap:
-	var map := FamilyMap.new(game)
+	var map := FamilyMap.new(game, _table)
 	map.top_level = true
 	shell.add_child(map)
 	map.closed.connect(map.queue_free)

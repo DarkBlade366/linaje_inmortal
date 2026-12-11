@@ -40,8 +40,17 @@ func _ready() -> void:
 	for layer in look.layers_2d():
 		var zone := "" if layer.begins_with("face_") else look.zone_of_layer(layer)
 		_add(dir + layer + ".png", look.colors.get(zone) if zone != "" else null)
+		# The skin a piece drew again (a hand in a sleeve, toes in a sandal)
+		# goes on top of it in its own colour, never dyed like the cloth.
+		if ResourceLoader.exists(dir + layer + "_skin.png"):
+			_add(dir + layer + "_skin.png", null)
 	resized.connect(_fit)
 	_fit()
+
+
+## The skin layer that goes with a piece, by its name.
+static func skin_of(layer: String) -> String:
+	return layer + "_skin"
 
 
 ## The names of the layers on screen, from the bottom up.
