@@ -1,0 +1,318 @@
+extends SceneTree
+## Cloth test: dresses a VRoid body in a garment with cloth bones, simulates them with
+## SpringBoneSimulator3D and leg/arm capsules, hides the skin the garment covers, and checks
+## every frame of every animation that no covered skin comes out through the garment.
+## Args: <body.glb> <garment.glb> <ual1.glb> <ual2.glb> <out_dir> <#color> <lib:anim>...
+const MAP := {
+	"pelvis": "J_Bip_C_Hips", "spine_01": "J_Bip_C_Spine", "spine_02": "J_Bip_C_Chest", "spine_03": "J_Bip_C_UpperChest",
+	"neck_01": "J_Bip_C_Neck", "Head": "J_Bip_C_Head",
+	"clavicle_l": "J_Bip_L_Shoulder", "upperarm_l": "J_Bip_L_UpperArm", "lowerarm_l": "J_Bip_L_LowerArm", "hand_l": "J_Bip_L_Hand",
+	"clavicle_r": "J_Bip_R_Shoulder", "upperarm_r": "J_Bip_R_UpperArm", "lowerarm_r": "J_Bip_R_LowerArm", "hand_r": "J_Bip_R_Hand",
+	"thigh_l": "J_Bip_L_UpperLeg", "calf_l": "J_Bip_L_LowerLeg", "foot_l": "J_Bip_L_Foot", "ball_l": "J_Bip_L_ToeBase",
+	"thigh_r": "J_Bip_R_UpperLeg", "calf_r": "J_Bip_R_LowerLeg", "foot_r": "J_Bip_R_Foot", "ball_r": "J_Bip_R_ToeBase",
+	"thumb_01_l": "J_Bip_L_Thumb1", "thumb_02_l": "J_Bip_L_Thumb2", "thumb_03_l": "J_Bip_L_Thumb3",
+	"index_01_l": "J_Bip_L_Index1", "index_02_l": "J_Bip_L_Index2", "index_03_l": "J_Bip_L_Index3",
+	"middle_01_l": "J_Bip_L_Middle1", "middle_02_l": "J_Bip_L_Middle2", "middle_03_l": "J_Bip_L_Middle3",
+	"ring_01_l": "J_Bip_L_Ring1", "ring_02_l": "J_Bip_L_Ring2", "ring_03_l": "J_Bip_L_Ring3",
+	"pinky_01_l": "J_Bip_L_Little1", "pinky_02_l": "J_Bip_L_Little2", "pinky_03_l": "J_Bip_L_Little3",
+	"thumb_01_r": "J_Bip_R_Thumb1", "thumb_02_r": "J_Bip_R_Thumb2", "thumb_03_r": "J_Bip_R_Thumb3",
+	"index_01_r": "J_Bip_R_Index1", "index_02_r": "J_Bip_R_Index2", "index_03_r": "J_Bip_R_Index3",
+	"middle_01_r": "J_Bip_R_Middle1", "middle_02_r": "J_Bip_R_Middle2", "middle_03_r": "J_Bip_R_Middle3",
+	"ring_01_r": "J_Bip_R_Ring1", "ring_02_r": "J_Bip_R_Ring2", "ring_03_r": "J_Bip_R_Ring3",
+	"pinky_01_r": "J_Bip_R_Little1", "pinky_02_r": "J_Bip_R_Little2", "pinky_03_r": "J_Bip_R_Little3",
+}
+
+const TINT := """
+shader_type spatial;
+render_mode diffuse_toon, specular_disabled, cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
+uniform vec4 tint : source_color;
+void fragment() {
+	vec4 c = texture(tex, UV);
+	float l = mix(0.72, c.r, c.a);
+	ALBEDO = tint.rgb * clamp(0.35 + 0.85 * l, 0.0, 1.15);
+}
+"""
+const REACH := 0.45   # how far out from the skin a loose garment may hang and still hold it inside
+const TIGHT := 0.06   # the skin is hidden only where the garment sits this close to it
+var bs: Skeleton3D
+var body_mi: MeshInstance3D
+var garment_mi: MeshInstance3D
+var covered: PackedInt32Array
+var shape := ConcavePolygonShape3D.new()
+var world: Node3D
+
+
+func _load(path: String) -> Node3D:
+	var doc := GLTFDocument.new(); var st := GLTFState.new()
+	if doc.append_from_file(path, st) != OK: push_error("cannot load " + path)
+	return doc.generate_scene(st) as Node3D
+
+
+func _skel(n: Node) -> Skeleton3D:
+	return n.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+
+
+## Adds the garment's own bones (cloth chains) to the body skeleton and puts the garment on it.
+func _dress(garment: Node3D, color: Color) -> void:
+	var ds := _skel(garment)
+	for i in ds.get_bone_count():
+		var nm := ds.get_bone_name(i)
+		if bs.find_bone(nm) != -1: continue
+		var j := bs.add_bone(nm)
+		bs.set_bone_parent(j, bs.find_bone(ds.get_bone_name(ds.get_bone_parent(i))))
+		bs.set_bone_rest(j, ds.get_bone_rest(i)); bs.set_bone_pose(j, ds.get_bone_rest(i))
+	var src := garment.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var named := Skin.new()
+	for b in src.skin.get_bind_count():
+		var nm := src.skin.get_bind_name(b)
+		if nm == &"": nm = ds.get_bone_name(src.skin.get_bind_bone(b))
+		named.add_named_bind(nm, src.skin.get_bind_pose(b))
+	garment_mi = src.duplicate() as MeshInstance3D
+	bs.add_child(garment_mi); garment_mi.skeleton = NodePath(".."); garment_mi.skin = named
+	var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = TINT; sm.shader = sh
+	sm.set_shader_parameter("tex", (src.get_active_material(0) as BaseMaterial3D).albedo_texture)
+	sm.set_shader_parameter("tint", color)
+	garment_mi.material_override = sm
+
+
+## The cloth: the skirt's chains sewn into a ring, pushed off the legs and the hips.
+func _cloth() -> void:
+	var cc = load("res://tools/prototypes/cloth/cloth_chains.gd").new()
+	cc.capsules = [
+		["J_Bip_L_UpperLeg", "J_Bip_L_LowerLeg", 0.09, 0.2], ["J_Bip_R_UpperLeg", "J_Bip_R_LowerLeg", 0.09, 0.2],
+		["J_Bip_L_LowerLeg", "J_Bip_L_Foot", 0.075], ["J_Bip_R_LowerLeg", "J_Bip_R_Foot", 0.075],
+		["J_Bip_L_Foot", "J_Bip_L_ToeBase", 0.05], ["J_Bip_R_Foot", "J_Bip_R_ToeBase", 0.05],
+		["J_Bip_C_Hips", "J_Bip_C_Spine", 0.10], ["J_Bip_L_UpperLeg", "J_Bip_R_UpperLeg", 0.085],
+	]
+	bs.add_child(cc); cc.setup()
+
+
+## Skinned vertex positions and normals of a mesh instance, in world space.
+func _posed(mi: MeshInstance3D) -> Array:
+	var m := mi.bake_mesh_from_current_skeleton_pose()
+	var arr := m.surface_get_arrays(0)
+	var xf := mi.global_transform
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	for i in vs.size():
+		vs[i] = xf * vs[i]; ns[i] = (xf.basis * ns[i]).normalized()
+	return [vs, ns, m]
+
+
+## The garment's triangles in world space; with fitted_only, only those of the part that is
+## fitted to the body (moved by the body's own bones, not by cloth chains).
+func _garment_faces(fitted_only := false) -> PackedVector3Array:
+	var m := garment_mi.bake_mesh_from_current_skeleton_pose()
+	var faces := PackedVector3Array()
+	var xf := garment_mi.global_transform
+	for s in m.get_surface_count():
+		var arr := m.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var free := {}
+		if fitted_only:
+			var src := garment_mi.mesh.surface_get_arrays(s)
+			var bones: PackedInt32Array = src[Mesh.ARRAY_BONES]; var ws: PackedFloat32Array = src[Mesh.ARRAY_WEIGHTS]
+			var per := ws.size() / vs.size()
+			for v in vs.size():
+				for k in per:
+					if ws[v * per + k] > 0.0 and str(garment_mi.skin.get_bind_name(bones[v * per + k])).begins_with("x_"): free[v] = true
+		for t in range(0, ix.size(), 3):
+			if free.has(ix[t]) or free.has(ix[t + 1]) or free.has(ix[t + 2]): continue
+			faces.append(xf * vs[ix[t]]); faces.append(xf * vs[ix[t + 1]]); faces.append(xf * vs[ix[t + 2]])
+	return faces
+
+
+## Which skin vertices of the body the garment covers: their outward ray meets it.
+## A skin vertex is inside the garment when the garment stands both along its normal and
+## straight out sideways from the body's axis: rays in both ways meet it. Returns the ones out.
+func _ray_hits(vs: PackedVector3Array, ns: PackedVector3Array, idx: PackedInt32Array, reach := REACH, through_side := false) -> PackedInt32Array:
+	var space := world.get_world_3d().direct_space_state
+	var out := PackedInt32Array()
+	var q := PhysicsRayQueryParameters3D.new(); q.hit_back_faces = true; q.hit_from_inside = true
+	var axis := bs.global_transform * bs.get_bone_global_pose(bs.find_bone("J_Bip_C_Hips")).origin
+	for i in idx:
+		q.from = vs[i] + ns[i] * 0.002; q.to = vs[i] + ns[i] * reach
+		if space.intersect_ray(q).is_empty():
+			if not through_side or _cloth_below(space, q, vs[i]): out.append(i)
+			continue
+		var side := Vector3(vs[i].x - axis.x, 0.0, vs[i].z - axis.z)
+		if side.length() < 0.01: continue
+		side = side.normalized()
+		q.from = vs[i] + side * 0.002; q.to = vs[i] + side * reach
+		if space.intersect_ray(q).is_empty():
+			if not through_side or _cloth_below(space, q, vs[i]): out.append(i)
+	return out
+
+
+## A leg that shows under the hem is fine; one with cloth still below it went out through the side.
+func _cloth_below(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D, v: Vector3) -> bool:
+	q.from = v; q.to = v + Vector3.DOWN * 1.5
+	return not space.intersect_ray(q).is_empty()
+
+
+func _hide_covered() -> void:
+	var p := _posed(body_mi)
+	var vs: PackedVector3Array = p[0]; var ns: PackedVector3Array = p[1]
+	var all := PackedInt32Array(); for i in vs.size(): all.append(i)
+	var loose := {}; for i in _ray_hits(vs, ns, all): loose[i] = true
+	# the skin is hidden only under the fitted part: under hanging cloth it may show when it moves
+	shape.set_faces(_garment_faces(true))
+	await physics_frame
+	var free := _ray_hits(vs, ns, all, TIGHT)
+	var is_free := {}; for i in free: is_free[i] = true
+	shape.set_faces(_garment_faces())
+	await physics_frame
+	covered = PackedInt32Array(); for i in all: if not loose.has(i): covered.append(i)
+	var hidden := 0
+	# rebuild the skin surface without the triangles whose three corners are covered
+	var mesh := body_mi.mesh as ArrayMesh
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(s)
+		var mat := body_mi.get_active_material(s)
+		if s == 0:
+			var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array()
+			for t in range(0, ix.size(), 3):
+				if is_free.has(ix[t]) or is_free.has(ix[t + 1]) or is_free.has(ix[t + 2]):
+					keep.append(ix[t]); keep.append(ix[t + 1]); keep.append(ix[t + 2])
+			arr[Mesh.ARRAY_INDEX] = keep
+		var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var vs2: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var flags := Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if w.size() == vs2.size() * 8 else 0
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
+		out.surface_set_material(s, mat)
+	body_mi.mesh = out
+	print("skin vertices hidden (tight): %d, held inside the garment: %d, of %d" % [all.size() - free.size(), covered.size(), vs.size()])
+
+
+func _bake_anims(src: Node3D, names: Array, lib: AnimationLibrary, tgt: Node3D) -> void:
+	var ss := _skel(src)
+	var ap := src.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	ap.play("A_TPose"); ap.seek(0.0, true); ap.advance(0)
+	var sref := {}; var trest := {}
+	for b in MAP:
+		sref[b] = ss.get_bone_global_pose(ss.find_bone(b)); trest[b] = bs.get_bone_global_rest(bs.find_bone(MAP[b]))
+	var s_hip_h: float = (sref["pelvis"] as Transform3D).origin.y
+	var t_hip_h: float = (trest["pelvis"] as Transform3D).origin.y
+	var order: Array = MAP.keys()
+	order.sort_custom(func(x, y): return bs.find_bone(MAP[x]) < bs.find_bone(MAP[y]))
+	for name in names:
+		var sa := ap.get_animation(name)
+		var anim := Animation.new(); anim.length = sa.length; anim.loop_mode = Animation.LOOP_LINEAR
+		var tracks := {}
+		for b in order:
+			var tr := anim.add_track(Animation.TYPE_ROTATION_3D); anim.track_set_path(tr, NodePath("%s:%s" % [tgt.get_path_to(bs), MAP[b]])); tracks[b] = tr
+		var hp := anim.add_track(Animation.TYPE_POSITION_3D); anim.track_set_path(hp, NodePath("%s:J_Bip_C_Hips" % tgt.get_path_to(bs)))
+		ap.play(name)
+		for f in int(ceil(sa.length * 30.0)) + 1:
+			var t := minf(f / 30.0, sa.length)
+			ap.seek(t, true); ap.advance(0)
+			var glob := {}
+			for b in order:
+				var ti := bs.find_bone(MAP[b])
+				var d: Basis = ss.get_bone_global_pose(ss.find_bone(b)).basis * (sref[b] as Transform3D).basis.inverse()
+				var g: Basis = (d * (trest[b] as Transform3D).basis).orthonormalized()
+				var cur := bs.get_bone_parent(ti); var chain: Array[int] = []
+				while cur != -1 and not glob.has(cur):
+					chain.push_front(cur); cur = bs.get_bone_parent(cur)
+				var pg: Basis = glob[cur] if cur != -1 else Basis()
+				for c in chain: pg = pg * bs.get_bone_rest(c).basis
+				glob[ti] = g
+				anim.rotation_track_insert_key(tracks[b], t, (pg.inverse() * g).orthonormalized().get_rotation_quaternion())
+			var sh: Vector3 = ss.get_bone_global_pose(ss.find_bone("pelvis")).origin - (sref["pelvis"] as Transform3D).origin
+			anim.position_track_insert_key(hp, t, bs.get_bone_rest(bs.find_bone("J_Bip_C_Hips")).origin + sh * (t_hip_h / s_hip_h))
+		lib.add_animation(name, anim)
+
+
+func _main_bone(arr: Array, i: int) -> String:
+	var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]; var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var n := ws.size() / (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var best := 0
+	for k in n: if ws[i * n + k] > ws[i * n + best]: best = k
+	return bs.get_bone_name(body_mi.skin.get_bind_bone(bones[i * n + best])) if body_mi.skin.get_bind_bone(bones[i * n + best]) >= 0 else str(body_mi.skin.get_bind_name(bones[i * n + best]))
+
+
+func _init() -> void:
+	Engine.physics_ticks_per_second = 30
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	var view := SubViewport.new(); view.size = Vector2i(720, 720); view.render_target_update_mode = SubViewport.UPDATE_ALWAYS; view.msaa_3d = Viewport.MSAA_4X
+	root.add_child(view)
+	world = Node3D.new(); view.add_child(world)
+	var env := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0.72, 0.78, 0.84)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(1, 1, 1); e.ambient_light_energy = 0.6; env.environment = e; world.add_child(env)
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-40, 30, 0); world.add_child(sun)
+	var tgt := _load(a[0]); world.add_child(tgt)
+	bs = _skel(tgt)
+	body_mi = bs.find_children("Body*", "MeshInstance3D", false, false)[0] as MeshInstance3D
+	_dress(_load(a[1]), Color(a[5]))
+	var cam := Camera3D.new(); cam.fov = 30.0; world.add_child(cam)
+	cam.look_at_from_position(Vector3(2.2, 1.3, 3.6), Vector3(0, 0.8, 0))
+	# the garment as a collision trimesh, for the covered-skin rays
+	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); shape.backface_collision = true
+	cs.shape = shape; sb.add_child(cs); world.add_child(sb)
+	await process_frame
+	shape.set_faces(_garment_faces())
+	await physics_frame
+	await _hide_covered()
+	var lib := AnimationLibrary.new()
+	var by_src := {}
+	for spec in a.slice(6):
+		var parts := spec.split(":"); by_src.get_or_add(parts[0], []).append(parts[1])
+	for k in by_src:
+		var src := _load(a[2] if k == "ual1" else a[3]); world.add_child(src); src.visible = false
+		_bake_anims(src, by_src[k], lib, tgt)
+	var tap := AnimationPlayer.new(); tgt.add_child(tap); tap.add_animation_library("", lib)
+	_cloth()
+	var body_arr := (body_mi.mesh as ArrayMesh).surface_get_arrays(0)
+	var report := []
+	var frame := 0
+	for spec in a.slice(6):
+		var name := spec.split(":")[1]
+		# as in the game: a short blend into the move, and a looping move runs once before it counts
+		tap.play(name, 0.25)
+		var anim_len := lib.get_animation(name).length
+		var frames := int(ceil(anim_len * 30.0))
+		var lead := 8 + (frames if name.ends_with("_Loop") else 0)
+		var worst := 0; var worst_f := 0; var where := {}
+		for f in frames + lead:
+			await process_frame
+			if f < lead: continue
+			f -= lead - 20
+			shape.set_faces(_garment_faces())
+			await physics_frame
+			var p := _posed(body_mi)
+			var bad := _ray_hits(p[0], p[1], covered, REACH, true)
+			if bad.size() > worst: worst = bad.size(); worst_f = f - 20
+			for i in bad: where[_main_bone(body_arr, i)] = where.get(_main_bone(body_arr, i), 0) + 1
+			if OS.has_environment("DEBUG_FRAME") and name == OS.get_environment("DEBUG_ANIM") and f - 20 == int(OS.get_environment("DEBUG_FRAME")):
+				tap.pause(); var im := ImmediateMesh.new(); var dm := MeshInstance3D.new(); dm.mesh = im
+				var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color.RED; mt.point_size = 5.0; mt.use_point_size = true
+				im.surface_begin(Mesh.PRIMITIVE_POINTS, mt)
+				for i in bad: im.surface_add_vertex(p[0][i])
+				im.surface_end(); world.add_child(dm)
+				var cc = bs.find_children("*", "SkeletonModifier3D", false, false)[0]
+				var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.no_depth_test = true; lm.albedo_color = Color.YELLOW
+				im.surface_begin(Mesh.PRIMITIVE_LINES, lm)
+				for c in cc.chain_count():
+					var pts: PackedVector3Array = cc.points(c)
+					for k in range(1, pts.size()): im.surface_add_vertex(bs.global_transform * pts[k - 1]); im.surface_add_vertex(bs.global_transform * pts[k])
+				im.surface_end()
+				var km := StandardMaterial3D.new(); km.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; km.no_depth_test = true; km.albedo_color = Color.GREEN
+				im.surface_begin(Mesh.PRIMITIVE_LINES, km)
+				for cap in cc._posed_capsules(bs):
+					im.surface_add_vertex(bs.global_transform * cap[0]); im.surface_add_vertex(bs.global_transform * cap[1])
+				im.surface_end()
+				print("DEBUG hipsrot ", bs.get_bone_global_pose(bs.find_bone("J_Bip_C_Hips")).basis.get_euler() * 57.3, " spinerot ", bs.get_bone_global_pose(bs.find_bone("J_Bip_C_Spine")).basis.get_euler() * 57.3, " chestrot ", bs.get_bone_global_pose(bs.find_bone("J_Bip_C_Chest")).basis.get_euler() * 57.3, " hips ", bs.get_bone_global_pose(bs.find_bone("J_Bip_C_Hips")).origin, " knee ", bs.get_bone_global_pose(bs.find_bone("J_Bip_L_LowerLeg")).origin, "\nrest15 ", cc._rest[15], "\nw15 ", cc._w[15], "\ntg15 ", cc._targets[15], "\npts15 ", cc.points(15))
+				for side in [[Vector3(2.2, 1.3, 3.6), "a"], [Vector3(-3.6, 1.0, 0.3), "b"], [Vector3(0.3, 1.0, -3.8), "c"]]:
+					cam.look_at_from_position(side[0], Vector3(0, 0.75, 0))
+					garment_mi.visible = true; await process_frame; await process_frame
+					view.get_texture().get_image().save_png("%s/debug_%s.png" % [a[4], side[1]])
+				quit(); return
+			if (f - 20) % 2 == 0:
+				view.get_texture().get_image().save_png("%s/%s_%03d.png" % [a[4], name, (f - 20) / 2])
+			frame += 1
+		report.append("%s: frames %d, worst %d skin vertices out (frame %d) %s" % [name, frames, worst, worst_f, where])
+	for r in report: print("REPORT ", r)
+	quit()
