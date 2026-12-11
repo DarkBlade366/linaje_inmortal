@@ -28,6 +28,10 @@ var point_radius := 0.025  # thickness kept between the cloth and a collider
 var bend_keep := 0.72      # cloth does not fold: a point stays this far, over the two segments, from the one two above
 var iterations := 4
 var substeps := 6
+var lead_softness := 0.05  # how sharply the cloth picks the leg that leads it (metres of reach)
+
+const TARGET_SEWING := 6   # passes that keep the carried shape sewn together
+const CARRY_RAMP := 0.07   # below the hip joint, the stretch over which the thigh takes the cloth
 
 var _chains: Array = []    # per chain: PackedInt32Array of bone indices
 var _rest: Array = []      # per chain: PackedVector3Array of points in the anchor's rest space
@@ -68,14 +72,14 @@ func setup() -> void:
 	for k in _chains.size():
 		var pts: PackedVector3Array = _rest[k]
 		var dir := Vector2(pts[0].x, pts[0].z).normalized()
-		var side_l := clampf(0.5 + 1.5 * dir.x, 0.0, 1.0)
+		# either thigh may carry any part (a raised knee tents the whole front), its own side a bit more
+		var side_l := clampf(0.5 + 0.6 * dir.x, 0.15, 0.85)
 		var ws := PackedFloat32Array()
 		for j in pts.size():
-			# nothing above the hip joint (it would swing back), all of it down the thigh,
-			# fading out at the knee, below which the cloth hangs free
-			var below_hip := clampf((hip_y - pts[j].y) / 0.12, 0.0, 1.0)
-			var above_knee := clampf((pts[j].y - knee_y) / 0.15, 0.0, 1.0)
-			var carry := leg_hold * below_hip * above_knee
+			# nothing above the hip joint (it would swing back); from just below it down to the
+			# knee the thigh carries it fully, like wide trousers; below the knee it hangs free
+			var below_hip := clampf((hip_y - pts[j].y) / CARRY_RAMP, 0.0, 1.0)
+			var carry := leg_hold * below_hip if pts[j].y >= knee_y - 0.01 else 0.0
 			ws.append(carry * side_l); ws.append(carry * (1.0 - side_l))
 		_w.append(ws)
 	_ring.clear()
@@ -140,10 +144,12 @@ func _process_modification_with_delta(delta: float) -> void:
 				var v := ((p as Vector3) - hips_o).dot(out_dir); proj.append(v); best = maxf(best, v)
 			var side := [1.0, ws[j * 2] / (ws[j * 2] + ws[j * 2 + 1]), ws[j * 2 + 1] / (ws[j * 2] + ws[j * 2 + 1])]
 			for k in cands.size():
-				var w := exp((float(proj[k]) - best) / 0.03) * float(side[k])
+				var w := exp((float(proj[k]) - best) / lead_softness) * float(side[k])
 				acc += (cands[k] as Vector3) * w; wsum += w
+			# the carried shape never sits inside the other leg
 			tg.append(ph.lerp(acc / wsum, carry))
 		_targets.append(tg)
+	_sew_targets(caps)
 	var dt := minf(delta, 1.0 / 20.0) / substeps
 	for s in substeps:
 		var w := float(s + 1) / substeps
@@ -153,6 +159,28 @@ func _process_modification_with_delta(delta: float) -> void:
 		_step(ax, g, dt, mid)
 	_prev_caps = caps
 	_pose_bones(sk, ax)
+
+
+## The carried shape is cloth too: two neighbouring chains never part wider than it allows,
+## so the front cannot open where one leg leads and the other stays back.
+func _sew_targets(caps: Array) -> void:
+	var n := _targets.size()
+	for it in TARGET_SEWING:
+		for j in range(1, (_targets[0] as PackedVector3Array).size()):
+			var row: PackedFloat32Array = _ring[j]
+			for c in n:
+				var k := (c + 1) % n
+				if not (_carried(_w[c], j) or _carried(_w[k], j)): continue
+				var a: PackedVector3Array = _targets[c]; var b: PackedVector3Array = _targets[k]
+				var d := b[j] - a[j]; var dl := d.length(); var most := row[c] * stretch
+				if dl > most and dl > 1e-6:
+					var fix := d * ((dl - most) / dl * 0.5)
+					a[j] += fix; b[j] -= fix
+					_targets[c] = a; _targets[k] = b
+	for c in n:
+		var t: PackedVector3Array = _targets[c]
+		for j in range(1, t.size()): t[j] = _push_out(t[j], caps)
+		_targets[c] = t
 
 
 func _posed_capsules(sk: Skeleton3D) -> Array:
@@ -173,6 +201,8 @@ func _step(ax: Transform3D, g: Vector3, dt: float, caps: Array) -> void:
 		var r: PackedVector3Array = _rest[c]
 		x[0] = tg[0]; xp[0] = x[0]
 		for j in range(1, x.size()):
+			if _carried(ws, j):
+				x[j] = tg[j]; xp[j] = tg[j]; continue
 			var cur := x[j]
 			# where the thighs carry it, toward the carried shape; elsewhere, toward the cut of
 			# the garment measured from the point above (never toward a spot inside a leg)
@@ -185,7 +215,9 @@ func _step(ax: Transform3D, g: Vector3, dt: float, caps: Array) -> void:
 		# 1. each chain keeps its segment lengths, hanging from its parent point
 		for c in n:
 			var x: PackedVector3Array = _x[c]; var l: PackedFloat32Array = _len[c]
+			var ws: PackedFloat32Array = _w[c]
 			for j in range(1, x.size()):
+				if _carried(ws, j): continue
 				var d := x[j] - x[j - 1]; var dl := d.length()
 				if dl > 1e-6: x[j] = x[j - 1] + d * (l[j - 1] / dl)
 				if j >= 2:
@@ -201,17 +233,26 @@ func _step(ax: Transform3D, g: Vector3, dt: float, caps: Array) -> void:
 				var k := (c + 1) % n
 				var a: PackedVector3Array = _x[c]; var b: PackedVector3Array = _x[k]
 				var d := b[j] - a[j]; var dl := d.length(); var most := row[c] * stretch
-				if dl > most and dl > 1e-6:
-					var fix := d * ((dl - most) / dl * 0.5)
-					a[j] += fix; b[j] -= fix
+				var fa := not _carried(_w[c], j); var fb := not _carried(_w[k], j)
+				if dl > most and dl > 1e-6 and (fa or fb):
+					var fix := d * ((dl - most) / dl)
+					if fa and fb: a[j] += fix * 0.5; b[j] -= fix * 0.5
+					elif fa: a[j] += fix
+					else: b[j] -= fix
 					_x[c] = a; _x[k] = b
 		# 3. nothing inside the limbs or the body: neither the points nor the cloth between them
 		for c in n:
-			var x: PackedVector3Array = _x[c]
+			var x: PackedVector3Array = _x[c]; var ws: PackedFloat32Array = _w[c]
 			for j in range(1, x.size()):
+				if _carried(ws, j): continue
 				x[j] = _push_out(x[j], caps)
 				x[j] = _push_segment(x[j - 1], x[j], caps)
 			_x[c] = x
+
+
+## A point the thighs carry fully is placed, not simulated.
+func _carried(ws: PackedFloat32Array, j: int) -> bool:
+	return ws[j * 2] + ws[j * 2 + 1] >= leg_hold - 1e-4
 
 
 func _push_out(p: Vector3, caps: Array) -> Vector3:

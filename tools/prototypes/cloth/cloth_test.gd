@@ -39,6 +39,7 @@ var bs: Skeleton3D
 var body_mi: MeshInstance3D
 var garment_mi: MeshInstance3D
 var covered: PackedInt32Array
+var vbone: PackedInt32Array
 var shape := ConcavePolygonShape3D.new()
 var world: Node3D
 
@@ -80,10 +81,10 @@ func _dress(garment: Node3D, color: Color) -> void:
 func _cloth() -> void:
 	var cc = load("res://tools/prototypes/cloth/cloth_chains.gd").new()
 	cc.capsules = [
-		["J_Bip_L_UpperLeg", "J_Bip_L_LowerLeg", 0.09, 0.2], ["J_Bip_R_UpperLeg", "J_Bip_R_LowerLeg", 0.09, 0.2],
+		["J_Bip_L_UpperLeg", "J_Bip_L_LowerLeg", 0.09, 0.1], ["J_Bip_R_UpperLeg", "J_Bip_R_LowerLeg", 0.09, 0.1],
 		["J_Bip_L_LowerLeg", "J_Bip_L_Foot", 0.075], ["J_Bip_R_LowerLeg", "J_Bip_R_Foot", 0.075],
 		["J_Bip_L_Foot", "J_Bip_L_ToeBase", 0.05], ["J_Bip_R_Foot", "J_Bip_R_ToeBase", 0.05],
-		["J_Bip_C_Hips", "J_Bip_C_Spine", 0.10], ["J_Bip_L_UpperLeg", "J_Bip_R_UpperLeg", 0.085],
+		["J_Bip_C_Hips", "J_Bip_C_Spine", 0.10],
 	]
 	bs.add_child(cc); cc.setup()
 
@@ -131,13 +132,13 @@ func _ray_hits(vs: PackedVector3Array, ns: PackedVector3Array, idx: PackedInt32A
 	var space := world.get_world_3d().direct_space_state
 	var out := PackedInt32Array()
 	var q := PhysicsRayQueryParameters3D.new(); q.hit_back_faces = true; q.hit_from_inside = true
-	var axis := bs.global_transform * bs.get_bone_global_pose(bs.find_bone("J_Bip_C_Hips")).origin
 	for i in idx:
 		q.from = vs[i] + ns[i] * 0.002; q.to = vs[i] + ns[i] * reach
 		if space.intersect_ray(q).is_empty():
 			if not through_side or _cloth_below(space, q, vs[i]): out.append(i)
 			continue
-		var side := Vector3(vs[i].x - axis.x, 0.0, vs[i].z - axis.z)
+		# the second ray goes straight out from the vertex's own bone, so arms and legs count too
+		var side := vs[i] - _bone_axis_point(vbone[i], vs[i])
 		if side.length() < 0.01: continue
 		side = side.normalized()
 		q.from = vs[i] + side * 0.002; q.to = vs[i] + side * reach
@@ -164,7 +165,11 @@ func _hide_covered() -> void:
 	var is_free := {}; for i in free: is_free[i] = true
 	shape.set_faces(_garment_faces())
 	await physics_frame
-	covered = PackedInt32Array(); for i in all: if not loose.has(i): covered.append(i)
+	# held inside: the garment closes all around it (not just a chin above a collar)
+	covered = PackedInt32Array()
+	var space := world.get_world_3d().direct_space_state
+	# skin hidden under the fitted part cannot show, so only the visible skin is watched
+	for i in all: if not loose.has(i) and is_free.has(i) and _surrounded(space, vs[i], vbone[i]): covered.append(i)
 	var hidden := 0
 	# rebuild the skin surface without the triangles whose three corners are covered
 	var mesh := body_mi.mesh as ArrayMesh
@@ -226,6 +231,81 @@ func _bake_anims(src: Node3D, names: Array, lib: AnimationLibrary, tgt: Node3D) 
 		lib.add_animation(name, anim)
 
 
+const WATCHED := ["J_Bip_C_Hips", "J_Bip_C_Head", "J_Bip_L_Hand", "J_Bip_R_Hand", "J_Bip_L_Foot", "J_Bip_R_Foot"]
+
+## Where the watched bones and every cloth point are now, in world space.
+func _watched_points() -> Array:
+	var bones := PackedVector3Array()
+	for b in WATCHED: bones.append(bs.global_transform * bs.get_bone_global_pose(bs.find_bone(b)).origin)
+	var cloth := PackedVector3Array()
+	var cc = bs.find_children("*", "SkeletonModifier3D", false, false)[0]
+	for c in cc.chain_count(): for q in cc.points(c): cloth.append(bs.global_transform * q)
+	return [bones, cloth]
+
+
+## A jump is a frame whose change of speed is far above the move's usual one: the body's
+## (from the animation) and the cloth's (from the simulation) are told apart.
+func _jumps(track: Array) -> String:
+	var out := []
+	for kind in 2:
+		var acc := PackedFloat32Array()
+		for t in range(1, track.size() - 1):
+			var a: PackedVector3Array = track[t - 1][kind]; var b: PackedVector3Array = track[t][kind]; var c: PackedVector3Array = track[t + 1][kind]
+			var m := 0.0; var who := 0
+			for i in b.size():
+				var v := (c[i] - 2.0 * b[i] + a[i]).length()
+				if v > m: m = v; who = i
+			acc.append(m)
+			if kind == 0 and OS.has_environment("JUMP_DEBUG") and m > 0.15: print("JUMP frame %d %s %.3f" % [t, WATCHED[who], m])
+		var sorted := acc.duplicate(); sorted.sort()
+		var med := sorted[sorted.size() / 2] if sorted.size() else 0.0
+		var top := 0.0; var at := 0
+		for t in acc.size(): if acc[t] > top: top = acc[t]; at = t + 1
+		out.append("%s jump %.3f m/f2 at frame %d (usual %.3f, x%.1f)" % [["body", "cloth"][kind], top, at, med, top / maxf(med, 1e-4)])
+	return ", ".join(out)
+
+
+## True when rays from v in eight directions around its bone all meet the garment.
+func _surrounded(space: PhysicsDirectSpaceState3D, v: Vector3, b: int) -> bool:
+	var axis := v - _bone_axis_point(b, v)
+	var kids := bs.get_bone_children(b)
+	var along := Vector3.UP
+	if not kids.is_empty():
+		along = (bs.global_transform * bs.get_bone_global_pose(kids[0]).origin - bs.global_transform * bs.get_bone_global_pose(b).origin).normalized()
+	var u := along.cross(Vector3.FORWARD if absf(along.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	var w := along.cross(u)
+	var q := PhysicsRayQueryParameters3D.new(); q.hit_back_faces = true; q.hit_from_inside = true
+	for k in 8:
+		var d := (u * cos(k * TAU / 8) + w * sin(k * TAU / 8))
+		q.from = v + d * 0.002; q.to = v + d * REACH
+		if space.intersect_ray(q).is_empty(): return false
+	return true
+
+
+## The closest point to v on the segment from a bone to its first child, as posed now.
+func _bone_axis_point(b: int, v: Vector3) -> Vector3:
+	var h := bs.global_transform * bs.get_bone_global_pose(b).origin
+	var kids := bs.get_bone_children(b)
+	if kids.is_empty(): return h
+	var t := bs.global_transform * bs.get_bone_global_pose(kids[0]).origin
+	var d := t - h
+	if d.length_squared() < 1e-8: return h
+	return h + d * clampf((v - h).dot(d) / d.length_squared(), 0.0, 1.0)
+
+
+## For each skin vertex, the skeleton bone that weighs most on it.
+func _vertex_bones(arr: Array) -> PackedInt32Array:
+	var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]; var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var nv := (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var n := ws.size() / nv
+	var out := PackedInt32Array(); out.resize(nv)
+	for i in nv:
+		var best := 0
+		for k in n: if ws[i * n + k] > ws[i * n + best]: best = k
+		var bi := body_mi.skin.get_bind_bone(bones[i * n + best])
+		out[i] = bi if bi >= 0 else bs.find_bone(body_mi.skin.get_bind_name(bones[i * n + best]))
+	return out
+
+
 func _main_bone(arr: Array, i: int) -> String:
 	var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]; var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 	var n := ws.size() / (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
@@ -255,6 +335,7 @@ func _init() -> void:
 	await process_frame
 	shape.set_faces(_garment_faces())
 	await physics_frame
+	vbone = _vertex_bones((body_mi.mesh as ArrayMesh).surface_get_arrays(0))
 	await _hide_covered()
 	var lib := AnimationLibrary.new()
 	var by_src := {}
@@ -276,6 +357,7 @@ func _init() -> void:
 		var frames := int(ceil(anim_len * 30.0))
 		var lead := 8 + (frames if name.ends_with("_Loop") else 0)
 		var worst := 0; var worst_f := 0; var where := {}
+		var track := []   # per frame: the watched bones' and the cloth's points, for the jumps
 		for f in frames + lead:
 			await process_frame
 			if f < lead: continue
@@ -283,6 +365,7 @@ func _init() -> void:
 			shape.set_faces(_garment_faces())
 			await physics_frame
 			var p := _posed(body_mi)
+			track.append(_watched_points())
 			var bad := _ray_hits(p[0], p[1], covered, REACH, true)
 			if bad.size() > worst: worst = bad.size(); worst_f = f - 20
 			for i in bad: where[_main_bone(body_arr, i)] = where.get(_main_bone(body_arr, i), 0) + 1
@@ -314,5 +397,6 @@ func _init() -> void:
 				view.get_texture().get_image().save_png("%s/%s_%03d.png" % [a[4], name, (f - 20) / 2])
 			frame += 1
 		report.append("%s: frames %d, worst %d skin vertices out (frame %d) %s" % [name, frames, worst, worst_f, where])
+		report.append("%s: %s" % [name, _jumps(track)])
 	for r in report: print("REPORT ", r)
 	quit()
