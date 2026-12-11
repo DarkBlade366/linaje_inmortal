@@ -25,10 +25,10 @@ NECK_Z = neck.z - 0.005
 ARM_X = up_arm.x + 0.10   # where the wide sleeve starts on the upper arm
 SLEEVE_RINGS = 12         # rings from the start of the sleeve to the wrist
 ELBOW_BLEND = 0.08        # half the stretch of sleeve (in 0..1) where the elbow hands it over
-SLEEVE_STATIONS = 6       # chains hanging along each wide sleeve, from the shoulder to the cuff
-SLEEVE_JOINTS = 3         # bones per sleeve chain, from the arm down to the hanging hem
+SLEEVE_AROUND = 12        # cloth chains around each wide sleeve, each running from the shoulder seam to the cuff
+SLEEVE_ALONG = 6          # bones per sleeve chain, along the arm
 SLEEVE_SAG = 0.15         # how far below the arm the cuff's hem hangs, at rest
-SEAM_T = 0.15             # along the sleeve, where it stops turning with the arm's own roll
+SEAM_T = 0.12             # along the sleeve, where it goes over from the arm's skin to its chains
 
 # 1. Top: a copy of the skin, cut by planes at the neck, the waist and the arms, pushed out.
 robe = body.copy(); robe.data = body.data.copy(); robe.name = 'robe'; bpy.context.collection.objects.link(robe)
@@ -98,10 +98,11 @@ print('loops', [(round(center(l).x, 2), round(center(l).z, 2), len(l)) for l in 
 waist = loops[0]
 waist_pts = [W(v) for v in waist]
 sleeves = [l for l in loops if abs(center(l).x) > 0.15]
+names_all = {g.index: g.name for g in robe.vertex_groups}
 
-# The skirt's joints: the waist, the hip joints, the thigh in three, the knee, the shin in four.
+# The skirt's joints: the waist, halfway to the hips (a raised knee pushes it out), the hip joints, the thigh in three, the knee, the shin in four.
 hip_z = bone('J_Bip_L_UpperLeg').z; knee_z = bone('J_Bip_L_LowerLeg').z; hem_z = foot_z + 0.04
-JZ = [WAIST_Z, hip_z] + [hip_z + (knee_z - hip_z) * k / 3 for k in (1, 2)] + [knee_z] + [knee_z + (hem_z - knee_z) * k / 4 for k in (1, 2, 3, 4)]
+JZ = [WAIST_Z, (WAIST_Z + hip_z) / 2, hip_z] + [hip_z + (knee_z - hip_z) * k / 3 for k in (1, 2)] + [knee_z] + [knee_z + (hem_z - knee_z) * k / 4 for k in (1, 2, 3, 4)]
 JOINTS = len(JZ) - 1      # bones per chain; the last height is the hem
 RINGS = JOINTS * PER_SEG
 def z_at(u):              # u in 0..JOINTS along a chain, as a height
@@ -141,41 +142,33 @@ def radius(th, z):
 # 2. Wide sleeves from the upper arm to the wrist, open and hanging at the end. The part above the
 # arm goes with it; the part that hangs below hangs from chains of cloth bones (x_SleeveL/R_CC_J)
 # that the game simulates, so a raised arm lets its sleeve fall instead of holding it up stiff.
-sleeve_chains = []   # (side letter, station t, parent bone, root, bottom)
+sleeve_chains = []   # (side letter, chain around, [points from the shoulder seam to the cuff])
 for l in sleeves:
     c = center(l); side = 1 if c.x > 0 else -1; s = 'L' if side > 0 else 'R'
     end_x = side * (hand.x + 0.01)
-    rb = max(-(W(v) - c).z for v in l)            # how far the arm's skin reaches below its axis
     def axis_at(t, c=c, end_x=end_x): return Vector((c.x + (end_x - c.x) * t, c.y, c.z))
-    def depth_at(t, rb=rb): return rb * (1.0 + 1.5 * t) + SLEEVE_SAG * t
     def place(p, t, c=c, axis_at=axis_at):
         r = p - c; r.x = 0
         q = axis_at(t) + r * (1.0 + 1.5 * t)
         if r.z < 0: q.z -= SLEEVE_SAG * t * (-r.z / max(0.01, r.length))
         return q
-    # the upper arm carries the sleeve up to the elbow; it changes hands only across the elbow
-    elbow_t = (abs(bone(f'J_Bip_{s}_LowerArm').x) - abs(c.x)) / (abs(end_x) - abs(c.x))
-    stations = [(k + 0.5) / SLEEVE_STATIONS for k in range(SLEEVE_STATIONS)]
-    for k, ts in enumerate(stations):
-        parent = f'x_Swing{s}_Upper' if ts < elbow_t else f'x_Swing{s}_Lower'
-        root = axis_at(ts); bottom = root - Vector((0, 0, depth_at(ts)))
-        sleeve_chains.append((s, k, parent, root, bottom))
-    def weigh(t, p, v0, s=s, e=elbow_t, place=place, axis_at=axis_at, depth_at=depth_at, stations=stations):
-        k = min(1.0, max(0.0, (t - (e - ELBOW_BLEND)) / (2 * ELBOW_BLEND)))
-        # past the shoulder seam the sleeve goes with helpers that do not roll with the arm
-        loose = min(1.0, t / SEAM_T)
-        arm = {}
-        for g, x in ((f'J_Bip_{s}_UpperArm', (1 - k) * (1 - loose)), (f'J_Bip_{s}_LowerArm', k * (1 - loose)),
-                     (f'x_Swing{s}_Upper', (1 - k) * loose), (f'x_Swing{s}_Lower', k * loose)):
-            if x > 0: arm[g] = x
-        q = place(p, t); d = axis_at(t).z - q.z
-        hang = min(1.0, max(0.0, d / depth_at(t))) * min(1.0, t / stations[0]) if t > 0 else 0.0
-        if hang <= 0: return arm
-        j = min(SLEEVE_JOINTS - 1, int(hang * SLEEVE_JOINTS))
-        f = min(SLEEVE_STATIONS - 1.0, max(0.0, t * SLEEVE_STATIONS - 0.5)); k0 = int(f); k1 = min(SLEEVE_STATIONS - 1, k0 + 1); b = f - k0
-        w = {g: x * (1 - hang) for g, x in arm.items()}
-        for kk, kw in ((k0, 1 - b), (k1, b)):
-            if kw > 0: w[f'x_Sleeve{s}_{kk:02d}_{j}'] = w.get(f'x_Sleeve{s}_{kk:02d}_{j}', 0.0) + kw * hang
+    def around(p, c=c):   # the angle of a point around the arm's axis, 0..2pi
+        r = p - c
+        return math.atan2(r.z, r.y) % (2 * math.pi)
+    # each chain runs along the sleeve at one angle around the arm, through the loop's own point there
+    for k in range(SLEEVE_AROUND):
+        th = k / SLEEVE_AROUND * 2 * math.pi
+        p0 = min(l, key=lambda v: abs((around(W(v)) - th + math.pi) % (2 * math.pi) - math.pi))
+        sleeve_chains.append((s, k, [place(W(p0), j / SLEEVE_ALONG) for j in range(SLEEVE_ALONG + 1)]))
+    def weigh(t, p, v0, s=s, around=around):
+        # near the shoulder seam the sleeve goes over from the arm's own skin weights to its chains
+        keep = max(0.0, 1.0 - t / SEAM_T)
+        w = {names_all[g]: gw * keep for g, gw in v0[dl].items() if g in names_all and gw > 0} if keep > 0 else {}
+        f = around(p) / (2 * math.pi) * SLEEVE_AROUND
+        c0 = int(f) % SLEEVE_AROUND; c1 = (c0 + 1) % SLEEVE_AROUND; b = f - int(f)
+        j = min(SLEEVE_ALONG - 1, int(t * SLEEVE_ALONG - 1e-6)) if t > 0 else 0
+        for cc, cw in ((c0, 1 - b), (c1, b)):
+            if cw > 0: w[f'x_Sleeve{s}_{cc:02d}_{j}'] = w.get(f'x_Sleeve{s}_{cc:02d}_{j}', 0.0) + cw * (1.0 - keep)
         return w
     extrude(l, SLEEVE_RINGS, place, weigh)
 
@@ -197,7 +190,7 @@ def skirt_weights(t, p, v0):
     c0 = int(f) % CHAINS; c1 = (c0 + 1) % CHAINS; b = f - int(f)
     j = min(JOINTS - 1, int(t * JOINTS - 1e-6))
     w = {}
-    keep = 1.0 - u if seam else 0.0
+    keep = max(0.0, 1.0 - 2.0 * u) if seam else 0.0   # only the top of the band: a raised knee must move the rest
     for g, gw in seam.items(): w[g] = w.get(g, 0.0) + gw * keep
     for c, cw in ((c0, 1 - b), (c1, b)):
         if cw > 0: w[f'x_Skirt_{c:02d}_{j}'] = w.get(f'x_Skirt_{c:02d}_{j}', 0.0) + cw * (1.0 - keep)
@@ -232,11 +225,11 @@ for s in ('L', 'R'):
         rb = eb[f'J_Bip_{s}_{real}']
         b = eb.new(f'x_Swing{s}_{nm}'); b.head = rb.head.copy(); b.tail = rb.tail.copy(); b.roll = rb.roll
         b.parent = eb[f'J_Bip_{s}_{par}'] if par != 'UpperArm' else eb[f'x_Swing{s}_Upper']
-for s, k, parent, root, bottom in sleeve_chains:
-    par = eb[parent]
-    for j in range(SLEEVE_JOINTS):
+for s, k, pts in sleeve_chains:
+    par = eb[f'x_Swing{s}_Upper']
+    for j in range(SLEEVE_ALONG):
         b = eb.new(f'x_Sleeve{s}_{k:02d}_{j}')
-        b.head = ainv @ root.lerp(bottom, j / SLEEVE_JOINTS); b.tail = ainv @ root.lerp(bottom, (j + 1) / SLEEVE_JOINTS)
+        b.head = ainv @ pts[j]; b.tail = ainv @ pts[j + 1]
         b.parent = par; b.use_connect = j > 0; par = b
 bpy.ops.object.mode_set(mode='OBJECT')
 

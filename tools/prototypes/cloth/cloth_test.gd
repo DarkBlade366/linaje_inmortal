@@ -24,13 +24,14 @@ const MAP := {
 
 const TINT := """
 shader_type spatial;
-render_mode diffuse_toon, specular_disabled, cull_disabled;
+render_mode diffuse_toon, specular_disabled, cull_disabled, depth_draw_always;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
 uniform vec4 tint : source_color;
 void fragment() {
 	vec4 c = texture(tex, UV);
 	float l = mix(0.72, c.r, c.a);
 	ALBEDO = tint.rgb * clamp(0.35 + 0.85 * l, 0.0, 1.15);
+	ALPHA = tint.a;
 }
 """
 const REACH := 0.45   # how far out from the skin a loose garment may hang and still hold it inside
@@ -38,7 +39,7 @@ const LIMB_SHARE := 0.8  # the share of a limb's skin that its capsule holds ins
 const TIGHT := 0.06   # the skin is hidden only where the garment sits this close to it
 var bs: Skeleton3D
 var body_mi: MeshInstance3D
-var garment_mi: MeshInstance3D
+var garments: Array[MeshInstance3D] = []
 var covered: PackedInt32Array
 var vbone: PackedInt32Array
 var shape := ConcavePolygonShape3D.new()
@@ -70,8 +71,9 @@ func _dress(garment: Node3D, color: Color) -> void:
 		var nm := src.skin.get_bind_name(b)
 		if nm == &"": nm = ds.get_bone_name(src.skin.get_bind_bone(b))
 		named.add_named_bind(nm, src.skin.get_bind_pose(b))
-	garment_mi = src.duplicate() as MeshInstance3D
+	var garment_mi := src.duplicate() as MeshInstance3D
 	bs.add_child(garment_mi); garment_mi.skeleton = NodePath(".."); garment_mi.skin = named
+	garments.append(garment_mi)
 	var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = TINT; sm.shader = sh
 	sm.set_shader_parameter("tex", (src.get_active_material(0) as BaseMaterial3D).albedo_texture)
 	sm.set_shader_parameter("tint", color)
@@ -92,13 +94,21 @@ func _cloth() -> void:
 	var limbs := [
 		["J_Bip_L_UpperLeg", "J_Bip_L_LowerLeg", 0.1], ["J_Bip_R_UpperLeg", "J_Bip_R_LowerLeg", 0.1],
 		["J_Bip_L_LowerLeg", "J_Bip_L_Foot", 0.0], ["J_Bip_R_LowerLeg", "J_Bip_R_Foot", 0.0],
-		["J_Bip_L_Foot", "J_Bip_L_ToeBase", 0.0], ["J_Bip_R_Foot", "J_Bip_R_ToeBase", 0.0],
+		# the foot from the heel (behind the ankle) to the toes
+		["J_Bip_L_Foot", "J_Bip_L_ToeBase", -0.35], ["J_Bip_R_Foot", "J_Bip_R_ToeBase", -0.35],
+		# and on past the ball of the foot to the tip of the shoe
+		["J_Bip_L_ToeBase", "J_Bip_L_Foot", -0.6], ["J_Bip_R_ToeBase", "J_Bip_R_Foot", -0.6],
 		["J_Bip_C_Hips", "J_Bip_C_Spine", 0.0],
 		["J_Bip_L_Hand", "J_Bip_L_Middle1", 0.0], ["J_Bip_R_Hand", "J_Bip_R_Middle1", 0.0],
+		# the arms, for when the hands reach down past the hips
+		["J_Bip_L_UpperArm", "J_Bip_L_LowerArm", 0.0], ["J_Bip_R_UpperArm", "J_Bip_R_LowerArm", 0.0],
+		["J_Bip_L_LowerArm", "J_Bip_L_Hand", 0.0], ["J_Bip_R_LowerArm", "J_Bip_R_Hand", 0.0],
 	]
 	cc.capsules = []
 	for l in limbs: cc.capsules.append([l[0], l[1], _limb_radius(l[0], l[1]), l[2]])
 	print("capsules ", cc.capsules.map(func(c): return "%s %.3f" % [c[0].trim_prefix("J_Bip_"), c[2]]))
+	# the cloth between two chains is flat, so the skirt keeps a margin a round knee cannot poke through
+	cc.point_radius = float(OS.get_environment("SKIRT_GAP")) if OS.has_environment("SKIRT_GAP") else 0.03
 	cc.max_dist = float(OS.get_environment("SKIRT_MAX")) if OS.has_environment("SKIRT_MAX") else 0.12
 	bs.add_child(cc); cc.setup()
 	# the hanging part of each wide sleeve: chains along the arm, pushed off the arms, the body
@@ -113,10 +123,11 @@ func _cloth() -> void:
 	for side in ["L", "R"]:
 		if bs.find_bone("x_Sleeve%s_00_0" % side) == -1: continue
 		var sl = load("res://tools/prototypes/cloth/cloth_chains.gd").new()
-		sl.prefix = "x_Sleeve%s_" % side; sl.closed = false; sl.carry_legs = false
+		sl.prefix = "x_Sleeve%s_" % side; sl.closed = true; sl.carry_legs = false
+		sl.second_anchor = "x_Swing%s_Lower" % side; sl.bend_keep = 0.25; sl.gravity = 6.0; sl.point_radius = 0.02
 		sl.capsules = []
 		for l in body: sl.capsules.append([l[0], l[1], _limb_radius(l[0], l[1]), l[2]])
-		sl.max_dist = float(OS.get_environment("SLEEVE_MAX")) if OS.has_environment("SLEEVE_MAX") else 0.07
+		sl.max_dist = float(OS.get_environment("SLEEVE_MAX")) if OS.has_environment("SLEEVE_MAX") else 0.14
 		sl.under = cc
 		bs.add_child(sl); sl.setup()
 
@@ -150,6 +161,12 @@ func _posed(mi: MeshInstance3D) -> Array:
 ## The garment's triangles in world space; with fitted_only, only those of the part that is
 ## fitted to the body (moved by the body's own bones, not by cloth chains).
 func _garment_faces(fitted_only := false) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for garment_mi in garments: faces.append_array(_one_garment_faces(garment_mi, fitted_only))
+	return faces
+
+
+func _one_garment_faces(garment_mi: MeshInstance3D, fitted_only: bool) -> PackedVector3Array:
 	var m := garment_mi.bake_mesh_from_current_skeleton_pose()
 	var faces := PackedVector3Array()
 	var xf := garment_mi.global_transform
@@ -193,6 +210,22 @@ func _ray_hits(vs: PackedVector3Array, ns: PackedVector3Array, idx: PackedInt32A
 	return out
 
 
+## The skin vertices that went through the cloth: the cloth lies between them and the middle of
+## their own limb (inside the body). Skin that only shows because a sleeve slid back or a hem
+## lifted is not counted: that is the garment opening, not the body passing through it.
+func _through(vs: PackedVector3Array, idx: PackedInt32Array) -> PackedInt32Array:
+	var space := world.get_world_3d().direct_space_state
+	var out := PackedInt32Array()
+	var q := PhysicsRayQueryParameters3D.new(); q.hit_back_faces = true; q.hit_from_inside = false
+	for i in idx:
+		var axis := _bone_axis_point(vbone[i], vs[i])
+		var d := axis - vs[i]
+		if d.length() < 0.01: continue
+		q.from = vs[i] + d.normalized() * 0.003; q.to = axis
+		if not space.intersect_ray(q).is_empty(): out.append(i)
+	return out
+
+
 ## A leg that shows under the hem is fine; one with cloth still below it went out through the side.
 func _cloth_below(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D, v: Vector3) -> bool:
 	q.from = v; q.to = v + Vector3.DOWN * 1.5
@@ -209,13 +242,27 @@ func _hide_covered() -> void:
 	await physics_frame
 	var free := _ray_hits(vs, ns, all, TIGHT)
 	var is_free := {}; for i in free: is_free[i] = true
+	# skin in a fold (the crotch, the back of a knee) may miss the rays: any skin that has a fitted
+	# garment this close all around it is hidden as well
+	var near := PhysicsShapeQueryParameters3D.new(); var ball := SphereShape3D.new(); ball.radius = 0.025
+	near.shape = ball
+	var sp := world.get_world_3d().direct_space_state
+	for i in free:
+		near.transform = Transform3D(Basis(), vs[i])
+		if not sp.intersect_shape(near, 1).is_empty(): is_free.erase(i)
+	free = PackedInt32Array(is_free.keys())
 	shape.set_faces(_garment_faces())
 	await physics_frame
 	# held inside: the garment closes all around it (not just a chin above a collar)
 	covered = PackedInt32Array()
 	var space := world.get_world_3d().direct_space_state
 	# skin hidden under the fitted part cannot show, so only the visible skin is watched
-	for i in all: if not loose.has(i) and is_free.has(i) and _surrounded(space, vs[i], vbone[i]): covered.append(i)
+	# every skin vertex that stays visible is watched, except the hands' (they rest on the cloth)
+	for i in all:
+		if not is_free.has(i): continue
+		var bn := bs.get_bone_name(vbone[i])
+		if "Hand" in bn or "Thumb" in bn or "Index" in bn or "Middle" in bn or "Ring" in bn or "Little" in bn: continue
+		covered.append(i)
 	var hidden := 0
 	# rebuild the skin surface without the triangles whose three corners are covered
 	var mesh := body_mi.mesh as ArrayMesh
@@ -333,7 +380,8 @@ func _surrounded(space: PhysicsDirectSpaceState3D, v: Vector3, b: int) -> bool:
 ## The closest point to v on the segment from a bone to its first child, as posed now.
 func _bone_axis_point(b: int, v: Vector3) -> Vector3:
 	var h := bs.global_transform * bs.get_bone_global_pose(b).origin
-	var kids := bs.get_bone_children(b)
+	# the body's own next bone (a garment hangs its cloth bones off the hips too)
+	var kids := Array(bs.get_bone_children(b)).filter(func(k: int) -> bool: return bs.get_bone_name(k).begins_with("J_Bip"))
 	if kids.is_empty(): return h
 	var t := bs.global_transform * bs.get_bone_global_pose(kids[0]).origin
 	var d := t - h
@@ -374,9 +422,14 @@ func _init() -> void:
 	var tgt := _load(a[0]); world.add_child(tgt)
 	bs = _skel(tgt)
 	body_mi = bs.find_children("Body*", "MeshInstance3D", false, false)[0] as MeshInstance3D
-	_dress(_load(a[1]), Color(a[5]))
+	var cols := a[5].split(",")
+	for gi in a[1].split(",").size():
+		_dress(_load(a[1].split(",")[gi]), Color(cols[mini(gi, cols.size() - 1)]))
 	var cam := Camera3D.new(); cam.fov = 30.0; world.add_child(cam)
-	cam.look_at_from_position(Vector3(2.2, 1.3, 3.6), Vector3(0, 0.8, 0))
+	var cam_pos := Vector3(2.2, 1.3, 3.6)
+	if OS.has_environment("CAM"):
+		var cp := OS.get_environment("CAM").split(","); cam_pos = Vector3(float(cp[0]), float(cp[1]), float(cp[2]))
+	cam.look_at_from_position(cam_pos, Vector3(0, 0.8, 0))
 	# the garment as a collision trimesh, for the covered-skin rays
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); shape.backface_collision = true
 	cs.shape = shape; sb.add_child(cs); world.add_child(sb)
@@ -421,7 +474,7 @@ func _init() -> void:
 			await physics_frame
 			var p := _posed(body_mi)
 			track.append(_watched_points())
-			var bad := _ray_hits(p[0], p[1], covered, REACH, true)
+			var bad := _through(p[0], covered)
 			if bad.size() > worst: worst = bad.size(); worst_f = f - 20
 			for i in bad: where[_main_bone(body_arr, i)] = where.get(_main_bone(body_arr, i), 0) + 1
 			if OS.has_environment("DEBUG_FRAME") and name == OS.get_environment("DEBUG_ANIM") and f - 20 == int(OS.get_environment("DEBUG_FRAME")):
@@ -443,15 +496,16 @@ func _init() -> void:
 					im.surface_add_vertex(bs.global_transform * cap[0]); im.surface_add_vertex(bs.global_transform * cap[1])
 				im.surface_end()
 				print("DEBUG hipsrot ", bs.get_bone_global_pose(bs.find_bone("J_Bip_C_Hips")).basis.get_euler() * 57.3, " spinerot ", bs.get_bone_global_pose(bs.find_bone("J_Bip_C_Spine")).basis.get_euler() * 57.3, " chestrot ", bs.get_bone_global_pose(bs.find_bone("J_Bip_C_Chest")).basis.get_euler() * 57.3, " hips ", bs.get_bone_global_pose(bs.find_bone("J_Bip_C_Hips")).origin, " knee ", bs.get_bone_global_pose(bs.find_bone("J_Bip_L_LowerLeg")).origin, "\nrest15 ", cc._rest[15], "\nw15 ", cc._w[15], "\ntg15 ", cc._targets[15], "\npts15 ", cc.points(15))
-				for side in [[Vector3(2.2, 1.3, 3.6), "a"], [Vector3(-3.6, 1.0, 0.3), "b"], [Vector3(0.3, 1.0, -3.8), "c"]]:
+				if OS.has_environment("DEBUG_HIDE"): garments[0].visible = false
+				for side in [[Vector3(0, 1.0, 4.2), "a"], [Vector3(4.2, 1.0, 0.3), "b"], [Vector3(0.3, 1.0, -3.8), "c"]]:
 					cam.look_at_from_position(side[0], Vector3(0, 0.75, 0))
-					garment_mi.visible = true; await process_frame; await process_frame
+					await process_frame; await process_frame
 					view.get_texture().get_image().save_png("%s/debug_%s.png" % [a[4], side[1]])
 				quit(); return
 			if (f - 20) % 2 == 0:
 				view.get_texture().get_image().save_png("%s/%s_%03d.png" % [a[4], name, (f - 20) / 2])
 			frame += 1
-		report.append("%s: frames %d, worst %d skin vertices out (frame %d) %s" % [name, frames, worst, worst_f, where])
+		report.append("%s: frames %d, worst %d skin vertices through the cloth (frame %d) %s" % [name, frames, worst, worst_f, where])
 		report.append("%s: %s" % [name, _jumps(track)])
 	labels.close()
 	for r in report: print("REPORT ", r)

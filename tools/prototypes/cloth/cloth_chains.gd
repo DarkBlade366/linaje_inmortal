@@ -38,6 +38,10 @@ var max_dist := 0.0
 ## The garment layer underneath (a sleeve over the skirt): this cloth is always kept outside it.
 var under: Node = null
 var layer_gap := 0.02
+## A second bone that takes over the points past its start (a sleeve's forearm, past the elbow),
+## blended over this much on either side of it.
+var second_anchor := ""
+var second_band := 0.05
 
 const TARGET_SEWING := 6   # passes that keep the carried shape sewn together
 const SWING_FROM := 0.08  # a thigh starts carrying the cloth once it swings this far (sine) its way
@@ -57,7 +61,11 @@ var _w: Array = []         # per chain: PackedFloat32Array of [left, right] weig
 var _hip_rows := 0         # the first joints of every chain, down to the hip joints, go with the hips
 var _prev_caps: Array = []
 var _targets: Array = []
+var _lifted: Array = []    # per chain: how much a thigh lifts each point of the carried shape (0..1)
 var _ready_sim := false
+var _second := -1
+var _w2: Array = []        # per chain: how much each point goes with the second anchor
+var _rest2: Array = []     # per chain: the points in the second anchor's rest space
 var _free_from := PackedInt32Array()   # per chain: the first joint the simulation moves
 # the shape of this cloth as a layer for the one over it: centre, up, and per chain its points
 var _center := Vector3.ZERO
@@ -100,6 +108,18 @@ func setup() -> void:
 		for k in _chains.size():
 			row.append((_rest[k] as PackedVector3Array)[j].distance_to((_rest[(k + 1) % _chains.size()] as PackedVector3Array)[j]))
 		_ring.append(row)
+	_second = sk.find_bone(second_anchor) if second_anchor != "" else -1
+	_w2.clear(); _rest2.clear()
+	if _second != -1:
+		var sr := sk.get_bone_global_rest(_second); var dir := sr.basis.y.normalized()
+		for k in _chains.size():
+			var own_rest := sk.get_bone_global_rest(_anchors[k])
+			var ws2 := PackedFloat32Array(); var r2 := PackedVector3Array()
+			for r in _rest[k]:
+				var pg: Vector3 = own_rest * (r as Vector3)
+				ws2.append(clampf(((pg - sr.origin).dot(dir) / second_band + 1.0) * 0.5, 0.0, 1.0))
+				r2.append(sr.affine_inverse() * pg)
+			_w2.append(ws2); _rest2.append(r2)
 	_free_from.clear()
 	for k in _chains.size():
 		var f := 1
@@ -143,6 +163,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if sk == null or _chains.is_empty(): return
 	var axs: Array[Transform3D] = []
 	for a in _anchors: axs.append(sk.get_bone_global_pose(a))
+	var sec_xf := sk.get_bone_global_pose(_second) if _second != -1 else Transform3D()
 	if not _ready_sim:
 		_x.clear(); _xp.clear()
 		for c in _chains.size():
@@ -162,6 +183,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	# (the hips, or the thigh that comes forward or back on that side), softly blended,
 	# so the cloth drapes over the leading leg instead of averaging two legs into the crotch.
 	_targets = []
+	_lifted = []
 	var hips_o := sk.get_bone_global_pose(_anchor).origin
 	# where the hips would hold the cloth if they only turned about the vertical: a leaning body
 	# does not tilt its skirt up in front like a stiff cone, the cloth keeps hanging down
@@ -181,10 +203,12 @@ func _process_modification_with_delta(delta: float) -> void:
 	for c in _chains.size():
 		var r: PackedVector3Array = _rest[c]; var ws: PackedFloat32Array = _w[c]
 		var out_dir := (hang_xf.basis * Vector3(r[0].x, 0.0, r[0].z)).normalized()
-		var tg := PackedVector3Array()
+		var tg := PackedVector3Array(); var lift := PackedFloat32Array()
 		for j in r.size():
+			lift.append(0.0)
 			var carry := (ws[j * 2] + ws[j * 2 + 1]) / leg_hold if carry_legs else 0.0
 			var ph := axs[c] * r[j]
+			if _second != -1: ph = ph.lerp(sec_xf * (_rest2[c] as PackedVector3Array)[j], (_w2[c] as PackedFloat32Array)[j])
 			if carry_legs and j >= _hip_rows and carry <= 0.0 and j > 0:
 				# below the knee: hanging straight down from wherever the row above is held
 				tg.append(tg[j - 1] + hang_xf.basis * (r[j] - r[j - 1])); continue
@@ -199,8 +223,9 @@ func _process_modification_with_delta(delta: float) -> void:
 				if s <= 0.0: continue
 				acc += (legs_xf[k] * r[j] - hang) * s; total += s
 			if total > 1.0: acc = hang + (acc - hang) / total
+			lift[j] = carry * minf(total, 1.0)
 			tg.append(hang.lerp(acc, carry))
-		_targets.append(tg)
+		_targets.append(tg); _lifted.append(lift)
 	_sew_targets(caps)
 	var dt := minf(delta, 1.0 / 20.0) / substeps
 	for s in substeps:
@@ -232,13 +257,28 @@ func _sew_targets(caps: Array) -> void:
 				var a: PackedVector3Array = _targets[c]; var b: PackedVector3Array = _targets[k]
 				var d := b[j] - a[j]; var dl := d.length(); var most := row[c] * stretch
 				if dl > most and dl > 1e-6:
-					var fix := d * ((dl - most) / dl * 0.5)
-					a[j] += fix; b[j] -= fix
+					# the cloth a thigh lifts holds its place; the loose cloth beside it rides up after it
+					var fa := 1.0 - (_lifted[c] as PackedFloat32Array)[j]; var fb := 1.0 - (_lifted[k] as PackedFloat32Array)[j]
+					if fa + fb < 1e-4: fa = 0.5; fb = 0.5
+					var fix := d * ((dl - most) / dl / (fa + fb))
+					a[j] += fix * fa; b[j] -= fix * fb
 					_targets[c] = a; _targets[k] = b
 	for c in n:
 		var t: PackedVector3Array = _targets[c]
-		for j in range(1, t.size()): t[j] = _push_out(t[j], caps)
+		for j in range(1, t.size()):
+			t[j] = _push_out(t[j], caps)
+			# and the cloth between two rows: a bent knee cannot poke out between them
+			t[j] = _push_segment(t[j - 1], t[j], caps)
 		_targets[c] = t
+	# nor between two chains
+	for j in range(1, (_targets[0] as PackedVector3Array).size()):
+		for c in (n if closed else n - 1):
+			var k := (c + 1) % n
+			var a: PackedVector3Array = _targets[c]; var b: PackedVector3Array = _targets[k]
+			var pr := _push_pair(a[j], b[j], caps)
+			a[j] = pr[0]; b[j] = pr[1]; _targets[c] = a; _targets[k] = b
+	# nor through the middle of a patch between two chains and two rows
+	_push_quads(_targets, caps, func(_c: int, _j: int) -> bool: return true)
 
 
 func _posed_capsules(sk: Skeleton3D) -> Array:
@@ -265,7 +305,7 @@ func _step(axs: Array[Transform3D], g: Vector3, dt: float, caps: Array) -> void:
 			# where the thighs carry it, toward the carried shape; elsewhere, toward the cut of
 			# the garment measured from the point above (never toward a spot inside a leg)
 			var carry := (ws[j * 2] + ws[j * 2 + 1]) / leg_hold
-			var cut := x[j - 1] + axs[c].basis * (r[j] - r[j - 1])
+			var cut := x[j - 1] + (tg[j] - tg[j - 1])
 			var nx := cur + (cur - xp[j]) * (1.0 - drag) + g * dt * dt + (tg[j] - cur) * follow * carry + (cut - cur) * stiffness * (1.0 - carry)
 			xp[j] = cur; x[j] = nx
 		_x[c] = x; _xp[c] = xp
@@ -328,13 +368,35 @@ func _step(axs: Array[Transform3D], g: Vector3, dt: float, caps: Array) -> void:
 				if fa: a[j] = pr[0]
 				if fb: b[j] = pr[1]
 				_x[c] = a; _x[k] = b
+	# the middle of every patch, too (after the last pass, so it is the final word on the shape)
+	_push_quads(_x, caps, func(cc: int, jj: int) -> bool: return not _carried(_w[cc], jj))
 	# 6. always outside the layer underneath
 	if under != null:
 		for c in n:
-			var x: PackedVector3Array = _x[c]
-			if under.inside(x[0], 0.0): continue   # the arm itself is in the skirt: leave the sleeve be
-			for j in range(1, x.size()): x[j] = under.push_outside(x[j], layer_gap)
+			var x: PackedVector3Array = _x[c]; var tg: PackedVector3Array = _targets[c]
+			for j in range(1, x.size()):
+				# where the arm itself is in the skirt (a hand on the thigh) the sleeve goes with the arm
+				if under.inside(tg[j], 0.0): continue
+				x[j] = under.push_outside(x[j], layer_gap)
 			_x[c] = x
+
+
+## A patch of cloth (two chains, two rows) whose middle is inside a collider is moved out as a
+## whole: a round knee or elbow cannot poke through between four points that each clear it.
+func _push_quads(pts: Array, caps: Array, movable: Callable) -> void:
+	var n := pts.size()
+	for j in range(1, (pts[0] as PackedVector3Array).size()):
+		for c in (n if closed else n - 1):
+			var k := (c + 1) % n
+			var a: PackedVector3Array = pts[c]; var b: PackedVector3Array = pts[k]
+			var mid := (a[j] + b[j] + a[j - 1] + b[j - 1]) * 0.25
+			var out := _push_out(mid, caps) - mid
+			if out.length_squared() < 1e-10: continue
+			if movable.call(c, j): a[j] += out
+			if movable.call(k, j): b[j] += out
+			if j - 1 >= 1 and movable.call(c, j - 1): a[j - 1] += out
+			if j - 1 >= 1 and movable.call(k, j - 1): b[j - 1] += out
+			pts[c] = a; pts[k] = b
 
 
 ## Pushes both ends of a segment out of the colliders it passes through.
