@@ -34,6 +34,7 @@ void fragment() {
 }
 """
 const REACH := 0.45   # how far out from the skin a loose garment may hang and still hold it inside
+const LIMB_SHARE := 0.8  # the share of a limb's skin that its capsule holds inside
 const TIGHT := 0.06   # the skin is hidden only where the garment sits this close to it
 var bs: Skeleton3D
 var body_mi: MeshInstance3D
@@ -79,14 +80,55 @@ func _dress(garment: Node3D, color: Color) -> void:
 
 ## The cloth: the skirt's chains sewn into a ring, pushed off the legs and the hips.
 func _cloth() -> void:
+	if bs.find_bone("x_SwingL_Upper") != -1:
+		var sw = load("res://tools/prototypes/cloth/swing_bones.gd").new()
+		for side in ["L", "R"]:
+			sw.pairs.append(["x_Swing%s_Upper" % side, "J_Bip_%s_UpperArm" % side, "J_Bip_%s_LowerArm" % side])
+			sw.pairs.append(["x_Swing%s_Lower" % side, "J_Bip_%s_LowerArm" % side, "J_Bip_%s_Hand" % side])
+		bs.add_child(sw); sw.setup()
 	var cc = load("res://tools/prototypes/cloth/cloth_chains.gd").new()
-	cc.capsules = [
-		["J_Bip_L_UpperLeg", "J_Bip_L_LowerLeg", 0.09, 0.1], ["J_Bip_R_UpperLeg", "J_Bip_R_LowerLeg", 0.09, 0.1],
-		["J_Bip_L_LowerLeg", "J_Bip_L_Foot", 0.075], ["J_Bip_R_LowerLeg", "J_Bip_R_Foot", 0.075],
-		["J_Bip_L_Foot", "J_Bip_L_ToeBase", 0.05], ["J_Bip_R_Foot", "J_Bip_R_ToeBase", 0.05],
-		["J_Bip_C_Hips", "J_Bip_C_Spine", 0.10],
+	# every capsule is as thick as the body's own limb there (measured on its skin), so the
+	# same garment fits any body: a man, a woman, a child
+	var limbs := [
+		["J_Bip_L_UpperLeg", "J_Bip_L_LowerLeg", 0.1], ["J_Bip_R_UpperLeg", "J_Bip_R_LowerLeg", 0.1],
+		["J_Bip_L_LowerLeg", "J_Bip_L_Foot", 0.0], ["J_Bip_R_LowerLeg", "J_Bip_R_Foot", 0.0],
+		["J_Bip_L_Foot", "J_Bip_L_ToeBase", 0.0], ["J_Bip_R_Foot", "J_Bip_R_ToeBase", 0.0],
+		["J_Bip_C_Hips", "J_Bip_C_Spine", 0.0],
 	]
+	cc.capsules = []
+	for l in limbs: cc.capsules.append([l[0], l[1], _limb_radius(l[0], l[1]), l[2]])
+	print("capsules ", cc.capsules.map(func(c): return "%s %.3f" % [c[0].trim_prefix("J_Bip_"), c[2]]))
 	bs.add_child(cc); cc.setup()
+	# the hanging part of each wide sleeve: chains along the arm, pushed off the arms, the body
+	# and the legs, never sewn into a ring
+	var body := [
+		["J_Bip_L_UpperArm", "J_Bip_L_LowerArm", 0.0], ["J_Bip_R_UpperArm", "J_Bip_R_LowerArm", 0.0],
+		["J_Bip_L_LowerArm", "J_Bip_L_Hand", 0.0], ["J_Bip_R_LowerArm", "J_Bip_R_Hand", 0.0],
+		["J_Bip_C_Hips", "J_Bip_C_Spine", 0.0], ["J_Bip_C_Spine", "J_Bip_C_Chest", 0.0],
+		["J_Bip_C_Chest", "J_Bip_C_UpperChest", 0.0], ["J_Bip_C_UpperChest", "J_Bip_C_Neck", 0.0],
+		["J_Bip_L_UpperLeg", "J_Bip_L_LowerLeg", 0.1], ["J_Bip_R_UpperLeg", "J_Bip_R_LowerLeg", 0.1],
+	]
+	for side in ["L", "R"]:
+		if bs.find_bone("x_Sleeve%s_00_0" % side) == -1: continue
+		var sl = load("res://tools/prototypes/cloth/cloth_chains.gd").new()
+		sl.prefix = "x_Sleeve%s_" % side; sl.closed = false; sl.carry_legs = false
+		sl.capsules = []
+		for l in body: sl.capsules.append([l[0], l[1], _limb_radius(l[0], l[1]), l[2]])
+		bs.add_child(sl); sl.setup()
+
+
+## How thick a limb is: most of the skin that its bone moves lies within this of the bone.
+func _limb_radius(from: String, to: String) -> float:
+	var a := bs.global_transform * bs.get_bone_global_rest(bs.find_bone(from)).origin
+	var b := bs.global_transform * bs.get_bone_global_rest(bs.find_bone(to)).origin
+	var vs: PackedVector3Array = (body_mi.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var bi := bs.find_bone(from); var ds := PackedFloat32Array()
+	for i in vs.size():
+		if vbone[i] != bi: continue
+		var v := body_mi.global_transform * vs[i]
+		ds.append(v.distance_to(Geometry3D.get_closest_point_to_segment(v, a, b)))
+	ds.sort()
+	return ds[int(ds.size() * LIMB_SHARE)] if ds.size() else 0.05
 
 
 ## Skinned vertex positions and normals of a mesh instance, in world space.
@@ -205,7 +247,9 @@ func _bake_anims(src: Node3D, names: Array, lib: AnimationLibrary, tgt: Node3D) 
 	order.sort_custom(func(x, y): return bs.find_bone(MAP[x]) < bs.find_bone(MAP[y]))
 	for name in names:
 		var sa := ap.get_animation(name)
-		var anim := Animation.new(); anim.length = sa.length; anim.loop_mode = Animation.LOOP_LINEAR
+		# only the loops loop: a move (sitting down, a strike) ends on its last pose and blends on
+		var anim := Animation.new(); anim.length = sa.length
+		anim.loop_mode = Animation.LOOP_LINEAR if name.ends_with("_Loop") else Animation.LOOP_NONE
 		var tracks := {}
 		for b in order:
 			var tr := anim.add_track(Animation.TYPE_ROTATION_3D); anim.track_set_path(tr, NodePath("%s:%s" % [tgt.get_path_to(bs), MAP[b]])); tracks[b] = tr
@@ -238,7 +282,7 @@ func _watched_points() -> Array:
 	var bones := PackedVector3Array()
 	for b in WATCHED: bones.append(bs.global_transform * bs.get_bone_global_pose(bs.find_bone(b)).origin)
 	var cloth := PackedVector3Array()
-	var cc = bs.find_children("*", "SkeletonModifier3D", false, false)[0]
+	var cc = bs.find_children("*", "SkeletonModifier3D", false, false).filter(func(m): return m.has_method("chain_count"))[0]
 	for c in cc.chain_count(): for q in cc.points(c): cloth.append(bs.global_transform * q)
 	return [bones, cloth]
 
@@ -349,6 +393,7 @@ func _init() -> void:
 	var body_arr := (body_mi.mesh as ArrayMesh).surface_get_arrays(0)
 	var report := []
 	var frame := 0
+	var seq := 0
 	for spec in a.slice(6):
 		var name := spec.split(":")[1]
 		# as in the game: a short blend into the move, and a looping move runs once before it counts
@@ -360,6 +405,9 @@ func _init() -> void:
 		var track := []   # per frame: the watched bones' and the cloth's points, for the jumps
 		for f in frames + lead:
 			await process_frame
+			# the whole run, blends included, as one sequence (for a continuous GIF)
+			if seq % 2 == 0: view.get_texture().get_image().save_png("%s/seq_%04d.png" % [a[4], seq / 2])
+			seq += 1
 			if f < lead: continue
 			f -= lead - 20
 			shape.set_faces(_garment_faces())
@@ -375,7 +423,7 @@ func _init() -> void:
 				im.surface_begin(Mesh.PRIMITIVE_POINTS, mt)
 				for i in bad: im.surface_add_vertex(p[0][i])
 				im.surface_end(); world.add_child(dm)
-				var cc = bs.find_children("*", "SkeletonModifier3D", false, false)[0]
+				var cc = bs.find_children("*", "SkeletonModifier3D", false, false).filter(func(m): return m.has_method("chain_count"))[0]
 				var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.no_depth_test = true; lm.albedo_color = Color.YELLOW
 				im.surface_begin(Mesh.PRIMITIVE_LINES, lm)
 				for c in cc.chain_count():
