@@ -36,6 +36,7 @@ void fragment() {
 """
 const REACH := 0.45   # how far out from the skin a loose garment may hang and still hold it inside
 const LIMB_SHARE := 0.8  # the share of a limb's skin that its capsule holds inside
+const MASK_NEAR := 0.03   # under a sleeve, the upper arm skin this close to the cloth at rest is hidden
 const TIGHT := 0.06   # the skin is hidden only where the garment sits this close to it
 var bs: Skeleton3D
 var body_mi: MeshInstance3D
@@ -129,6 +130,7 @@ func _cloth() -> void:
 		for l in body: sl.capsules.append([l[0], l[1], _limb_radius(l[0], l[1]), l[2]])
 		sl.max_dist = float(OS.get_environment("SLEEVE_MAX")) if OS.has_environment("SLEEVE_MAX") else 0.14
 		sl.under = cc
+		sl.ring_hold = float(OS.get_environment("SLEEVE_HOLD")) if OS.has_environment("SLEEVE_HOLD") else 0.4
 		bs.add_child(sl); sl.setup()
 
 
@@ -250,9 +252,18 @@ func _hide_covered() -> void:
 	for i in free:
 		near.transform = Transform3D(Basis(), vs[i])
 		if not sp.intersect_shape(near, 1).is_empty(): is_free.erase(i)
-	free = PackedInt32Array(is_free.keys())
 	shape.set_faces(_garment_faces())
 	await physics_frame
+	# body mask: the upper arm and the shoulder are always under the top of a sleeve that starts
+	# there, so the skin that any garment lies this close to is hidden (a twisting arm would
+	# otherwise poke its skin through the seam)
+	ball.radius = MASK_NEAR
+	for i in is_free.keys():
+		var bn := bs.get_bone_name(vbone[i])
+		if not ("UpperArm" in bn or "Shoulder" in bn): continue
+		near.transform = Transform3D(Basis(), vs[i])
+		if not sp.intersect_shape(near, 1).is_empty(): is_free.erase(i)
+	free = PackedInt32Array(is_free.keys())
 	# held inside: the garment closes all around it (not just a chin above a collar)
 	covered = PackedInt32Array()
 	var space := world.get_world_3d().direct_space_state

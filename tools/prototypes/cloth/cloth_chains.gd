@@ -35,6 +35,7 @@ var substeps := 6
 ## Motion limit: a free point never strays further than this (at the hem; less higher up) from
 ## where the body would hold it, so the cloth cannot stay lifted or flap open when the body moves.
 var max_dist := 0.0
+var ring_hold := 0.0       # a ring around a limb may drift off its place by this share of its width
 ## The garment layer underneath (a sleeve over the skirt): this cloth is always kept outside it.
 var under: Node = null
 var layer_gap := 0.02
@@ -349,6 +350,22 @@ func _step(axs: Array[Transform3D], g: Vector3, dt: float, caps: Array) -> void:
 					var d := x[j] - tg[j]; var dl := d.length()
 					if dl > lim: x[j] = tg[j] + d * (lim / dl)
 				_x[c] = x
+		# 3b. a ring that goes all around a limb (a sleeve) keeps the limb inside it: the whole ring
+		# may drift off its place only by a share of its own width, however its points hang
+		if ring_hold > 0.0 and closed:
+			for j in range(1, (_x[0] as PackedVector3Array).size()):
+				var cx := Vector3.ZERO; var ct := Vector3.ZERO
+				for c in n:
+					cx += (_x[c] as PackedVector3Array)[j]; ct += (_targets[c] as PackedVector3Array)[j]
+				cx /= n; ct /= n
+				var wide := 0.0
+				for c in n: wide += (_targets[c] as PackedVector3Array)[j].distance_to(ct)
+				var most := ring_hold * wide / n
+				var d := cx - ct; var dl := d.length()
+				if dl <= most or dl < 1e-6: continue
+				var fix := d * ((dl - most) / dl)
+				for c in n:
+					var x: PackedVector3Array = _x[c]; x[j] -= fix; _x[c] = x
 		# 4. nothing inside the limbs or the body: neither the points nor the cloth between them
 		for c in n:
 			var x: PackedVector3Array = _x[c]; var ws: PackedFloat32Array = _w[c]

@@ -27,7 +27,9 @@ SLEEVE_RINGS = 12         # rings from the start of the sleeve to the wrist
 ELBOW_BLEND = 0.08        # half the stretch of sleeve (in 0..1) where the elbow hands it over
 SLEEVE_AROUND = 12        # cloth chains around each wide sleeve, each running from the shoulder seam to the cuff
 SLEEVE_ALONG = 6          # bones per sleeve chain, along the arm
-SLEEVE_SAG = 0.15         # how far below the arm the cuff's hem hangs, at rest
+SLEEVE_SAG = 0.20         # how far below the arm the cuff's hem hangs, at rest
+SLEEVE_TOP = 0.35         # how much wider than the arm the top of the sleeve is at the cuff
+SLEEVE_WIDE = 0.9         # and the part that hangs below the arm
 SEAM_T = 0.12             # along the sleeve, where it goes over from the arm's skin to its chains
 
 # 1. Top: a copy of the skin, cut by planes at the neck, the waist and the arms, pushed out.
@@ -149,8 +151,10 @@ for l in sleeves:
     def axis_at(t, c=c, end_x=end_x): return Vector((c.x + (end_x - c.x) * t, c.y, c.z))
     def place(p, t, c=c, axis_at=axis_at):
         r = p - c; r.x = 0
-        q = axis_at(t) + r * (1.0 + 1.5 * t)
-        if r.z < 0: q.z -= SLEEVE_SAG * t * (-r.z / max(0.01, r.length))
+        # the top of the sleeve stays close over the arm; the cloth below the arm hangs as a deep bag
+        down = max(0.0, -r.z / max(0.01, r.length))
+        q = axis_at(t) + r * (1.0 + (SLEEVE_TOP + (SLEEVE_WIDE - SLEEVE_TOP) * down) * t)
+        q.z -= SLEEVE_SAG * t * down
         return q
     def around(p, c=c):   # the angle of a point around the arm's axis, 0..2pi
         r = p - c
