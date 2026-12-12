@@ -75,6 +75,19 @@ func _dress(garment: Node3D, color: Color) -> void:
 	var garment_mi := src.duplicate() as MeshInstance3D
 	bs.add_child(garment_mi); garment_mi.skeleton = NodePath(".."); garment_mi.skin = named
 	garments.append(garment_mi)
+	# a garment made in VRoid keeps its own materials (its anime shading and textures)
+	if OS.has_environment("KEEP_MATS"):
+		# RETEX="a.png,b.png" and RETINT="#hex,#hex": each surface repainted with a plain cloth and dyed
+		if OS.has_environment("RETEX"):
+			var texs := OS.get_environment("RETEX").split(","); var tints := OS.get_environment("RETINT").split(",")
+			for si in mini(texs.size(), garment_mi.mesh.get_surface_count()):
+				var mt := (garment_mi.get_active_material(si) as BaseMaterial3D).duplicate() as BaseMaterial3D
+				var tx := ImageTexture.create_from_image(Image.load_from_file(texs[si]))
+				mt.albedo_texture = tx; mt.albedo_color = Color(tints[mini(si, tints.size() - 1)])
+				if mt.emission_enabled: mt.emission_texture = null; mt.emission_enabled = false
+				print("surface ", si, " shading ", mt.shading_mode, " transparency ", mt.transparency)
+				garment_mi.set_surface_override_material(si, mt)
+		return
 	var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = TINT; sm.shader = sh
 	sm.set_shader_parameter("tex", (src.get_active_material(0) as BaseMaterial3D).albedo_texture)
 	sm.set_shader_parameter("tint", color)
@@ -83,6 +96,7 @@ func _dress(garment: Node3D, color: Color) -> void:
 
 ## The cloth: the skirt's chains sewn into a ring, pushed off the legs and the hips.
 func _cloth() -> void:
+	if OS.has_environment("NO_CLOTH"): return
 	if bs.find_bone("x_SwingL_Upper") != -1:
 		var sw = load("res://tools/prototypes/cloth/swing_bones.gd").new()
 		for side in ["L", "R"]:
@@ -344,8 +358,8 @@ func _watched_points() -> Array:
 	var bones := PackedVector3Array()
 	for b in WATCHED: bones.append(bs.global_transform * bs.get_bone_global_pose(bs.find_bone(b)).origin)
 	var cloth := PackedVector3Array()
-	var cc = bs.find_children("*", "SkeletonModifier3D", false, false).filter(func(m): return m.has_method("chain_count"))[0]
-	for c in cc.chain_count(): for q in cc.points(c): cloth.append(bs.global_transform * q)
+	for cc in bs.find_children("*", "SkeletonModifier3D", false, false).filter(func(m): return m.has_method("chain_count")):
+		for c in cc.chain_count(): for q in cc.points(c): cloth.append(bs.global_transform * q)
 	return [bones, cloth]
 
 
