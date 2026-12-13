@@ -18,6 +18,7 @@
   },
   "materials": {
     "roof_tiles": {"texture": "roof_tiles", "tile": 4.2, "stain": [0.24, 0.29, 0.17]},
+    "roof_tiles_small": {"texture": "roof_tiles", "tile": 1.4, "stain": [0.24, 0.29, 0.17]},
     "ridge": {"texture": "roof_tiles", "tile": 1.2, "tint": [0.72, 0.72, 0.75], "saturation": 0.6},
     "wood": {"texture": "wood", "tile": 1.6, "stain": [0.35, 0.33, 0.30]},
     "wood_dark": {"texture": "wood", "tile": 1.2, "tint": [0.62, 0.55, 0.52], "stain": [0.30, 0.28, 0.26]},
@@ -100,6 +101,9 @@
     "bark_dark": {"texture": "wood", "tile": 0.8, "tint": [0.3, 0.22, 0.19], "saturation": 0.5},
     "blossom": {"colour": [0.92, 0.42, 0.52], "two_sided": true},
     "blossom_light": {"colour": [0.97, 0.72, 0.76], "two_sided": true},
-    "bud": {"colour": [0.55, 0.08, 0.16]}
+    "bud": {"colour": [0.55, 0.08, 0.16]},
+    "moss": {"colour": [0.11, 0.2, 0.05]},
+    "pebble": {"texture": "rock", "tile": 1.5, "tint": [0.85, 0.83, 0.8], "saturation": 0.6},
+    "lantern_red": {"colour": [0.72, 0.07, 0.04], "glow": 0.5}
   }
 }

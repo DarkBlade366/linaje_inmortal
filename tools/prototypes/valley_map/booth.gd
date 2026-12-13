@@ -84,6 +84,17 @@ const SHOTS := {
 		["8_ciruelo", Vector2i(1280, 960), 10.0, 10.0, 9.0, 2.2, Vector2(4.0, -6.0)],
 		["9_arbusto", Vector2i(1280, 960), -10.0, 14.0, 5.5, 0.8, Vector2(12.0, -6.0)],
 	],
+	"props": [
+		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 24.0, 0.5],
+		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 16.0, 0.8],
+		["2_tres_cuartos", Vector2i(1280, 960), -30.0, 22.0, 17.0, 1.0],
+		["3_frente", Vector2i(1280, 960), 0.0, 6.0, 16.0, 1.0],
+		["4_rocas", Vector2i(1280, 960), -15.0, 14.0, 5.5, 0.5, Vector2(-4.0, 3.0)],
+		["5_faroles", Vector2i(1280, 960), 10.0, 8.0, 6.0, 1.3, Vector2(3.1, 3.0)],
+		["6_farol_rojo", Vector2i(1280, 960), -10.0, 8.0, 5.0, 1.4, Vector2(-5.5, -3.0)],
+		["7_cerca", Vector2i(1280, 960), -15.0, 12.0, 5.0, 0.7, Vector2(-1.2, -3.0)],
+		["8_altar", Vector2i(1280, 960), -20.0, 12.0, 4.5, 0.8, Vector2(3.6, -3.0)],
+	],
 	"house": [
 		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 48.0, 1.0],
 		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 30.0, 2.0],
