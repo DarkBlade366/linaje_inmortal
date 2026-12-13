@@ -17,6 +17,10 @@ which poked out through a strap, now under it (counting all the skin lost listed
 
 Every garment is also checked the other way: skin above the foot that the rule turned into background
 (more than HOLE_PX pixels) is listed as HOLE, a rule hiding skin no cloth covers.
+POSES=<pose>,...: every garment is also checked, the same way, in each of these poses (retarget.gd: a
+frame of a Quaternius animation like ual1:Sitting_Idle_Loop@0.8, or a pose made there like meditate).
+POSES=close takes the poses a character is seen in up close (CLOSE). In a pose only skin poking through
+is looked for: the rule hiding skin and the open shoes are the rest pose's (the same in every pose).
 Exit status 1 if anything is listed.
 """
 import json, os, subprocess, sys
@@ -42,6 +46,12 @@ OPEN = {n for n, m in json.load(open(os.environ.get('CLOTH_CURATION') or os.path
         if m.get('open')}
 # ONLY=<piece>,...: check only these garments (add_piece.py trying one)
 ONLY = set(filter(None, os.environ.get('ONLY', '').split(',')))
+# the poses a character is seen in up close: standing and breathing, sitting down, sitting, getting up,
+# meditating cross-legged and the fist in the palm; each move at its start, middle and end
+CLOSE = ('ual1:Idle_Loop@0.6,ual1:Idle_Loop@1.8,ual1:Sitting_Enter@0.3,ual1:Sitting_Enter@0.7,'
+         'ual1:Sitting_Enter@1.3,ual1:Sitting_Idle_Loop@0.8,ual1:Sitting_Exit@0.2,ual1:Sitting_Exit@0.5,'
+         'ual1:Sitting_Exit@0.9,meditate,salute')
+POSES = [p for p in (CLOSE if os.environ.get('POSES') == 'close' else os.environ.get('POSES', '')).split(',') if p]
 GAME = os.path.normpath(os.path.join(ROOT, '..', '..', '..'))
 
 
@@ -119,6 +129,17 @@ def foot_holes(cell, bare):
     return len(skin), sum(1 for x, y in skin if background(a[x, y]))
 
 
+def save_patches(cell, body, n, tag, yaw):
+    """Lists every patch of skin poking through in one picture, with a close-up of each; how many."""
+    found = patches(cell)
+    for size, (x0, y0, x1, y1) in found:
+        print(*(['POKE', body, n] + ([tag] if tag else []) + ['yaw', yaw, 'pixels', size, 'at', (x0, y0)]))
+        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+        cell.crop((cx - 40, cy - 40, cx + 40, cy + 40)).resize((240, 240), Image.NEAREST).save(
+            os.path.join(OUT, '%s__%s__%s%d__%d_%d.png' % (body, n, tag.replace(':', '-').replace('@', '-') + '__' if tag else '', yaw, cx, cy)))
+    return len(found)
+
+
 def shoot(people, sheet, nohide=False):
     pj = sheet[:-4] + '_people.json'; json.dump(people, open(pj, 'w'))
     env = dict(os.environ, PEOPLE=pj, PACK=PACK, CELL='1', POKE_TEST='1', YAWS=','.join(map(str, YAWS)))
@@ -165,12 +186,14 @@ for body in BODIES:
                     bad += 1
                     print('TOES', body, n, 'yaw', yaw, 'foot skin gone', holes, 'of', whole)
                 continue
-            for size, (x0, y0, x1, y1) in patches(cell):
-                bad += 1
-                print('POKE', body, n, 'yaw', yaw, 'pixels', size, 'at', (x0, y0))
-                cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-                cell.crop((cx - 40, cy - 40, cx + 40, cy + 40)).resize((240, 240), Image.NEAREST).save(
-                    os.path.join(OUT, '%s__%s__%d__%d_%d.png' % (body, n, yaw, cx, cy)))
-    print('CHECKED', body, len(names), 'garments')
+            bad += save_patches(cell, body, n, '', yaw)
+    for pose in POSES:
+        posed = shoot([dict(p, pose=pose) for p in people], os.path.join(OUT, '%s_%s_sheet.png' % (
+            body, pose.replace(':', '-').replace('@', '-'))))
+        for k, n in enumerate(names):
+            if n in OPEN: continue  # an open shoe shows the toes in every pose
+            for j, yaw in enumerate(YAWS):
+                bad += save_patches(posed.crop((j * CW, k * CH, (j + 1) * CW, (k + 1) * CH)), body, n, pose, yaw)
+    print('CHECKED', body, len(names), 'garments', 'in %d poses' % len(POSES) if POSES else '')
 print('POKES', bad)
 sys.exit(1 if bad else 0)

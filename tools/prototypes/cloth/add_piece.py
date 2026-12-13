@@ -441,7 +441,8 @@ def try_piece(piece, card, again=False):
     trial_lib(LIB, base, lib, bodies, piece)
     pack = os.path.join(tdir, 'paquete')
     print('copying the pack'); shutil.copytree(PACK, pack, symlinks=True)
-    env = {'CLOTH_CURATION': curation, 'ONLY': piece}
+    # a new garment is checked in the poses seen up close too, not only standing still
+    env = {'CLOTH_CURATION': curation, 'ONLY': piece, 'POSES': 'close'}
     ratio = P.RATIO.get(card['slot'], P.RATIO_DEFAULT)
     for body, (n, code) in zip(bodies, two_at_a_time(lambda b: P.pack_pieces(lib, pack, b, {piece: ratio}), bodies)):
         if code or n != 1: sys.exit('packing %s for %s failed' % (piece, body))

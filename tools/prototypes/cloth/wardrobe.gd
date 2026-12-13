@@ -275,6 +275,7 @@ func _frame(cam: Camera3D, shot: String) -> void:
 
 
 const DYE := preload("res://tools/prototypes/cloth/dye.gdshader")
+const RETARGET := preload("res://tools/prototypes/cloth/retarget.gd")
 const TINT := preload("res://tools/prototypes/cloth/tint.gdshader")
 const DYE_SHEER := preload("res://tools/prototypes/cloth/dye_sheer.gdshader")
 ## the skin colour the base bodies are painted in; a character's skin is drawn as a share of it
@@ -612,6 +613,14 @@ func _init() -> void:
 				b = _outfit(bodies.path_join(files[person.body] + ".glb"), paths)
 				_paint(b, _last_metas, person, lib)
 			dress_usec.append(Time.get_ticks_usec() - t0)
+			# "pose": a frame of a Quaternius animation ("ual1:Sitting_Idle_Loop@0.5") or a pose made in
+			# retarget.gd ("meditate", "salute"); without it the body stands with its arms down
+			if person.get("pose", "") != "":
+				# the first body enters the tree before the scene runs, and its skeleton, set up on the first
+				# frame, goes back to its rest: a pose set before then was lost
+				await process_frame
+				if not RETARGET.pose_body(body_skel, person.pose, world):
+					push_error("person %d: pose %s not set" % [k, person.pose])
 			# the same framing for all, so children stand smaller beside grown-ups
 			view.size = Vector2i(500, 900); cam.size = 1.95
 			cam.look_at_from_position(Vector3(0, 0.86, 6), Vector3(0, 0.86, 0))
