@@ -63,6 +63,15 @@ const SHOTS := {
 		["6_plaza", Vector2i(1280, 960), -20.0, 32.0, 7.5, 0.6, Vector2(0.0, -0.2)],
 		["7_pabellon", Vector2i(1280, 960), -15.0, 14.0, 8.5, 1.8, Vector2(0.0, 5.8)],
 	],
+	"bridge": [
+		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 24.0, 0.5],
+		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 15.0, 0.5],
+		["2_tres_cuartos", Vector2i(1280, 960), -35.0, 26.0, 12.0, 0.4],
+		["3_frente", Vector2i(1280, 960), 0.0, 6.0, 11.0, 0.3],
+		["4_lado", Vector2i(1280, 960), 80.0, 12.0, 11.0, 0.5],
+		["5_rio", Vector2i(1280, 960), -10.0, 8.0, 7.0, 0.0, Vector2(0.0, -2.5)],
+		["6_tablero", Vector2i(1280, 960), -60.0, 30.0, 6.0, 1.2],
+	],
 	"house": [
 		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 48.0, 1.0],
 		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 30.0, 2.0],
@@ -220,5 +229,8 @@ func _ground() -> MeshInstance3D:
 	plane.size = Vector2(80, 80)
 	var ground := MeshInstance3D.new()
 	ground.mesh = plane
+	# A piece that digs below ground level (a stream bed) asks for the grass
+	# to be lowered under it.
+	ground.position.y = OS.get_environment("GROUND_Z").to_float()
 	ground.material_override = mat
 	return ground

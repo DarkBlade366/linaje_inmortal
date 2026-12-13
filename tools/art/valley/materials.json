@@ -69,6 +69,7 @@
     "flower_purple": {"colour": [0.30, 0.13, 0.55], "two_sided": true},
     "flower_red": {"colour": [0.62, 0.05, 0.04], "two_sided": true},
     "spirit_herb": {"colour": [0.20, 0.75, 0.68], "glow": 0.45, "two_sided": true},
+    "stream": {"texture": "waterfall", "tile": 1.0, "glow": 0.1, "tint": [0.75, 0.92, 1.0]},
     "waterfall": {"texture": "waterfall", "tile": 1.2, "glow": 0.12, "two_sided": true},
     "foam": {"colour": [0.78, 0.9, 0.97], "glow": 0.1},
     "rock_wet": {"texture": "rock", "tile": 3.0, "tint": [0.45, 0.48, 0.5]},
