@@ -21,6 +21,16 @@ const SHOTS := {
 		["6_esquina", Vector2i(1280, 960), -40.0, 12.0, 9.0, 5.4, Vector2(-4.5, -4.5)],
 		["7_puerta", Vector2i(1280, 960), -12.0, 8.0, 8.0, 2.6, Vector2(0, -3.5)],
 	],
+	"store": [
+		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 30.0, 1.5],
+		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 18.0, 2.0],
+		["2_tres_cuartos", Vector2i(1280, 960), -38.0, 22.0, 17.0, 2.2],
+		["3_frente", Vector2i(1280, 960), 0.0, 5.0, 15.0, 2.2],
+		["4_lado", Vector2i(1280, 960), 90.0, 14.0, 16.0, 2.2],
+		["5_detras", Vector2i(1280, 960), 145.0, 26.0, 18.0, 2.0],
+		["6_puerta", Vector2i(1280, 960), -15.0, 10.0, 6.0, 1.8, Vector2(0, -2.4)],
+		["7_cosas", Vector2i(1280, 960), -40.0, 30.0, 8.0, 0.6, Vector2(0, -3.0)],
+	],
 	"house": [
 		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 48.0, 1.0],
 		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 30.0, 2.0],
@@ -64,7 +74,10 @@ func _init() -> void:
 				node.queue_free()
 		world.add_child(piece)
 		var stem := path.get_file().get_basename()
-		var shots: Array = SHOTS["house"] if stem.begins_with("house") else SHOTS["hall"]
+		var shots: Array = SHOTS["hall"]
+		for key in SHOTS:
+			if stem.begins_with(key):
+				shots = SHOTS[key]
 		for shot in shots:
 			view.size = shot[1]
 			var yaw := deg_to_rad(shot[2])
