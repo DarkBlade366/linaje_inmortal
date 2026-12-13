@@ -60,6 +60,8 @@ func _springs(metas: Array) -> void:
 	var settings := []
 	for meta in metas:
 		for s in meta.get("springs", []):
+			# the bust is the body's own: letting it swing pushes it through the cloth over it
+			if "Bust" in String(s.root): continue
 			var r := body_skel.find_bone(s.root)
 			if r == -1: continue
 			var ch := []; _chains(r, ch)
@@ -104,19 +106,72 @@ func _wear_on_skin(body: Node3D, metas: Array) -> void:
 				hide.albedo_color = Color(0, 0, 0, 0); skin_mi.set_surface_override_material(si, hide)
 			continue
 		if not "Body_00_SKIN" in mat.resource_name: continue
+		_hide_covered_skin(skin_mi, si, metas)
 		var paints := metas.filter(func(x): return x.has("paint"))
-		if paints.is_empty(): continue
+		var clothed := metas.any(func(x): return x.kind in ["tops", "onepiece"])
+		if paints.is_empty() and not clothed: continue
 		var m2 := mat.duplicate() as BaseMaterial3D
 		for slot in ["albedo_texture", "emission_texture"]:
 			var t := m2.get(slot) as Texture2D
 			if t == null: continue
 			var img := t.get_image(); img.decompress(); img.convert(Image.FORMAT_RGBA8)
+			if clothed: _skin_over_band(img)
 			for pm in paints:
 				var ov := Image.load_from_file(String(pm.dir).path_join(pm.paint)); ov.convert(Image.FORMAT_RGBA8)
 				if ov.get_size() != img.get_size(): ov.resize(img.get_width(), img.get_height())
 				img.blend_rect(ov, Rect2i(Vector2i.ZERO, ov.get_size()), Vector2i.ZERO)
 			m2.set(slot, ImageTexture.create_from_image(img))
 		skin_mi.set_surface_override_material(si, m2)
+
+
+## The woman's base body has a dark band painted over the chest; under clothes it would show through
+## any gap: it becomes plain skin, the colour of the skin around it.
+func _skin_over_band(img: Image) -> void:
+	var w := img.get_width(); var h := img.get_height()
+	var skin_col := img.get_pixel(w / 2, h / 2)
+	var lum := func(c: Color) -> float: return (c.r + c.g + c.b) / 3.0
+	# the skin colour: the brightest of a few texels around the middle of the trunk's layout
+	for p in [Vector2i(w / 4, h / 2), Vector2i(w / 2, h / 3), Vector2i(3 * w / 4, h / 2)]:
+		var c := img.get_pixelv(p)
+		if lum.call(c) > lum.call(skin_col): skin_col = c
+	for y in h:
+		for x in w:
+			var c := img.get_pixel(x, y)
+			if c.a > 0.5 and lum.call(c) < 0.3: img.set_pixel(x, y, Color(skin_col, c.a))
+
+
+## The trunk skin a garment covers (harvest.py lists it) goes, so where the garment was cut for another
+## shape (a robe cut flat over a bust) no skin pokes through it.
+func _hide_covered_skin(mi: MeshInstance3D, si: int, metas: Array) -> void:
+	var hide := {}
+	for meta in metas:
+		for p in meta.get("hide_skin", []): hide[_key(Vector3(p[0], p[1], p[2]))] = true
+	if hide.is_empty(): return
+	var arr := mi.mesh.surface_get_arrays(si)
+	var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var kept := PackedInt32Array()
+	for t in range(0, idx.size(), 3):
+		var n := int(hide.has(_key(pos[idx[t]]))) + int(hide.has(_key(pos[idx[t + 1]]))) + int(hide.has(_key(pos[idx[t + 2]])))
+		if n >= 1: continue
+		kept.append_array([idx[t], idx[t + 1], idx[t + 2]])
+	if OS.has_environment("DEBUG_HIDE"):
+		var m := 0
+		for v in pos: if hide.has(_key(v)): m += 1
+		print("hide: ", hide.size(), " listed, ", m, " of ", pos.size(), " matched; first ", pos[0], " listed ", hide.keys()[0])
+	if kept.size() == idx.size(): return
+	arr[Mesh.ARRAY_INDEX] = kept
+	var overrides := []
+	for k in mi.mesh.get_surface_count(): overrides.append(mi.get_surface_override_material(k))
+	var mesh := ArrayMesh.new()
+	for k in mi.mesh.get_surface_count():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr if k == si else mi.mesh.surface_get_arrays(k))
+		mesh.surface_set_material(k, mi.mesh.surface_get_material(k))
+	mi.mesh = mesh
+	for k in overrides.size(): mi.set_surface_override_material(k, overrides[k])
+
+
+func _key(v: Vector3) -> Vector3i:
+	return Vector3i(roundi(v.x * 1000.0), roundi(v.y * 1000.0), roundi(v.z * 1000.0))
 
 
 ## A worn face takes the place of the body's own, painted with the body's own face skin so face and
@@ -159,6 +214,7 @@ func _arms_down() -> void:
 
 var world: Node3D
 var view: SubViewport
+var _last_metas: Array = []
 
 
 ## A body dressed in the given pieces, standing with its arms down and its swinging bones set up.
@@ -171,9 +227,15 @@ func _outfit(body_path: String, pieces: Array) -> Node3D:
 		if FileAccess.file_exists(jp):
 			var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(jp))
 			meta.dir = (p as String).get_base_dir(); meta.nodes = nodes; metas.append(meta)
+	_last_metas = metas
 	_wear_on_skin(body, metas)
 	_wear_face(body, metas)
 	_arms_down()
+	if OS.has_environment("HIDE_BODY"):  # debugging: only the pieces show
+		for m in body.find_children("*", "MeshInstance3D", true, false):
+			var own := true
+			for meta in metas: if meta.nodes.has(m): own = false
+			if own: (m as MeshInstance3D).visible = false
 	if not OS.has_environment("NO_SPRINGS"): _springs(metas)
 	return body
 
@@ -190,6 +252,65 @@ func _frame(cam: Camera3D, shot: String) -> void:
 		_: cam.size = head * 1.25; view.size = Vector2i(500, 900); cam.look_at_from_position(Vector3(0, head * 0.6, 6), Vector3(0, head * 0.6, 0))
 
 
+const DYE := preload("res://tools/prototypes/cloth/dye.gdshader")
+const TINT := preload("res://tools/prototypes/cloth/tint.gdshader")
+## the skin colour the base bodies are painted in; a character's skin is drawn as a share of it
+const BASE_SKIN := Color8(250, 224, 204)
+
+
+func _rgb(a: Array) -> Color:
+	return Color8(int(a[0]), int(a[1]), int(a[2]))
+
+
+## Paints each worn piece from its dye maps in the character's colours, and its skin and eyes.
+func _paint(body: Node3D, metas: Array, person: Dictionary, lib: String) -> void:
+	var colours: Dictionary = person.colours
+	for meta in metas:
+		var dp := lib.path_join(person.body).path_join("dye").path_join(String(meta.piece) + "__dye.json")
+		if not FileAccess.file_exists(dp) or not colours.has(meta.piece): continue
+		var dye: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dp))
+		var cols: Array = colours[meta.piece]
+		for n in meta.nodes:
+			var mi := n as MeshInstance3D
+			for si in mi.mesh.get_surface_count():
+				var mat := mi.get_active_material(si)
+				if mat == null: continue
+				var image := ""
+				for mname in dye.materials:
+					if String(mname) in mat.resource_name: image = dye.materials[mname]
+				if image == "" or not dye.images.has(image) or dye.images[image].get("keep", false): continue
+				var sm := ShaderMaterial.new(); sm.shader = DYE
+				var img := Image.load_from_file(dp.get_base_dir().path_join(dye.images[image].dye))
+				img.generate_mipmaps()
+				sm.set_shader_parameter("dye_map", ImageTexture.create_from_image(img))
+				for k in 3:
+					sm.set_shader_parameter("colour_%d" % (k + 1), _rgb(cols[min(k, cols.size() - 1)]))
+				mi.set_surface_override_material(si, sm)
+	# skin: the body's and the face's skin take the character's tone; the eyes their colour
+	var skin := _rgb(person.skin)
+	var mult := Color(minf(skin.r / BASE_SKIN.r, 1.0), minf(skin.g / BASE_SKIN.g, 1.0), minf(skin.b / BASE_SKIN.b, 1.0))
+	var worn := []
+	for meta in metas: worn.append_array(meta.nodes)
+	for m in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if worn.has(mi): continue
+		for si in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(si) as BaseMaterial3D
+			if mat == null: continue
+			if "_SKIN" in mat.resource_name:
+				var m2 := mat.duplicate() as BaseMaterial3D; m2.albedo_color = mult
+				if m2.emission_enabled: m2.emission = m2.emission * mult
+				mi.set_surface_override_material(si, m2)
+			elif "EyeIris" in mat.resource_name and mat.albedo_texture:
+				var sm := ShaderMaterial.new(); sm.shader = TINT
+				sm.set_shader_parameter("tex", mat.albedo_texture)
+				sm.set_shader_parameter("colour", _rgb(person.eyes)); sm.set_shader_parameter("mean_light", 0.35)
+				mi.set_surface_override_material(si, sm)
+		if mi.name.begins_with("Face") and mi.visible:
+			var e := mi.find_blend_shape_by_name(person.expression)
+			if e != -1: mi.set_blend_shape_value(e, 1.0)
+
+
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	var out: String = a[0]
@@ -202,6 +323,31 @@ func _init() -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-35, 160, 0); world.add_child(sun)
 	var cam := Camera3D.new(); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 1.95
 	world.add_child(cam); cam.look_at_from_position(Vector3(0, 0.82, 6), Vector3(0, 0.82, 0))
+	# PEOPLE=<people.json> <out.png> <library dir> <bodies dir>: every drawn character dressed, painted
+	# and photographed from the front, side by side with its number
+	if OS.has_environment("PEOPLE"):
+		var people: Array = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("PEOPLE")))
+		var lib: String = a[1]; var bodies: String = a[2]
+		var files := {"hombre": "hombredesnudo", "mujer": "mujerdesnuda", "nino": "ninodesnudo", "nina": "ninadesnuda"}
+		var cols := 5; var cw := 300; var ch := 560
+		var rows := ceili(people.size() / float(cols))
+		var sheet: Image = null
+		for k in people.size():
+			var person: Dictionary = people[k]
+			var paths := []
+			for p in person.pieces: paths.append(lib.path_join(person.body).path_join(String(p) + ".glb"))
+			var b := _outfit(bodies.path_join(files[person.body] + ".glb"), paths)
+			_paint(b, _last_metas, person, lib)
+			# the same framing for all, so children stand smaller beside grown-ups
+			view.size = Vector2i(500, 900); cam.size = 1.95
+			cam.look_at_from_position(Vector3(0, 0.86, 6), Vector3(0, 0.86, 0))
+			for f in 60: await process_frame
+			var shot := view.get_texture().get_image()
+			shot.resize(cw, ch, Image.INTERPOLATE_LANCZOS)
+			if sheet == null: sheet = Image.create(cols * cw, rows * ch, false, shot.get_format())
+			sheet.blit_rect(shot, Rect2i(0, 0, cw, ch), Vector2i((k % cols) * cw, (k / cols) * ch))
+			b.queue_free(); await process_frame
+		sheet.save_png(out); quit(); return
 	# SHEET=1: <out dir> <body> <piece>...: each piece alone on the body, from the front, one picture each
 	if OS.has_environment("SHEET"):
 		for p in a.slice(2):

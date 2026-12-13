@@ -13,11 +13,14 @@ How a piece is fitted to the body:
 """
 import bpy, bmesh, sys, os, json, struct
 from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
 
 a = sys.argv[sys.argv.index("--") + 1:]
 SRC, BODY, OUT, PREFIX = a[0], a[1], a[2], a[3]
 # how far outside the skin a pushed piece rests
 SKIN_GAP = 0.003
+# how many smoothing steps undo the folds the push makes
+UNFOLD_STEPS = 12
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -151,6 +154,22 @@ def skin_image(mesh_obj):
     return None
 
 
+PAINT_ALPHA = None  # how much of each skin texel the character painted (a bodice): that skin stays
+
+
+def painted_vertices():
+    """The body's vertices whose skin texel carries the character's paint."""
+    if PAINT_ALPHA is None: return set()
+    h, w = PAINT_ALPHA.shape
+    uv = skin.data.uv_layers.active.data
+    out = set()
+    for loop in skin.data.loops:
+        u, v = uv[loop.index].uv
+        x = min(w - 1, max(0, int(u * w))); y = min(h - 1, max(0, int(v * h)))
+        if PAINT_ALPHA[y, x] > 0.5: out.add(loop.vertex_index)
+    return out
+
+
 def paint_overlay():
     """What the character has painted on its skin instead of modelled (a bodice, a necklace,
     stockings): the texels where its skin texture differs from the body's. Every VRoid body shares
@@ -166,6 +185,11 @@ def paint_overlay():
     bp = np.array(bi.pixels[:], dtype=np.float32).reshape(h, w, 4)
     diff = np.abs(sp[..., :3] - bp[..., :3]).max(axis=2)
     alpha = np.clip((diff - 0.12) / 0.08, 0.0, 1.0)
+    global PAINT_ALPHA
+    # where our body itself is painted dark (the woman's band over the chest) the character's plain skin
+    # differs too, but that is not something the character painted
+    own_dark = bp[..., :3].mean(axis=2) < 0.3
+    PAINT_ALPHA = np.where(own_dark, 0.0, alpha)
     if (alpha > 0.5).sum() < 500: return None
     out = sp.copy(); out[..., 3] = alpha
     img = bpy.data.images.new('paint', w, h, alpha=True)
@@ -174,6 +198,38 @@ def paint_overlay():
     img.filepath_raw = path; img.file_format = 'PNG'; img.save()
     print('PAINT', path, int((alpha > 0.5).sum()))
     return os.path.basename(path)
+
+
+# skin bones whose skin a garment may hide: the trunk only (an arm hidden in a wide sleeve would leave
+# the sleeve hollow when seen into)
+# and of it only the bust, the one shape a garment cut for another body cannot cover: hiding the chest
+# around it would open holes in a low neckline
+TRUNK = ('J_Sec_L_Bust1', 'J_Sec_L_Bust2', 'J_Sec_R_Bust1', 'J_Sec_R_Bust2')
+COVER_REACH = 0.06   # skin this close under the cloth is covered
+POKE_REACH = 0.08    # skin this far out through the cloth pokes through it
+
+
+def covered_skin(piece):
+    """The body's trunk skin under this garment, which would otherwise poke through it where the
+    garment was cut for another shape: as glTF positions (Y up), to hide in the game."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = piece.evaluated_get(dg); pm = ev.to_mesh()
+    tree = BVHTree.FromPolygons([piece.matrix_world @ v.co for v in pm.vertices], [list(f.vertices) for f in pm.polygons])
+    ev.to_mesh_clear()
+    names = [g.name for g in skin.vertex_groups]
+    out = []
+    painted = set()
+    mw = skin.matrix_world; nw = mw.to_3x3().inverted().transposed()
+    for v in skin.data.vertices:
+        if not v.groups: continue
+        top = max(v.groups, key=lambda g: g.weight)
+        if names[top.group] not in TRUNK: continue
+        p = mw @ v.co; n = (nw @ v.normal).normalized()
+        hit_out = tree.ray_cast(p + n * 0.001, n, COVER_REACH)[0]
+        hit_in = tree.ray_cast(p - n * 0.001, -n, POKE_REACH)[0]
+        if hit_out is not None or hit_in is not None:
+            out.append([round(p.x, 4), round(p.z, 4), round(-p.y, 4)])
+    return out
 
 
 def bbox(o):
@@ -250,10 +306,18 @@ for key, parts in pieces.items():
             v.co = c_b + Vector((d.x * ratio.x, d.y * ratio.y, d.z * ratio.z))
     # 3. pushed just outside the body's skin (not hair: it sits on the head, not on the skin)
     if key != 'hair':
-        sw = piece.modifiers.new('fit', 'SHRINKWRAP'); sw.target = skin
-        sw.wrap_method = 'NEAREST_SURFACEPOINT'; sw.wrap_mode = 'OUTSIDE'; sw.offset = SKIN_GAP
+        # a push straight out folds the cloth over a curve it was not made for (a bust under a robe
+        # cut flat): the folds are smoothed back toward the cloth's own shape, then pushed out again
         bpy.context.view_layer.objects.active = piece
-        bpy.ops.object.modifier_apply(modifier='fit')
+        for name, kind in (('fit', 'SHRINKWRAP'), ('unfold', 'CORRECTIVE_SMOOTH'), ('fit2', 'SHRINKWRAP')):
+            md = piece.modifiers.new(name, kind)
+            if kind == 'SHRINKWRAP':
+                md.target = skin; md.wrap_method = 'NEAREST_SURFACEPOINT'; md.wrap_mode = 'OUTSIDE'
+                md.offset = SKIN_GAP * (1 if name == 'fit' else 2)
+            else:
+                md.rest_source = 'ORCO'; md.iterations = UNFOLD_STEPS; md.factor = 0.5
+                md.smooth_type = 'LENGTH_WEIGHTED'; md.use_only_smooth = False
+        for name in ('fit', 'unfold', 'fit2'): bpy.ops.object.modifier_apply(modifier=name)
     # 4. the body's skeleton, plus the character's other bones where the pose left them
     dl = None
     used = set()
@@ -285,6 +349,8 @@ for key, parts in pieces.items():
                               export_animations=False, export_morph=False)
     meta = {'piece': name, 'source': os.path.basename(SRC), 'key': key, 'kind': kind_of(key),
             'materials': [m.name for m in mats], 'faces': len(me.polygons), 'springs': mine}
+    if meta['kind'] in ('tops', 'onepiece', 'bottoms'):
+        meta['hide_skin'] = covered_skin(piece)
     # the skin paint goes with the garment worn on the body: the top or the whole-body garment
     if paint and not paint_given and meta['kind'] in ('tops', 'onepiece'):
         meta['paint'] = paint; paint_given = True
