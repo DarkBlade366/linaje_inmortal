@@ -8,6 +8,9 @@ uniform vec3 colour_1 : source_color = vec3(0.2, 0.4, 0.8);
 uniform vec3 colour_2 : source_color = vec3(0.9, 0.75, 0.3);
 uniform vec3 colour_3 : source_color = vec3(0.9, 0.2, 0.2);
 uniform float alpha_cut = 0.5;
+// light of its own, like the VRoid skin's (its materials carry an emission): without it every dyed cloth
+// came out a fifth darker than its palette colour and the whites read grey beside the skin
+uniform float self_light = 0.35;
 
 void fragment() {
 	vec4 d = texture(dye_map, UV);
@@ -16,6 +19,7 @@ void fragment() {
 	vec3 col = base * (0.35 + 1.05 * l);
 	col = mix(col, vec3(1.0), smoothstep(0.82, 1.0, l) * 0.3);
 	ALBEDO = clamp(col, 0.0, 1.0);
+	EMISSION = ALBEDO * self_light;
 	ROUGHNESS = 1.0;
 	ALPHA = d.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;

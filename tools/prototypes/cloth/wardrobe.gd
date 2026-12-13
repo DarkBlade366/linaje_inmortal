@@ -326,14 +326,59 @@ func _paint(body: Node3D, metas: Array, person: Dictionary, lib: String) -> void
 				var m2 := mat.duplicate() as BaseMaterial3D; m2.albedo_color = mult
 				if m2.emission_enabled: m2.emission = m2.emission * mult
 				mi.set_surface_override_material(si, m2)
-			elif "EyeIris" in mat.resource_name and mat.albedo_texture:
-				var sm := ShaderMaterial.new(); sm.shader = TINT
-				sm.set_shader_parameter("tex", mat.albedo_texture)
-				sm.set_shader_parameter("colour", _rgb(person.eyes)); sm.set_shader_parameter("mean_light", 0.35)
-				mi.set_surface_override_material(si, sm)
+			elif _tint_face(mi, si, mat, person): pass
 		if mi.name.begins_with("Face") and mi.visible:
 			var e := mi.find_blend_shape_by_name(person.expression)
 			if e != -1: mi.set_blend_shape_value(e, 1.0)
+
+
+# the iris is painted so its lit lower half (texels lighter than this, sRGB) is the eye colour itself:
+# its upper half lies in the lid's shadow and its pupil is dark
+const IRIS_LIT := 0.25
+const BROW_DARKER := 0.25
+static var _light_cache := {}
+
+
+## The iris in the eye colour, the eyebrows in the hair's: both unshaded, as VRoid draws the face
+## (KHR_materials_unlit). Returns false for any other material.
+func _tint_face(mi: MeshInstance3D, si: int, mat: BaseMaterial3D, person: Dictionary) -> bool:
+	if mat.albedo_texture == null: return false
+	var colour: Color
+	var above := 0.0
+	if "EyeIris" in mat.resource_name:
+		colour = _rgb(person.eyes); above = IRIS_LIT
+	elif "FaceBrow" in mat.resource_name:
+		# a little darker than the hair: in its very colour, fair and white brows vanished on pale skin
+		colour = _rgb(person.colours[person.pieces[0]][0]).darkened(BROW_DARKER)
+	else:
+		return false
+	var sm := ShaderMaterial.new(); sm.shader = TINT
+	sm.set_shader_parameter("tex", mat.albedo_texture)
+	sm.set_shader_parameter("colour", colour)
+	sm.set_shader_parameter("mean_light", mean_light(mat.albedo_texture, above))
+	mi.set_surface_override_material(si, sm)
+	return true
+
+
+## The mean linear lightness of a texture's opaque texels (those lighter than above, in sRGB), which
+## tint.gdshader paints exactly in its colour. Measured once per texture.
+static func mean_light(tex: Texture2D, above := 0.0) -> float:
+	var key := "%s:%s" % [tex.get_rid().get_id(), above]
+	if _light_cache.has(key): return _light_cache[key]
+	var img := tex.get_image()
+	if img.is_compressed(): img.decompress()
+	var total := 0.0
+	var count := 0
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			var c := img.get_pixel(x, y)
+			if c.a <= 0.5 or c.get_luminance() <= above: continue
+			var l := c.srgb_to_linear()
+			total += 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
+			count += 1
+	var mean := total / count if count > 0 else 0.5
+	_light_cache[key] = mean
+	return mean
 
 
 ## --- Packed library (pack_library.py): what the game will ship --------------------------------
@@ -442,11 +487,7 @@ func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String,
 						if l.emission_enabled: l.emission = l.albedo_color * 0.35
 						last.next_pass = l; last = l
 				mi.set_surface_override_material(si, m2)
-			elif "EyeIris" in mat.resource_name and mat.albedo_texture:
-				var sm := ShaderMaterial.new(); sm.shader = TINT
-				sm.set_shader_parameter("tex", mat.albedo_texture)
-				sm.set_shader_parameter("colour", _rgb(person.eyes)); sm.set_shader_parameter("mean_light", 0.35)
-				mi.set_surface_override_material(si, sm)
+			elif _tint_face(mi, si, mat, person): pass
 		# POKE_TEST paints the skin flat even when nothing is hidden (NO_HIDE), to compare
 		if not hide.is_empty() or (OS.has_environment("POKE_TEST") and mi.name.begins_with("Body")):
 			var ts := Time.get_ticks_usec()

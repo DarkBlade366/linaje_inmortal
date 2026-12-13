@@ -120,7 +120,8 @@ PAL = {'skin': {'s1': [200, 150, 100], 's2': [200, 150, 100]},   # one colour un
                  'martial': {'m1': [7, 7, 7]}, 'rags': {'r1': [5, 5, 5]}},
        'shoes_m': {'k': [20, 20, 20]},
        'veil': {'v1': [240, 240, 240], 'v2': [230, 230, 250]},
-       'trim': {'t1': [1, 1, 1], 't2': [2, 2, 2]}}
+       # t1 does not show on the darkest cloths, t3 is w1 itself: each main colour has its own trims
+       'trim': {'t1': [1, 1, 1], 't2': [250, 250, 250], 't3': [100, 0, 0]}}
 MEN = {'hm1': None, 'hm2': None, 'tm': [0.6, 0.3, 0.1], 'bw': None, 'bf': None, 'rm': [0.7, 0.15, 0.15],
        'sm': None, 'ah': None, 'aw2': None}
 WOMEN = {'hf1': None, 'hf2': None, 'rf': None, 'sf': None, 'ah': None, 'ah2': None, 'a__face_veil': None,
@@ -140,7 +141,16 @@ class Synthetic(unittest.TestCase):
         cls.found, cls.found_look, cls.invalid = {}, {}, []
         cls.child_beards, cls.ornamented_heads = [], []
         cls.sample = {}
+        cls.trims_seen, cls.trims_close = 0, []
         for c in all_draws(cls.lib, CUR, PAL):
+            sp = cls.spaces[(c['body'], c['age'])]
+            for p in c['pieces'][1:]:
+                cols = c['colours'].get(p) or []
+                if p not in sp.pieces or sp.pieces[p]['slot'] in ('hair', 'beard') or not cols: continue
+                for kind, col in zip(sp.zones(p), cols[1:]):
+                    if kind != 'trim': continue
+                    cls.trims_seen += 1
+                    if g.apart(col, cols[0]) < g.TRIM_APART: cls.trims_close.append((p, cols))
             cls.found.setdefault((c['body'], c['age']), set()).add(key(c))
             cls.found_look.setdefault((c['body'], c['age']), set()).add(g.look(c))
             errs = cl.is_valid(c, cls.spaces)
@@ -222,16 +232,33 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(sp.eligible('common', 'hf2', ('rf',)), {'head': ['ah', 'ah2'], 'face': ['a__face_veil']})
         self.assertEqual(self.ornamented_heads[:3], [])
 
-    def test_trim_and_shade_zones(self):
+    def test_trim_and_accent_zones(self):
         sp = self.spaces[('hombre', 0)]
-        # tm: zone 2 at 0.3 is a shade of the main colour, zone 3 at 0.1 a trim: 2 mains * 2 trims
-        self.assertEqual(sp.zones('tm'), ['shade', 'trim'])
-        self.assertEqual(sp.colourings('tm', 'work'), 4)
-        # rm: two zones of 0.15, both trims; its fine colours are one colour under two names: 1 * 2 * 2
+        # tm: zone 2 at 0.3 takes a second colour of the class, zone 3 at 0.1 a trim. On w1 the accent can
+        # only be w2 and the trims t1 and t2 (t3 is w1's very colour); on w2, w1 and all three: 1*2 + 1*3
+        self.assertEqual(sp.zones('tm'), ['accent', 'trim'])
+        self.assertEqual(sp.colourings('tm', 'work'), 5)
+        # a group with no colour apart from the main (martial: m1 alone) gives no accent: the zone falls
+        # back on a shade of the main colour
+        self.assertEqual(g.accents_for(PAL['cloth']['martial'], [7, 7, 7]), [])
+        self.assertEqual(g.zone_colour(PAL, PAL['cloth']['martial'], [7, 7, 7], 1, 0.3, None), [3, 3, 3])
+        self.assertEqual(g.accents_for(PAL['cloth']['work'], [100, 0, 0]), [[0, 100, 0]])
+        # rm: two zones of 0.15, both trims; its fine colours are one colour under two names, on which
+        # t1 (nearly as dark) does not show: 1 * 2 * 2
         self.assertEqual(sp.zones('rm'), ['trim', 'trim'])
         self.assertEqual(sp.colourings('rm', 'fine'), 4)
         # men's shoes always from shoes_m (one colour), whatever the clothes
         self.assertEqual(sp.colourings('sm', 'work'), 1)
+
+    def test_a_trim_never_the_cloth_colour(self):
+        self.assertEqual(g.trims_for(PAL, [100, 0, 0]), [[1, 1, 1], [250, 250, 250]])
+        self.assertEqual(g.trims_for(PAL, [9, 9, 9]), [[250, 250, 250], [100, 0, 0]])
+        # a palette where nothing shows still gives the trim that shows most
+        dim = {'trim': {'a': [10, 10, 10], 'b': [30, 30, 30]}}
+        self.assertEqual(g.trims_for(dim, [12, 12, 12]), [[30, 30, 30]])
+        # and no path of draw() gave one: every trim drawn stands apart from its cloth
+        self.assertGreater(self.trims_seen, 0)
+        self.assertEqual(self.trims_close, [])
 
     def test_equal_colours_fall_together(self):
         sp = self.spaces[('mujer', 0)]

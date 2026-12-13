@@ -7,10 +7,10 @@
   "rags": {"arpillera": [154, 130, 98], "ceniza": [130, 126, 120], "barro": [124, 94, 64], "paja": [198, 172, 112]},
   "work": {"añil": [52, 82, 146], "tierra": [154, 102, 60], "oliva": [112, 124, 60], "gris azulado": [98, 114, 134], "teja": [180, 92, 56]},
   "common": {"azul real": [40, 92, 206], "bermellón": [224, 62, 50], "jade": [30, 164, 112], "azafrán": [242, 182, 40], "violeta": [134, 72, 194], "turquesa": [30, 174, 184], "rosa": [234, 112, 152], "naranja": [242, 132, 40]},
-  "martial": {"negro": [30, 30, 38], "carmesí": [174, 20, 42], "azul noche": [30, 42, 96], "blanco hueso": [236, 230, 218], "gris acero": [112, 120, 134]},
-  "fine": {"blanco nieve": [248, 248, 252], "dorado": [232, 192, 80], "púrpura imperial": [112, 30, 144], "celeste": [122, 184, 244], "esmeralda": [20, 144, 92], "escarlata": [214, 30, 52], "plata": [202, 208, 218], "melocotón": [250, 182, 160]}
+  "martial": {"negro": [30, 30, 38], "carmesí": [174, 20, 42], "azul noche": [30, 42, 96], "blanco hueso": [236, 230, 218], "gris hierro": [66, 70, 78]},
+  "fine": {"blanco nieve": [248, 248, 252], "dorado claro": [240, 210, 110], "púrpura imperial": [92, 22, 120], "celeste": [122, 184, 244], "verde imperial": [12, 92, 62], "rojo vino": [128, 22, 48], "plata": [164, 172, 186], "melocotón": [250, 182, 160]}
  },
- "shoes_m": {"negro": [34, 32, 32], "marrón oscuro": [78, 52, 34], "marrón": [120, 80, 48], "cuero": [150, 104, 62], "gris pizarra": [82, 88, 96], "azul noche": [40, 50, 82], "verde bosque": [44, 70, 48], "granate": [102, 34, 36]},
+ "shoes_m": {"negro": [34, 32, 32], "marrón oscuro": [78, 52, 34], "marrón": [120, 80, 48], "cuero claro": [178, 128, 78], "gris pizarra": [82, 88, 96], "azul noche": [40, 50, 82], "verde bosque": [44, 70, 48], "granate": [102, 34, 36]},
  "veil": {"blanco nieve": [248, 248, 252], "marfil": [240, 232, 214], "celeste pálido": [206, 226, 244], "rosa pálido": [244, 214, 220], "jade pálido": [204, 234, 216], "lavanda": [222, 212, 240]},
- "trim": {"dorado": [232, 192, 80], "plata": [202, 208, 218], "negro": [30, 30, 38], "blanco": [248, 248, 252], "rojo": [200, 30, 44], "jade": [30, 164, 112], "bronce": [176, 116, 60]}
+ "trim": {"dorado": [232, 192, 80], "plata": [164, 172, 186], "negro": [30, 30, 38], "blanco": [248, 248, 252], "rojo": [200, 30, 44], "jade": [30, 164, 112], "bronce": [176, 116, 60]}
 }

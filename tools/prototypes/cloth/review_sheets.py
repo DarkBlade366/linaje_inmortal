@@ -31,7 +31,6 @@ SEX_BODIES = {'m': ['hombre', 'nino'], 'f': ['mujer', 'nina'], 'both': ['hombre'
 # the look every sheet starts from, with a middle skin
 BASE = g.PLAIN_LOOK
 SKIN = PAL['skin']['melocotón']; EYES = PAL['eyes']['castaño']; HAIR = PAL['hair']['castaño oscuro']
-TRIM = PAL['trim']['dorado']
 JOBS = []
 
 
@@ -41,11 +40,14 @@ def has(body, piece):
     return os.path.exists(os.path.join(PACK, body, piece + '.glb'))
 
 
-def colours(body, piece, main, trim=TRIM):
-    """A piece's colours as draw() makes them from a main colour: shades for big zones, the trim for small."""
+def colours(body, piece, main, trim=None, cls='common'):
+    """A piece's colours as draw() makes them from a main colour: the first accent of its group for big
+    zones, the trim (or the first that shows) for small."""
+    group = g.cloth_group(PAL, PIECES[piece], piece, cls, g.BODIES[body])
     cols = [list(main)]
     for i, share in enumerate(g.zones_of(LIB, body, piece)[1:3], 1):
-        cols.append(g.shade(main, 0.55 if i == 1 else 1.35) if share > g.TRIM_SHARE else list(trim))
+        if share <= g.TRIM_SHARE and trim is not None: cols.append(list(trim))
+        else: cols.append(g.zone_colour(PAL, group, main, i, share, lambda xs: xs[0]))
     return cols
 
 

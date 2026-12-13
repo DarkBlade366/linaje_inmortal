@@ -167,12 +167,16 @@ def added_bytes(trial_pack, pack, bodies, piece):
     return n + sum(os.path.getsize(os.path.join(trial_pack, 'textures', f)) for f in new_textures(trial_pack, pack))
 
 
-def colours_of(lib, body, piece, main, trim):
-    """A piece's colours as draw() makes them from a main colour: shades for big zones, the trim for small."""
+def colours_of(lib, body, piece, main, trim=None, pal=None, group=None):
+    """A piece's colours as draw() makes them from a main colour: the first accent of its group for big
+    zones (a shade without a group or an accent), the trim for small (left out: the first of the
+    palette's trims that shows on this cloth, generate.trims_for)."""
     if not g.dyed(lib, body, piece): return []
+    first = lambda xs: xs[0]
     cols = [list(main)]
     for i, share in enumerate(g.zones_of(lib, body, piece)[1:3], 1):
-        cols.append(g.shade(main, 0.55 if i == 1 else 1.35) if share > g.TRIM_SHARE else list(trim))
+        if share > g.TRIM_SHARE: cols.append(g.zone_colour(pal, group or {}, main, i, share, first))
+        else: cols.append(list(trim) if trim is not None else g.zone_colour(pal, {}, main, i, share, first))
     return cols
 
 
@@ -235,13 +239,13 @@ class Dresser:
     def person(self, body, pieces, label, age=0, cols=None):
         cls = next((self.pieces[p].get('class') for p in pieces if self.pieces[p]['slot'] in ('robe', 'top')), 'common')
         hair = self.pal['hair']['canoso'] if age == 2 and 'canoso' in self.pal['hair'] else main_colour(self.pal, body, {'slot': 'hair'}, cls)
-        trim = self.pal['trim']['dorado']
         c = {}
         for p in pieces:
             m = self.pieces[p]
             if cols and p in cols: c[p] = cols[p]
             elif m['slot'] in ('hair', 'beard'): c[p] = [list(hair)]
-            else: c[p] = colours_of(self.lib, body, p, main_colour(self.pal, body, m, cls), trim)
+            else: c[p] = colours_of(self.lib, body, p, main_colour(self.pal, body, m, cls), pal=self.pal,
+                                         group=g.cloth_group(self.pal, m, p, cls, g.BODIES[body]))
         out = {'body': body, 'sex': g.BODIES[body], 'age': age, 'pieces': pieces, 'colours': c,
                'skin': list(self.pal['skin']['melocotón']), 'eyes': list(self.pal['eyes']['castaño']),
                'expression': 'Fcl_ALL_Neutral', 'names': {}, 'label': label}
@@ -271,7 +275,8 @@ class Dresser:
             cls = card.get('class', 'common')
             for cname, rgb in palette_of(self.pal, body, card, piece).items():
                 cols = {piece: [list(rgb)] if card['slot'] in ('hair', 'beard') else
-                        colours_of(self.lib, body, piece, rgb, self.pal['trim']['dorado'])}
+                        colours_of(self.lib, body, piece, rgb, pal=self.pal,
+                                   group=palette_of(self.pal, body, card, piece))}
                 people.append(self.person(body, self.outfit(body, piece), cname, cols=cols))
             out['colores'] = (people, 'head' if card['slot'] in ('hair', 'beard') else '', '0', 6)
         return out

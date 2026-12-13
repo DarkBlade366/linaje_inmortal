@@ -88,27 +88,33 @@ class Space:
         self._zones = {}
 
     def zones(self, p):
-        """For zones 2 and 3 of a piece: 'shade' (a fixed shade of the main colour) or 'trim' (a free
-        choice among the trims), as draw() decides by their share."""
+        """For zones 2 and 3 of a piece: 'accent' (a second colour of the main colour's group, or a fixed
+        shade of it when the group has none apart) or 'trim' (a trim that shows on it), by their share."""
         if p not in self._zones:
             shares = g.zones_of(self.lib, self.body, p)
-            self._zones[p] = ['shade' if s > g.TRIM_SHARE else 'trim' for s in shares[1:3]]
+            self._zones[p] = ['accent' if s > g.TRIM_SHARE else 'trim' for s in shares[1:3]]
         return self._zones[p]
 
     def mains(self, p, cls):
         """The main colours a piece can take under clothes of class cls."""
-        m = self.pieces[p]
-        k = m.get('class', cls)
-        if k not in self.pal['cloth']: k = cls
-        if m['slot'] == 'shoes' and self.sex == 'm': return rgb_set(self.pal['shoes_m'])
-        if p == 'a__face_veil': return rgb_set(self.pal['veil'])
-        return rgb_set(self.pal['cloth'][k])
+        return rgb_set(self.group(p, cls))
+
+    def group(self, p, cls):
+        """The palette group draw() takes the piece's main colour (and its accents) from."""
+        return g.cloth_group(self.pal, self.pieces[p], p, cls, self.sex)
 
     def colourings(self, p, cls):
-        """How many different colour lists a (non hair, non beard) piece can get: the main colour,
-        times every trim for each trim zone; a shade zone follows the main colour and adds nothing."""
+        """How many different colour lists a (non hair, non beard) piece can get: for each main colour,
+        every trim that shows on it (generate.trims_for) for each trim zone times every accent
+        (generate.accents_for) for each accent zone; an accent zone falling back on a shade adds nothing."""
         if not self.dyed(p): return 1  # keeps its own colours: draw() gives it none
-        return len(self.mains(p, cls)) * len(self.trims) ** self.zones(p).count('trim')
+        zones, group, total = self.zones(p), self.group(p, cls), 0
+        for m in self.mains(p, cls):
+            ways = 1
+            for kind in zones:
+                ways *= len(g.trims_for(self.pal, list(m))) if kind == 'trim' else max(1, len(g.accents_for(group, list(m))))
+            total += ways
+        return total
 
     def dyed(self, p):
         return g.dyed(self.lib, self.body, p)
@@ -226,8 +232,11 @@ def is_valid(c, spaces, d=None):
         zones = sp.zones(p)
         if len(cols[p]) != 1 + len(zones): errs.append('zones of %s' % p); continue
         for j, (kind, col) in enumerate(zip(zones, cols[p][1:]), 1):
-            if kind == 'shade' and col != g.shade(list(main), 0.55 if j == 1 else 1.35): errs.append('shade %s' % p)
-            if kind == 'trim' and tuple(col) not in sp.trims: errs.append('trim %s' % p)
+            if kind == 'accent':
+                accents = g.accents_for(sp.group(p, cls), list(main))
+                if (list(col) not in accents) if accents else (col != g.shade(list(main), 0.55 if j == 1 else 1.35)):
+                    errs.append('accent %s' % p)
+            if kind == 'trim' and list(col) not in g.trims_for(sp.pal, list(main)): errs.append('trim %s' % p)
     if tuple(c['skin']) not in sp.skins: errs.append('skin')
     if tuple(c['eyes']) not in sp.eyes: errs.append('eyes')
     if c['expression'] not in sp.expressions: errs.append('expression %s' % c['expression'])

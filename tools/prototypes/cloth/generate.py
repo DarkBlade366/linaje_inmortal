@@ -3,7 +3,8 @@
 
 Usage: python3 generate.py <library dir> <count> <seed> <out.json> [<reserved.json>] [--body B] [--age A]
   --body hombre|mujer|nino|nina and --age 0|1|2 (0 young, 1 grown, 2 old; children are only 0) fix the
-  body or the age of everyone drawn; left out, they are drawn with BODY_CHANCE and AGE_CHANCE.
+  body or the age of everyone drawn; left out, they are drawn with chances of their own for this group
+  (group_chances(): every run is one group, a village or a fair, so no two groups come out alike).
 
 Every character gets a body (man, woman, boy, girl), a hairstyle of its sex, either a robe or a top with
 a bottom of a nearby class, shoes of its sex, maybe an accessory, colours for its hair, skin, eyes and
@@ -16,10 +17,11 @@ import json, os, random, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 BODIES = {'hombre': 'm', 'mujer': 'f', 'nino': 'm', 'nina': 'f'}
 CHILDREN = ('nino', 'nina')
-# how often each body is drawn when the caller does not say (the author's choice): 8 % children (with the
-# four alike, half were) and ten points more men than women; in the game a family's children are set by
-# the family, passing the body
-BODY_CHANCE = {'hombre': 0.51, 'mujer': 0.41, 'nino': 0.04, 'nina': 0.04}
+# how often each body is drawn when the caller does not say (the author's choice). Each group drawn
+# together (a village, a fair, one run of this script) takes its own share in these ranges, the women the
+# rest (35 to 51 %): drawn per character, a range would only ever give its middle. With the four alike,
+# half were children; in the game a family's children are set by the family, passing the body
+BODY_RANGE = {'hombre': (0.45, 0.57), 'nino': (0.02, 0.04), 'nina': (0.02, 0.04)}
 CLASSES = ['rags', 'work', 'common', 'martial', 'fine']
 NEAR = {'rags': ['rags', 'work'], 'work': ['rags', 'work', 'common'], 'common': ['work', 'common', 'martial', 'fine'],
         'martial': ['common', 'martial'], 'fine': ['common', 'fine']}
@@ -59,9 +61,64 @@ def dyed(lib, body, piece):
     with open(p) as f: return any(not v.get('keep') for v in json.load(f)['images'].values())
 
 
-# a second or third zone bigger than this is a pattern (flowers, ink), not a trim: it is painted in a
-# shade of the cloth's own colour, or it would look like stains
+# a second or third zone bigger than this is a pattern (flowers, ink, an overcoat's lapels), not a trim:
+# it is painted in a second colour of the cloth's group (accents_for)
 TRIM_SHARE = 0.2
+# a trim at least this far from the cloth it edges (CIELAB distance): a gold trim on a gold robe, a white
+# one on a white robe, did not show
+TRIM_APART = 25
+
+
+def lab(rgb):
+    """CIELAB of an sRGB colour (D65), to tell how far apart two colours look."""
+    def lin(u):
+        u /= 255; return u / 12.92 if u <= 0.04045 else ((u + 0.055) / 1.055) ** 2.4
+    r, g, b = map(lin, rgb)
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089
+    f = lambda t: t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
+    return (116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z)))
+
+
+def apart(a, b):
+    """How far apart two colours look (CIELAB distance; about 2 is the least an eye tells)."""
+    la, lb = lab(a), lab(b)
+    return sum((u - v) ** 2 for u, v in zip(la, lb)) ** 0.5
+
+
+def cloth_group(pal, m, p, cls, sex):
+    """The palette group a piece's main colour is drawn from: men's and boys' shoes from shoes_m, the
+    face veil from veil, any other piece from its class's cloth (or the clothes' class)."""
+    # men's and boys' shoes in sober leathers and dark cloths: a pale or pink one read as a woman's
+    if m['slot'] == 'shoes' and sex == 'm': return pal['shoes_m']
+    # the veil is sheer and pale: dyed dark it read as a mask over the face
+    if p == 'a__face_veil': return pal['veil']
+    k = m.get('class', cls)
+    return pal['cloth'][k if k in pal['cloth'] else cls]
+
+
+def accents_for(group, main):
+    """The second colours of a big pattern zone (flowers, an overcoat's lapels): the colours of the main
+    colour's own group that stand apart from it, in the palette's order. A shade of the main colour read
+    as dirt on printed cloths (the author chose a second colour)."""
+    return [list(c) for c in group.values() if apart(c, main) >= TRIM_APART]
+
+
+def zone_colour(pal, group, main, i, share, choose):
+    """The colour of zone i (1 or 2 after the main) with this share: a big zone takes an accent (a shade
+    of the main if its group has no colour apart), a small one a trim; choose picks one of a list."""
+    if share > TRIM_SHARE:
+        accents = accents_for(group, main)
+        return list(choose(accents)) if accents else shade(main, 0.55 if i == 1 else 1.35)
+    return list(choose(trims_for(pal, main)))
+
+
+def trims_for(pal, main):
+    """The trims that show on a cloth of this colour, in the palette's order; should none, the one that
+    shows most (a palette changed by hand never leaves a trim zone without a colour)."""
+    shows = [list(t) for t in pal['trim'].values() if apart(t, main) >= TRIM_APART]
+    return shows or [list(max(pal['trim'].values(), key=lambda t: apart(t, main)))]
 
 
 def shade(rgb, k):
@@ -82,7 +139,31 @@ def pick(rng, d):
 # how old someone looks, as the game will set it from the time spent without reaching a new realm:
 # 0 young, 1 grown (the first wrinkles), 2 old (deep wrinkles, grey hair, long beards); drawn here
 # with these chances until the game decides it
-AGE_CHANCE = [0.6, 0.25, 0.15]
+# among the grown-ups of a group, the grown and the old within these ranges, the young the rest
+AGE_RANGE = {1: (0.20, 0.30), 2: (0.10, 0.20)}
+REST = 'mujer'
+
+
+def middle(r):
+    return (r[0] + r[1]) / 2
+
+
+def rest_of(shares, rest):
+    """The shares with the one left out of the ranges taking what remains."""
+    out = dict(shares); out[rest] = 1.0 - sum(shares.values()); return out
+
+
+# a character drawn alone, outside any group, takes the middle of every range
+BODY_CHANCE = rest_of({b: middle(r) for b, r in BODY_RANGE.items()}, REST)
+AGE_CHANCE = [rest_of({a: middle(r) for a, r in AGE_RANGE.items()}, 0)[a] for a in (0, 1, 2)]
+
+
+def group_chances(rng):
+    """The shares of one group: each body and age in its range, drawn evenly; the women and the young
+    take the rest. Returns (body chances, age chances), to pass to draw()."""
+    bodies = rest_of({b: rng.uniform(*r) for b, r in sorted(BODY_RANGE.items())}, REST)
+    ages = rest_of({a: rng.uniform(*r) for a, r in sorted(AGE_RANGE.items())}, 0)
+    return bodies, [ages[a] for a in (0, 1, 2)]
 # the plain look the review sheets (review_sheets.py, add_piece.py) show one thing at a time on: pieces
 # every body of the sex can wear (h154076's hair is kept off the girl, 'not_on')
 PLAIN_LOOK = {'m': {'hair': 'h671560__hair', 'robe': 'h452488__N00_007_01_Tops_01', 'shoes': 'o10__N00_002_01_Shoes_01'},
@@ -126,17 +207,19 @@ def check_body_age(body=None, age=None):
         raise ValueError('a child (%s) is only young: age %r' % (body, age))
 
 
-def draw(lib, cur, pal, rng, age=None, body=None):
-    """One character. body and age, when given, are kept; otherwise drawn with BODY_CHANCE and
-    AGE_CHANCE (an age given alone is for the grown-ups: only they are drawn then)."""
+def draw(lib, cur, pal, rng, age=None, body=None, chances=None):
+    """One character. body and age, when given, are kept; otherwise drawn with the group's chances
+    (group_chances()) or, alone, with BODY_CHANCE and AGE_CHANCE (an age given alone is for the grown-ups:
+    only they are drawn then)."""
     check_body_age(body, age)
+    body_chance, age_chance = chances or (BODY_CHANCE, AGE_CHANCE)
     if body is None:
-        bodies = [b for b in sorted(BODY_CHANCE) if age in (None, 0) or b not in CHILDREN]
-        body = rng.choices(bodies, weights=[BODY_CHANCE[b] for b in bodies])[0]
+        bodies = [b for b in sorted(body_chance) if age in (None, 0) or b not in CHILDREN]
+        body = rng.choices(bodies, weights=[body_chance[b] for b in bodies])[0]
     sex = BODIES[body]
     child = body in CHILDREN
     if child: age = 0
-    elif age is None: age = rng.choices([0, 1, 2], weights=AGE_CHANCE)[0]
+    elif age is None: age = rng.choices([0, 1, 2], weights=age_chance)[0]
     have = lambda p: os.path.exists(os.path.join(lib, body, p + '.glb'))
     pieces = {n: m for n, m in cur['pieces'].items()
               if m['sex'] in (sex, 'both') and m.get('generate', True) and have(n) and body not in m.get('not_on', [])}
@@ -184,19 +267,11 @@ def draw(lib, cur, pal, rng, age=None, body=None):
             colours[p] = [list(colours[worn[0]][0])]; continue
         if not dyed(lib, body, p):
             colours[p] = []; continue
-        k = pieces[p].get('class', cls)
-        if k not in pal['cloth']: k = cls
-        # men's and boys' shoes in sober leathers and dark cloths: a pale or pink one read as a woman's
-        if pieces[p]['slot'] == 'shoes' and sex == 'm': main = pick(rng, pal['shoes_m'])[1]
-        # the veil is sheer and pale: dyed dark it read as a mask over the face
-        elif p == 'a__face_veil': main = pick(rng, pal['veil'])[1]
-        else: main = pick(rng, pal['cloth'][k])[1]
+        group = cloth_group(pal, pieces[p], p, cls, sex)
+        main = pick(rng, group)[1]
         shares = zones_of(lib, body, p)
-        cols = [main]
-        for i, share in enumerate(shares[1:3], 1):
-            if share > TRIM_SHARE: cols.append(shade(main, 0.55 if i == 1 else 1.35))
-            else: cols.append(pick(rng, pal['trim'])[1])
-        colours[p] = cols
+        colours[p] = [main] + [zone_colour(pal, group, main, i, share, rng.choice)
+                               for i, share in enumerate(shares[1:3], 1)]
     ex = cur['expressions']['everyday']
     expr = rng.choices(sorted(ex), weights=[ex[k] for k in sorted(ex)])[0]
     out = {'body': body, 'sex': sex, 'class': cls, 'age': age, 'pieces': worn, 'colours': colours,
@@ -241,15 +316,18 @@ def main():
         with open(args[4]) as f: reserved.add(look(json.load(f)))
     cur, pal = load(lib)
     rng = random.Random(seed)
+    chances = group_chances(rng)
     people, seen = [], set(reserved)
     tries = 0
     while len(people) < count and tries < count * 50:
         tries += 1
-        c = draw(lib, cur, pal, rng, opts['age'], opts['body'])
+        c = draw(lib, cur, pal, rng, opts['age'], opts['body'], chances)
         if look(c) in seen: continue
         seen.add(look(c)); people.append(c)
     with open(out, 'w') as f: json.dump(people, f, ensure_ascii=False, indent=1)
-    print(len(people), 'characters drawn in', tries, 'tries')
+    print(len(people), 'characters drawn in', tries, 'tries; this group:',
+          ', '.join('%s %.1f %%' % (b, 100 * w) for b, w in sorted(chances[0].items())) + ';',
+          'young, grown, old among the grown-ups:', ', '.join('%.1f %%' % (100 * w) for w in chances[1]))
 
 
 if __name__ == '__main__':

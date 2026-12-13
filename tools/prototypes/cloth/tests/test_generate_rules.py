@@ -154,6 +154,33 @@ class Rules(unittest.TestCase):
             for a, b in zip(hair, base):
                 self.assertLessEqual(abs(a - b), g.DRIFT)
 
+    def test_trims_stand_apart_from_their_cloth(self):
+        seen = 0
+        for c in PEOPLE:
+            for p in c['pieces'][1:]:
+                cols = c['colours'][p]
+                if slot(p) == 'beard' or not cols: continue
+                for share, col in zip(g.zones_of(LIB, c['body'], p)[1:3], cols[1:]):
+                    if share > g.TRIM_SHARE: continue
+                    seen += 1
+                    self.assertGreaterEqual(g.apart(col, cols[0]), g.TRIM_APART, (p, cols))
+        self.assertGreater(seen, 1000)
+
+    def test_pattern_zones_take_a_second_colour_of_the_group(self):
+        seen = 0
+        for c in PEOPLE:
+            for p in c['pieces'][1:]:
+                cols = c['colours'][p]
+                if slot(p) == 'beard' or not cols: continue
+                group = g.cloth_group(PAL, CUR['pieces'][p], p, c['class'], c['sex'])
+                self.assertIn(cols[0], [list(v) for v in group.values()], p)
+                for share, col in zip(g.zones_of(LIB, c['body'], p)[1:3], cols[1:]):
+                    if share <= g.TRIM_SHARE: continue
+                    seen += 1
+                    self.assertIn(col, g.accents_for(group, cols[0]), (p, cols))
+                    self.assertGreaterEqual(g.apart(col, cols[0]), g.TRIM_APART)
+        self.assertGreater(seen, 1000)
+
     def test_look_ignores_the_order_of_accessories(self):
         c = next(c for c in PEOPLE if len([p for p in c['pieces'] if slot(p) == 'accessory']) >= 2)
         swapped = json.loads(json.dumps(c))
@@ -177,6 +204,45 @@ class BodyAndAge(unittest.TestCase):
         for age, want in enumerate(g.AGE_CHANCE):
             got = sum(c['age'] == age for c in grown) / len(grown)
             self.assertAlmostEqual(got, want, delta=0.02, msg=age)
+
+    def test_group_shares_in_their_ranges(self):
+        rng = random.Random(21)
+        groups = [g.group_chances(rng) for _ in range(5000)]
+        for bodies, ages in groups:
+            self.assertAlmostEqual(sum(bodies.values()), 1.0)
+            self.assertAlmostEqual(sum(ages), 1.0)
+            for b, (lo, hi) in g.BODY_RANGE.items():
+                self.assertTrue(lo <= bodies[b] <= hi, (b, bodies[b]))
+            for a, (lo, hi) in g.AGE_RANGE.items():
+                self.assertTrue(lo <= ages[a] <= hi, (a, ages[a]))
+            self.assertTrue(0.35 - 1e-9 <= bodies['mujer'] <= 0.51 + 1e-9, bodies)
+            self.assertTrue(0.50 - 1e-9 <= ages[0] <= 0.70 + 1e-9, ages)
+        # with the author's table, more women than men is possible (few men, few children)
+        more_women = sum(b['mujer'] > b['hombre'] for b, _ in groups) / len(groups)
+        self.assertTrue(0.1 < more_women < 0.4, more_women)
+        # the ranges are really used, near both ends, not one fixed share
+        men = [b['hombre'] for b, _ in groups]
+        self.assertLess(min(men), 0.46); self.assertGreater(max(men), 0.56)
+        kids = [b['nino'] for b, _ in groups]
+        self.assertLess(min(kids), 0.021); self.assertGreater(max(kids), 0.039)
+
+    def test_alone_takes_the_middle(self):
+        self.assertAlmostEqual(g.BODY_CHANCE['hombre'], 0.51)
+        self.assertAlmostEqual(g.BODY_CHANCE['mujer'], 0.43)
+        self.assertAlmostEqual(g.BODY_CHANCE['nino'], 0.03)
+        self.assertEqual([round(w, 6) for w in g.AGE_CHANCE], [0.6, 0.25, 0.15])
+
+    def test_a_group_draws_with_its_own_shares(self):
+        few_kids_many_old = ({'hombre': 0.57, 'mujer': 0.39, 'nino': 0.02, 'nina': 0.02}, [0.5, 0.3, 0.2])
+        rng = random.Random(22)
+        drawn = [g.draw(LIB, CUR, PAL, rng, chances=few_kids_many_old) for _ in range(8000)]
+        share = lambda f, xs: sum(map(f, xs)) / len(xs)
+        self.assertAlmostEqual(share(lambda c: c['body'] == 'hombre', drawn), 0.57, delta=0.02)
+        self.assertAlmostEqual(share(lambda c: c['body'] in g.CHILDREN, drawn), 0.04, delta=0.01)
+        grown = [c for c in drawn if c['body'] not in g.CHILDREN]
+        self.assertAlmostEqual(share(lambda c: c['age'] == 2, grown), 0.2, delta=0.02)
+        # a body or age asked for still wins over the group's shares
+        self.assertEqual({g.draw(LIB, CUR, PAL, rng, body='nina', chances=few_kids_many_old)['body'] for _ in range(20)}, {'nina'})
 
     def test_chances_add_up_and_cover_every_body(self):
         self.assertEqual(set(g.BODY_CHANCE), set(g.BODIES))
@@ -256,6 +322,16 @@ class Main(unittest.TestCase):
         r, people = self.run_gen('--age', '1')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual({c['age'] for c in people}, {1})
+
+    def test_each_run_is_a_group_of_its_own(self):
+        shares = []
+        for seed in ('4', '5'):
+            r = subprocess.run([sys.executable, os.path.join(HERE, 'generate.py'), LIB, '5', seed,
+                                os.path.join(tempfile.mkdtemp(), 'p.json')], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('this group:', r.stdout)
+            shares.append(r.stdout.split('this group:')[1])
+        self.assertNotEqual(shares[0], shares[1])
 
     def test_command_line_refuses_the_impossible(self):
         for extra in [('--body', 'nina', '--age', '2'), ('--body', 'gato'), ('--age', 'viejo'), ('--age', '5'),
