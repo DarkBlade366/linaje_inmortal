@@ -1,0 +1,36 @@
+{
+  "_about": "Materials of the valley's buildings, shared by Blender (UV size in metres per repeat, tint) and Godot (which painted texture, relief, glow, weathering). A building's .glb keeps only the material's name and tint; the textures live once in the shared library. A name ending in _old is the same material weathered (stains, faded colour).",
+  "textures": {
+    "roof_tiles": {"file": "tex_roof_tiles.jpeg", "normal": 7.0},
+    "wood": {"file": "tex_wood.jpeg", "normal": 3.0},
+    "plaster": {"file": "tex_plaster.jpeg", "normal": 2.0},
+    "cut_stone": {"file": "tex_cut_stone.jpeg", "normal": 5.0},
+    "door": {"file": "hall_doors.jpeg", "seamless": false},
+    "door_torn": {"from": "door", "torn": true},
+    "roof_hole": {"laths": true}
+  },
+  "materials": {
+    "roof_tiles": {"texture": "roof_tiles", "tile": 4.2, "stain": [0.24, 0.29, 0.17]},
+    "ridge": {"texture": "roof_tiles", "tile": 1.2, "tint": [0.72, 0.72, 0.75], "saturation": 0.6},
+    "wood": {"texture": "wood", "tile": 1.6, "stain": [0.35, 0.33, 0.30]},
+    "wood_dark": {"texture": "wood", "tile": 1.2, "tint": [0.62, 0.55, 0.52], "stain": [0.30, 0.28, 0.26]},
+    "soffit": {"texture": "wood", "tile": 1.6, "tint": [0.5, 0.44, 0.4], "saturation": 0.6},
+    "plaster": {"texture": "plaster", "tile": 2.6, "stain": [0.58, 0.48, 0.34]},
+    "cut_stone": {"texture": "cut_stone", "tile": 3.4, "stain": [0.24, 0.29, 0.17]},
+    "paving": {"texture": "cut_stone", "tile": 4.4, "stain": [0.24, 0.29, 0.17]},
+    "stone_light": {"texture": "cut_stone", "tile": 5.0, "tint": [1.1, 1.1, 1.08], "saturation": 0.5, "normal": false, "stain": [0.24, 0.29, 0.17]},
+    "door": {"texture": "door", "tile": 1.0, "glow": 0.7, "old_texture": "door_torn", "old_glow": 0.12},
+    "window": {"texture": "door", "tile": 1.0, "glow": 0.7, "old_texture": "door_torn", "old_glow": 0.12},
+    "roof_hole": {"texture": "roof_hole", "tile": 1.0, "normal": false},
+    "gold": {"colour": [0.80, 0.55, 0.14]},
+    "tile_end": {"colour": [0.09, 0.095, 0.1]},
+    "lacquer": {"colour": [0.10, 0.07, 0.06]},
+    "cord": {"colour": [0.10, 0.07, 0.05]},
+    "tassel": {"colour": [0.62, 0.10, 0.07]},
+    "paper": {"colour": [1.0, 0.52, 0.2], "glow": 0.45, "old_colour": [0.62, 0.55, 0.45], "old_glow": 0.0},
+    "grass_a": {"colour": [0.26, 0.47, 0.14], "two_sided": true},
+    "grass_b": {"colour": [0.40, 0.58, 0.18], "two_sided": true},
+    "leaf_a": {"colour": [0.66, 0.40, 0.15], "two_sided": true},
+    "leaf_b": {"colour": [0.50, 0.30, 0.12], "two_sided": true}
+  }
+}
