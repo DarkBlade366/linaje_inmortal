@@ -8,6 +8,7 @@ import json, os, random, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import generate as g
+import count_looks as cl
 
 LIB = os.path.normpath(os.path.join(HERE, '..', '..', '..', 'art_bases', 'generador', 'lib'))
 DRAWS = 20000
@@ -163,6 +164,66 @@ class Rules(unittest.TestCase):
         self.assertNotEqual(g.look(c), g.look(other))
 
 
+class BodyAndAge(unittest.TestCase):
+    """The body and the age asked for are kept; left out, a fifth are children."""
+
+    def test_default_chances(self):
+        # 20 000 draws: a share off by more than 1.5 points would be off by over 5 standard deviations
+        n = len(PEOPLE)
+        for body, want in g.BODY_CHANCE.items():
+            got = sum(c['body'] == body for c in PEOPLE) / n
+            self.assertAlmostEqual(got, want, delta=0.015, msg=body)
+        grown = [c for c in PEOPLE if c['body'] not in g.CHILDREN]
+        for age, want in enumerate(g.AGE_CHANCE):
+            got = sum(c['age'] == age for c in grown) / len(grown)
+            self.assertAlmostEqual(got, want, delta=0.02, msg=age)
+
+    def test_chances_add_up_and_cover_every_body(self):
+        self.assertEqual(set(g.BODY_CHANCE), set(g.BODIES))
+        self.assertAlmostEqual(sum(g.BODY_CHANCE.values()), 1.0)
+        self.assertTrue(all(w > 0 for w in g.BODY_CHANCE.values()))
+        self.assertEqual(set(g.CHILDREN), {b for b in g.BODIES if b.startswith('nin')})
+
+    def test_body_and_age_kept_and_valid(self):
+        spaces = cl.spaces_of(LIB, CUR, PAL)
+        rng = random.Random(11)
+        for body in g.BODIES:
+            for age in ([0] if body in g.CHILDREN else [0, 1, 2]):
+                for _ in range(150):
+                    c = g.draw(LIB, CUR, PAL, rng, age=age, body=body)
+                    self.assertEqual((c['body'], c['age']), (body, age))
+                    self.assertEqual(cl.is_valid(c, spaces), [], (body, age))
+
+    def test_body_alone_keeps_the_body_and_draws_the_age(self):
+        rng = random.Random(12)
+        drawn = [g.draw(LIB, CUR, PAL, rng, body='mujer') for _ in range(600)]
+        self.assertEqual({c['body'] for c in drawn}, {'mujer'})
+        self.assertEqual({c['age'] for c in drawn}, {0, 1, 2})
+        kid = [g.draw(LIB, CUR, PAL, rng, body='nino') for _ in range(50)]
+        self.assertEqual({(c['body'], c['age']) for c in kid}, {('nino', 0)})
+
+    def test_age_alone_old_draws_only_grown_ups(self):
+        rng = random.Random(13)
+        drawn = [g.draw(LIB, CUR, PAL, rng, age=2) for _ in range(800)]
+        self.assertEqual({c['age'] for c in drawn}, {2})
+        self.assertEqual({c['body'] for c in drawn}, {'hombre', 'mujer'})
+        young = [g.draw(LIB, CUR, PAL, rng, age=0) for _ in range(800)]
+        self.assertEqual({c['body'] for c in young}, set(g.BODIES))
+        self.assertEqual({c['age'] for c in young}, {0})
+
+    def test_impossible_asks_refused(self):
+        rng = random.Random(14)
+        for body, age in [('nina', 1), ('nino', 2), ('anciano', None), ('Hombre', 0), (None, 3), (None, -1),
+                          ('mujer', '1'), ('mujer', True), ('hombre', 1.0)]:
+            with self.assertRaises(ValueError, msg=(body, age)):
+                g.draw(LIB, CUR, PAL, rng, age=age, body=body)
+
+    def test_same_seed_same_people(self):
+        a = [g.draw(LIB, CUR, PAL, random.Random(5), body='hombre', age=1) for _ in range(3)]
+        b = [g.draw(LIB, CUR, PAL, random.Random(5), body='hombre', age=1) for _ in range(3)]
+        self.assertEqual(a, b)
+
+
 class Main(unittest.TestCase):
     def test_no_two_alike_nor_the_reserved_one(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -177,6 +238,32 @@ class Main(unittest.TestCase):
         looks = [g.look(c) for c in people]
         self.assertEqual(len(set(looks)), 400)
         self.assertNotIn(g.look(PEOPLE[0]), looks)
+
+    def run_gen(self, *extra):
+        tmp = tempfile.mkdtemp(); out = os.path.join(tmp, 'people.json')
+        r = subprocess.run([sys.executable, os.path.join(HERE, 'generate.py'), LIB, '60', '4', out, *extra],
+                           capture_output=True, text=True)
+        people = None
+        if os.path.exists(out):
+            with open(out) as f: people = json.load(f)
+        return r, people
+
+    def test_command_line_body_and_age(self):
+        r, people = self.run_gen('--body', 'mujer', '--age', '2')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(len(people), 60)
+        self.assertEqual({(c['body'], c['age']) for c in people}, {('mujer', 2)})
+        r, people = self.run_gen('--age', '1')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual({c['age'] for c in people}, {1})
+
+    def test_command_line_refuses_the_impossible(self):
+        for extra in [('--body', 'nina', '--age', '2'), ('--body', 'gato'), ('--age', 'viejo'), ('--age', '5'),
+                      ('--body',), ('--age', '-1')]:
+            r, people = self.run_gen(*extra)
+            self.assertNotEqual(r.returncode, 0, extra)
+            self.assertIn('generate.py:', r.stderr, extra)
+            self.assertIsNone(people, extra)
 
 
 if __name__ == '__main__':

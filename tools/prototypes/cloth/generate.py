@@ -1,7 +1,9 @@
 """generate.py: draws random characters from the curated pieces (curation.json) and the palette
 (palette.json), and writes them as a list the viewer can dress and photograph.
 
-Usage: python3 generate.py <library dir> <count> <seed> <out.json> [<reserved.json>]
+Usage: python3 generate.py <library dir> <count> <seed> <out.json> [<reserved.json>] [--body B] [--age A]
+  --body hombre|mujer|nino|nina and --age 0|1|2 (0 young, 1 grown, 2 old; children are only 0) fix the
+  body or the age of everyone drawn; left out, they are drawn with BODY_CHANCE and AGE_CHANCE.
 
 Every character gets a body (man, woman, boy, girl), a hairstyle of its sex, either a robe or a top with
 a bottom of a nearby class, shoes of its sex, maybe an accessory, colours for its hair, skin, eyes and
@@ -13,6 +15,10 @@ import json, os, random, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BODIES = {'hombre': 'm', 'mujer': 'f', 'nino': 'm', 'nina': 'f'}
+CHILDREN = ('nino', 'nina')
+# how often each body is drawn when the caller does not say: a fifth are children (with the four alike,
+# half were); in the game a family's children are set by the family, passing the body
+BODY_CHANCE = {'hombre': 0.4, 'mujer': 0.4, 'nino': 0.1, 'nina': 0.1}
 CLASSES = ['rags', 'work', 'common', 'martial', 'fine']
 NEAR = {'rags': ['rags', 'work'], 'work': ['rags', 'work', 'common'], 'common': ['work', 'common', 'martial', 'fine'],
         'martial': ['common', 'martial'], 'fine': ['common', 'fine']}
@@ -109,9 +115,25 @@ def accessory_fits(m, cls, hair, clothes):
     return True
 
 
-def draw(lib, cur, pal, rng, age=None):
-    body = rng.choice(sorted(BODIES)); sex = BODIES[body]
-    child = body in ('nino', 'nina')
+def check_body_age(body=None, age=None):
+    """Refuses a body or an age draw() cannot give, before anything is drawn."""
+    if body is not None and body not in BODIES:
+        raise ValueError('body %r: one of %s' % (body, ', '.join(sorted(BODIES))))
+    if age is not None and (type(age) is not int or age not in range(len(AGE_CHANCE))):
+        raise ValueError('age %r: 0 young, 1 grown or 2 old' % (age,))
+    if body in CHILDREN and age not in (None, 0):
+        raise ValueError('a child (%s) is only young: age %r' % (body, age))
+
+
+def draw(lib, cur, pal, rng, age=None, body=None):
+    """One character. body and age, when given, are kept; otherwise drawn with BODY_CHANCE and
+    AGE_CHANCE (an age given alone is for the grown-ups: only they are drawn then)."""
+    check_body_age(body, age)
+    if body is None:
+        bodies = [b for b in sorted(BODY_CHANCE) if age in (None, 0) or b not in CHILDREN]
+        body = rng.choices(bodies, weights=[BODY_CHANCE[b] for b in bodies])[0]
+    sex = BODIES[body]
+    child = body in CHILDREN
     if child: age = 0
     elif age is None: age = rng.choices([0, 1, 2], weights=AGE_CHANCE)[0]
     have = lambda p: os.path.exists(os.path.join(lib, body, p + '.glb'))
@@ -190,18 +212,39 @@ def look(c):
                        c['expression']], sort_keys=True)
 
 
+def parse_args(argv):
+    """The positional arguments and the --body / --age options, checked."""
+    args, opts, i = [], {'body': None, 'age': None}, 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ('--body', '--age'):
+            if i + 1 >= len(argv): raise ValueError('%s needs a value' % a)
+            v = argv[i + 1]
+            if a == '--age':
+                if not v.isdigit(): raise ValueError('age %r: 0 young, 1 grown or 2 old' % v)
+                v = int(v)
+            opts[a[2:]] = v; i += 2
+        else:
+            args.append(a); i += 1
+    if len(args) not in (4, 5): raise ValueError(__doc__.split('\n\n')[1])
+    check_body_age(opts['body'], opts['age'])
+    return args, opts
+
+
 def main():
-    lib, count, seed, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+    try: args, opts = parse_args(sys.argv[1:])
+    except ValueError as e: sys.exit('generate.py: %s' % e)
+    lib, count, seed, out = args[0], int(args[1]), int(args[2]), args[3]
     reserved = set()
-    if len(sys.argv) > 5 and os.path.exists(sys.argv[5]):
-        with open(sys.argv[5]) as f: reserved.add(look(json.load(f)))
+    if len(args) > 4 and os.path.exists(args[4]):
+        with open(args[4]) as f: reserved.add(look(json.load(f)))
     cur, pal = load(lib)
     rng = random.Random(seed)
     people, seen = [], set(reserved)
     tries = 0
     while len(people) < count and tries < count * 50:
         tries += 1
-        c = draw(lib, cur, pal, rng)
+        c = draw(lib, cur, pal, rng, opts['age'], opts['body'])
         if look(c) in seen: continue
         seen.add(look(c)); people.append(c)
     with open(out, 'w') as f: json.dump(people, f, ensure_ascii=False, indent=1)
