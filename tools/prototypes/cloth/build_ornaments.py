@@ -24,7 +24,10 @@ before = set(bpy.data.objects)
 bpy.ops.import_scene.gltf(filepath=BODY)
 new = [o for o in bpy.data.objects if o not in before]
 arm = next(o for o in new if o.type == 'ARMATURE')
-meshes = [o for o in new if o.type == 'MESH']
+# the importer draws the bones with a sphere mesh 1 m wide round the feet: it is not the body. A girl's
+# face lies 1 m up, and rays laying the veil on her face met the sphere and drew it out into a spike
+shapes = {pb.custom_shape.name for pb in arm.pose.bones if pb.custom_shape}
+meshes = [o for o in new if o.type == 'MESH' and o.name not in shapes]
 
 
 def bone(name):

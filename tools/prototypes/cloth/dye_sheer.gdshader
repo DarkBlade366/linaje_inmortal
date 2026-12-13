@@ -8,7 +8,11 @@ uniform vec3 colour_1 : source_color = vec3(0.9, 0.9, 0.95);
 uniform vec3 colour_2 : source_color = vec3(0.9, 0.75, 0.3);
 uniform vec3 colour_3 : source_color = vec3(0.9, 0.2, 0.2);
 // how much of what is behind the cloth it hides
-uniform float opacity = 0.62;
+uniform float opacity = 0.5;
+// the veil's UV (build_ornaments.py): its top edge lies at v 0.70, its sides at u 0.11 and 0.89. The cloth
+// thins out towards the top edge and the sides: cut off hard there, it read as a surgical mask
+uniform float top_v = 0.70;
+uniform float side_u = 0.11;
 
 void fragment() {
 	vec4 d = texture(dye_map, UV);
@@ -16,5 +20,7 @@ void fragment() {
 	vec3 col = base * (0.35 + 1.05 * d.r);
 	ALBEDO = clamp(col, 0.0, 1.0);
 	ROUGHNESS = 1.0;
-	ALPHA = d.a * opacity;
+	float edge = smoothstep(top_v, top_v - 0.10, UV.y)
+		* smoothstep(side_u, side_u + 0.10, UV.x) * smoothstep(1.0 - side_u, 0.9 - side_u, UV.x);
+	ALPHA = d.a * opacity * edge;
 }

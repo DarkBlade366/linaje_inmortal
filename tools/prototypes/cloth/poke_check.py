@@ -14,6 +14,9 @@ must still show: its skin is photographed also with nothing hidden (NO_HIDE), an
 picture that the rule turned into background (nothing left there: toes cut off) is counted; more than
 TOES_HOLE pixels from any side lists the shoe as TOES. Skin turned into cloth is not counted: that is skin
 which poked out through a strap, now under it (counting all the skin lost listed good sandals).
+
+Every garment is also checked the other way: skin above the foot that the rule turned into background
+(more than HOLE_PX pixels) is listed as HOLE, a rule hiding skin no cloth covers.
 Exit status 1 if anything is listed.
 """
 import json, os, subprocess, sys
@@ -32,6 +35,7 @@ CLOSED = 0.9
 # open footwear: the share of the foot's skin (seen from a side) the rule may hide, and how high above
 # the sole the foot is taken to reach, in pixels (the camera shows every body at 900 / 1.95 px a metre)
 TOES_HOLE = 40
+HOLE_PX = 40
 FOOT_PX = 45
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OPEN = {n for n, m in json.load(open(os.path.join(ROOT, 'curation.json')))['pieces'].items() if m.get('open')}
@@ -93,6 +97,15 @@ def foot_band(cell):
     return None if low is None else range(max(0, low - FOOT_PX), low + 1)
 
 
+def skin_gone(cell, bare):
+    """The skin pixels of the picture with nothing hidden (bare) that are background in the picture with
+    the rule (cell), above the foot (the foot's own are counted by foot_holes)."""
+    band = foot_band(bare)
+    top = band.start if band is not None else bare.size[1]
+    a, b = cell.load(), bare.load()
+    return sum(1 for y in range(top) for x in range(bare.size[0]) if red(b[x, y]) and background(a[x, y]))
+
+
 def foot_holes(cell, bare):
     """The foot's skin pixels of the picture with nothing hidden (bare), and how many of them are
     background in the picture with the rule (cell): skin gone with nothing in its place."""
@@ -129,14 +142,19 @@ for body in BODIES:
         names.append(n)
     if not people: continue
     im = shoot(people, os.path.join(OUT, body + '_sheet.png'))
-    sandals = [k for k, n in enumerate(names) if n in OPEN]
-    bare = shoot([people[k] for k in sandals], os.path.join(OUT, body + '_sandals_bare.png'), nohide=True) if sandals else None
+    bare = shoot(people, os.path.join(OUT, body + '_bare.png'), nohide=True)
     for k, n in enumerate(names):
         for j, yaw in enumerate(YAWS):
             cell = im.crop((j * CW, k * CH, (j + 1) * CW, (k + 1) * CH))
+            bare_cell = bare.crop((j * CW, k * CH, (j + 1) * CW, (k + 1) * CH))
+            # skin hidden with nothing in its place, anywhere: a rule hiding too much (it took a child's
+            # forearms once, and nothing listed it)
+            gone = skin_gone(cell, bare_cell)
+            if gone > HOLE_PX:
+                bad += 1
+                print('HOLE', body, n, 'yaw', yaw, 'skin gone', gone)
             if n in OPEN:
-                i = sandals.index(k)
-                whole, holes = foot_holes(cell, bare.crop((j * CW, i * CH, (j + 1) * CW, (i + 1) * CH)))
+                whole, holes = foot_holes(cell, bare_cell)
                 if whole == 0:
                     bad += 1
                     print('NOFOOT', body, n, 'yaw', yaw, 'no foot skin in the picture with nothing hidden')

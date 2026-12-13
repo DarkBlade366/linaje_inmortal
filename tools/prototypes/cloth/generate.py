@@ -39,6 +39,14 @@ def zones_of(lib, body, piece):
     return [z['share'] for z in main['zones']] or [1.0]
 
 
+def dyed(lib, body, piece):
+    """Whether the piece has a texture the game dyes: the bamboo hat, the crown and the hairpin keep
+    their own colours, and a colour drawn for them would show nowhere."""
+    p = os.path.join(lib, body, 'dye', piece + '__dye.json')
+    if not os.path.exists(p): return True  # harvested and never mapped: dyed whole, as zones_of says
+    with open(p) as f: return any(not v.get('keep') for v in json.load(f)['images'].values())
+
+
 # a second or third zone bigger than this is a pattern (flowers, ink), not a trim: it is painted in a
 # shade of the cloth's own colour, or it would look like stains
 TRIM_SHARE = 0.2
@@ -49,7 +57,10 @@ def shade(rgb, k):
 
 
 def drift(rgb, rng):
-    return [max(0, min(255, c + rng.randint(-DRIFT, DRIFT))) for c in rgb]
+    """The hair a little lighter or darker: the same step on every channel, so its hue stays. A step
+    drawn per channel turned white hair lilac and grey hair pink or green."""
+    k = rng.randint(-DRIFT, DRIFT)
+    return [max(0, min(255, c + k)) for c in rgb]
 
 
 def pick(rng, d):
@@ -84,7 +95,7 @@ def draw(lib, cur, pal, rng, age=None):
     elif age is None: age = rng.choices([0, 1, 2], weights=AGE_CHANCE)[0]
     have = lambda p: os.path.exists(os.path.join(lib, body, p + '.glb'))
     pieces = {n: m for n, m in cur['pieces'].items()
-              if m['sex'] in (sex, 'both') and m.get('generate', True) and have(n)}
+              if m['sex'] in (sex, 'both') and m.get('generate', True) and have(n) and body not in m.get('not_on', [])}
     by = lambda slot, cls=None: sorted(n for n, m in pieces.items() if m['slot'] == slot and (cls is None or m.get('class') in cls))
     hairs = [n for n in by('hair') if not (age > 0 and pieces[n].get('young_only'))]
     worn = [rng.choice(hairs)]
@@ -127,6 +138,8 @@ def draw(lib, cur, pal, rng, age=None):
         if pieces[p]['slot'] == 'beard':
             # the very colour of the hair: drifted apart, hair, 3D beard and painted beard were three shades
             colours[p] = [list(colours[worn[0]][0])]; continue
+        if not dyed(lib, body, p):
+            colours[p] = []; continue
         k = pieces[p].get('class', cls)
         if k not in pal['cloth']: k = cls
         # men's and boys' shoes in sober leathers and dark cloths: a pale or pink one read as a woman's

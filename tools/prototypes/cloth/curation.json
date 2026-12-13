@@ -1,5 +1,5 @@
 {
- "note": "Which harvested pieces the character generator uses, for whom, and how. sex: m (hombre, nino) or f (mujer, nina). slot: hair, robe (reaches the feet and hides the legs: nothing is worn under it that shows), top (upper body only: needs a bottom), bottom, shoes, accessory. class: the clothing classes of data/character_pieces.json (rags, work, common, martial, fine), which pick the colours. Anything not listed is left out; 'dropped' says why. Pieces come from VRoid Hub models used regardless of their licence, by the author's decision; 'source' in each piece's json says which model, in case one has to be replaced before release. place (accessories): head, face, waist or arms; a character wears at most one of each. sex both: worn by anyone. The a__ ornaments are built by build_ornaments.py. generate false: shown in the catalogue but not drawn yet ('pending' says why). young_only (hair): a girlish style (twin tails, two buns) an old woman does not wear. slot beard: a 3D beard of a grown man, hanging from the chin, worn over the beard painted on the face that 'paint' names (paint_age.py). open (shoes): sandals and other footwear the foot shows out of (a sandal with a closed boot-like upper is not open: skin pokes through the sides of its upper); only skin poking through their straps and soles is hidden, the toes and instep show (cover_skin.py). closes_torso (robes): shut from the obi up to the bust; the trunk's skin under the bust line is hidden even where a slit between the sewn-in bust and the obi would show it (cover_skin.py).",
+ "note": "Which harvested pieces the character generator uses, for whom, and how. sex: m (hombre, nino) or f (mujer, nina). slot: hair, robe (reaches the feet and hides the legs: nothing is worn under it that shows), top (upper body only: needs a bottom), bottom, shoes, accessory. class: the clothing classes of data/character_pieces.json (rags, work, common, martial, fine), which pick the colours. Anything not listed is left out; 'dropped' says why. Pieces come from VRoid Hub models used regardless of their licence, by the author's decision; 'source' in each piece's json says which model, in case one has to be replaced before release. place (accessories): head, face, waist or arms; a character wears at most one of each. sex both: worn by anyone. The a__ ornaments are built by build_ornaments.py. generate false: shown in the catalogue but not drawn yet ('pending' says why). young_only (hair): a girlish style (twin tails, two buns) an old woman does not wear. slot beard: a 3D beard of a grown man, hanging from the chin, worn over the beard painted on the face that 'paint' names (paint_age.py). open (shoes): sandals and other footwear the foot shows out of (a sandal with a closed boot-like upper is not open: skin pokes through the sides of its upper); only skin poking through their straps and soles is hidden, the toes and instep show (cover_skin.py). closes_torso (robes): shut from the obi up to the bust; the trunk's skin under the bust line is hidden even where a slit between the sewn-in bust and the obi would show it (cover_skin.py). not_on: the bodies a piece does not fit and is never drawn on (h154076's hair sits inside the girl's bigger skull: she looked bald).",
  "pieces": {
   "h139493__hair": {
    "sex": "f",
@@ -9,7 +9,10 @@
   "h154076__hair": {
    "sex": "f",
    "slot": "hair",
-   "name": "Larga y lisa"
+   "name": "Larga y lisa",
+   "not_on": [
+    "nina"
+   ]
   },
   "h170849__hair": {
    "sex": "f",
@@ -41,7 +44,7 @@
   "h386108__hair": {
    "sex": "m",
    "slot": "hair",
-   "name": "Corto en punta"
+   "name": "Corto en punta con coletilla"
   },
   "h398677__hair": {
    "sex": "f",
@@ -164,7 +167,7 @@
   "u_ninolargo__hair": {
    "sex": "m",
    "slot": "hair",
-   "name": "Con raya al medio"
+   "name": "Raya al medio con coleta"
   },
   "h154076__F00_008_01_Tops_01": {
    "sex": "m",
@@ -188,13 +191,13 @@
    "sex": "m",
    "slot": "robe",
    "class": "martial",
-   "name": "Túnica negra con pantalón ancho"
+   "name": "Túnica marcial con pantalón ancho"
   },
   "h419159__M00_008_01_Tops_01": {
    "sex": "m",
    "slot": "robe",
    "class": "martial",
-   "name": "Túnica oscura con pantalón de pliegues"
+   "name": "Túnica con pantalón de pliegues"
   },
   "h452488__N00_007_01_Tops_01": {
    "sex": "m",
@@ -242,7 +245,7 @@
    "sex": "f",
    "slot": "robe",
    "class": "common",
-   "name": "Túnica blanca con falda-pantalón"
+   "name": "Túnica con falda-pantalón"
   },
   "h398677__N00_007_01_Tops_01": {
    "sex": "f",
@@ -266,7 +269,7 @@
    "sex": "f",
    "slot": "robe",
    "class": "fine",
-   "name": "Kimono oscuro con flores"
+   "name": "Kimono con flores"
   },
   "h820373__F00_002_01_Tops_01": {
    "sex": "f",
@@ -332,7 +335,7 @@
   "h563284__N00_002_01_Shoes_01": {
    "sex": "m",
    "slot": "shoes",
-   "name": "Sandalias grises",
+   "name": "Sandalias de suela alta",
    "open": true
   },
   "o10__N00_002_01_Shoes_01": {
@@ -344,43 +347,43 @@
   "h139493__F00_002_01_Shoes_01": {
    "sex": "f",
    "slot": "shoes",
-   "name": "Sandalias altas de cinta",
+   "name": "Botines de cuña con cinta",
    "open": false
   },
   "h154076__F00_002_01_Shoes_01": {
    "sex": "f",
    "slot": "shoes",
-   "name": "Sandalias de madera",
+   "name": "Botines de cuña",
    "open": false
   },
   "h226465__N00_003_01_Shoes_01": {
    "sex": "f",
    "slot": "shoes",
-   "name": "Sandalias oscuras",
+   "name": "Sandalias de tacón con tiras",
    "open": true
   },
   "h351327__F00_001_01_Shoes_01": {
    "sex": "f",
    "slot": "shoes",
-   "name": "Sandalias rojas",
+   "name": "Chanclas finas",
    "open": true
   },
   "h386108__N00_002_01_Shoes_01": {
    "sex": "f",
    "slot": "shoes",
-   "name": "Sandalias blancas",
+   "name": "Sandalias de plataforma",
    "open": true
   },
   "h435323__N00_003_01_Shoes_01": {
    "sex": "f",
    "slot": "shoes",
-   "name": "Sandalias rosas",
+   "name": "Zapatos abiertos de tacón bajo",
    "open": true
   },
   "h463238__N00_002_01_Shoes_01": {
    "sex": "f",
    "slot": "shoes",
-   "name": "Sandalias de madera claras",
+   "name": "Sandalias de tiras anchas",
    "open": true
   },
   "h567757__N00_008_01_Shoes_01": {
@@ -392,7 +395,7 @@
   "h598057__F00_001_01_Shoes_01": {
    "sex": "f",
    "slot": "shoes",
-   "name": "Sandalias de suela roja",
+   "name": "Chanclas de suela gruesa",
    "open": true
   },
   "o8__N00_010_01_Onepiece_00": {

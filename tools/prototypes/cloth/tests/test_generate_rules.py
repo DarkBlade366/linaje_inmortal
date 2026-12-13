@@ -30,6 +30,15 @@ class Rules(unittest.TestCase):
             for p in c['pieces']:
                 self.assertIn(CUR['pieces'][p]['sex'], (g.BODIES[c['body']], 'both'), (c['body'], p))
 
+    def test_no_piece_on_a_body_it_is_kept_off(self):
+        kept_off = {n for n, m in CUR['pieces'].items() if m.get('not_on')}
+        self.assertTrue(kept_off)  # the girl's misfitting hair is listed
+        for c in PEOPLE:
+            for p in c['pieces']:
+                self.assertNotIn(c['body'], CUR['pieces'][p].get('not_on', []), (c['body'], p))
+        # and it is still drawn on the bodies it fits
+        self.assertTrue([c for c in PEOPLE if c['body'] == 'mujer' and 'h154076__hair' in c['pieces']])
+
     def test_children_are_young_and_beardless(self):
         kids = [c for c in PEOPLE if c['body'] in ('nino', 'nina')]
         self.assertTrue(kids)
@@ -115,9 +124,13 @@ class Rules(unittest.TestCase):
                     self.assertIn(c['colours'][p][0], shoes_m, p)
                 if p == 'a__face_veil':
                     self.assertIn(c['colours'][p][0], veil)
-            # the hair drifts at most DRIFT off its palette colour
+            # the hair drifts at most DRIFT off its palette colour, by the same step on every channel
+            # (its hue stays: grey hair stays grey), unless a channel is clamped at 0 or 255
             base = PAL['hair'][c['names']['hair']]
-            for a, b in zip(c['colours'][c['pieces'][0]][0], base):
+            hair = c['colours'][c['pieces'][0]][0]
+            steps = {a - b for a, b in zip(hair, base) if 0 < a < 255}
+            self.assertLessEqual(len(steps), 1, (hair, base))
+            for a, b in zip(hair, base):
                 self.assertLessEqual(abs(a - b), g.DRIFT)
 
     def test_look_ignores_the_order_of_accessories(self):

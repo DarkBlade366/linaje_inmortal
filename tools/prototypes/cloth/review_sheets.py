@@ -29,14 +29,18 @@ def age_name(body, a):
     return 'anciana' if a == 2 and g.BODIES[body] == 'f' else AGE_NAME[a]
 SEX_BODIES = {'m': ['hombre', 'nino'], 'f': ['mujer', 'nina'], 'both': ['hombre', 'mujer', 'nino', 'nina']}
 # a plain look to show one thing at a time on: a common hairstyle and robe, plain shoes, a middle skin
+# the look every sheet starts from: pieces every body of the sex can wear (h154076's hair is kept off the
+# girl, 'not_on')
 BASE = {'m': {'hair': 'h671560__hair', 'robe': 'h452488__N00_007_01_Tops_01', 'shoes': 'o10__N00_002_01_Shoes_01'},
-        'f': {'hair': 'h154076__hair', 'robe': 'h226465__N00_007_01_Tops_01', 'shoes': 'h598057__F00_001_01_Shoes_01'}}
+        'f': {'hair': 'h452488__hair', 'robe': 'h226465__N00_007_01_Tops_01', 'shoes': 'h598057__F00_001_01_Shoes_01'}}
 SKIN = PAL['skin']['melocotón']; EYES = PAL['eyes']['castaño']; HAIR = PAL['hair']['castaño oscuro']
 TRIM = PAL['trim']['dorado']
 JOBS = []
 
 
 def has(body, piece):
+    """Whether the body can wear the piece: packed for it and not kept off it ('not_on')."""
+    if body in PIECES.get(piece, {}).get('not_on', []): return False
     return os.path.exists(os.path.join(PACK, body, piece + '.glb'))
 
 
@@ -128,7 +132,7 @@ if 'piezas' in PARTS:
             if not names: continue
             ppl = []
             for n in names:
-                who = ', '.join(BODY_NAME[b] for b in SEX_BODIES[PIECES[n]['sex']])
+                who = ', '.join(BODY_NAME[b] for b in SEX_BODIES[PIECES[n]['sex']] if has(b, n))
                 extra = ' · solo jóvenes' if PIECES[n].get('young_only') else ''
                 extra += ' · %s' % PIECES[n]['class'] if 'class' in PIECES[n] else ''
                 extra += ' · abierto' if PIECES[n].get('open') else (' · cerrado' if slot == 'shoes' else '')

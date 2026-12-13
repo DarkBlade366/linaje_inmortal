@@ -142,10 +142,11 @@ def beard(kind, face):
     mouth = Image.new('L', (S, S), 0)
     ImageDraw.Draw(mouth).ellipse((MOUTH_L[0] - 8, MOUTH[1] - 9, MOUTH_R[0] + 8, MOUTH[1] + 11), fill=255)
     if kind == 'shadow':
-        # a day's growth keeps to the jaw, the chin and over the lip, faint: a wider or darker one read as a
-        # grey stain on a pale face
+        # a day's growth keeps to the jaw, the chin and over the lip: short dark bristles with the skin
+        # between them, and no shade under them. A faint shade under light strands read as a grey stain
+        # on a pale face (the game blends in linear light: a dark wash at a third shows as ash)
         area = ImageChops.lighter(jaw_band(face, 70, 740), beard_area('short', face)).filter(ImageFilter.GaussianBlur(12))
-        count, length, width, under, strand_a = 7000, (3, 7), 1, 85, (90, 160)
+        count, length, width, under, strand_a = 9000, (2, 5), 1, 0, (150, 210)
     elif kind == 'short':
         area = beard_area('short', face)
         count, length, width, under, strand_a = 5000, (12, 24), 2, 255, (200, 255)
@@ -178,7 +179,7 @@ def beard(kind, face):
         a = rnd.uniform(-0.25, 0.25)
         fx, fy = fx * math.cos(a) - fy * math.sin(a), fx * math.sin(a) + fy * math.cos(a)
         ln = rnd.uniform(*length)
-        light = rnd.randint(185, 255)
+        light = rnd.randint(60, 120) if kind == 'shadow' else rnd.randint(185, 255)  # bristles: dark
         op = int(rnd.uniform(*strand_a) * (0.55 + 0.45 * dens))
         # a strand: thick at its root, thin at its tip, in two pieces
         mid = (x + fx * ln * 0.5, y + fy * ln * 0.5); tip = (x + fx * ln, y + fy * ln)

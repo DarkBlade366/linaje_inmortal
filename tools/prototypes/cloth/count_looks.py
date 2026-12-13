@@ -38,10 +38,12 @@ class Space:
     def __init__(self, lib, cur, pal, body, age):
         self.lib, self.cur, self.pal, self.body, self.age = lib, cur, pal, body, age
         sex = self.sex = g.BODIES[body]
-        # the same filter as draw(): of the body's sex (or both), drawn, and harvested for this body
+        # the same filter as draw(): of the body's sex (or both), drawn, harvested for this body and not
+        # kept off it ('not_on')
         have = lambda p: os.path.exists(os.path.join(lib, body, p + '.glb'))
         self.pieces = pieces = {n: m for n, m in cur['pieces'].items()
-                                if m['sex'] in (sex, 'both') and m.get('generate', True) and have(n)}
+                                if m['sex'] in (sex, 'both') and m.get('generate', True) and have(n)
+                                and body not in m.get('not_on', [])}
         by = lambda slot, cls=None: sorted(n for n, m in pieces.items()
                                            if m['slot'] == slot and (cls is None or m.get('class') in cls))
         self.by = by
@@ -105,7 +107,11 @@ class Space:
     def colourings(self, p, cls):
         """How many different colour lists a (non hair, non beard) piece can get: the main colour,
         times every trim for each trim zone; a shade zone follows the main colour and adds nothing."""
+        if not self.dyed(p): return 1  # keeps its own colours: draw() gives it none
         return len(self.mains(p, cls)) * len(self.trims) ** self.zones(p).count('trim')
+
+    def dyed(self, p):
+        return g.dyed(self.lib, self.body, p)
 
     def eligible(self, cls, ornamented):
         """The accessories that can be worn, by place: a place the hair already fills (an ornamented
@@ -157,44 +163,23 @@ class Space:
 
 # --- the drift: what the random hair drift would add ---------------------------------------------
 
-def box(rgb, d):
-    """The colours drift() can turn rgb into: per channel every value from c-d to c+d, clamped to
-    0..255 (clamping folds the values past the edge onto 0 or 255, so the channel just gets shorter)."""
-    return [(max(0, c - d), min(255, c + d)) for c in rgb]
-
-
-def volume(b):
-    return math.prod(hi - lo + 1 for lo, hi in b)
-
-
-def meet(a, b):
-    m = [(max(l1, l2), min(h1, h2)) for (l1, h1), (l2, h2) in zip(a, b)]
-    return m if all(lo <= hi for lo, hi in m) else None
+def drifted(rgb, d):
+    """The colours drift() can turn rgb into: the same step from -d to d on every channel, clamped to
+    0..255 (past the edge the clamped steps fall together)."""
+    return {tuple(max(0, min(255, c + k)) for c in rgb) for k in range(-d, d + 1)}
 
 
 def drift_union(rgbs, d=None):
-    """How many distinct drifted colours the hair colours rgbs give. Two hair colours close together
-    share drifted values, so the boxes are joined by inclusion-exclusion over the groups of boxes that
-    overlap."""
+    """How many distinct drifted colours the hair colours rgbs give (two hair colours a step apart on
+    every channel share drifted values): few enough to list them all."""
     d = g.DRIFT if d is None else d
-    boxes = [box(c, d) for c in sorted(rgbs)]
-    total = 0
-
-    def walk(start, cur, n):
-        nonlocal total
-        for i in range(start, len(boxes)):
-            m = boxes[i] if cur is None else meet(cur, boxes[i])
-            if m is None: continue
-            total += (-1) ** n * volume(m)
-            walk(i + 1, m, n + 1)
-    walk(0, None, 0)
-    return total
+    return len(set().union(*(drifted(c, d) for c in rgbs))) if rgbs else 0
 
 
 # --- checking a drawn character against the counted space ----------------------------------------
 
-def in_box(rgb, base, d=None):
-    return all(lo <= c <= hi for c, (lo, hi) in zip(rgb, box(base, g.DRIFT if d is None else d)))
+def in_drift(rgb, base, d=None):
+    return tuple(rgb) in drifted(base, g.DRIFT if d is None else d)
 
 
 def is_valid(c, spaces, d=None):
@@ -225,10 +210,13 @@ def is_valid(c, spaces, d=None):
     if (c.get('beard'), beard_piece) not in sp.beards: errs.append('beard %s' % ((c.get('beard'), beard_piece),))
     base = tuple(sp.pal['hair'][c['names']['hair']])
     if base not in sp.hair_rgbs: errs.append('hair colour %s' % c['names']['hair'])
-    if not in_box(cols[hair][0], base, d): errs.append('hair colour off its drift')
+    if not in_drift(cols[hair][0], base, d): errs.append('hair colour off its drift')
     if beard_piece and cols[beard_piece][0] != cols[hair][0]: errs.append('3D beard not the hair colour')
     for p in worn[1:]:
         if p == beard_piece: continue
+        if not sp.dyed(p):
+            if cols[p]: errs.append('a colour for undyed %s' % p)
+            continue
         main = tuple(cols[p][0])
         if main not in sp.mains(p, cls): errs.append('main colour of %s' % p)
         zones = sp.zones(p)
@@ -261,10 +249,10 @@ def count_all(lib, cur, pal):
         with_drift += nd
         rows.append({'body': body, 'age': age, 'count': n, **sp.factors(), 'hair_drift': u / h,
                      'count_with_drift': nd})
-    # each hair colour on its own: clamping only shortens the channels near 0 or 255
-    per_hair = {n: volume(box(rgb, g.DRIFT)) for n, rgb in pal['hair'].items()}
+    # each hair colour on its own: clamping folds the steps past 0 or 255 together
+    per_hair = {n: len(drifted(rgb, g.DRIFT)) for n, rgb in pal['hair'].items()}
     return {'rows': rows, 'drift_per_hair': per_hair, 'total': total, 'total_with_drift': with_drift,
-            'drift': g.DRIFT, 'drift_unclamped': (2 * g.DRIFT + 1) ** 3}
+            'drift': g.DRIFT, 'drift_unclamped': 2 * g.DRIFT + 1}
 
 
 def main():

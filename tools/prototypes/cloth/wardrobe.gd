@@ -311,7 +311,9 @@ func _paint(body: Node3D, metas: Array, person: Dictionary, lib: String) -> void
 				mi.set_surface_override_material(si, sm)
 	# skin: the body's and the face's skin take the character's tone; the eyes their colour
 	var skin := _rgb(person.skin)
-	var mult := Color(minf(skin.r / BASE_SKIN.r, 1.0), minf(skin.g / BASE_SKIN.g, 1.0), minf(skin.b / BASE_SKIN.b, 1.0))
+	# the skin texture's tone times this is the character's: above 1 for a skin paler than the texture's
+	# (capped at 1, the porcelain skin came out the very same as the clear one)
+	var mult := Color(skin.r / BASE_SKIN.r, skin.g / BASE_SKIN.g, skin.b / BASE_SKIN.b)
 	var worn := []
 	for meta in metas: worn.append_array(meta.nodes)
 	for m in body.find_children("*", "MeshInstance3D", true, false):
@@ -394,7 +396,9 @@ func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String,
 					sm.set_shader_parameter("colour_%d" % (k + 1), _rgb(cols[min(k, cols.size() - 1)]))
 				mi.set_surface_override_material(si, sm)
 	var skin := _rgb(person.skin)
-	var mult := Color(minf(skin.r / BASE_SKIN.r, 1.0), minf(skin.g / BASE_SKIN.g, 1.0), minf(skin.b / BASE_SKIN.b, 1.0))
+	# the skin texture's tone times this is the character's: above 1 for a skin paler than the texture's
+	# (capped at 1, the porcelain skin came out the very same as the clear one)
+	var mult := Color(skin.r / BASE_SKIN.r, skin.g / BASE_SKIN.g, skin.b / BASE_SKIN.b)
 	var clothed := metas.any(func(x): return x.kind in ["tops", "onepiece"])
 	var wears_shoes := metas.any(func(x): return x.kind == "shoes")
 	for m in body.find_children("*", "MeshInstance3D", true, false):

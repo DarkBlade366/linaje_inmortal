@@ -46,7 +46,13 @@ def import_glb(path):
     # as stored: guessing a bind pose moves the vertices bound to bones whose rest differs, such as
     # the chest's, and their positions would no longer match the game's
     bpy.ops.import_scene.gltf(filepath=path, guess_original_bind_pose=False)
-    return [o for o in bpy.data.objects if o not in before]
+    new = [o for o in bpy.data.objects if o not in before]
+    # the importer draws the bones with a sphere mesh 1 m wide round the feet: it is no cloth. Taken for
+    # one, it hid a child's forearms (its arm lies 1 m from the ground, and a ray met the sphere past it)
+    shapes = {pb.custom_shape.name for o in new if o.type == 'ARMATURE' for pb in o.pose.bones if pb.custom_shape}
+    kept = [o for o in new if o.name not in shapes]
+    for name in shapes: bpy.data.objects.remove(bpy.data.objects[name], do_unlink=True)
+    return kept
 
 
 def fan(n):
@@ -168,6 +174,7 @@ ANKLE_Z = (_arm.matrix_world @ _arm.data.bones['J_Bip_L_Foot'].head_local).z
 # and the obi, and her chest showed through it from the front; hidden, the slit shows the robe's inside
 BUST_Z = (_arm.matrix_world @ _arm.data.bones['J_Bip_C_UpperChest'].head_local).z
 TRUNK_BONES = ('J_Bip_C_Spine', 'J_Bip_C_Chest', 'J_Bip_C_UpperChest', 'Bust')
+WHY = os.environ.get('COVER_WHY'); WHY_COUNT = {}
 candidates = []
 open_skin = []
 for v in skin.data.vertices:
@@ -232,16 +239,22 @@ for f in sorted(os.listdir(dir_)):
         # inside of the cloth behind a thin neck is not that
         hit, normal = tree.ray(p - n * 0.001, -n, POKE_REACH)
         pokes = hit is not None and normal.dot(n) > 0
-        if pokes and open_:
-            # a sandal: the ray must meet the cloth before the foot's other side (the instep is not poking
-            # out of the sole under it). Not so in closed footwear, where toes standing wholly out of the
-            # toe cap are poking out of it
+        if pokes and (open_ or not shoes):
+            # the ray must meet the cloth before the body's other side: the instep is not poking out of a
+            # sandal's sole under it, and a child's arm hanging by its side is not poking out of the shirt
+            # the ray meets past the arm (it hid the forearms, ragged). Not so in closed footwear, where toes
+            # standing wholly out of the toe cap are poking out of it
             back = BODY_TREE.ray_cast(p - n * 0.002, -n, POKE_REACH)[0]
             if back is not None and (back - p).length < (hit - p).length: pokes = False
         # the leg's skin by the footwear's rim stays, even where a ray from it meets the rim's inside as if
         # it poked out (a boot with a scalloped rim got teeth there; nothing showed through it before)
         if rim is not None and leg and not under_rim(rim, p, n): continue
         trunk = closes and p.z < BUST_Z and any(b in bone for b in TRUNK_BONES)
+        if WHY and f.startswith(WHY):
+            # COVER_WHY=<piece>: which rule hides the skin of each bone, to find one hiding too much
+            for rule, hit in (('trunk', trunk), ('pokes', pokes), ('enclosed', not open_ and enclosed(tree, p, n)),
+                              ('near', tree.near(p, near))):
+                if hit: WHY_COUNT[(bone, rule)] = WHY_COUNT.get((bone, rule), 0) + 1
         if trunk or pokes or (not open_ and enclosed(tree, p, n)) or tree.near(p, near):
             # six decimals: four, rounded again to the millimetre in the game, split a vertex lying on a
             # half millimetre from its match
@@ -251,3 +264,5 @@ for f in sorted(os.listdir(dir_)):
     json.dump(meta, open(card_path, 'w'), indent=1)
     print('COVER', BODY, f[:-5], len(out))
     for o in new: bpy.data.objects.remove(o, do_unlink=True)
+if WHY:
+    for (b, r), c in sorted(WHY_COUNT.items()): print('WHY', b, r, c)

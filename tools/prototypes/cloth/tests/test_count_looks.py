@@ -252,18 +252,32 @@ class Synthetic(unittest.TestCase):
 
 class Drift(unittest.TestCase):
     def brute(self, rgbs, d):
-        boxes = [set(itertools.product(*[range(max(0, c - d), min(255, c + d) + 1) for c in rgb])) for rgb in rgbs]
-        return len(set().union(*boxes))
+        """Every colour generate.drift() gives, asked for each step it can draw."""
+        class Step:
+            def __init__(self, k): self.k = k
+            def randint(self, lo, hi): return self.k
+        saved = g.DRIFT; g.DRIFT = d
+        try:
+            return len({tuple(g.drift(list(c), Step(k))) for c in rgbs for k in range(-d, d + 1)})
+        finally:
+            g.DRIFT = saved
 
     def test_union_against_brute_force(self):
-        # overlapping colours, one clamped at 0 and one at 255, one far away
-        rgbs = {(0, 1, 2), (2, 3, 1), (3, 0, 0), (255, 254, 100), (100, 100, 100)}
+        # one step apart on every channel (shared values), clamped at 0 and at 255, one far away
+        rgbs = {(0, 1, 2), (1, 2, 3), (3, 0, 0), (255, 254, 100), (100, 100, 100)}
         self.assertEqual(cl.drift_union(rgbs, 2), self.brute(rgbs, 2))
+        self.assertEqual(cl.drift_union(rgbs, 18), self.brute(rgbs, 18))
 
     def test_single_colour_clamps(self):
-        # a colour far from the edges: (2*18+1)^3; one at 12 in red: 12+18+1 = 31 values there
-        self.assertEqual(cl.volume(cl.box((100, 100, 100), 18)), 37 ** 3)
-        self.assertEqual(cl.volume(cl.box((12, 100, 100), 18)), 31 * 37 * 37)
+        # far from the edges: 2*18+1 steps; (250, 250, 250): the steps from +5 up all give white
+        self.assertEqual(len(cl.drifted((100, 100, 100), 18)), 37)
+        self.assertEqual(len(cl.drifted((250, 250, 250), 18)), 24)
+
+    def test_drift_keeps_the_hue(self):
+        # every drifted colour of a grey is grey: the step is the same on every channel
+        for c in cl.drifted((217, 217, 217), 18):
+            self.assertEqual(len(set(c)), 1, c)
+
 
 
 class RealLibrary(unittest.TestCase):
@@ -279,6 +293,27 @@ class RealLibrary(unittest.TestCase):
         self.assertEqual(seen, set(spaces))
         for sp in spaces.values():
             self.assertGreater(sp.count(), 0)
+
+    def test_undyed_pieces_get_no_colour_and_do_not_multiply(self):
+        cur, pal = g.load(LIB)
+        spaces = cl.spaces_of(LIB, cur, pal)
+        sp = spaces[('hombre', 0)]
+        self.assertFalse(sp.dyed('a__bamboo_hat'))
+        self.assertTrue(sp.dyed('a__jade_pendant'))  # its tassel is dyed
+        self.assertEqual(sp.colourings('a__bamboo_hat', 'common'), 1)
+        rng = random.Random(5)
+        hats = [c for c in (g.draw(LIB, cur, pal, rng) for _ in range(3000)) if 'a__bamboo_hat' in c['pieces']]
+        self.assertTrue(hats)
+        for c in hats:
+            self.assertEqual(c['colours']['a__bamboo_hat'], [])
+        bad = json.loads(json.dumps(hats[0])); bad['colours']['a__bamboo_hat'] = [[1, 2, 3]]
+        self.assertIn('a colour for undyed a__bamboo_hat', cl.is_valid(bad, spaces))
+
+    def test_a_piece_kept_off_a_body_is_not_counted_there(self):
+        cur, pal = g.load(LIB)
+        spaces = cl.spaces_of(LIB, cur, pal)
+        self.assertNotIn('h154076__hair', spaces[('nina', 0)].hairs)
+        self.assertIn('h154076__hair', spaces[('mujer', 0)].hairs)
 
 
 if __name__ == '__main__':
