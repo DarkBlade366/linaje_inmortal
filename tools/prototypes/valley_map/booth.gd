@@ -41,6 +41,17 @@ const SHOTS := {
 		["6_boca", Vector2i(1280, 960), -15.0, 10.0, 7.0, 1.4, Vector2(-0.8, -0.6)],
 		["7_cosas", Vector2i(1280, 960), -40.0, 30.0, 9.0, 0.6, Vector2(1.2, -2.6)],
 	],
+	"fields": [
+		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 34.0, 1.5],
+		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 22.0, 1.5],
+		["2_tres_cuartos", Vector2i(1280, 960), -35.0, 30.0, 20.0, 1.2, Vector2(0.0, 0.8)],
+		["3_frente", Vector2i(1280, 960), 0.0, 12.0, 18.0, 1.4, Vector2(0.0, 0.8)],
+		["4_lado", Vector2i(1280, 960), 80.0, 18.0, 19.0, 1.4, Vector2(0.0, 1.5)],
+		["5_detras", Vector2i(1280, 960), 160.0, 32.0, 21.0, 1.6, Vector2(0.0, 1.5)],
+		["6_bancal", Vector2i(1280, 960), -20.0, 28.0, 7.0, 0.9, Vector2(-0.6, -1.3)],
+		["7_cosas", Vector2i(1280, 960), -40.0, 25.0, 8.0, 1.6, Vector2(4.2, 1.6)],
+		["8_manantial", Vector2i(1280, 960), -10.0, 22.0, 9.0, 1.8, Vector2(-0.8, 5.6)],
+	],
 	"house": [
 		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 48.0, 1.0],
 		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 30.0, 2.0],

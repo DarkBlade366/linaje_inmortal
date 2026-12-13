@@ -13,7 +13,8 @@
     "stone_wall": {"file": "tex_stone_wall.jpeg", "normal": 5.0},
     "planks": {"file": "tex_planks.jpeg", "normal": 3.0},
     "rock": {"file": "tex_rock.jpeg", "normal": 6.0},
-    "turf": {"file": "tex_grass.jpeg", "normal": 2.0}
+    "turf": {"file": "tex_grass.jpeg", "normal": 2.0},
+    "waterfall": {"file": "tex_waterfall.jpeg"}
   },
   "materials": {
     "roof_tiles": {"texture": "roof_tiles", "tile": 4.2, "stain": [0.24, 0.29, 0.17]},
@@ -57,6 +58,20 @@
     "grass_a": {"colour": [0.26, 0.47, 0.14], "two_sided": true},
     "grass_b": {"colour": [0.40, 0.58, 0.18], "two_sided": true},
     "leaf_a": {"colour": [0.66, 0.40, 0.15], "two_sided": true},
-    "leaf_b": {"colour": [0.50, 0.30, 0.12], "two_sided": true}
+    "leaf_b": {"colour": [0.50, 0.30, 0.12], "two_sided": true},
+    "soil": {"texture": "earth", "tile": 3.0, "tint": [0.5, 0.36, 0.27], "saturation": 0.8},
+    "bamboo": {"colour": [0.2, 0.3, 0.07]},
+    "bamboo_node": {"colour": [0.12, 0.16, 0.04]},
+    "water": {"colour": [0.16, 0.4, 0.68], "glow": 0.12},
+    "herb_leaf": {"colour": [0.09, 0.30, 0.05], "two_sided": true},
+    "herb_leaf_light": {"colour": [0.20, 0.45, 0.09], "two_sided": true},
+    "flower_white": {"colour": [0.85, 0.84, 0.78], "two_sided": true},
+    "flower_purple": {"colour": [0.30, 0.13, 0.55], "two_sided": true},
+    "flower_red": {"colour": [0.62, 0.05, 0.04], "two_sided": true},
+    "spirit_herb": {"colour": [0.20, 0.75, 0.68], "glow": 0.45, "two_sided": true},
+    "waterfall": {"texture": "waterfall", "tile": 1.2, "glow": 0.12, "two_sided": true},
+    "foam": {"colour": [0.78, 0.9, 0.97], "glow": 0.1},
+    "rock_wet": {"texture": "rock", "tile": 3.0, "tint": [0.45, 0.48, 0.5]},
+    "cloth_faded": {"colour": [0.20, 0.22, 0.25]}
   }
 }
