@@ -7,17 +7,32 @@ extends SceneTree
 const LOOK := preload("res://tools/prototypes/valley_map/look.gd")
 const GRASS := "res://art_bases/map/tex_grass.jpeg"
 const MAP_PITCH := 50.0
-## name, size, yaw (0 = in front), pitch, distance, height looked at.
-const SHOTS := [
-	["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 34.0, 2.0],
-	["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 20.0, 3.0],
-	["2_tres_cuartos", Vector2i(1280, 960), -38.0, 22.0, 30.0, 3.6],
-	["3_frente", Vector2i(1280, 960), 0.0, 5.0, 25.0, 3.8],
-	["4_lado", Vector2i(1280, 960), 90.0, 16.0, 28.0, 3.6],
-	["5_detras", Vector2i(1280, 960), 145.0, 30.0, 30.0, 3.0],
-	["6_esquina", Vector2i(1280, 960), -40.0, 12.0, 9.0, 5.4, Vector2(-4.5, -4.5)],
-	["7_puerta", Vector2i(1280, 960), -12.0, 8.0, 8.0, 2.6, Vector2(0, -3.5)],
-]
+## name, size, yaw (0 = in front), pitch, distance, height looked at,
+## optional point looked at (Blender plan x, y). One list per piece, picked by
+## the start of the .glb's name.
+const SHOTS := {
+	"hall": [
+		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 34.0, 2.0],
+		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 20.0, 3.0],
+		["2_tres_cuartos", Vector2i(1280, 960), -38.0, 22.0, 30.0, 3.6],
+		["3_frente", Vector2i(1280, 960), 0.0, 5.0, 25.0, 3.8],
+		["4_lado", Vector2i(1280, 960), 90.0, 16.0, 28.0, 3.6],
+		["5_detras", Vector2i(1280, 960), 145.0, 30.0, 30.0, 3.0],
+		["6_esquina", Vector2i(1280, 960), -40.0, 12.0, 9.0, 5.4, Vector2(-4.5, -4.5)],
+		["7_puerta", Vector2i(1280, 960), -12.0, 8.0, 8.0, 2.6, Vector2(0, -3.5)],
+	],
+	"house": [
+		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 48.0, 1.0],
+		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 30.0, 2.0],
+		["2_tres_cuartos", Vector2i(1280, 960), -38.0, 30.0, 40.0, 2.0],
+		["3_frente", Vector2i(1280, 960), 0.0, 6.0, 34.0, 2.6],
+		["4_lado", Vector2i(1280, 960), 90.0, 20.0, 38.0, 2.2],
+		["5_detras", Vector2i(1280, 960), 145.0, 34.0, 40.0, 1.5],
+		["6_patio", Vector2i(1280, 960), -20.0, 28.0, 16.0, 1.6, Vector2(0, -1.0)],
+		["7_porton", Vector2i(1280, 960), -15.0, 8.0, 9.0, 1.8, Vector2(0, -10.0)],
+		["8_casa", Vector2i(1280, 960), -10.0, 14.0, 13.0, 2.8, Vector2(0, 3.5)],
+	],
+}
 
 
 func _init() -> void:
@@ -49,7 +64,8 @@ func _init() -> void:
 				node.queue_free()
 		world.add_child(piece)
 		var stem := path.get_file().get_basename()
-		for shot in SHOTS:
+		var shots: Array = SHOTS["house"] if stem.begins_with("house") else SHOTS["hall"]
+		for shot in shots:
 			view.size = shot[1]
 			var yaw := deg_to_rad(shot[2])
 			var p := deg_to_rad(shot[3])

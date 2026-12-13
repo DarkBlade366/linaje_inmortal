@@ -149,12 +149,15 @@ def load_table():
         return json.load(f)
 
 
-def materials(table, weathered):
-    """Mat per name in the table; weathered ones get the _old name."""
+def materials(table, wear=""):
+    """Mat per name in the table. wear: "" new, "_worn" lightly weathered,
+    "_old" weathered (True/False also mean _old / new)."""
+    suffix = {True: "_old", False: ""}.get(wear, wear)
+    assert suffix in ("", "_worn", "_old"), wear
     out = {}
     for name, m in table["materials"].items():
         colour = tuple(m.get("colour", m.get("tint", (0.8, 0.8, 0.8))))
-        out[name] = Mat(name + ("_old" if weathered else ""), m.get("tile", 1.0), colour,
+        out[name] = Mat(name + suffix, m.get("tile", 1.0), colour,
                         m.get("two_sided", False))
     return out
 
@@ -241,9 +244,16 @@ class Part:
     def __init__(self, name):
         self.name = name
         self.faces = []  # (verts, mat, uvs)
+        # Placement applied to every face added (move / turn a whole piece).
+        self.xf = Matrix.Identity(4)
+
+    def place(self, x=0.0, y=0.0, z=0.0, turn=0.0):
+        """Later faces are turned `turn` degrees about Z, then moved."""
+        self.xf = Matrix.LocRotScale(Vector((x, y, z)), _euler((0, 0, turn)), None)
+        return self
 
     def face(self, vs, mat, uvs=None, up=False):
-        vs = [Vector(v) for v in vs]
+        vs = [self.xf @ Vector(v) for v in vs]
         if up and newell(vs).z < 0:
             vs.reverse()
             if uvs:
@@ -396,6 +406,19 @@ class Part:
 def _euler(rot):
     from mathutils import Euler
     return Euler([math.radians(a) for a in rot], "XYZ")
+
+
+def solidify(ob, thickness, inner_mat):
+    """Gives a roof surface its thickness; the underside and rim get inner_mat."""
+    ob.data.materials.append(inner_mat.blender())
+    mod = ob.modifiers.new("thickness", "SOLIDIFY")
+    mod.thickness = thickness
+    mod.offset = -1.0
+    mod.use_even_offset = True
+    mod.use_rim = True
+    mod.material_offset = len(ob.data.materials) - 1
+    mod.material_offset_rim = len(ob.data.materials) - 1
+    return ob
 
 
 def clear_scene():

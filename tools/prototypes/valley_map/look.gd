@@ -67,6 +67,10 @@ static var _noise: Texture2D
 
 ## Gives every mesh under `node` the painted shading. Materials are found
 ## by name in the shared table; their paintings are read from `tex_dir`.
+## How weathered a _worn material is (an _old one is 1).
+const WORN := 0.6
+
+
 static func paint(node: Node, tex_dir: String) -> void:
 	if _table.is_empty():
 		_table = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
@@ -85,7 +89,8 @@ static func paint(node: Node, tex_dir: String) -> void:
 
 static func _painted(full_name: String, tex_dir: String) -> ShaderMaterial:
 	var old := full_name.ends_with("_old")
-	var name := full_name.trim_suffix("_old")
+	var worn := full_name.ends_with("_worn")
+	var name := full_name.trim_suffix("_old").trim_suffix("_worn")
 	var m: Dictionary = _table["materials"].get(name, {})
 	assert(not m.is_empty(), "material %s is not in materials.json" % name)
 	var mat := ShaderMaterial.new()
@@ -109,9 +114,9 @@ static func _painted(full_name: String, tex_dir: String) -> ShaderMaterial:
 		mat.set_shader_parameter("emission_color", colour)
 		mat.set_shader_parameter("emission_energy", energy)
 	mat.set_shader_parameter("saturation", m.get("saturation", 1.0))
-	if old and m.has("stain"):
+	if (old or worn) and m.has("stain"):
 		var st: Array = m["stain"]
-		mat.set_shader_parameter("weather", 1.0)
+		mat.set_shader_parameter("weather", 1.0 if old else WORN)
 		mat.set_shader_parameter("stain", Color(st[0], st[1], st[2]).linear_to_srgb())
 		mat.set_shader_parameter("weather_noise", _weather_noise())
 	return mat

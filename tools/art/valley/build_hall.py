@@ -25,6 +25,7 @@ from mathutils import Vector  # noqa: E402
 
 import kit  # noqa: E402
 from kit import Mat, Part  # noqa: E402
+from kit_roof import HipGableRoof  # noqa: E402
 
 # --- Plan -------------------------------------------------------------------
 COL_X = (-4.5, -1.5, 1.5, 4.5)
@@ -44,72 +45,16 @@ Z0, HR, SAG = 5.3, 3.3, 0.35    # eave height, ridge above it, concave slopes
 XG, YB = 3.3, 2.35              # gable plane, depth where the gable ends
 VERGE = 0.3                     # the gable part overhangs the gable this much
 LIFT = 0.55                     # upturned corners
-K = (YE - YB) / (XE - XG)
-ZB = None                       # set below: height where the gable meets the hip
 
 
-def zf(d):
-    """Height of the front/back slopes at horizontal distance d from the ridge."""
-    t = d / YE
-    return Z0 + HR * ((1 - t) - SAG * t * (1 - t))
+def make_roof(damaged):
+    return HipGableRoof(XE, YE, Z0, HR, XG, YB, SAG, VERGE, LIFT, origin=(0.0, YC),
+                        droop=-0.6 if damaged else 1.0)
 
 
-ZB = zf(YB)
-ZR = Z0 + HR
-
-
-def zs(x):
-    """Height of the side (hip) slopes at |x| >= XG."""
-    return zf(YB + (max(x, XG) - XG) * K)
-
-
-def clamp(v, a=0.0, b=1.0):
-    return max(a, min(b, v))
-
-
-def corner(x, yl):
-    """0..1, how much a roof point belongs to an upturned corner."""
-    ax, ay = abs(x) / XE, abs(yl) / YE
-    g = lambda a: clamp((a - 0.55) / 0.45) ** 2.5
-    h = lambda a: clamp((a - 0.3) / 0.6)
-    return max(g(ax) * h(ay), g(ay) * h(ax))
-
-
-class Roof:
-    def __init__(self, sag_corner):
-        # Lift multiplier of the front-left corner: 1 is upturned, below 0 droops.
-        self.sag = sag_corner
-
-    def at(self, x, yl, z):
-        f = corner(x, yl)
-        mult = self.sag if (x < 0 and yl < 0) else 1.0
-        flare = 0.45 * f * max(mult, 0.0)
-        return Vector((x + math.copysign(flare, x), YC + yl + math.copysign(flare, yl),
-                       z + LIFT * f * mult))
-
-    @staticmethod
-    def top_z(x, yl):
-        ax, d = abs(x), abs(yl)
-        if (d < YB and ax <= XG + verge(d)) or (d >= YB and ax <= XG + (d - YB) / K):
-            return zf(d)
-        return zs(ax)
-
-    def on(self, x, yl, up=0.0):
-        p = self.at(x, yl, self.top_z(x, yl))
-        p.z += up
-        return p
-
-
-def verge(d):
-    """Overhang of the gable part past the gable, closing at the hip."""
-    return VERGE * clamp((YB - d) / 0.7, 0.002, 1.0)
-
-
-def arc_table(fn, a, b, n=400):
-    xs = np.linspace(a, b, n)
-    zs_ = np.array([fn(x) for x in xs])
-    seg = np.sqrt(np.diff(xs) ** 2 + np.diff(zs_) ** 2)
-    return xs, np.concatenate([[0.0], np.cumsum(seg)])
+_REF = make_roof(False)
+K, ZB, ZR = _REF.k, _REF.zb, _REF.zr
+zf, verge = _REF.zf, _REF.verge
 
 
 # --------------------------------------------------------------------------
@@ -122,99 +67,19 @@ def arc_table(fn, a, b, n=400):
 
 def build_roof(M, roof):
     part = Part("roof")
-    t = M["roof_tiles"].tile
-    fd, fs = arc_table(zf, 0.0, YE)
-    sx_, ss_ = arc_table(lambda x: zs(x) if x >= XG else ZB, XG - 0.15, XE)
-    arc_f = lambda d: float(np.interp(d, fd, fs))
-    arc_s = lambda x: float(np.interp(x, sx_, ss_))
-
-    def grid(rows, cols, point, uv):
-        for i in range(len(rows) - 1):
-            for j in range(len(cols(rows[i])) - 1):
-                a, b = rows[i], rows[i + 1]
-                ca, cb = cols(a), cols(b)
-                quad = [(a, ca[j]), (a, ca[j + 1]), (b, cb[j + 1]), (b, cb[j])]
-                part.face([point(r, c) for r, c in quad], M["roof_tiles"],
-                          [uv(r, c) for r, c in quad], up=True)
-
-    n_hip = 16
-    lower = [YB + (YE - YB) * i / n_hip for i in range(n_hip + 1)]
-    upper = [YB * i / 8 for i in range(9)]
-    xh = lambda d: XG + (d - YB) / K
-    for sy in (-1, 1):
-        grid(lower, lambda d: np.linspace(-xh(d), xh(d), 37),
-             lambda d, x: roof.at(x, sy * d, zf(d)), lambda d, x: (x / t, -arc_f(d) / t))
-        # Same columns as the lower part where they meet, so the two join;
-        # the overhang past the gable narrows to nothing at the hip.
-        def top_cols(d):
-            o = verge(d)
-            return np.concatenate([[-(XG + o), -(XG + o / 2)], np.linspace(-XG, XG, 37),
-                                   [XG + o / 2, XG + o]])
-        grid(upper, top_cols,
-             lambda d, x: roof.at(x, sy * d, zf(d)), lambda d, x: (x / t, -arc_f(d) / t))
-    xs = [XG + (XE - XG) * i / n_hip for i in range(n_hip + 1)]
-    ye = lambda x: YB + max(x - XG, 0.0) * K
-    for sx in (-1, 1):
-        grid(xs, lambda x: np.linspace(-ye(x), ye(x), 25),
-             lambda x, y: roof.at(sx * x, y, zs(x) if x >= XG else ZB),
-             lambda x, y: (y / t, -arc_s(x) / t))
-    ob = part.build()
-    ob.data.materials.append(M["soffit"].blender())
-    mod = ob.modifiers.new("thickness", "SOLIDIFY")
-    mod.thickness = 0.2
-    mod.offset = -1.0
-    mod.use_even_offset = True
-    mod.use_rim = True
-    mod.material_offset = 1
-    mod.material_offset_rim = 1
-    return ob
+    roof.surface(part, M["roof_tiles"])
+    return kit.solidify(part.build(), 0.2, M["soffit"])
 
 
-def build_ridges(M, roof, damaged):
+def build_ridges(M, roof):
     part = Part("ridges")
-    R = M["ridge"]
-    end = XG + VERGE + 0.15
-    part.sweep([(x, YC, ZR) for x in np.linspace(-end, end, 12)], 0.42, 0.42, 0.35, R)
-    for sx in (-1, 1):
-        x = sx * (end + 0.12)
-        # Curled ridge-end ornament: rises, then rolls back towards the middle.
-        part.box_at((x, YC, ZR + 0.12), (0.5, 0.48, 0.5), R)
-        curl = [(x, ZR - 0.1), (x + sx * 0.12, ZR + 0.35), (x + sx * 0.12, ZR + 0.75),
-                (x - sx * 0.05, ZR + 1.05), (x - sx * 0.32, ZR + 1.1), (x - sx * 0.5, ZR + 0.92),
-                (x - sx * 0.48, ZR + 0.72)]
-        part.sweep([(cx, YC, cz) for cx, cz in curl], 0.36, 0.16, 0.16, R, side_axis=(0, 1, 0))
-        for sy in (-1, 1):
-            pts = [roof.at(sx * (XG + verge(d)), sy * d, zf(d)) for d in np.linspace(0.05, YB, 10)]
-            part.sweep_round(pts, 0.17, R)
-            hip = []
-            for i in range(17):
-                d = YB + (YE - YB) * i / 16
-                hip.append(roof.at(sx * (XG + (d - YB) / K), sy * d, zf(d)))
-            tip_dir = (hip[-1] - hip[-2]).normalized()
-            drooping = damaged and sx < 0 and sy < 0
-            rise = -0.03 if drooping else 1.0
-            flat = Vector((tip_dir.x, tip_dir.y, 0)).normalized()
-            tips = [hip[-1] + flat * 0.18 + Vector((0, 0, 0.06 * rise)),
-                    hip[-1] + flat * 0.34 + Vector((0, 0, 0.2 * rise))]
-            part.sweep_round(hip + tips, 0.21, R, 10, cap=M["tile_end"])
-        pts = [roof.at(sx * (XG - 0.05), y, ZB) for y in np.linspace(-YB, YB, 10)]
-        part.sweep_round(pts, 0.15, R)
+    roof.ridges(part, M)
     part.build()
 
 
-def build_gables(M):
+def build_gables(M, roof):
     part = Part("gables")
-    for sx in (-1, 1):
-        x = sx * (XG - 0.12)
-        ys = np.linspace(-YB, YB, 21)
-        for a, b in zip(ys[:-1], ys[1:]):
-            quad = [(x, YC + a, ZB - 0.1), (x, YC + b, ZB - 0.1),
-                    (x, YC + b, zf(abs(b)) - 0.12), (x, YC + a, zf(abs(a)) - 0.12)]
-            if sx < 0:
-                quad.reverse()
-            part.face(quad, M["wood"])
-        part.box((x - 0.06, YC - YB, ZB - 0.12), (x + 0.06, YC + YB, ZB + 0.12), M["wood_dark"])
-        part.cylinder((x, YC, ZB + 1.3), 0.32, 0.08, M["gold"], 20, rot=(0, sx * 90, 0))
+    roof.gables(part, M, emblem_h=1.3)
     part.build()
 
 
@@ -404,42 +269,9 @@ def build_rails(M, damaged, rng):
     part.build()
 
 
-def eave_lines(roof):
-    """The four eave edges as (points, outward direction), corners left out."""
-    lines = []
-    for sy in (-1, 1):
-        xs = np.arange(-XE + 0.2, XE - 0.2 + 1e-6, 0.22)
-        lines.append(([(x, sy * YE) for x in xs], Vector((0, sy, 0))))
-    for sx in (-1, 1):
-        ys = np.arange(-YE + 0.2, YE - 0.2 + 1e-6, 0.22)
-        lines.append(([(sx * XE, y) for y in ys], Vector((sx, 0, 0))))
-    return lines
-
-
-def axis_rot(o):
-    """Euler that turns a +Z cylinder to point along the horizontal o."""
-    if abs(o.y) > 0.5:
-        return (90 if o.y < 0 else -90, 0, 0)
-    return (0, 90 if o.x > 0 else -90, 0)
-
-
 def build_eaves(M, roof, damaged, rng):
-    """Round tile ends along the eaves and rafter ends under them."""
     part = Part("eaves")
-    for pts, o in eave_lines(roof):
-        rot = axis_rot(o)
-        for k, (x, y) in enumerate(pts):
-            if damaged and rng.random() < 0.14:
-                continue
-            p = roof.on(x, y, -0.07)
-            part.cylinder(p - o * 0.08, 0.072, 0.13, M["tile_end"], 10, rot=rot)
-            inner = Vector((x, y, 0)) - o * 0.45
-            q = roof.on(inner.x, inner.y, -0.31)
-            part.cylinder(q - o * 0.25, 0.07, 0.34, M["wood_dark"], 8, rot=rot)
-            if k % 3 == 0:
-                inner2 = Vector((x, y, 0)) - o * 0.2
-                q2 = roof.on(inner2.x, inner2.y, -0.25)
-                part.box_at(q2, (0.11, 0.11, 0.11), M["wood_dark"])
+    roof.eave_details(part, M, rng if damaged else None, 0.14)
     part.build()
 
 
@@ -531,12 +363,12 @@ def build_damage(M, roof, rng):
 
 def build(damaged, out):
     kit.clear_scene()
-    M = kit.materials(kit.load_table(), damaged)
-    roof = Roof(-0.6 if damaged else 1.0)
+    M = kit.materials(kit.load_table(), "_old" if damaged else "")
+    roof = make_roof(damaged)
     rng = random.Random(7)
     build_roof(M, roof)
-    build_ridges(M, roof, damaged)
-    build_gables(M)
+    build_ridges(M, roof)
+    build_gables(M, roof)
     build_columns(M)
     build_frame(M)
     build_brackets(M)
