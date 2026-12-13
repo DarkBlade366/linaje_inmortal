@@ -1,5 +1,5 @@
 """build_ornaments.py: makes the cultivation ornaments the 2D sheets had (
-a bamboo hat, a topknot crown, a hairpin with dangling beads, a face veil, a jade pendant at the waist)
+a bamboo hat, a topknot crown, a hairpin with dangling beads, a jade pendant at the waist)
 as 3D pieces fitted to one base body's head and waist, in the same shape as harvested pieces.
 
 Usage: blender --background --python build_ornaments.py -- <body.glb> <out dir> [<only names starting with>]
@@ -24,8 +24,8 @@ before = set(bpy.data.objects)
 bpy.ops.import_scene.gltf(filepath=BODY)
 new = [o for o in bpy.data.objects if o not in before]
 arm = next(o for o in new if o.type == 'ARMATURE')
-# the importer draws the bones with a sphere mesh 1 m wide round the feet: it is not the body. A girl's
-# face lies 1 m up, and rays laying the veil on her face met the sphere and drew it out into a spike
+# the importer draws the bones with a sphere mesh 1 m wide round the feet: it is not the body. Rays cast
+# at the body would meet it
 shapes = {pb.custom_shape.name for pb in arm.pose.bones if pb.custom_shape}
 meshes = [o for o in new if o.type == 'MESH' and o.name not in shapes]
 
@@ -47,17 +47,6 @@ def head_box():
     lo = Vector([min(p[i] for p in pts) for i in range(3)])
     hi = Vector([max(p[i] for p in pts) for i in range(3)])
     return lo, hi
-
-
-def face_surface():
-    """The head's skin as triangles in world space, for laying cloth on the face."""
-    verts, polys = [], []
-    for o in meshes:
-        me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-        base = len(verts)
-        verts += [o.matrix_world @ v.co for v in me.vertices]
-        polys += [[base + i for i in p.vertices] for p in me.polygons]
-    return verts, polys
 
 
 LO, HI = head_box()
@@ -87,7 +76,6 @@ CLOTH = lambda n: material(n + '_CLOTH', (1, 1, 1, 1), True)
 GOLD = lambda: material('Gold_METAL', (0.85, 0.62, 0.18, 1), False)
 JADE = lambda: material('Jade_STONE', (0.15, 0.6, 0.42, 1), False)
 STRAW = lambda: material('Straw_STRAW', (0.78, 0.64, 0.38, 1), False)
-VEIL = lambda: material('Veil_CLOTH', (1, 1, 1, 0.55), True)
 
 
 def obj(name, bm, mats):
@@ -231,45 +219,7 @@ chain = [pin_b + Vector((0, 0, -RZ * 0.12 * k)) for k in range(5)]
 for p in chain[1:]: sphere(bm, p, RX * 0.045, mat=1)
 export('buyao', obj('buyao', bm, [GOLD(), JADE()]), [chain], 'f')
 
-# 5. face veil: a sheer cloth from the bridge of the nose to below the chin, lying on the face and
-# hanging free under it, its hem curved lower in the middle; drawn see-through (sheer)
-face_tree = BVHTree.FromPolygons(*face_surface())
-bm = bmesh.new()
-rows, cols = 8, 16
-grid = []
-for r in range(rows + 1):
-    line = []
-    for c in range(cols + 1):
-        u = c / cols
-        x = C.x + RX * 0.66 * (2 * u - 1)
-        top = C.z - RZ * 0.42
-        hem = C.z - RZ * (0.92 + 0.28 * math.sin(math.pi * u))
-        z = top + (hem - top) * r / rows
-        hit = face_tree.ray_cast(Vector((x, C.y - RY * 3, z)), Vector((0, 1, 0)))[0]
-        if hit is not None:
-            y = hit.y - (0.004 + 0.006 * r / rows)
-        elif r:
-            y = grid[r - 1][c].co.y
-        else:  # the top edge past the cheek follows its neighbour on the face
-            y = line[-1].co.y if line else C.y - RY
-        if r:
-            # below the chin the ray meets the neck, far behind: cloth hangs, it never goes back in
-            y = min(y, grid[r - 1][c].co.y)
-        line.append(bm.verts.new(Vector((x, y, z))))
-    grid.append(line)
-for r in range(rows):
-    for c in range(cols):
-        # wound so its face looks out, away from the face (VRoid faces -Y): the other way it is lit from
-        # behind and drawn dark
-        bm.faces.new((grid[r][c], grid[r + 1][c], grid[r + 1][c + 1], grid[r][c + 1]))
-bm.normal_update()
-uv = bm.loops.layers.uv.new()
-for f in bm.faces:
-    for l in f.loops:
-        l[uv].uv = ((l.vert.co.x - C.x) / (RX * 1.7) + 0.5, (l.vert.co.z - C.z) / (RZ * 1.4) + 1.0)
-export('face_veil', obj('face_veil', bm, [VEIL()]), [], 'f', extra={'sheer': True})
-
-# 6. jade pendant: a jade disc hanging at the left hip on a cord, with a tassel under it
+# 5. jade pendant: a jade disc hanging at the left hip on a cord, with a tassel under it
 bm = bmesh.new()
 hip = HIPS + Vector((RX * 1.2, -RY * 1.1, -RZ * 0.1))
 disc = hip + Vector((0, 0, -RZ * 0.5))

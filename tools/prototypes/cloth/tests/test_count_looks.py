@@ -89,7 +89,7 @@ def make_lib(root, files):
 # under it), a fine robe, an accessory on the head and a work one on the waist (far from the fine
 # robe); a 3D beard (bushy) and a second one whose piece
 # is missing (goatee: drawn as its painted beard alone). Women: no tops, one common robe, an ornamented hair and a
-# young_only one, two head accessories and the veil.
+# young_only one, two head accessories and one on the face.
 CUR = {'pieces': {
     'hm1': {'sex': 'm', 'slot': 'hair'},
     'hm2': {'sex': 'm', 'slot': 'hair', 'young_only': True},
@@ -104,7 +104,7 @@ CUR = {'pieces': {
     'sf': {'sex': 'f', 'slot': 'shoes'},
     'ah': {'sex': 'both', 'slot': 'accessory', 'place': 'head'},
     'ah2': {'sex': 'f', 'slot': 'accessory'},
-    'a__face_veil': {'sex': 'f', 'slot': 'accessory', 'place': 'face'},
+    'af': {'sex': 'f', 'slot': 'accessory', 'place': 'face'},
     'aw2': {'sex': 'm', 'slot': 'accessory', 'place': 'waist', 'class': 'work'},
     'a__beard_bushy': {'sex': 'm', 'slot': 'beard', 'paint': 'full'},
     'a__beard_moustache_goatee': {'sex': 'm', 'slot': 'beard', 'paint': 'shadow'},
@@ -119,12 +119,11 @@ PAL = {'skin': {'s1': [200, 150, 100], 's2': [200, 150, 100]},   # one colour un
                  'fine': {'f1': [9, 9, 9], 'f2': [9, 9, 9]},          # one colour under two names
                  'martial': {'m1': [7, 7, 7]}, 'rags': {'r1': [5, 5, 5]}},
        'shoes_m': {'k': [20, 20, 20]},
-       'veil': {'v1': [240, 240, 240], 'v2': [230, 230, 250]},
        # t1 does not show on the darkest cloths, t3 is w1 itself: each main colour has its own trims
        'trim': {'t1': [1, 1, 1], 't2': [250, 250, 250], 't3': [100, 0, 0]}}
 MEN = {'hm1': None, 'hm2': None, 'tm': [0.6, 0.3, 0.1], 'bw': None, 'bf': None, 'rm': [0.7, 0.15, 0.15],
        'sm': None, 'ah': None, 'aw2': None}
-WOMEN = {'hf1': None, 'hf2': None, 'rf': None, 'sf': None, 'ah': None, 'ah2': None, 'a__face_veil': None,
+WOMEN = {'hf1': None, 'hf2': None, 'rf': None, 'sf': None, 'ah': None, 'ah2': None, 'af': None,
          'xoff': None}
 FILES = {'hombre': dict(MEN, a__beard_bushy=None), 'nino': dict(MEN, a__beard_bushy=None),
          'mujer': WOMEN, 'nina': WOMEN}
@@ -178,7 +177,8 @@ class Synthetic(unittest.TestCase):
 
     def test_hand_count_of_the_woman(self):
         # mujer, age 0: one robe rf (common, 2 colours), shoes sf (no class: common, 2 colours).
-        # hair hf1 is ornamented: the head is taken, only the veil is left: none or 2 veil colours = 3.
+        # hair hf1 is ornamented: the head is taken, only the face is left: none or af in 2 colours (its
+        # class, common) = 3.
         # hair hf2: head none, ah (2) or ah2 (2) = 5, times the face 3 = 15. xoff is not drawn.
         # pieces and their colours: 2 * 2 * (3 + 15) = 72; hair colours without canoso: 3; beard 1;
         # skin 1 (two names, one colour); eyes 1; expression A only (B weighs 0) -> 72 * 3 = 216.
@@ -228,8 +228,8 @@ class Synthetic(unittest.TestCase):
 
     def test_ornamented_hair_takes_the_head(self):
         sp = self.spaces[('mujer', 0)]
-        self.assertEqual(sp.eligible('common', 'hf1', ('rf',)), {'face': ['a__face_veil']})
-        self.assertEqual(sp.eligible('common', 'hf2', ('rf',)), {'head': ['ah', 'ah2'], 'face': ['a__face_veil']})
+        self.assertEqual(sp.eligible('common', 'hf1', ('rf',)), {'face': ['af']})
+        self.assertEqual(sp.eligible('common', 'hf2', ('rf',)), {'head': ['ah', 'ah2'], 'face': ['af']})
         self.assertEqual(self.ornamented_heads[:3], [])
 
     def test_trim_and_accent_zones(self):

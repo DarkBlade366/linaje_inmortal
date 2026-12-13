@@ -412,12 +412,6 @@
    "place": "head",
    "name": "Horquilla con cuentas colgantes"
   },
-  "a__face_veil": {
-   "sex": "f",
-   "slot": "accessory",
-   "place": "face",
-   "name": "Velo de cara"
-  },
   "a__jade_pendant": {
    "sex": "both",
    "slot": "accessory",
@@ -481,7 +475,8 @@
   "rejected by the author": [
    "a__headband cinta de frente con cintas sueltas: no se usará",
    "h170849 sandalias de tacón en hombre y niño: un tacón de mujer",
-   "h154076 túnica con faja en hombre y niño: es de mujer, se nota el pecho de perfil"
+   "h154076 túnica con faja en hombre y niño: es de mujer, se nota el pecho de perfil",
+   "a__face_veil velo de cara: queda feo; vuelve solo si aparece uno bueno"
   ],
   "broken": [
    "h323379 sandalias de paja: una suela finísima que no toma el color"

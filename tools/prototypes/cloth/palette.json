@@ -1,6 +1,6 @@
 {
- "note": "Colours the character generator dyes with. Cloth colours are grouped by the clothing classes of data/character_pieces.json (rags, work, common, martial, fine): a beggar is not dressed in imperial purple. shoes_m: the shoes of men and boys, sober leathers and dark cloths, never pink nor pastel. veil: the sheer face veil, always pale: a dark one read as a mask.",
- "skin": {"porcelana": [255, 238, 228], "clara": [250, 224, 204], "melocotón": [242, 206, 178], "trigueña": [224, 184, 148], "canela": [200, 152, 112], "morena": [162, 114, 80], "oscura": [114, 78, 54]},
+ "note": "Colours the character generator dyes with. Cloth colours are grouped by the clothing classes of data/character_pieces.json (rags, work, common, martial, fine): a beggar is not dressed in imperial purple. shoes_m: the shoes of men and boys, sober leathers and dark cloths, never pink nor pastel.",
+ "skin": {"porcelana": [248, 220, 214], "clara": [250, 224, 204], "melocotón": [242, 206, 178], "trigueña": [224, 184, 148], "canela": [200, 152, 112], "morena": [162, 114, 80], "oscura": [114, 78, 54]},
  "eyes": {"negro": [34, 28, 34], "castaño": [112, 66, 36], "avellana": [146, 112, 58], "ámbar": [212, 146, 40], "dorado": [236, 196, 74], "verde jade": [36, 156, 112], "azul cielo": [74, 146, 226], "azul tinta": [42, 62, 156], "gris": [132, 142, 154], "violeta": [134, 82, 196], "rojo": [196, 40, 52]},
  "hair": {"negro azulado": [28, 34, 58], "castaño oscuro": [58, 34, 22], "castaño": [96, 58, 30], "castaño claro": [140, 96, 58], "caoba": [102, 34, 28], "rojizo": [150, 50, 24], "cobrizo": [176, 92, 40], "rubio oscuro": [160, 124, 64], "rubio": [214, 176, 98], "canoso": [120, 118, 116], "plateado": [150, 158, 172], "blanco": [206, 206, 212], "azul tinta": [30, 52, 110], "jade": [30, 96, 74], "violeta": [80, 40, 120], "rosa ciruela": [140, 60, 96], "rojo sangre": [120, 12, 20]},
  "cloth": {
@@ -11,6 +11,5 @@
   "fine": {"blanco nieve": [248, 248, 252], "dorado claro": [240, 210, 110], "púrpura imperial": [92, 22, 120], "celeste": [122, 184, 244], "verde imperial": [12, 92, 62], "rojo vino": [128, 22, 48], "plata": [164, 172, 186], "melocotón": [250, 182, 160]}
  },
  "shoes_m": {"negro": [34, 32, 32], "marrón oscuro": [78, 52, 34], "marrón": [120, 80, 48], "cuero claro": [178, 128, 78], "gris pizarra": [82, 88, 96], "azul noche": [40, 50, 82], "verde bosque": [44, 70, 48], "granate": [102, 34, 36]},
- "veil": {"blanco nieve": [248, 248, 252], "marfil": [240, 232, 214], "celeste pálido": [206, 226, 244], "rosa pálido": [244, 214, 220], "jade pálido": [204, 234, 216], "lavanda": [222, 212, 240]},
  "trim": {"dorado": [232, 192, 80], "plata": [164, 172, 186], "negro": [30, 30, 38], "blanco": [248, 248, 252], "rojo": [200, 30, 44], "jade": [30, 164, 112], "bronce": [176, 116, 60]}
 }

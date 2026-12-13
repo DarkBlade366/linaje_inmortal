@@ -88,12 +88,10 @@ def apart(a, b):
 
 
 def cloth_group(pal, m, p, cls, sex):
-    """The palette group a piece's main colour is drawn from: men's and boys' shoes from shoes_m, the
-    face veil from veil, any other piece from its class's cloth (or the clothes' class)."""
+    """The palette group a piece's main colour is drawn from: men's and boys' shoes from shoes_m, any
+    other piece from its class's cloth (or the clothes' class)."""
     # men's and boys' shoes in sober leathers and dark cloths: a pale or pink one read as a woman's
     if m['slot'] == 'shoes' and sex == 'm': return pal['shoes_m']
-    # the veil is sheer and pale: dyed dark it read as a mask over the face
-    if p == 'a__face_veil': return pal['veil']
     k = m.get('class', cls)
     return pal['cloth'][k if k in pal['cloth'] else cls]
 

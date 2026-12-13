@@ -136,15 +136,12 @@ class Rules(unittest.TestCase):
 
     def test_colours_from_their_palettes(self):
         shoes_m = [list(v) for v in PAL['shoes_m'].values()]
-        veil = [list(v) for v in PAL['veil'].values()]
         for c in PEOPLE:
             self.assertIn(c['skin'], [list(v) for v in PAL['skin'].values()])
             self.assertIn(c['eyes'], [list(v) for v in PAL['eyes'].values()])
             for p in c['pieces']:
                 if slot(p) == 'shoes' and g.BODIES[c['body']] == 'm':
                     self.assertIn(c['colours'][p][0], shoes_m, p)
-                if p == 'a__face_veil':
-                    self.assertIn(c['colours'][p][0], veil)
             # the hair drifts at most DRIFT off its palette colour, by the same step on every channel
             # (its hue stays: grey hair stays grey), unless a channel is clamped at 0 or 255
             base = PAL['hair'][c['names']['hair']]

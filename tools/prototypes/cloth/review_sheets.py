@@ -55,7 +55,6 @@ def main_of(body, piece, cls='common'):
     m = PIECES[piece]
     if m['slot'] in ('hair', 'beard'): return HAIR
     if m['slot'] == 'shoes' and g.BODIES[body] == 'm': return PAL['shoes_m']['marrón']
-    if piece == 'a__face_veil': return PAL['veil']['blanco nieve']
     k = m.get('class', cls)
     return list(PAL['cloth'].get(k, PAL['cloth'][cls]).values())[1]
 
@@ -196,11 +195,7 @@ if 'colores' in PARTS:
             ppl = [person(body, outfit(body), 'calzado de hombre %s' % k, cols={shoe: colours(body, shoe, v)})
                    for k, v in PAL['shoes_m'].items()]
             sheet('03-colores/calzado_hombre/%s.png' % body, ppl, shot='feet', cols=4)
-        else:
-            ppl = [person(body, outfit(body) + ['a__face_veil'], 'velo %s' % k,
-                          cols={'a__face_veil': colours(body, 'a__face_veil', v)}) for k, v in PAL['veil'].items()]
-            sheet('03-colores/velo/%s.png' % body, ppl, shot='head', cols=6)
-    for name in ('skin', 'eyes', 'hair', 'trim', 'shoes_m', 'veil'):
+    for name in ('skin', 'eyes', 'hair', 'trim', 'shoes_m'):
         swatches('paleta_%s.png' % name, PAL[name])
     for cls, pal in PAL['cloth'].items():
         swatches('paleta_ropa_%s.png' % cls, pal)

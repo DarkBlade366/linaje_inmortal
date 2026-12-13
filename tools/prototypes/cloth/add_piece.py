@@ -193,7 +193,6 @@ def palette_of(pal, body, card, piece):
     """Every colour the generator can paint the piece in, by name."""
     if card['slot'] in ('hair', 'beard'): return pal['hair']
     if card['slot'] == 'shoes' and g.BODIES[body] == 'm': return pal['shoes_m']
-    if piece == 'a__face_veil': return pal['veil']
     return pal['cloth'][card.get('class', 'common')]
 
 
