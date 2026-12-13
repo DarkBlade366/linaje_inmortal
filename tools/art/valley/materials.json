@@ -11,7 +11,9 @@
     "plank_door": {"file": "plank_door.jpeg", "seamless": false, "normal": 3.0},
     "earth": {"file": "tex_path.jpeg", "normal": 3.0},
     "stone_wall": {"file": "tex_stone_wall.jpeg", "normal": 5.0},
-    "planks": {"file": "tex_planks.jpeg", "normal": 3.0}
+    "planks": {"file": "tex_planks.jpeg", "normal": 3.0},
+    "rock": {"file": "tex_rock.jpeg", "normal": 6.0},
+    "turf": {"file": "tex_grass.jpeg", "normal": 2.0}
   },
   "materials": {
     "roof_tiles": {"texture": "roof_tiles", "tile": 4.2, "stain": [0.24, 0.29, 0.17]},
@@ -33,6 +35,12 @@
     "earth": {"texture": "earth", "tile": 5.0, "stain": [0.36, 0.40, 0.20]},
     "plinth": {"texture": "stone_wall", "tile": 2.2, "stain": [0.24, 0.29, 0.17]},
     "planks": {"texture": "planks", "tile": 2.0, "tint": [0.78, 0.74, 0.7], "stain": [0.36, 0.38, 0.28]},
+    "rock": {"texture": "rock", "tile": 3.0, "stain": [0.24, 0.29, 0.17]},
+    "turf": {"texture": "turf", "tile": 4.0},
+    "tunnel": {"colour": [0.012, 0.01, 0.009]},
+    "crystal": {"colour": [0.10, 0.42, 0.95], "glow": 0.55},
+    "bush": {"colour": [0.045, 0.13, 0.03]},
+    "bush_light": {"colour": [0.09, 0.21, 0.04]},
     "sack": {"colour": [0.27, 0.21, 0.13]},
     "iron": {"colour": [0.035, 0.035, 0.04]},
     "clay": {"colour": [0.42, 0.22, 0.11]},
