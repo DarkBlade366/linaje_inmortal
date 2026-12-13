@@ -14,7 +14,8 @@ Writes into <out dir>:
   materials;
 - bodies/<body>.glb: the base body with only the face shapes the game uses
   and its images as lossless WebP;
-- bodies/<body>.json: its skin's band cover, if it has one.
+- bodies/<body>.json: its skin's band cover, if it has one;
+- faces/: the wrinkles and painted beards laid over grown faces (paint_age.py).
 """
 import hashlib, io, json, os, struct, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -268,6 +269,23 @@ def main():
     with ThreadPoolExecutor(2) as pool:
         for listing, n, code in pool.map(run, jobs.values()):
             print('meshes', listing, n, 'exit', code)
+    face_layers(os.path.join(out, 'bodies', 'hombre.glb'), os.path.join(out, 'faces'))
+
+
+def face_layers(body_glb, out):
+    """The wrinkles and painted beards (paint_age.py), drawn over the grown bodies' face texture: the man's
+    and the woman's faces share its layout."""
+    doc, binary = read_glb(body_glb)
+    for m in doc['materials']:
+        if 'Face_00_SKIN' not in m['name']: continue
+        t = doc['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]
+        src = t.get('source', t.get('extensions', {}).get('EXT_texture_webp', {}).get('source'))
+        os.makedirs(out, exist_ok=True)
+        face = os.path.join(out, 'face.png')
+        Image.open(io.BytesIO(image_bytes(doc, binary, src))).save(face)
+        subprocess.run(['python3', '-I', os.path.join(HERE, 'paint_age.py'), face, out], check=True)
+        os.remove(face)
+        return
 
 
 if __name__ == '__main__':

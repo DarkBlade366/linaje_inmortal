@@ -1,5 +1,5 @@
 {
- "note": "Which harvested pieces the character generator uses, for whom, and how. sex: m (hombre, nino) or f (mujer, nina). slot: hair, robe (reaches the feet and hides the legs: nothing is worn under it that shows), top (upper body only: needs a bottom), bottom, shoes, accessory. class: the clothing classes of data/character_pieces.json (rags, work, common, martial, fine), which pick the colours. Anything not listed is left out; 'dropped' says why. Pieces come from VRoid Hub models used regardless of their licence, by the author's decision; 'source' in each piece's json says which model, in case one has to be replaced before release. place (accessories): head, face, waist or arms; a character wears at most one of each. sex both: worn by anyone. The a__ ornaments are built by build_ornaments.py. generate false: shown in the catalogue but not drawn yet ('pending' says why).",
+ "note": "Which harvested pieces the character generator uses, for whom, and how. sex: m (hombre, nino) or f (mujer, nina). slot: hair, robe (reaches the feet and hides the legs: nothing is worn under it that shows), top (upper body only: needs a bottom), bottom, shoes, accessory. class: the clothing classes of data/character_pieces.json (rags, work, common, martial, fine), which pick the colours. Anything not listed is left out; 'dropped' says why. Pieces come from VRoid Hub models used regardless of their licence, by the author's decision; 'source' in each piece's json says which model, in case one has to be replaced before release. place (accessories): head, face, waist or arms; a character wears at most one of each. sex both: worn by anyone. The a__ ornaments are built by build_ornaments.py. generate false: shown in the catalogue but not drawn yet ('pending' says why). young_only (hair): a girlish style (twin tails, two buns) an old woman does not wear. slot beard: a 3D beard of a grown man, hanging from the chin, worn over the beard painted on the face that 'paint' names (paint_age.py).",
  "pieces": {
   "h139493__hair": {
    "sex": "f",
@@ -14,7 +14,8 @@
   "h170849__hair": {
    "sex": "f",
    "slot": "hair",
-   "name": "Dos coletas largas"
+   "name": "Dos coletas largas",
+   "young_only": true
   },
   "h218980__hair": {
    "sex": "f",
@@ -24,7 +25,8 @@
   "h226465__hair": {
    "sex": "f",
    "slot": "hair",
-   "name": "Dos moños con flequillo"
+   "name": "Dos moños con flequillo",
+   "young_only": true
   },
   "h303920__hair": {
    "sex": "m",
@@ -80,7 +82,8 @@
   "h652594__hair": {
    "sex": "f",
    "slot": "hair",
-   "name": "Dos moños con rizos"
+   "name": "Dos moños con rizos",
+   "young_only": true
   },
   "h667631__hair": {
    "sex": "m",
@@ -117,7 +120,8 @@
    "sex": "f",
    "slot": "hair",
    "name": "Dos coletas con lazos",
-   "ornamented": true
+   "ornamented": true,
+   "young_only": true
   },
   "h851100__hair": {
    "sex": "f",
@@ -143,12 +147,14 @@
   "u_mujerlargo__hair": {
    "sex": "f",
    "slot": "hair",
-   "name": "Coletas altas"
+   "name": "Coletas altas",
+   "young_only": true
   },
   "u_ninalargo__hair": {
    "sex": "f",
    "slot": "hair",
-   "name": "Coletas de niña"
+   "name": "Coletas de niña",
+   "young_only": true
   },
   "u_nino__hair": {
    "sex": "m",
@@ -314,11 +320,6 @@
    "slot": "shoes",
    "name": "Botas vendadas"
   },
-  "h323379__N00_003_01_Shoes_01": {
-   "sex": "m",
-   "slot": "shoes",
-   "name": "Sandalias de paja"
-  },
   "h419159__M00_002_01_Shoes_01": {
    "sex": "m",
    "slot": "shoes",
@@ -415,6 +416,24 @@
    "slot": "accessory",
    "place": "waist",
    "name": "Colgante de jade con borla"
+  },
+  "a__beard_immortal": {
+   "sex": "m",
+   "slot": "beard",
+   "name": "Barba de inmortal",
+   "paint": "short"
+  },
+  "a__beard_bushy": {
+   "sex": "m",
+   "slot": "beard",
+   "name": "Barba poblada",
+   "paint": "full"
+  },
+  "a__beard_moustache_goatee": {
+   "sex": "m",
+   "slot": "beard",
+   "name": "Bigote largo y perilla",
+   "paint": "shadow"
   }
  },
  "dropped": {
@@ -454,6 +473,9 @@
   ],
   "rejected by the author": [
    "a__headband cinta de frente con cintas sueltas: no se usará"
+  ],
+  "broken": [
+   "h323379 sandalias de paja: una suela finísima que no toma el color"
   ]
  },
  "expressions": {

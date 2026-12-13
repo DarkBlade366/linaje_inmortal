@@ -402,6 +402,19 @@ func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String,
 					for k in layers.size():
 						var l := _layer(m2, layers[k], k + 1)
 						last.next_pass = l; last = l
+				# age and beard, painted on the face (paint_age.py): wrinkles a shade of the skin, the
+				# beard a mask in the hair's colour
+				if "Face_00_SKIN" in mat.resource_name:
+					var last: BaseMaterial3D = m2
+					var age := int(person.get("age", 0))
+					if age > 0:
+						var l := _layer(m2, _texture(pack, "faces/wrinkles_%d.png" % age), 1)
+						last.next_pass = l; last = l
+					if person.has("beard"):
+						var l := _layer(m2, _texture(pack, "faces/beard_%s.png" % person.beard), 2)
+						l.albedo_color = _rgb(colours[person.pieces[0]][0])
+						if l.emission_enabled: l.emission = l.albedo_color * 0.35
+						last.next_pass = l; last = l
 				mi.set_surface_override_material(si, m2)
 			elif "EyeIris" in mat.resource_name and mat.albedo_texture:
 				var sm := ShaderMaterial.new(); sm.shader = TINT
@@ -417,27 +430,51 @@ func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String,
 			if e != -1: mi.set_blend_shape_value(e, 1.0)
 
 
+## POKE_TEST: the body's skin triangles that always show, from its card.
+var _open_tris := {}
+
+
+func _flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c; return m
+
+
 ## The body's skin surface without the triangles a garment hides (precompute_hide.gd numbered them).
 func _skip_triangles(mi: MeshInstance3D, hide: Dictionary) -> void:
 	var overrides := []
 	for k in mi.mesh.get_surface_count(): overrides.append(mi.get_surface_override_material(k))
 	var mesh := ArrayMesh.new()
+	# POKE_TEST: the skin that always shows (head, neck, hands) flat blue, the rest flat red, as a
+	# surface of its own after the others, for poke_check.py
+	var test_open: Array = []
 	for k in mi.mesh.get_surface_count():
 		var arr := mi.mesh.surface_get_arrays(k)
 		var mat := mi.mesh.surface_get_material(k)
 		if mat and "Body_00_SKIN" in mat.resource_name:
 			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 			var kept := PackedInt32Array(); kept.resize(idx.size())
+			var shown := PackedInt32Array()
 			var n := 0
 			for t in idx.size() / 3:
 				if hide.has(t): continue
+				if _open_tris.has(t):
+					shown.append_array([idx[3 * t], idx[3 * t + 1], idx[3 * t + 2]]); continue
 				kept[n] = idx[3 * t]; kept[n + 1] = idx[3 * t + 1]; kept[n + 2] = idx[3 * t + 2]; n += 3
 			kept.resize(n)
 			arr[Mesh.ARRAY_INDEX] = kept
+			if not shown.is_empty():
+				var arr2 := arr.duplicate(); arr2[Mesh.ARRAY_INDEX] = shown; test_open = arr2
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mesh.surface_set_material(k, mat)
+	if not test_open.is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, test_open)
 	mi.mesh = mesh
 	for k in overrides.size(): mi.set_surface_override_material(k, overrides[k])
+	if not test_open.is_empty():
+		for k in mesh.get_surface_count() - 1:
+			var m0 := mesh.surface_get_material(k)
+			if m0 and "Body_00_SKIN" in m0.resource_name: mi.set_surface_override_material(k, _flat(Color(1, 0, 0)))
+		mi.set_surface_override_material(mesh.get_surface_count() - 1, _flat(Color(0, 0, 1)))
 
 
 func _init() -> void:
@@ -460,7 +497,10 @@ func _init() -> void:
 		var files := {"hombre": "hombredesnudo", "mujer": "mujerdesnuda", "nino": "ninodesnudo", "nina": "ninadesnuda"}
 		var cols := 5; var cw := 300; var ch := 560
 		if OS.has_environment("CELL"): cw = 500; ch = 900
-		var rows := ceili(people.size() / float(cols))
+		var yaws := [0.0]
+		if OS.has_environment("YAWS"): yaws = Array(OS.get_environment("YAWS").split(",")).map(func(x): return float(x))
+		if yaws.size() > 1: cols = yaws.size()
+		var rows := ceili(people.size() * yaws.size() / float(cols))
 		var sheet: Image = null
 		for k in people.size():
 			var person: Dictionary = people[k]
@@ -473,6 +513,9 @@ func _init() -> void:
 			if packed:
 				b = _outfit(root.path_join("bodies/%s.glb" % person.body), paths)
 				var card: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root.path_join("bodies/%s.json" % person.body)))
+				_open_tris = {}
+				if OS.has_environment("POKE_TEST"):
+					for t in card.get("open_tris", []): _open_tris[int(t)] = true
 				var t1 := Time.get_ticks_usec()
 				_paint_packed(b, _last_metas, person, root, card.band_cover)
 				paint_usec.append(Time.get_ticks_usec() - t1)
@@ -483,11 +526,15 @@ func _init() -> void:
 			# the same framing for all, so children stand smaller beside grown-ups
 			view.size = Vector2i(500, 900); cam.size = 1.95
 			cam.look_at_from_position(Vector3(0, 0.86, 6), Vector3(0, 0.86, 0))
-			for f in 60: await process_frame
-			var shot := view.get_texture().get_image()
-			shot.resize(cw, ch, Image.INTERPOLATE_LANCZOS)
-			if sheet == null: sheet = Image.create(cols * cw, rows * ch, false, shot.get_format())
-			sheet.blit_rect(shot, Rect2i(0, 0, cw, ch), Vector2i((k % cols) * cw, (k / cols) * ch))
+			# YAWS=0,90,180: each person turned and photographed once per angle, in that many columns
+			for j in yaws.size():
+				b.rotation_degrees.y = yaws[j]
+				for f in 60: await process_frame
+				var shot := view.get_texture().get_image()
+				shot.resize(cw, ch, Image.INTERPOLATE_LANCZOS)
+				if sheet == null: sheet = Image.create(cols * cw, rows * ch, false, shot.get_format())
+				var cell := k * yaws.size() + j
+				sheet.blit_rect(shot, Rect2i(0, 0, cw, ch), Vector2i((cell % cols) * cw, (cell / cols) * ch))
 			b.queue_free(); await process_frame
 		sheet.save_png(out)
 		dress_usec.sort()

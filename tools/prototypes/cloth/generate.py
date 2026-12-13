@@ -5,7 +5,8 @@ Usage: python3 generate.py <library dir> <count> <seed> <out.json> [<reserved.js
 
 Every character gets a body (man, woman, boy, girl), a hairstyle of its sex, either a robe or a top with
 a bottom of a nearby class, shoes of its sex, maybe an accessory, colours for its hair, skin, eyes and
-every colour zone of its clothes, and an everyday expression (never one with the mouth open). No two
+every colour zone of its clothes, an everyday expression (never one with the mouth open), and an age:
+grown-ups and the old get wrinkles, more grey hair and, the men, beards (painted on the face or 3D). No two
 characters drawn share the same look, nor the one reserved for the protagonist.
 """
 import json, os, random, sys
@@ -55,13 +56,38 @@ def pick(rng, d):
     k = rng.choice(sorted(d)); return k, d[k]
 
 
-def draw(lib, cur, pal, rng):
+# how old someone looks, as the game will set it from the time spent without reaching a new realm:
+# 0 young, 1 grown (the first wrinkles), 2 old (deep wrinkles, grey hair, long beards); drawn here
+# with these chances until the game decides it
+AGE_CHANCE = [0.6, 0.25, 0.15]
+# the beards of a man of each age, with their chances: none, painted on the face (shadow, short,
+# full), or a 3D one hanging from the chin (curation.json, slot beard)
+BEARDS = {0: {None: 0.85, 'shadow': 0.15},
+          1: {None: 0.45, 'shadow': 0.15, 'short': 0.15, 'full': 0.10, 'a__beard_bushy': 0.08,
+              'a__beard_moustache_goatee': 0.07},
+          2: {None: 0.20, 'short': 0.12, 'full': 0.18, 'a__beard_immortal': 0.22, 'a__beard_bushy': 0.14,
+              'a__beard_moustache_goatee': 0.14}}
+# grey hair: how likely at each age, and its shades at each age (the grown only begin to grey)
+GREY_CHANCE = [0.0, 0.25, 0.8]
+GREYS = {1: ['canoso'], 2: ['canoso', 'plateado', 'blanco']}
+
+
+def weighted(rng, d):
+    keys = list(d)
+    return rng.choices(keys, weights=[d[k] for k in keys])[0]
+
+
+def draw(lib, cur, pal, rng, age=None):
     body = rng.choice(sorted(BODIES)); sex = BODIES[body]
+    child = body in ('nino', 'nina')
+    if child: age = 0
+    elif age is None: age = rng.choices([0, 1, 2], weights=AGE_CHANCE)[0]
     have = lambda p: os.path.exists(os.path.join(lib, body, p + '.glb'))
     pieces = {n: m for n, m in cur['pieces'].items()
               if m['sex'] in (sex, 'both') and m.get('generate', True) and have(n)}
     by = lambda slot, cls=None: sorted(n for n, m in pieces.items() if m['slot'] == slot and (cls is None or m.get('class') in cls))
-    worn = [rng.choice(by('hair'))]
+    hairs = [n for n in by('hair') if not (age > 0 and pieces[n].get('young_only'))]
+    worn = [rng.choice(hairs)]
     robes, tops = by('robe'), by('top')
     if tops and (not robes or rng.random() < 0.3):
         top = rng.choice(tops); cls = pieces[top]['class']
@@ -80,14 +106,32 @@ def draw(lib, cur, pal, rng):
         if place in taken or ('class' in m and m['class'] not in NEAR[cls]): continue
         if rng.random() < ACCESSORY_CHANCE:
             worn.append(a); taken.add(place)
-    hair_name, hair_rgb = pick(rng, pal['hair'])
+    if rng.random() < GREY_CHANCE[age]:
+        hair_name = rng.choice(GREYS[age]); hair_rgb = pal['hair'][hair_name]
+    else:
+        # greying is only by the chance above; silver and white stay for the young too, as the
+        # striking colours of cultivators they are, but nobody young is drawn greying
+        hair_name, hair_rgb = pick(rng, {k: v for k, v in pal['hair'].items() if k != 'canoso'})
+    beard = beard_paint = None
+    if sex == 'm' and not child:
+        beard = weighted(rng, BEARDS[age])
+        if beard and beard.startswith('a__'):
+            if beard in pieces: worn.append(beard)
+            beard_paint = cur['pieces'][beard]['paint'] if beard in pieces else None
+        else: beard_paint = beard
     skin_name, skin_rgb = pick(rng, pal['skin'])
     eyes_name, eyes_rgb = pick(rng, pal['eyes'])
     colours = {worn[0]: [drift(hair_rgb, rng)]}
     for p in worn[1:]:
+        if pieces[p]['slot'] == 'beard':
+            colours[p] = [drift(hair_rgb, rng)]; continue
         k = pieces[p].get('class', cls)
         if k not in pal['cloth']: k = cls
-        main = pick(rng, pal['cloth'][k])[1]
+        # men's and boys' shoes in sober leathers and dark cloths: a pale or pink one read as a woman's
+        if pieces[p]['slot'] == 'shoes' and sex == 'm': main = pick(rng, pal['shoes_m'])[1]
+        # the veil is sheer and pale: dyed dark it read as a mask over the face
+        elif p == 'a__face_veil': main = pick(rng, pal['veil'])[1]
+        else: main = pick(rng, pal['cloth'][k])[1]
         shares = zones_of(lib, body, p)
         cols = [main]
         for i, share in enumerate(shares[1:3], 1):
@@ -96,14 +140,16 @@ def draw(lib, cur, pal, rng):
         colours[p] = cols
     ex = cur['expressions']['everyday']
     expr = rng.choices(sorted(ex), weights=[ex[k] for k in sorted(ex)])[0]
-    return {'body': body, 'sex': sex, 'class': cls, 'pieces': worn, 'colours': colours,
-            'skin': skin_rgb, 'eyes': eyes_rgb, 'expression': expr,
-            'names': {'hair': hair_name, 'skin': skin_name, 'eyes': eyes_name}}
+    out = {'body': body, 'sex': sex, 'class': cls, 'age': age, 'pieces': worn, 'colours': colours,
+           'skin': skin_rgb, 'eyes': eyes_rgb, 'expression': expr,
+           'names': {'hair': hair_name, 'skin': skin_name, 'eyes': eyes_name}}
+    if beard_paint: out['beard'] = beard_paint
+    return out
 
 
 def look(c):
-    """What makes two characters look the same: the same body, pieces and colours."""
-    return json.dumps([c['body'], c['pieces'], c['colours'], c['skin'], c['eyes']], sort_keys=True)
+    """What makes two characters look the same: the same body, age, beard, pieces and colours."""
+    return json.dumps([c['body'], c['age'], c.get('beard'), c['pieces'], c['colours'], c['skin'], c['eyes']], sort_keys=True)
 
 
 def main():
