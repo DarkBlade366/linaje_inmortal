@@ -26,6 +26,17 @@ POKE_REACH = 0.08
 # all round, so there it reaches farther
 NEAR = 0.0015
 NEAR_SHOES = 0.015
+# open footwear (sandals: 'open' in curation.json) shows the foot between its straps: there only skin poking
+# out through a strap or the sole, or lying this close under it, is hidden. Hiding the skin they close
+# round (the toes between a strap and the sole) or within NEAR_SHOES took the toes off
+NEAR_OPEN = 0.003
+# no footwear hides the leg's skin higher than its own rim near it, less this: hiding the leg up to a boot's
+# rim left it ragged, with the background showing between leg and boot (a triangle goes when two of its
+# corners are hidden, and a long one reached over the rim; a child's leg triangles are long beside its boot).
+# The foot below the ankle is left out of this (toes poking up through a boot's toe cap stand higher than the cap)
+RIM = 0.045
+RIM_REACH = 0.07
+RIM_SIDE = 0.015
 # the skin whose strongest bone is one of these always shows
 OPEN_BONES = ('J_Bip_C_Head', 'J_Bip_C_Neck', 'Hand', 'Thumb', 'Index', 'Middle', 'Ring', 'Little')
 
@@ -144,6 +155,19 @@ skin_mat = next(i for i, m in enumerate(skin.data.materials) if m and 'Body_00_S
 on_skin = set()
 for f in skin.data.polygons:
     if f.material_index == skin_mat: on_skin.update(f.vertices)
+# the body itself, so a ray going into the skin can tell the body's other side from the cloth: through a
+# foot, the top of a sandal's sole faces up like the instep's skin, and is not cloth the skin pokes out of
+_me = skin.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+BODY_TREE = BVHTree.FromPolygons([mw @ v.co for v in _me.vertices], [f.vertices for f in _me.polygons])
+# the leg is the skin above the ankle joint, whatever its bone: the ankle's skin goes with the foot's bone,
+# and a high boot's rim lies there. The toes are always below it
+_arm = next(o for o in body if o.type == 'ARMATURE')
+ANKLE_Z = (_arm.matrix_world @ _arm.data.bones['J_Bip_L_Foot'].head_local).z
+# a robe marked 'closes_torso' in curation.json is shut from the obi up to the bust: the trunk's skin under the
+# bust line goes whatever the rays say. A grown woman's kimono on a girl leaves a slit between its sewn-in bust
+# and the obi, and her chest showed through it from the front; hidden, the slit shows the robe's inside
+BUST_Z = (_arm.matrix_world @ _arm.data.bones['J_Bip_C_UpperChest'].head_local).z
+TRUNK_BONES = ('J_Bip_C_Spine', 'J_Bip_C_Chest', 'J_Bip_C_UpperChest', 'Bust')
 candidates = []
 open_skin = []
 for v in skin.data.vertices:
@@ -153,12 +177,41 @@ for v in skin.data.vertices:
         q = mw @ v.co; open_skin.append([round(q.x, 6), round(q.z, 6), round(-q.y, 6)])
         continue
     p = mw @ v.co; n = (nw @ v.normal).normalized()
-    candidates.append((p, n))
+    candidates.append((p, n, p.z > ANKLE_Z, names[top.group]))
 print('SKIN', BODY, len(candidates), 'vertices can be covered')
 # the skin that always shows, for poke_check.py to tell it from skin poking through
 card_path = os.path.join(PACK, 'bodies', BODY + '.json')
 card = json.load(open(card_path)); card.pop('open_tris', None); card['open_skin'] = open_skin
 json.dump(card, open(card_path, 'w'), indent=1)
+
+CURATION = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'curation.json')))['pieces']
+
+
+def rim_of(objs):
+    """The footwear's points, to find its rim near any skin point: the highest of them close by."""
+    from mathutils.kdtree import KDTree
+    pts = [o.matrix_world @ v.co for o in objs if o.type == 'MESH' for v in o.data.vertices]
+    kd = KDTree(len(pts))
+    for i, q in enumerate(pts): kd.insert(q, i)
+    kd.balance()
+    return kd
+
+
+def under_rim(kd, p, n):
+    """Whether the skin point lies well under the footwear's rim right in front of it: only the footwear's
+    points ahead of it, along its normal and within RIM_SIDE to either side, count. A boot's rim is higher
+    at the back, and the highest point all round put the front of the leg, above a scalloped front rim,
+    under it: hidden, it left gaps between the scallops with the boot's lining showing."""
+    from mathutils import Vector
+    ahead = Vector((n.x, n.y, 0))
+    if ahead.length < 1e-6: return True
+    ahead.normalize()
+    tops = []
+    for q, _, _ in kd.find_range(p, RIM_REACH):
+        d = Vector((q.x - p.x, q.y - p.y, 0))
+        if d.dot(ahead) > 0 and (d - ahead * d.dot(ahead)).length < RIM_SIDE: tops.append(q.z)
+    return bool(tops) and p.z < max(tops) - RIM
+
 
 dir_ = os.path.join(PACK, BODY)
 for f in sorted(os.listdir(dir_)):
@@ -168,14 +221,28 @@ for f in sorted(os.listdir(dir_)):
     if meta.get('kind') not in KINDS: continue
     new = import_glb(os.path.join(dir_, f[:-5] + '.glb'))
     tree = Cloth(new, meta, PACK)
-    near = NEAR_SHOES if meta['kind'] == 'shoes' else NEAR
+    shoes = meta['kind'] == 'shoes'
+    open_ = shoes and CURATION.get(f[:-5], {}).get('open', False)
+    closes = CURATION.get(f[:-5], {}).get('closes_torso', False)
+    near = NEAR_OPEN if open_ else NEAR_SHOES if shoes else NEAR
+    rim = rim_of(new) if shoes else None
     out = []
-    for p, n in candidates:
+    for p, n, leg, bone in candidates:
         # poking out means the cloth met going in faces the same way as the skin: its outside; the
         # inside of the cloth behind a thin neck is not that
         hit, normal = tree.ray(p - n * 0.001, -n, POKE_REACH)
         pokes = hit is not None and normal.dot(n) > 0
-        if pokes or enclosed(tree, p, n) or tree.near(p, near):
+        if pokes and open_:
+            # a sandal: the ray must meet the cloth before the foot's other side (the instep is not poking
+            # out of the sole under it). Not so in closed footwear, where toes standing wholly out of the
+            # toe cap are poking out of it
+            back = BODY_TREE.ray_cast(p - n * 0.002, -n, POKE_REACH)[0]
+            if back is not None and (back - p).length < (hit - p).length: pokes = False
+        # the leg's skin by the footwear's rim stays, even where a ray from it meets the rim's inside as if
+        # it poked out (a boot with a scalloped rim got teeth there; nothing showed through it before)
+        if rim is not None and leg and not under_rim(rim, p, n): continue
+        trunk = closes and p.z < BUST_Z and any(b in bone for b in TRUNK_BONES)
+        if trunk or pokes or (not open_ and enclosed(tree, p, n)) or tree.near(p, near):
             # six decimals: four, rounded again to the millimetre in the game, split a vertex lying on a
             # half millimetre from its match
             out.append([round(p.x, 6), round(p.z, 6), round(-p.y, 6)])  # Blender Z up to glTF Y up

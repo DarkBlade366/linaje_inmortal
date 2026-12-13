@@ -5,8 +5,16 @@ python3 poke_check.py <pack dir> <out dir> [body ...]
 Each garment is worn alone on its body, photographed from the front, the side and the back, with the
 skin that always shows (head, neck, hands) flat blue and the rest flat red. Skin poking through cloth
 shows as a small red patch closed in by cloth on every side; legs and arms are large patches that
-meet the background, and toes between sandal straps touch the background too, so neither counts. Every garment with such a patch is listed
-with its count of red pixels, and a close-up of each patch is saved. Exit status 1 if any is found.
+meet the background, so they do not count. Every garment with such a patch is listed with its count of
+red pixels, and a close-up of each patch is saved.
+
+Open footwear (sandals, 'open' in curation.json) is meant to show the foot: there a patch of skin closed
+in between a strap and the sole is a toe, not skin poking through, and is not listed. Instead the foot
+must still show: its skin is photographed also with nothing hidden (NO_HIDE), and the foot's skin of that
+picture that the rule turned into background (nothing left there: toes cut off) is counted; more than
+TOES_HOLE pixels from any side lists the shoe as TOES. Skin turned into cloth is not counted: that is skin
+which poked out through a strap, now under it (counting all the skin lost listed good sandals).
+Exit status 1 if anything is listed.
 """
 import json, os, subprocess, sys
 from PIL import Image
@@ -21,7 +29,12 @@ BACKGROUND = (204, 212, 219)
 MAX_PATCH = 400
 # how much of the ring around a patch must be cloth
 CLOSED = 0.9
+# open footwear: the share of the foot's skin (seen from a side) the rule may hide, and how high above
+# the sole the foot is taken to reach, in pixels (the camera shows every body at 900 / 1.95 px a metre)
+TOES_HOLE = 40
+FOOT_PX = 45
 ROOT = os.path.dirname(os.path.abspath(__file__))
+OPEN = {n for n, m in json.load(open(os.path.join(ROOT, 'curation.json')))['pieces'].items() if m.get('open')}
 GAME = os.path.normpath(os.path.join(ROOT, '..', '..', '..'))
 
 
@@ -72,6 +85,34 @@ def patches(im):
     return found
 
 
+def foot_band(cell):
+    """The rows of the foot: those within FOOT_PX of the lowest thing in the picture (None if empty)."""
+    w, h = cell.size
+    px = cell.load()
+    low = max((y for y in range(h - 1, -1, -1) for x in range(0, w, 3) if not background(px[x, y])), default=None)
+    return None if low is None else range(max(0, low - FOOT_PX), low + 1)
+
+
+def foot_holes(cell, bare):
+    """The foot's skin pixels of the picture with nothing hidden (bare), and how many of them are
+    background in the picture with the rule (cell): skin gone with nothing in its place."""
+    band = foot_band(bare)
+    if band is None: return 0, 0
+    a, b = cell.load(), bare.load()
+    skin = [(x, y) for y in band for x in range(bare.size[0]) if red(b[x, y])]
+    return len(skin), sum(1 for x, y in skin if background(a[x, y]))
+
+
+def shoot(people, sheet, nohide=False):
+    pj = sheet[:-4] + '_people.json'; json.dump(people, open(pj, 'w'))
+    env = dict(os.environ, PEOPLE=pj, PACK=PACK, CELL='1', POKE_TEST='1', YAWS=','.join(map(str, YAWS)))
+    if nohide: env['NO_HIDE'] = '1'
+    subprocess.run(['nice', 'timeout', '1500', 'godot', '--path', GAME, '-s',
+                    os.path.join(ROOT, 'wardrobe.gd'), '--', sheet, 'x', 'x'],
+                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    return Image.open(sheet).convert('RGB')
+
+
 os.makedirs(OUT, exist_ok=True)
 bad = 0
 for body in BODIES:
@@ -87,16 +128,22 @@ for body in BODIES:
                        'skin': [255, 0, 0], 'eyes': [80, 60, 40], 'expression': 'Fcl_ALL_Neutral', 'names': {}})
         names.append(n)
     if not people: continue
-    pj = os.path.join(OUT, body + '_people.json'); json.dump(people, open(pj, 'w'))
-    sheet = os.path.join(OUT, body + '_sheet.png')
-    env = dict(os.environ, PEOPLE=pj, PACK=PACK, CELL='1', POKE_TEST='1', YAWS=','.join(map(str, YAWS)))
-    subprocess.run(['nice', 'timeout', '1500', 'godot', '--path', GAME, '-s',
-                    os.path.join(ROOT, 'wardrobe.gd'), '--', sheet, 'x', 'x'],
-                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    im = Image.open(sheet).convert('RGB')
+    im = shoot(people, os.path.join(OUT, body + '_sheet.png'))
+    sandals = [k for k, n in enumerate(names) if n in OPEN]
+    bare = shoot([people[k] for k in sandals], os.path.join(OUT, body + '_sandals_bare.png'), nohide=True) if sandals else None
     for k, n in enumerate(names):
         for j, yaw in enumerate(YAWS):
             cell = im.crop((j * CW, k * CH, (j + 1) * CW, (k + 1) * CH))
+            if n in OPEN:
+                i = sandals.index(k)
+                whole, holes = foot_holes(cell, bare.crop((j * CW, i * CH, (j + 1) * CW, (i + 1) * CH)))
+                if whole == 0:
+                    bad += 1
+                    print('NOFOOT', body, n, 'yaw', yaw, 'no foot skin in the picture with nothing hidden')
+                elif holes > TOES_HOLE:
+                    bad += 1
+                    print('TOES', body, n, 'yaw', yaw, 'foot skin gone', holes, 'of', whole)
+                continue
             for size, (x0, y0, x1, y1) in patches(cell):
                 bad += 1
                 print('POKE', body, n, 'yaw', yaw, 'pixels', size, 'at', (x0, y0))

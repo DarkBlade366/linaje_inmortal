@@ -8,7 +8,7 @@ colours of its opaque texels. The dye map keeps, per texel: R = how light it is 
 zone (0.62 = the zone's average), G = belongs to the second zone, B = belongs to the third, A = the
 texture's own alpha. A json beside it keeps each zone's original colour and share.
 """
-import bpy, json, os, struct, sys, tempfile
+import bpy, json, math, os, struct, sys, tempfile
 import numpy as np
 
 ZONE_MERGE = 22.0   # two zones closer than this (Lab distance) are the same colour, shaded differently
@@ -74,6 +74,19 @@ def zones_of(lab):
     return cent[final]
 
 
+def is_ornament(lab, hair):
+    """A hairstyle's texture is an ornament (a flower, a gold pin, a white bow) when its colour is
+    another hue than the hair's, or near white over hair that is not: not when it is only lighter or
+    darker, as the back of many hairstyles is a shade of their front (an orange front over a dark red
+    back was kept orange, undyeable)."""
+    da, db = lab[1] - hair[1], lab[2] - hair[2]
+    if math.hypot(da, db) <= ZONE_MERGE: return bool(lab[0] > 85 and math.hypot(lab[1], lab[2]) < 10 and hair[0] < 60)
+    chroma = math.hypot(hair[1], hair[2])
+    if chroma < 12: return True  # a grey or black hair: any colourful texture on it is an ornament
+    turn = abs(math.degrees(math.atan2(lab[2], lab[1]) - math.atan2(hair[2], hair[1]))) % 360
+    return bool(min(turn, 360 - turn) > 30)
+
+
 def dye_map(path_png, out_png, one_zone=False):
     img = bpy.data.images.load(path_png)
     w, h = img.size
@@ -129,7 +142,7 @@ def main():
             ref_lab = to_lab(np.array([ref]))[0]
             for k, v in info.items():
                 lab = to_lab(np.array([v['zones'][0]['colour']]))[0]
-                v['keep'] = bool(np.linalg.norm(lab - ref_lab) > ZONE_MERGE * 1.5)
+                v['keep'] = is_ornament(lab, ref_lab)
         info = {'images': info, 'materials': glb_materials(p)}
         json.dump(info, open(os.path.join(out_dir, base + '__dye.json'), 'w'), indent=1)
         print('DYE', base, {k: len(v['zones']) for k, v in info['images'].items()})

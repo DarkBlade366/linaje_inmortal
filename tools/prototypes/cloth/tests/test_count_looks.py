@@ -1,0 +1,285 @@
+"""Tests of count_looks.py: the count must agree with what generate.draw() really does.
+
+Run from tools/prototypes/cloth: python3 -m unittest tests.test_count_looks -v
+
+- every character draw() gives from the real library falls inside the counted space;
+- on a tiny made-up library every path draw() can take is walked (a fake random that tries each
+  answer in turn), and the distinct characters found are exactly as many as counted;
+- edge cases: children, a body with no tops, ornamented hair, trim and shade zones, equal colours.
+"""
+import itertools, json, os, random, shutil, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+import generate as g
+import count_looks as cl
+
+LIB = os.path.normpath(os.path.join(HERE, '..', '..', '..', 'art_bases', 'generador', 'lib'))
+
+
+class EnumRng:
+    """A stand-in for random.Random that answers each call with one of its possible outcomes, chosen by
+    a list of indices (the path). Run draw() once, then next_path() gives the following path, like an
+    odometer, until every path has been taken. The drift (randint) is always 0: it is not counted."""
+
+    def __init__(self, path):
+        self.path, self.trace = path, []
+
+    def _branch(self, n):
+        if n <= 0: raise IndexError('no choice')
+        i = self.path[len(self.trace)] if len(self.trace) < len(self.path) else 0
+        self.trace.append((i, n))
+        return i
+
+    def choice(self, seq):
+        return seq[self._branch(len(seq))]
+
+    def choices(self, population, weights=None, k=1):
+        idx = [i for i in range(len(population)) if weights is None or weights[i] > 0]
+        return [population[idx[self._branch(len(idx))]]]
+
+    def random(self):
+        # 0.0 is below every chance above 0, 0.99999 above every chance below it: the two ways an
+        # 'rng.random() < chance' can go, each only when its chance is above 0
+        return (0.0, 0.99999)[self._branch(2)]
+
+    def sample(self, population, k):
+        perms = list(itertools.permutations(population, k))
+        return list(perms[self._branch(len(perms))])
+
+    def randint(self, a, b):
+        return 0
+
+    def next_path(self):
+        t = list(self.trace)
+        while t and t[-1][0] + 1 == t[-1][1]: t.pop()
+        if not t: return None
+        return [i for i, _ in t[:-1]] + [t[-1][0] + 1]
+
+
+def all_draws(lib, cur, pal):
+    path = []
+    while path is not None:
+        rng = EnumRng(path)
+        yield g.draw(lib, cur, pal, rng)
+        path = rng.next_path()
+
+
+def key(c):
+    """A character as the count tells them apart (the drift is 0 here, so colours are exact)."""
+    pieces = tuple(sorted(c['pieces']))
+    return (c['body'], c['age'], c.get('beard'), pieces, json.dumps(c['colours'], sort_keys=True),
+            tuple(c['skin']), tuple(c['eyes']), c['expression'])
+
+
+def make_lib(root, files):
+    """files: {body: {piece: zone shares or None}}: an empty .glb for each piece, and a dye json with
+    one image of those zones when shares are given."""
+    for body, pieces in files.items():
+        os.makedirs(os.path.join(root, body, 'dye'), exist_ok=True)
+        for p, shares in pieces.items():
+            open(os.path.join(root, body, p + '.glb'), 'w').close()
+            if shares:
+                dye = {'images': {'main.png': {'zones': [{'share': s} for s in shares]}}}
+                with open(os.path.join(root, body, 'dye', p + '__dye.json'), 'w') as f: json.dump(dye, f)
+
+
+# a tiny world, kept small because every path of draw() is walked. Men: two hairs (one young_only, to
+# see it holds for men too), a work top with a work bottom (the fine bottom is far from work: never
+# under it), a fine robe, an accessory on the head and a work one on the waist (far from the fine
+# robe); a 3D beard (bushy) and a second one whose piece
+# is missing (goatee: drawn as its painted beard alone). Women: no tops, one common robe, an ornamented hair and a
+# young_only one, two head accessories and the veil.
+CUR = {'pieces': {
+    'hm1': {'sex': 'm', 'slot': 'hair'},
+    'hm2': {'sex': 'm', 'slot': 'hair', 'young_only': True},
+    'hf1': {'sex': 'f', 'slot': 'hair', 'ornamented': True},
+    'hf2': {'sex': 'f', 'slot': 'hair', 'young_only': True},
+    'tm': {'sex': 'm', 'slot': 'top', 'class': 'work'},
+    'bw': {'sex': 'm', 'slot': 'bottom', 'class': 'work'},
+    'bf': {'sex': 'm', 'slot': 'bottom', 'class': 'fine'},
+    'rm': {'sex': 'm', 'slot': 'robe', 'class': 'fine'},
+    'rf': {'sex': 'f', 'slot': 'robe', 'class': 'common'},
+    'sm': {'sex': 'm', 'slot': 'shoes'},
+    'sf': {'sex': 'f', 'slot': 'shoes'},
+    'ah': {'sex': 'both', 'slot': 'accessory', 'place': 'head'},
+    'ah2': {'sex': 'f', 'slot': 'accessory'},
+    'a__face_veil': {'sex': 'f', 'slot': 'accessory', 'place': 'face'},
+    'aw2': {'sex': 'm', 'slot': 'accessory', 'place': 'waist', 'class': 'work'},
+    'a__beard_bushy': {'sex': 'm', 'slot': 'beard', 'paint': 'full'},
+    'a__beard_moustache_goatee': {'sex': 'm', 'slot': 'beard', 'paint': 'shadow'},
+    'xoff': {'sex': 'f', 'slot': 'accessory', 'place': 'arms', 'generate': False}},
+    'expressions': {'everyday': {'A': 3, 'B': 0}}}
+PAL = {'skin': {'s1': [200, 150, 100], 's2': [200, 150, 100]},   # one colour under two names
+       'eyes': {'e': [1, 2, 3]},
+       'hair': {'negro': [10, 10, 10], 'canoso': [120, 118, 116], 'plateado': [150, 158, 172],
+                'blanco': [206, 206, 212]},
+       'cloth': {'work': {'w1': [100, 0, 0], 'w2': [0, 100, 0]},
+                 'common': {'c1': [0, 0, 100], 'c2': [50, 50, 50]},
+                 'fine': {'f1': [9, 9, 9], 'f2': [9, 9, 9]},          # one colour under two names
+                 'martial': {'m1': [7, 7, 7]}, 'rags': {'r1': [5, 5, 5]}},
+       'shoes_m': {'k': [20, 20, 20]},
+       'veil': {'v1': [240, 240, 240], 'v2': [230, 230, 250]},
+       'trim': {'t1': [1, 1, 1], 't2': [2, 2, 2]}}
+MEN = {'hm1': None, 'hm2': None, 'tm': [0.6, 0.3, 0.1], 'bw': None, 'bf': None, 'rm': [0.7, 0.15, 0.15],
+       'sm': None, 'ah': None, 'aw2': None}
+WOMEN = {'hf1': None, 'hf2': None, 'rf': None, 'sf': None, 'ah': None, 'ah2': None, 'a__face_veil': None,
+         'xoff': None}
+FILES = {'hombre': dict(MEN, a__beard_bushy=None), 'nino': dict(MEN, a__beard_bushy=None),
+         'mujer': WOMEN, 'nina': WOMEN}
+
+
+class Synthetic(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lib = tempfile.mkdtemp()
+        make_lib(cls.lib, FILES)
+        cls.spaces = cl.spaces_of(cls.lib, CUR, PAL)
+        # every path is walked once here; the tests below look at what was gathered. A character
+        # outside the counted space is kept with its reasons
+        cls.found, cls.found_look, cls.invalid = {}, {}, []
+        cls.child_beards, cls.ornamented_heads = [], []
+        cls.sample = {}
+        for c in all_draws(cls.lib, CUR, PAL):
+            cls.found.setdefault((c['body'], c['age']), set()).add(key(c))
+            cls.found_look.setdefault((c['body'], c['age']), set()).add(g.look(c))
+            errs = cl.is_valid(c, cls.spaces)
+            if errs: cls.invalid.append((c, errs))
+            if c['body'] in ('nino', 'nina') and (c['age'] != 0 or 'beard' in c
+                                                  or any(p.startswith('a__beard') for p in c['pieces'])):
+                cls.child_beards.append(c)
+            if c['pieces'][0] == 'hf1' and {'ah', 'ah2'} & set(c['pieces']): cls.ornamented_heads.append(c)
+            cls.sample.setdefault((c['body'], c['age']), c)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.lib)
+
+    def test_brute_force_equals_count(self):
+        self.assertEqual(set(self.found), set(self.spaces))
+        for k, sp in self.spaces.items():
+            self.assertEqual(len(self.found[k]), sp.count(), k)
+            # generate.look(), which keeps two characters from looking the same, tells apart exactly
+            # the characters counted: no more (it once told the accessories' order) and no fewer
+            self.assertEqual(len(self.found_look[k]), sp.count(), k)
+
+    def test_every_enumerated_draw_is_valid(self):
+        self.assertEqual(self.invalid[:3], [])
+
+    def test_hand_count_of_the_woman(self):
+        # mujer, age 0: one robe rf (common, 2 colours), shoes sf (no class: common, 2 colours).
+        # hair hf1 is ornamented: the head is taken, only the veil is left: none or 2 veil colours = 3.
+        # hair hf2: head none, ah (2) or ah2 (2) = 5, times the face 3 = 15. xoff is not drawn.
+        # pieces and their colours: 2 * 2 * (3 + 15) = 72; hair colours without canoso: 3; beard 1;
+        # skin 1 (two names, one colour); eyes 1; expression A only (B weighs 0) -> 72 * 3 = 216.
+        self.assertEqual(self.spaces[('mujer', 0)].count(), 216)
+        # age 1: hf2 is young_only, only hf1: 2 * 2 * 3 = 12; hair colours 3 + canoso = 4 -> 12 * 4 = 48
+        self.assertEqual(self.spaces[('mujer', 1)].count(), 48)
+        # age 2: the greys (canoso, plateado, blanco) add only canoso to the same 4 colours -> 48
+        self.assertEqual(self.spaces[('mujer', 2)].count(), 48)
+
+    def test_children_are_young_and_beardless(self):
+        self.assertEqual(cl.ages_of('nino'), [0])
+        self.assertEqual(self.spaces[('nino', 0)].beards, {(None, None)})
+        self.assertIn(('nino', 0), self.found)
+        self.assertEqual(self.child_beards[:3], [])
+
+    def test_men_beards(self):
+        # age 1: none, shadow, short, full, bushy (full + piece); goatee's piece is missing: its painted
+        # shadow alone, the same as the shadow
+        self.assertEqual(self.spaces[('hombre', 1)].beards,
+                         {(None, None), ('shadow', None), ('short', None), ('full', None), ('full', 'a__beard_bushy')})
+        self.assertEqual(self.spaces[('hombre', 0)].beards, {(None, None), ('shadow', None)})
+
+    def test_3d_beard_has_the_hair_colour(self):
+        c = next(c for c in all_draws(self.lib, CUR, PAL) if 'a__beard_bushy' in c['pieces'])
+        self.assertEqual(c['colours']['a__beard_bushy'], c['colours'][c['pieces'][0]])
+        bad = json.loads(json.dumps(c)); bad['colours']['a__beard_bushy'] = [[1, 2, 3]]
+        self.assertIn('3D beard not the hair colour', cl.is_valid(bad, self.spaces))
+
+    def test_missing_3d_beard_keeps_its_paint(self):
+        # the goatee's piece is not in this library: draw() still paints its beard (shadow)
+        seen = [c for c in all_draws(self.lib, CUR, PAL) if c['body'] == 'hombre' and c['age'] == 2]
+        self.assertTrue(any(c.get('beard') == 'shadow' for c in seen))
+        self.assertFalse(any('a__beard_moustache_goatee' in c['pieces'] for c in seen))
+
+    def test_young_only_holds_for_men(self):
+        self.assertEqual(self.spaces[('hombre', 0)].hairs, ['hm1', 'hm2'])
+        self.assertEqual(self.spaces[('hombre', 1)].hairs, ['hm1'])
+
+    def test_body_without_tops(self):
+        self.assertEqual(self.spaces[('mujer', 0)].outfits, [(('rf',), 'common')])
+
+    def test_far_bottom_and_far_accessory_left_out(self):
+        sp = self.spaces[('hombre', 0)]
+        self.assertEqual(sp.outfits, [(('tm', 'bw'), 'work'), (('rm',), 'fine')])
+        self.assertEqual(sp.eligible('work', False), {'head': ['ah'], 'waist': ['aw2']})
+        self.assertEqual(sp.eligible('fine', False), {'head': ['ah']})
+
+    def test_ornamented_hair_takes_the_head(self):
+        sp = self.spaces[('mujer', 0)]
+        self.assertEqual(sp.eligible('common', True), {'face': ['a__face_veil']})
+        self.assertEqual(sp.eligible('common', False), {'head': ['ah', 'ah2'], 'face': ['a__face_veil']})
+        self.assertEqual(self.ornamented_heads[:3], [])
+
+    def test_trim_and_shade_zones(self):
+        sp = self.spaces[('hombre', 0)]
+        # tm: zone 2 at 0.3 is a shade of the main colour, zone 3 at 0.1 a trim: 2 mains * 2 trims
+        self.assertEqual(sp.zones('tm'), ['shade', 'trim'])
+        self.assertEqual(sp.colourings('tm', 'work'), 4)
+        # rm: two zones of 0.15, both trims; its fine colours are one colour under two names: 1 * 2 * 2
+        self.assertEqual(sp.zones('rm'), ['trim', 'trim'])
+        self.assertEqual(sp.colourings('rm', 'fine'), 4)
+        # men's shoes always from shoes_m (one colour), whatever the clothes
+        self.assertEqual(sp.colourings('sm', 'work'), 1)
+
+    def test_equal_colours_fall_together(self):
+        sp = self.spaces[('mujer', 0)]
+        self.assertEqual(len(sp.skins), 1)
+        self.assertEqual(sp.mains('rf', 'common'), {(0, 0, 100), (50, 50, 50)})
+
+    def test_invalid_characters_are_caught(self):
+        c = self.sample[('hombre', 1)]
+        self.assertEqual(cl.is_valid(c, self.spaces), [])
+        bad = json.loads(json.dumps(c)); bad['pieces'][0] = 'hm2'
+        bad['colours']['hm2'] = bad['colours'].pop('hm1')
+        self.assertTrue(cl.is_valid(bad, self.spaces))          # young_only hair on a grown man
+        bad = json.loads(json.dumps(c)); bad['expression'] = 'B'
+        self.assertTrue(cl.is_valid(bad, self.spaces))          # an expression that weighs 0
+        bad = json.loads(json.dumps(c)); bad['skin'] = [0, 0, 0]
+        self.assertTrue(cl.is_valid(bad, self.spaces))
+
+
+class Drift(unittest.TestCase):
+    def brute(self, rgbs, d):
+        boxes = [set(itertools.product(*[range(max(0, c - d), min(255, c + d) + 1) for c in rgb])) for rgb in rgbs]
+        return len(set().union(*boxes))
+
+    def test_union_against_brute_force(self):
+        # overlapping colours, one clamped at 0 and one at 255, one far away
+        rgbs = {(0, 1, 2), (2, 3, 1), (3, 0, 0), (255, 254, 100), (100, 100, 100)}
+        self.assertEqual(cl.drift_union(rgbs, 2), self.brute(rgbs, 2))
+
+    def test_single_colour_clamps(self):
+        # a colour far from the edges: (2*18+1)^3; one at 12 in red: 12+18+1 = 31 values there
+        self.assertEqual(cl.volume(cl.box((100, 100, 100), 18)), 37 ** 3)
+        self.assertEqual(cl.volume(cl.box((12, 100, 100), 18)), 31 * 37 * 37)
+
+
+class RealLibrary(unittest.TestCase):
+    def test_drawn_characters_are_in_the_counted_space(self):
+        cur, pal = g.load(LIB)
+        spaces = cl.spaces_of(LIB, cur, pal)
+        rng = random.Random(1234)
+        seen = set()
+        for _ in range(20000):
+            c = g.draw(LIB, cur, pal, rng)
+            self.assertEqual(cl.is_valid(c, spaces), [], c)
+            seen.add((c['body'], c['age']))
+        self.assertEqual(seen, set(spaces))
+        for sp in spaces.values():
+            self.assertGreater(sp.count(), 0)
+
+
+if __name__ == '__main__':
+    unittest.main()

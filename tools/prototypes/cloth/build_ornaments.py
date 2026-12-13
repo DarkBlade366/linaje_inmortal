@@ -2,7 +2,7 @@
 a bamboo hat, a topknot crown, a hairpin with dangling beads, a face veil, a jade pendant at the waist)
 as 3D pieces fitted to one base body's head and waist, in the same shape as harvested pieces.
 
-Usage: blender --background --python build_ornaments.py -- <body.glb> <out dir>
+Usage: blender --background --python build_ornaments.py -- <body.glb> <out dir> [<only names starting with>]
 
 Each piece is bound to the body's skeleton (its head or its hips); ends that should swing (the beads, the
 tassel) get their own chain of bones, listed as springs in the piece's json.
@@ -15,6 +15,8 @@ from mathutils import Vector, Matrix
 
 a = sys.argv[sys.argv.index('--') + 1:]
 BODY, OUT = a[0], a[1]
+# ONLY=<prefix>: export only the pieces whose name starts with it (e.g. ONLY=beard), leaving the others
+ONLY = a[2] if len(a) > 2 else ''
 os.makedirs(OUT, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -152,6 +154,8 @@ def cylinder(bm, a_, b_, r, segs=10, mat=0):
 def export(name, o, chains, sex, parent_bone='J_Bip_C_Head', extra=None):
     """Binds o to a copy of the body's skeleton: to parent_bone, and to its own swinging chains (each a
     list of points from root to tip, with the vertices nearest each point bound to that bone)."""
+    if ONLY and not name.startswith(ONLY):
+        bpy.data.objects.remove(o); return
     rig_data = arm.data.copy(); rig = bpy.data.objects.new('Armature', rig_data)
     bpy.context.scene.collection.objects.link(rig); rig.matrix_world = arm.matrix_world
     bpy.context.view_layer.objects.active = rig
@@ -273,25 +277,42 @@ strip(bm, tassel[0], Vector((0, 0, -1)), RZ * 0.75, RX * 0.12, 3, mat=1)
 export('jade_pendant', obj('jade_pendant', bm, [JADE(), CLOTH('Tassel')]), [tassel], 'both', parent_bone='J_Bip_C_Hips')
 
 
-# 7-9. beards for grown men (paint_age.py paints the short ones on the skin): sheets of strands laid
-# on the chin and the jaw and hanging free under them, dyed in the hair's colour by the generator. Each
-# is worn over a beard painted on the face ('paint' in its card), which covers the jaw it grows from
+# 7-9. beards for grown men, worn over a beard painted on the face ('paint' in the card, paint_age.py) that
+# covers the jaw they grow from. Anime beards are not hair cards but clumps of tapered, pointed locks with
+# volume: each lock here is a thin four-sided ribbon from a root on the face to a point, laid on the face
+# while over it and hanging plumb under the chin, kept off the chest by the thickness of a robe so it never
+# goes into the clothes. Its strand texture carries the light (dark roots and grooves between strands, a
+# band of shine, ragged tips), as VRoid's hair does, so the dye reads it as hair in any colour, white too.
+STRAND_W, STRAND_H = 256, 512
+
+
 def strands_material(name):
-    """A dyed strand texture: fine vertical streaks of lighter and darker hair, the ends ragged at the
-    bottom (v = 0), so a sheet reads as a lock of hair and not as cloth."""
-    m = material(name + '_HAIR', (1, 1, 1, 1), False)
-    w, h = 64, 256
-    img = bpy.data.images.new(name + '_tex', w, h, alpha=True)
+    """The dyed strand texture, in two columns: the inner locks (left half) darker than the outer ones
+    (right half). Across a column, five strands with dark grooves between them; along it, from the root
+    (v = 1) to the tip (v = 0), dark at the root, a band of shine a third of the way down, and ragged
+    ends cut out by the alpha."""
     import random
+    m = material(name + '_HAIR', (1, 1, 1, 1), False)
+    img = bpy.data.images.new(name + '_tex', STRAND_W, STRAND_H, alpha=True)
     rnd = random.Random(7)
-    shade = [0.72 + 0.28 * rnd.random() for _ in range(w)]
-    tip = [0.05 + 0.3 * rnd.random() for _ in range(w)]
+    half = STRAND_W // 2
+    strands = 5
+    tone = [[0.82 + 0.18 * rnd.random() for _ in range(strands)] for _ in range(2)]
+    cut = [[0.80 + 0.12 * rnd.random() for _ in range(strands * 4)] for _ in range(2)]
+    shine = [[0.30 + 0.08 * rnd.random() for _ in range(strands)] for _ in range(2)]
     px = []
-    for y in range(h):
-        v = y / (h - 1)
-        for x in range(w):
-            s = shade[x] * (0.85 + 0.15 * v)
-            px += [s, s, s, 1.0 if v > tip[x] else 0.0]
+    for y in range(STRAND_H):
+        t = 1.0 - y / (STRAND_H - 1)  # 0 at the root (top row, v = 1), 1 at the tip
+        for x in range(STRAND_W):
+            col = x // half; u = (x % half) / half
+            k = min(int(u * strands), strands - 1); f = u * strands - k
+            groove = 0.42 + 0.58 * math.sin(math.pi * f) ** 0.5
+            root = 0.50 + 0.50 * min(1.0, t / 0.55)
+            band = 0.28 * math.exp(-((t - shine[col][k]) / 0.035) ** 2) * math.sin(math.pi * f)
+            v = (groove * root * tone[col][k] + band) * (0.78 if col == 0 else 1.0)
+            fine = min(int(u * strands * 4), strands * 4 - 1)
+            a = 1.0 if t < cut[col][fine] else 0.0
+            px += [min(v, 1.0)] * 3 + [a]
     img.pixels[:] = px
     img.pack()
     bsdf = m.node_tree.nodes['Principled BSDF']
@@ -319,78 +340,161 @@ def landmarks():
 
 NOSE, CHIN = landmarks()
 MOUTH_Z = CHIN.z + (NOSE.z - CHIN.z) * 0.42
+# how far in front of the skin a lock hangs under the chin: a robe's thickness over the chest
+ROBE = 0.028
+NECK_BASE = bone('J_Bip_C_Neck').translation.z
 
 
-def on_face(x, z, lift=0.003):
+def front_of(x, z):
+    """The front of the body (face, neck or chest) at a height: the y a ray from the front meets."""
     hit = face_tree.ray_cast(Vector((x, C.y - RY * 3, z)), Vector((0, 1, 0)))[0]
-    return None if hit is None else hit.y - lift
+    return None if hit is None else hit.y
 
 
-def sheet(bm, uv, cols, rows, top, width, length, bulge=0.0, mat=0, sway=0.0):
-    """A sheet of hair: its top edge across the face at heights top(u) (u from 0 at the right to 1 at
-    the left), each column hanging length(u) under it, the sheet narrowing by width(u, v); laid on the
-    face where the face is and hanging straight under it, pushed forward by bulge along its middle."""
-    grid = []
-    for r in range(rows + 1):
-        v = r / rows
-        line = []
-        for c in range(cols + 1):
-            u = c / cols
-            x = C.x + width(u, v)
-            z = top(u) - length(u) * v
-            y = on_face(x, z)
-            if y is None or (grid and y > grid[r - 1][c].co.y):
-                y = grid[r - 1][c].co.y if grid else CHIN.y
-            y -= bulge * math.sin(math.pi * min(v * 1.6, 1.0)) * (1 - abs(2 * u - 1) ** 2)
-            x += sway * v * v
-            line.append(bm.verts.new(Vector((x, y, z))))
-        grid.append(line)
-    for r in range(rows):
-        for c in range(cols):
-            # wound so it looks out, away from the face: the other way it is lit from behind, dark
-            f = bm.faces.new((grid[r][c], grid[r + 1][c], grid[r + 1][c + 1], grid[r][c + 1]))
-            f.material_index = mat
-            for l, (rr, cc) in zip(f.loops, ((r, c), (r + 1, c), (r + 1, c + 1), (r, c + 1))):
-                l[uv].uv = (cc / cols, 1 - rr / rows)
-    return grid
+def lock(bm, uv, x0, z0, length, width, column, flare=0.0, to_x=None, droop=0.0, lift=0.002, twist=0.0,
+         bulge=0.0, segs=6):
+    """One lock: from a root on the face at (x0, z0), length long, width wide at the root and pointed at
+    the tip. flare moves the tip sideways, to_x draws it towards that x (locks meeting in a point), droop
+    first sends it out sideways and then down (a moustache). It lies on the face where the face is and
+    hangs plumb under it: each point is never behind the one above it, and over the chest stays ROBE in
+    front of the skin. bulge rounds it forward in its middle, once (it is not carried down)."""
+    pts = []
+    prev_y = None
+    # a root off the face's outline (the face narrows towards the jaw) moves in until it is on the face
+    while front_of(x0, z0) is None and abs(x0 - C.x) > 0.002:
+        x0 -= math.copysign(0.002, x0 - C.x)
+    for k in range(segs + 1):
+        t = k / segs
+        x = x0 + flare * t * t + droop * math.sin(min(t * 2.2, 1.0) * math.pi / 2)
+        if to_x is not None: x += (to_x - x0) * t ** 1.3
+        z = z0 - length * (t if droop == 0 else max(0.0, t - 0.25) / 0.75)
+        if droop: z -= length * 0.08 * min(t * 4, 1.0)
+        f = front_of(x, z)
+        # the clothes begin at the base of the neck: from there down the lock keeps a robe's thickness
+        # off the skin; above it (on the face and under the jaw) it only lies on the skin. Where nothing
+        # is in front of it (past the face's edge) it goes on as the point above it: lifting it off the
+        # point above again would carry it forward a little more at every point
+        if f is None: y = prev_y if prev_y is not None else CHIN.y - lift
+        else: y = f - lift - ROBE * max(0.0, min(1.0, (NECK_BASE - z) / (RZ * 0.25)))
+        if prev_y is not None: y = min(y, prev_y)
+        prev_y = y
+        pts.append(Vector((x, y - bulge * math.sin(math.pi * t), z)))
+    axis = Vector((C.x, CHIN.y + RY * 0.6, 0))
+    rings = []
+    for k, p in enumerate(pts):
+        tan = (pts[min(k + 1, segs)] - pts[max(k - 1, 0)]).normalized()
+        out = Vector((p.x - axis.x, p.y - axis.y, 0)).normalized()
+        side = tan.cross(out).normalized()
+        a = twist * (k / segs)
+        side = (side * math.cos(a) + out * math.sin(a)).normalized()
+        out = side.cross(tan).normalized() * (1 if side.cross(tan).dot(out) >= 0 else -1)
+        t = k / segs
+        w = width * (1 - t) ** 0.75
+        d = w * 0.35
+        if k == segs:
+            v = bm.verts.new(p); rings.append([v] * 4)
+        else:
+            rings.append([bm.verts.new(p - side * w / 2), bm.verts.new(p + out * d),
+                          bm.verts.new(p + side * w / 2), bm.verts.new(p - out * d * 0.3)])
+    u0 = 0.5 * column
+    us = [u0, u0 + 0.25, u0 + 0.5, u0 + 0.25]
+    for k in range(segs):
+        for j in range(4):
+            a, b = rings[k][j], rings[k][(j + 1) % 4]
+            c, d = rings[k + 1][(j + 1) % 4], rings[k + 1][j]
+            quad = [a, b, c, d] if c is not d else [a, b, c]
+            if len(set(quad)) < 3: continue
+            try: f = bm.faces.new(list(dict.fromkeys(quad)))
+            except ValueError: continue
+            vs = [1 - k / segs, 1 - k / segs, 1 - (k + 1) / segs, 1 - (k + 1) / segs]
+            uu = [us[j], us[(j + 1) % 4], us[(j + 1) % 4], us[j]]
+            seen = []
+            for l in f.loops:
+                i = quad.index(l.vert) if l.vert in quad else 0
+                l[uv].uv = (uu[i], vs[i])
+
+
+def finish(bm):
+    """Faces looking out, and normals as of a rounded volume around the beard, so light runs over it as
+    over one clump rather than over loose ribbons."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+
+
+def round_normals(o, centre, radii):
+    me = o.data
+    ns = []
+    for v in me.vertices:
+        p = o.matrix_world @ v.co
+        s = Vector(((p.x - centre.x) / radii.x ** 2, (p.y - centre.y) / radii.y ** 2, (p.z - centre.z) / radii.z ** 2)).normalized()
+        ns.append((v.normal * 0.3 + s * 0.7).normalized())
+    me.normals_split_custom_set_from_vertices(ns)
+    return o
 
 
 def hang_chain(x, z, length, links=3):
-    return [Vector((x, (on_face(x, z) or CHIN.y), z - length * k / links)) for k in range(links + 1)]
+    y = (front_of(x, z) or CHIN.y) - 0.004
+    return [Vector((x, y - ROBE * 0.6 * k / links, z - length * k / links)) for k in range(links + 1)]
 
 
-# 7. the immortal's beard: long, narrow and pointed, from the chin down to the chest
+def jaw(a):
+    """A point along the jaw, a from -1 (by the right ear) through 0 (the chin) to 1 (by the left)."""
+    return C.x + a * RX * 0.74, CHIN.z + RZ * (0.10 + 0.42 * a * a)
+
+
+def moustache(bm, uv, length, width, n=2, column=1):
+    """Locks from over the upper lip, out to the mouth's corners and down."""
+    for side in (-1, 1):
+        for i in range(n):
+            x0 = C.x + side * RX * (0.04 + 0.07 * i)
+            lock(bm, uv, x0, MOUTH_Z + RZ * (0.075 - 0.01 * i), length, width * (1 - 0.2 * i), column,
+                 droop=side * RX * (0.16 + 0.04 * i), lift=0.004, twist=side * 0.3)
+
+
+CENTRE = Vector((C.x, CHIN.y + RY * 0.55, CHIN.z - RZ * 0.15))
+
+# 7. the immortal's beard: long, narrow and pointed, from the chin down onto the chest, with a long thin
+# moustache hanging past it
 bm = bmesh.new(); uv = bm.loops.layers.uv.new()
-L = RZ * 1.9
-for k, dy in enumerate((0.0, 0.010)):  # two layers, the back one a little behind: it has body
-    sheet(bm, uv, 6, 10, lambda u: MOUTH_Z - RZ * 0.06 - RZ * 0.10 * abs(2 * u - 1),
-          lambda u, v: RX * 0.32 * (2 * u - 1) * (1 - 0.9 * v ** 0.8), lambda u: L * (1 - 0.15 * abs(2 * u - 1)),
-          bulge=RY * 0.10 + dy)
-bm.normal_update()
-export('beard_immortal', obj('beard_immortal', bm, [strands_material('BeardImmortal')]),
-       [hang_chain(C.x, CHIN.z, L * 0.85)], 'm', extra={'beard': True, 'beard_paint': 'short'})
+L = RZ * 1.7
+for i, a in enumerate((-0.42, -0.28, -0.14, 0.0, 0.14, 0.28, 0.42)):
+    x0, z0 = jaw(a * 0.9)
+    lock(bm, uv, x0, z0 + RZ * 0.04, L * (1 - 0.35 * abs(a)), RX * 0.22, 0, to_x=C.x, twist=a * 0.6, bulge=RY * 0.04)
+for a in (-0.2, 0.0, 0.2):  # the outer layer, shorter, lighter, a little in front
+    x0, z0 = jaw(a)
+    lock(bm, uv, x0, z0 + RZ * 0.02, L * 0.75, RX * 0.16, 1, to_x=C.x, lift=0.008, twist=-a, bulge=RY * 0.05)
+moustache(bm, uv, RZ * 0.95, RX * 0.08)
+finish(bm)
+o = round_normals(obj('beard_immortal', bm, [strands_material('BeardImmortal')]), CENTRE, Vector((RX * 0.7, RY * 0.6, RZ)))
+export('beard_immortal', o, [hang_chain(C.x, CHIN.z, L * 0.85)], 'm', extra={'beard': True, 'beard_paint': 'short'})
 
-# 8. the bushy beard: wide, from the jaw on both sides, down to the top of the chest, its bottom round
+# 8. the bushy beard: wide and full, from ear to ear along the jaw down to the top of the chest, its bottom
+# round, in two layers with a moustache joined to it
 bm = bmesh.new(); uv = bm.loops.layers.uv.new()
-L = RZ * 0.8
-for dy in (0.0, 0.012):
-    sheet(bm, uv, 12, 8, lambda u: MOUTH_Z - RZ * 0.04 - RZ * 0.12 * (1 - abs(2 * u - 1) ** 2),
-          lambda u, v: RX * 0.60 * (2 * u - 1) * (1 - 0.45 * v), lambda u: L * (0.45 + 0.55 * (1 - abs(2 * u - 1) ** 2)),
-          bulge=RY * 0.12 + dy)
-bm.normal_update()
-export('beard_bushy', obj('beard_bushy', bm, [strands_material('BeardBushy')]),
-       [hang_chain(C.x, CHIN.z, L * 0.8)], 'm', extra={'beard': True, 'beard_paint': 'full'})
+L = RZ * 0.75
+for i in range(11):
+    a = -0.9 + 1.8 * i / 10
+    x0, z0 = jaw(a)
+    lock(bm, uv, x0, z0, L * (0.30 + 0.70 * (1 - a * a)), RX * 0.30, 0, flare=a * RX * 0.02,
+         twist=a * 0.5, bulge=RY * 0.05)
+for i in range(8):
+    a = -0.82 + 1.64 * i / 7
+    x0, z0 = jaw(a)
+    lock(bm, uv, x0, z0 - RZ * 0.03, L * (0.22 + 0.55 * (1 - a * a)), RX * 0.22, 1, flare=a * RX * 0.03,
+         lift=0.009, twist=-a * 0.4, bulge=RY * 0.06)
+moustache(bm, uv, RZ * 0.30, RX * 0.13, n=3)
+finish(bm)
+o = round_normals(obj('beard_bushy', bm, [strands_material('BeardBushy')]), CENTRE, Vector((RX * 0.9, RY * 0.6, RZ * 0.7)))
+export('beard_bushy', o, [hang_chain(C.x, CHIN.z, L * 0.8)], 'm', extra={'beard': True, 'beard_paint': 'full'})
 
-# 9. the long moustache and goatee: two thin locks from the corners of the mouth hanging down past the
-# chin, and a thin pointed one from the chin
+# 9. the long moustache and goatee: two long thin locks a side from over the lip, out and down past the
+# chin, and a narrow pointed goatee from the chin
 bm = bmesh.new(); uv = bm.loops.layers.uv.new()
-for side in (-1, 1):
-    x0 = C.x + side * RX * 0.20
-    sheet(bm, uv, 2, 8, lambda u: MOUTH_Z + RZ * 0.06,
-          lambda u, v, s=side: s * RX * 0.06 + RX * 0.07 * (2 * u - 1) * (1 - 0.8 * v) + s * RX * 0.18 * min(v * 3, 1),
-          lambda u: RZ * 1.05, bulge=RY * 0.03, sway=0.0)
-sheet(bm, uv, 2, 8, lambda u: CHIN.z + RZ * 0.12,
-      lambda u, v: RX * 0.10 * (2 * u - 1) * (1 - 0.9 * v), lambda u: RZ * 0.85, bulge=RY * 0.04)
-bm.normal_update()
-export('beard_moustache_goatee', obj('beard_moustache_goatee', bm, [strands_material('BeardThin')]),
-       [hang_chain(C.x, CHIN.z, RZ * 0.7, 2)], 'm', extra={'beard': True, 'beard_paint': 'shadow'})
+moustache(bm, uv, RZ * 1.0, RX * 0.075)
+for a in (-0.12, 0.0, 0.12):
+    x0, z0 = jaw(a)
+    lock(bm, uv, x0, z0 + RZ * 0.03, RZ * 0.75, RX * 0.14, 0 if a else 1, to_x=C.x, twist=a * 2, bulge=RY * 0.03)
+finish(bm)
+o = round_normals(obj('beard_moustache_goatee', bm, [strands_material('BeardThin')]), CENTRE, Vector((RX * 0.6, RY * 0.6, RZ)))
+export('beard_moustache_goatee', o, [hang_chain(C.x, CHIN.z, RZ * 0.7, 2)], 'm',
+       extra={'beard': True, 'beard_paint': 'shadow'})

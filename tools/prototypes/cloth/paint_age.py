@@ -10,8 +10,10 @@ drawn once for all bodies of that face and laid over the skin in the game like t
   beard_shadow.png  a day's shadow on the jaw, the chin and over the lip
   beard_short.png   a short trimmed beard and moustache
   beard_full.png    a full beard down the jaw, moustache joined to it
-Wrinkles are a darker shade of the skin (the game multiplies them by its tone). Beards are white
-masks the game tints with the hair's colour, so grey-haired elders have grey beards.
+Wrinkles are a darker shade of the skin (the game multiplies them by its tone). Beards are strokes of
+hair following the way it grows, over a darker under-shade; the game multiplies them by the hair's colour
+(pushed off the skin's lightness when the two are too alike, so a dark beard on dark skin still reads), so
+grey-haired elders have grey beards.
 """
 import math, os, sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -103,37 +105,88 @@ def jaw_band(face, depth, top):
     return ImageChops.multiply(band, cut)
 
 
+def beard_area(kind, face):
+    """Where the beard grows, as a soft mask: along the jaw (a full beard up the cheeks, a short one on the
+    chin's sides), the chin under the mouth and the moustache over the lip; never the mouth."""
+    full = kind == 'full'
+    m = jaw_band(face, 110 if full else 60, 700 if full else 800)
+    if kind == 'short':
+        sides = Image.new('L', (S, S), 0)
+        ImageDraw.Draw(sides).ellipse((300, 700, 724, 1060), fill=255)
+        m = ImageChops.multiply(m, sides)
+    d = ImageDraw.Draw(m)
+    d.polygon([(450, 800), (512, 808), (574, 800), (600, 860), (560, 940), (512, 955), (464, 940), (424, 860)], fill=255)
+    d.polygon([(446, 754), (480, 742), (512, 746), (544, 742), (578, 754), (602, 800), (588, 806),
+               (566, 770), (512, 762), (458, 770), (436, 806), (422, 800)], fill=255)
+    return m.filter(ImageFilter.GaussianBlur(6))
+
+
+def flow(x, y):
+    """The way the hair grows at a point of the face texture: the moustache out from the middle and down,
+    the cheeks down, the chin in towards its point."""
+    if y < MOUTH[1] + 8 and abs(x - MOUTH[0]) < 110:
+        side = 1 if x >= MOUTH[0] else -1
+        return side * 0.75, 0.66
+    dx = (CHIN[0] - x) / 400.0 * (1.0 if y > MOUTH[1] + 40 else 0.4)
+    n = math.hypot(dx, 1.0)
+    return dx / n, 1.0 / n
+
+
 def beard(kind, face):
-    """A white mask of a beard on the texture: its alpha is how much of the hair's colour shows."""
+    """A beard on the texture as strokes of hair following the way it grows, over a darker shade that
+    gives it depth. The RGB carries its own light (dark under-shade and gaps, light strands), so the colour
+    the game multiplies it by reads as hair on any skin; the alpha is how much of it shows. Its edge is
+    broken: strands thin out and some cross it."""
+    import random
+    rnd = random.Random({'shadow': 1, 'short': 2, 'full': 3}[kind])
     mouth = Image.new('L', (S, S), 0)
     ImageDraw.Draw(mouth).ellipse((MOUTH_L[0] - 8, MOUTH[1] - 9, MOUTH_R[0] + 8, MOUTH[1] + 11), fill=255)
     if kind == 'shadow':
-        # a day's growth: the jaw and chin and over the lip, faint, fading up the cheeks
-        m = jaw_band(face, 120, 690).point(lambda v: v * 70 // 255)
-        lip = Image.new('L', (S, S), 0)
-        ImageDraw.Draw(lip).polygon([(440, 760), (470, 742), (512, 738), (554, 742), (584, 760), (600, 800),
-                                     (560, 850), (512, 860), (464, 850), (424, 800)], fill=70)
-        m = ImageChops.lighter(m, lip).filter(ImageFilter.GaussianBlur(14))
+        # a day's growth keeps to the jaw, the chin and over the lip, faint: a wider or darker one read as a
+        # grey stain on a pale face
+        area = ImageChops.lighter(jaw_band(face, 70, 740), beard_area('short', face)).filter(ImageFilter.GaussianBlur(12))
+        count, length, width, under, strand_a = 7000, (3, 7), 1, 85, (90, 160)
+    elif kind == 'short':
+        area = beard_area('short', face)
+        count, length, width, under, strand_a = 5000, (12, 24), 2, 255, (200, 255)
     else:
-        full = kind == 'full'
-        # along the jaw: a full beard climbs to the cheeks, a short one keeps to the chin's sides
-        m = jaw_band(face, 110 if full else 60, 700 if full else 800)
-        if not full:
-            sides = Image.new('L', (S, S), 0)
-            ImageDraw.Draw(sides).ellipse((300, 700, 724, 1060), fill=255)
-            m = ImageChops.multiply(m, sides)
-        d = ImageDraw.Draw(m)
-        # the chin under the mouth, and the moustache over the lip down round the corners
-        d.polygon([(450, 800), (512, 808), (574, 800), (600, 860), (560, 940), (512, 955), (464, 940), (424, 860)], fill=255)
-        d.polygon([(446, 754), (480, 742), (512, 746), (544, 742), (578, 754), (602, 800), (588, 806),
-                   (566, 770), (512, 762), (458, 770), (436, 806), (422, 800)], fill=255)
-        m = m.filter(ImageFilter.GaussianBlur(5)).point(lambda v: min(255, v * 2))
-        # strands: a fine vertical grain, so it reads as hair and not as a stain
-        grain = Image.effect_noise((S, S // 8), 70).resize((S, S)).filter(ImageFilter.GaussianBlur(0.8))
-        m = ImageChops.multiply(m, grain.point(lambda v: min(255, 150 + v)))
-    m = ImageChops.subtract(ImageChops.multiply(m, face), mouth)
-    im = Image.new('RGBA', (S, S), (255, 255, 255, 0))
-    im.putalpha(m)
+        area = beard_area('full', face)
+        count, length, width, under, strand_a = 9000, (16, 34), 2, 255, (200, 255)
+    ap = area.load()
+    rgb = Image.new('RGB', (S, S), (255, 255, 255))
+    alpha = Image.new('L', (S, S), 0)
+    # the under-shade, the beard's body: seen small, a face averages the strands with the gaps between
+    # them, and strands alone left it a see-through grey. Dark, nearly solid in the middle, thinning out
+    # over a ragged edge; the strands over it give it its grain
+    if under:
+        noise = Image.effect_noise((S // 8, S // 8), 90).resize((S, S), Image.BILINEAR)
+        ragged = ImageChops.multiply(area, noise.point(lambda v: min(255, 60 + v * 2)))
+        shade = ragged.point(lambda v: 255 if v > 90 else v * 255 // 90).filter(ImageFilter.GaussianBlur(3))
+        # solid in its middle: the game blends in linear light, where a dark beard at 80 % over a pale skin
+        # already shows as mid grey
+        alpha = shade.point(lambda v: v * under // 255)
+        rgb.paste((120, 120, 120) if kind != 'shadow' else (90, 90, 90), mask=shade)
+    dr, da = ImageDraw.Draw(rgb), ImageDraw.Draw(alpha)
+    drawn = 0; tries = 0
+    while drawn < count and tries < count * 20:
+        tries += 1
+        x, y = rnd.uniform(200, 824), rnd.uniform(640, 1010)
+        dens = ap[int(x), int(y)] / 255.0
+        if rnd.random() > dens ** 1.5: continue
+        drawn += 1
+        fx, fy = flow(x, y)
+        a = rnd.uniform(-0.25, 0.25)
+        fx, fy = fx * math.cos(a) - fy * math.sin(a), fx * math.sin(a) + fy * math.cos(a)
+        ln = rnd.uniform(*length)
+        light = rnd.randint(185, 255)
+        op = int(rnd.uniform(*strand_a) * (0.55 + 0.45 * dens))
+        # a strand: thick at its root, thin at its tip, in two pieces
+        mid = (x + fx * ln * 0.5, y + fy * ln * 0.5); tip = (x + fx * ln, y + fy * ln)
+        for (p, q), w in (((x, y), mid), width), ((mid, tip), max(1, width - 1)):
+            dr.line([p, q], fill=(light,) * 3, width=w)
+            da.line([p, q], fill=max(op, alpha.getpixel((int(min(max(p[0], 0), S - 1)), int(min(max(p[1], 0), S - 1))))), width=w)
+    alpha = ImageChops.subtract(ImageChops.multiply(alpha, face.point(lambda v: 255 if v > 0 else 0)), mouth)
+    im = rgb.convert('RGBA'); im.putalpha(alpha.filter(ImageFilter.GaussianBlur(0.5)))
     return im
 
 

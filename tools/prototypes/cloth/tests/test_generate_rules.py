@@ -1,0 +1,150 @@
+"""Tests of generate.py's rules, one by one, on the real library: thousands of characters are drawn and
+none may break a rule the author approved.
+
+Run from tools/prototypes/cloth: python3 -m unittest tests.test_generate_rules -v
+"""
+import json, os, random, subprocess, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+import generate as g
+
+LIB = os.path.normpath(os.path.join(HERE, '..', '..', '..', 'art_bases', 'generador', 'lib'))
+DRAWS = 20000
+
+
+def setUpModule():
+    global CUR, PAL, PEOPLE
+    CUR, PAL = g.load(LIB)
+    rng = random.Random(7)
+    PEOPLE = [g.draw(LIB, CUR, PAL, rng) for _ in range(DRAWS)]
+
+
+def slot(p):
+    return CUR['pieces'][p]['slot']
+
+
+class Rules(unittest.TestCase):
+    def test_pieces_of_the_body_sex(self):
+        for c in PEOPLE:
+            for p in c['pieces']:
+                self.assertIn(CUR['pieces'][p]['sex'], (g.BODIES[c['body']], 'both'), (c['body'], p))
+
+    def test_children_are_young_and_beardless(self):
+        kids = [c for c in PEOPLE if c['body'] in ('nino', 'nina')]
+        self.assertTrue(kids)
+        for c in kids:
+            self.assertEqual(c['age'], 0)
+            self.assertNotIn('beard', c)
+            self.assertFalse([p for p in c['pieces'] if slot(p) == 'beard'])
+
+    def test_women_never_have_beards(self):
+        for c in PEOPLE:
+            if g.BODIES[c['body']] == 'f':
+                self.assertNotIn('beard', c)
+
+    def test_no_girlish_hair_when_grown(self):
+        grown = [c for c in PEOPLE if c['age'] > 0]
+        self.assertTrue(grown)
+        for c in grown:
+            self.assertFalse(CUR['pieces'][c['pieces'][0]].get('young_only'), c['pieces'][0])
+
+    def test_every_age_drawn_for_grown_ups(self):
+        self.assertEqual({c['age'] for c in PEOPLE if c['body'] in ('hombre', 'mujer')}, {0, 1, 2})
+
+    def test_clothes_a_robe_alone_or_a_top_with_a_near_bottom(self):
+        for c in PEOPLE:
+            body = [p for p in c['pieces'] if slot(p) in ('robe', 'top', 'bottom')]
+            kinds = [slot(p) for p in body]
+            self.assertIn(kinds, (['robe'], ['top', 'bottom']), c['pieces'])
+            if kinds == ['top', 'bottom']:
+                top, bottom = (CUR['pieces'][p]['class'] for p in body)
+                self.assertIn(bottom, g.NEAR[top], body)
+
+    def test_one_pair_of_shoes(self):
+        for c in PEOPLE:
+            self.assertEqual(len([p for p in c['pieces'] if slot(p) == 'shoes']), 1)
+
+    def test_accessories_one_per_place_and_near_the_clothes(self):
+        for c in PEOPLE:
+            places = [CUR['pieces'][p].get('place', 'head') for p in c['pieces'] if slot(p) == 'accessory']
+            self.assertEqual(len(places), len(set(places)), c['pieces'])
+            if CUR['pieces'][c['pieces'][0]].get('ornamented'):
+                self.assertNotIn('head', places, c['pieces'])
+            for p in c['pieces']:
+                m = CUR['pieces'][p]
+                if slot(p) == 'accessory' and 'class' in m:
+                    self.assertIn(m['class'], g.NEAR[c['class']], (p, c['class']))
+
+    def test_beards_by_age(self):
+        for c in PEOPLE:
+            if 'beard' not in c: continue
+            self.assertEqual(c['body'], 'hombre')
+            three_d = [p for p in c['pieces'] if slot(p) == 'beard']
+            allowed = {k for k, w in g.BEARDS[c['age']].items() if w > 0 and k}
+            if three_d:
+                self.assertIn(three_d[0], allowed)
+                self.assertEqual(c['beard'], CUR['pieces'][three_d[0]]['paint'])
+                # the 3D beard has the very colour of the hair
+                self.assertEqual(c['colours'][three_d[0]], c['colours'][c['pieces'][0]])
+            else:
+                self.assertIn(c['beard'], allowed)
+        # the young wear at most a shadow; the old get long 3D beards
+        self.assertTrue(all(c['beard'] == 'shadow' for c in PEOPLE if c.get('beard') and c['age'] == 0))
+        self.assertTrue(any('a__beard_immortal' in c['pieces'] for c in PEOPLE if c['age'] == 2))
+
+    def test_grey_hair_only_with_age(self):
+        for c in PEOPLE:
+            if c['age'] == 0: self.assertNotEqual(c['names']['hair'], 'canoso')
+        self.assertTrue(any(c['names']['hair'] == 'canoso' for c in PEOPLE if c['age'] == 1))
+
+    def test_everyday_expressions_only(self):
+        special = set(CUR['expressions']['special_moments_only'])
+        for c in PEOPLE:
+            self.assertNotIn(c['expression'], special)
+            self.assertIn(c['expression'], CUR['expressions']['everyday'])
+
+    def test_colours_from_their_palettes(self):
+        shoes_m = [list(v) for v in PAL['shoes_m'].values()]
+        veil = [list(v) for v in PAL['veil'].values()]
+        for c in PEOPLE:
+            self.assertIn(c['skin'], [list(v) for v in PAL['skin'].values()])
+            self.assertIn(c['eyes'], [list(v) for v in PAL['eyes'].values()])
+            for p in c['pieces']:
+                if slot(p) == 'shoes' and g.BODIES[c['body']] == 'm':
+                    self.assertIn(c['colours'][p][0], shoes_m, p)
+                if p == 'a__face_veil':
+                    self.assertIn(c['colours'][p][0], veil)
+            # the hair drifts at most DRIFT off its palette colour
+            base = PAL['hair'][c['names']['hair']]
+            for a, b in zip(c['colours'][c['pieces'][0]][0], base):
+                self.assertLessEqual(abs(a - b), g.DRIFT)
+
+    def test_look_ignores_the_order_of_accessories(self):
+        c = next(c for c in PEOPLE if len([p for p in c['pieces'] if slot(p) == 'accessory']) >= 2)
+        swapped = json.loads(json.dumps(c))
+        acc = [i for i, p in enumerate(swapped['pieces']) if slot(p) == 'accessory']
+        swapped['pieces'][acc[0]], swapped['pieces'][acc[1]] = swapped['pieces'][acc[1]], swapped['pieces'][acc[0]]
+        self.assertEqual(g.look(c), g.look(swapped))
+        other = json.loads(json.dumps(c)); other['expression'] = 'Fcl_ALL_Sorrow' if c['expression'] != 'Fcl_ALL_Sorrow' else 'Fcl_ALL_Fun'
+        self.assertNotEqual(g.look(c), g.look(other))
+
+
+class Main(unittest.TestCase):
+    def test_no_two_alike_nor_the_reserved_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reserved = os.path.join(tmp, 'hero.json')
+            with open(reserved, 'w') as f: json.dump(PEOPLE[0], f)
+            out = os.path.join(tmp, 'people.json')
+            r = subprocess.run([sys.executable, os.path.join(HERE, 'generate.py'), LIB, '400', '3', out, reserved],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(out) as f: people = json.load(f)
+        self.assertEqual(len(people), 400)
+        looks = [g.look(c) for c in people]
+        self.assertEqual(len(set(looks)), 400)
+        self.assertNotIn(g.look(PEOPLE[0]), looks)
+
+
+if __name__ == '__main__':
+    unittest.main()

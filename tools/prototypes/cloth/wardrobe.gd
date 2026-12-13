@@ -73,17 +73,38 @@ func _springs(metas: Array) -> void:
 		sim.set_extend_end_bone(i, true); sim.set_end_bone_length(i, 0.04)
 		sim.set_stiffness(i, float(s.stiffness)); sim.set_drag(i, float(s.drag))
 		sim.set_gravity(i, maxf(float(s.gravity), 0.05)); sim.set_radius(i, float(s.radius))
-	# the body the swinging cloth and hair cannot pass through
-	var limbs := [["J_Bip_C_Hips", 0.13, 0.30], ["J_Bip_C_Chest", 0.13, 0.32], ["J_Bip_C_Head", 0.10, 0.22],
-		["J_Bip_L_UpperLeg", 0.08, 0.42], ["J_Bip_R_UpperLeg", 0.08, 0.42],
-		["J_Bip_L_LowerLeg", 0.06, 0.42], ["J_Bip_R_LowerLeg", 0.06, 0.42],
-		["J_Bip_L_UpperArm", 0.05, 0.28], ["J_Bip_R_UpperArm", 0.05, 0.28],
-		["J_Bip_L_LowerArm", 0.045, 0.26], ["J_Bip_R_LowerArm", 0.045, 0.26]]
+	# the body the swinging cloth and hair cannot pass through, sized for the man and scaled to each body's
+	# height (a child's is smaller). The trunk is wide and flat: two capsules side by side, not one round
+	# one, which stood out in front of the chest and held the front locks of hair in the air
+	var k := _skel_height() / MAN_HEIGHT
+	var limbs := [["J_Bip_C_Hips", 0.10, 0.30, 0.05], ["J_Bip_C_Hips", 0.10, 0.30, -0.05],
+		["J_Bip_C_Chest", 0.085, 0.32, 0.05], ["J_Bip_C_Chest", 0.085, 0.32, -0.05], ["J_Bip_C_Head", 0.10, 0.22, 0.0],
+		["J_Bip_L_UpperLeg", 0.08, 0.42, 0.0], ["J_Bip_R_UpperLeg", 0.08, 0.42, 0.0],
+		["J_Bip_L_LowerLeg", 0.06, 0.42, 0.0], ["J_Bip_R_LowerLeg", 0.06, 0.42, 0.0],
+		["J_Bip_L_UpperArm", 0.05, 0.28, 0.0], ["J_Bip_R_UpperArm", 0.05, 0.28, 0.0],
+		["J_Bip_L_LowerArm", 0.045, 0.26, 0.0], ["J_Bip_R_LowerArm", 0.045, 0.26, 0.0]]
 	for l in limbs:
 		if body_skel.find_bone(l[0]) == -1: continue
 		var cap := SpringBoneCollisionCapsule3D.new(); sim.add_child(cap)
-		cap.set_bone_name(l[0]); cap.set_radius(l[1]); cap.set_height(l[2])
-		cap.set_position_offset(Vector3(0, l[2] / 2.0 - l[1], 0))
+		var r: float = l[1] * k; var h: float = l[2] * k
+		cap.set_bone_name(l[0]); cap.set_radius(r); cap.set_height(h)
+		cap.set_position_offset(Vector3(l[3] * k, h / 2.0 - r, 0))
+
+
+## the height of the man's head bone, which the collision capsules are sized for
+const MAN_HEIGHT := 1.553
+
+
+func _skel_height() -> float:
+	var i := body_skel.find_bone("J_Bip_C_Head")
+	# the skeleton's place built from its parents' own transforms: the body is not in the tree yet when
+	# its springs are set up, and global_transform out of the tree is an error that returns nothing
+	var t := Transform3D()
+	var n: Node = body_skel
+	while n is Node3D:
+		t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return (t * body_skel.get_bone_global_rest(i)).origin.y
 
 
 ## What a piece paints on the skin (a bodice, a necklace) is laid over the body's skin texture, and
@@ -380,7 +401,8 @@ func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String,
 		var mi := m as MeshInstance3D
 		if worn.has(mi): continue
 		var hide := {}
-		for meta in metas:
+		# NO_HIDE=1: no skin hidden under the clothes, to compare with how it looked before that rule
+		for meta in (metas if not OS.has_environment("NO_HIDE") else []):
 			if int(meta.get("skin_surface", -1)) != -1 and mi.name.begins_with("Body"):
 				for t in meta.get("hide_tris", []): hide[int(t)] = true
 		for si in mi.mesh.get_surface_count():
@@ -412,7 +434,7 @@ func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String,
 						last.next_pass = l; last = l
 					if person.has("beard"):
 						var l := _layer(m2, _texture(pack, "faces/beard_%s.png" % person.beard), 2)
-						l.albedo_color = _rgb(colours[person.pieces[0]][0])
+						l.albedo_color = beard_colour(_rgb(colours[person.pieces[0]][0]), skin)
 						if l.emission_enabled: l.emission = l.albedo_color * 0.35
 						last.next_pass = l; last = l
 				mi.set_surface_override_material(si, m2)
@@ -421,13 +443,31 @@ func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String,
 				sm.set_shader_parameter("tex", mat.albedo_texture)
 				sm.set_shader_parameter("colour", _rgb(person.eyes)); sm.set_shader_parameter("mean_light", 0.35)
 				mi.set_surface_override_material(si, sm)
-		if not hide.is_empty():
+		# POKE_TEST paints the skin flat even when nothing is hidden (NO_HIDE), to compare
+		if not hide.is_empty() or (OS.has_environment("POKE_TEST") and mi.name.begins_with("Body")):
 			var ts := Time.get_ticks_usec()
 			_skip_triangles(mi, hide)
 			skip_usec.append(Time.get_ticks_usec() - ts)
 		if mi.name.begins_with("Face") and mi.visible:
 			var e := mi.find_blend_shape_by_name(person.expression)
 			if e != -1: mi.set_blend_shape_value(e, 1.0)
+
+
+## how much lighter or darker than the skin a painted beard has to be to read on it
+const BEARD_CONTRAST := 0.22
+
+
+## The colour a beard is painted on the face in: the hair's, unless it is about as light as the skin
+## (black hair on dark skin, white hair on pale skin), then pushed away from the skin's lightness, darker,
+## or lighter when the hair is lighter than a dark skin, so the beard still reads.
+static func beard_colour(hair: Color, skin: Color) -> Color:
+	var lh := hair.get_luminance(); var ls := skin.get_luminance()
+	if absf(lh - ls) >= BEARD_CONTRAST: return hair
+	var target := ls - BEARD_CONTRAST
+	if (lh > ls and ls < 0.5) or target < 0.04: target = ls + BEARD_CONTRAST
+	if lh < 0.01: return Color(target, target, target)
+	var k := target / lh
+	return Color(clampf(hair.r * k, 0.0, 1.0), clampf(hair.g * k, 0.0, 1.0), clampf(hair.b * k, 0.0, 1.0))
 
 
 ## POKE_TEST: the body's skin triangles that always show, from its card.
@@ -497,6 +537,10 @@ func _init() -> void:
 		var files := {"hombre": "hombredesnudo", "mujer": "mujerdesnuda", "nino": "ninodesnudo", "nina": "ninadesnuda"}
 		var cols := 5; var cw := 300; var ch := 560
 		if OS.has_environment("CELL"): cw = 500; ch = 900
+		# SHOT=head or SHOT=feet: a close-up of each person instead of the whole body, at its own size
+		var shot_kind := OS.get_environment("SHOT") if OS.has_environment("SHOT") else ""
+		if shot_kind == "head": cw = 500; ch = 600
+		elif shot_kind == "feet": cw = 500; ch = 400
 		var yaws := [0.0]
 		if OS.has_environment("YAWS"): yaws = Array(OS.get_environment("YAWS").split(",")).map(func(x): return float(x))
 		if yaws.size() > 1: cols = yaws.size()
@@ -526,15 +570,23 @@ func _init() -> void:
 			# the same framing for all, so children stand smaller beside grown-ups
 			view.size = Vector2i(500, 900); cam.size = 1.95
 			cam.look_at_from_position(Vector3(0, 0.86, 6), Vector3(0, 0.86, 0))
+			if shot_kind != "": _frame(cam, shot_kind)
+			var cam_base := cam.transform; var sun_base := sun.transform
 			# YAWS=0,90,180: each person turned and photographed once per angle, in that many columns
 			for j in yaws.size():
-				b.rotation_degrees.y = yaws[j]
-				for f in 60: await process_frame
+				# the camera and the light go round the body, which stands still: turning the body set its hair
+				# and cloth swinging, and a side view caught long hair still flying out
+				var turn := Transform3D(Basis(Vector3.UP, deg_to_rad(-yaws[j])), Vector3.ZERO)
+				cam.transform = turn * cam_base; sun.transform = turn * sun_base
+				# FRAMES=<n>: how long the swinging bones get to settle (only the first view needs it)
+				var frames := int(OS.get_environment("FRAMES")) if OS.has_environment("FRAMES") else 60
+				for f in frames if j == 0 else 4: await process_frame
 				var shot := view.get_texture().get_image()
 				shot.resize(cw, ch, Image.INTERPOLATE_LANCZOS)
 				if sheet == null: sheet = Image.create(cols * cw, rows * ch, false, shot.get_format())
 				var cell := k * yaws.size() + j
 				sheet.blit_rect(shot, Rect2i(0, 0, cw, ch), Vector2i((cell % cols) * cw, (cell / cols) * ch))
+			sun.transform = sun_base
 			b.queue_free(); await process_frame
 		sheet.save_png(out)
 		dress_usec.sort()
@@ -542,8 +594,10 @@ func _init() -> void:
 		if not paint_usec.is_empty():
 			paint_usec.sort()
 			print("PAINT ms median ", paint_usec[paint_usec.size() / 2] / 1000.0, " max ", paint_usec[-1] / 1000.0)
-			skip_usec.sort()
-			print("SKIP ms median ", skip_usec[skip_usec.size() / 2] / 1000.0, " n ", skip_usec.size(), " textures loaded ", load_count)
+			# NO_HIDE skips no triangles, so there may be no timing to show
+			if not skip_usec.is_empty():
+				skip_usec.sort()
+				print("SKIP ms median ", skip_usec[skip_usec.size() / 2] / 1000.0, " n ", skip_usec.size(), " textures loaded ", load_count)
 		quit(); return
 	# SHEET=1: <out dir> <body> <piece>...: each piece alone on the body, from the front, one picture each
 	if OS.has_environment("SHEET"):

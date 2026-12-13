@@ -23,8 +23,8 @@ DRIFT = 18
 
 
 def load(lib):
-    cur = json.load(open(os.path.join(HERE, 'curation.json')))
-    pal = json.load(open(os.path.join(HERE, 'palette.json')))
+    with open(os.path.join(HERE, 'curation.json')) as f: cur = json.load(f)
+    with open(os.path.join(HERE, 'palette.json')) as f: pal = json.load(f)
     return cur, pal
 
 
@@ -33,7 +33,7 @@ def zones_of(lib, body, piece):
     covers, biggest first."""
     p = os.path.join(lib, body, 'dye', piece + '__dye.json')
     if not os.path.exists(p): return [1.0]
-    imgs = [v for v in json.load(open(p))['images'].values() if not v.get('keep')]
+    with open(p) as f: imgs = [v for v in json.load(f)['images'].values() if not v.get('keep')]
     if not imgs: return [1.0]
     main = max(imgs, key=lambda v: len(v['zones']))
     return [z['share'] for z in main['zones']] or [1.0]
@@ -117,14 +117,16 @@ def draw(lib, cur, pal, rng, age=None):
         beard = weighted(rng, BEARDS[age])
         if beard and beard.startswith('a__'):
             if beard in pieces: worn.append(beard)
-            beard_paint = cur['pieces'][beard]['paint'] if beard in pieces else None
+            # the beard painted under it stays even if this body has no 3D one (none for a beard not curated)
+            beard_paint = cur['pieces'].get(beard, {}).get('paint')
         else: beard_paint = beard
     skin_name, skin_rgb = pick(rng, pal['skin'])
     eyes_name, eyes_rgb = pick(rng, pal['eyes'])
     colours = {worn[0]: [drift(hair_rgb, rng)]}
     for p in worn[1:]:
         if pieces[p]['slot'] == 'beard':
-            colours[p] = [drift(hair_rgb, rng)]; continue
+            # the very colour of the hair: drifted apart, hair, 3D beard and painted beard were three shades
+            colours[p] = [list(colours[worn[0]][0])]; continue
         k = pieces[p].get('class', cls)
         if k not in pal['cloth']: k = cls
         # men's and boys' shoes in sober leathers and dark cloths: a pale or pink one read as a woman's
@@ -148,15 +150,17 @@ def draw(lib, cur, pal, rng, age=None):
 
 
 def look(c):
-    """What makes two characters look the same: the same body, age, beard, pieces and colours."""
-    return json.dumps([c['body'], c['age'], c.get('beard'), c['pieces'], c['colours'], c['skin'], c['eyes']], sort_keys=True)
+    """What makes two characters look the same: the same body, age, beard, pieces (in any order: the
+    accessories are drawn in a random one), colours, skin, eyes and expression."""
+    return json.dumps([c['body'], c['age'], c.get('beard'), sorted(c['pieces']), c['colours'], c['skin'], c['eyes'],
+                       c['expression']], sort_keys=True)
 
 
 def main():
     lib, count, seed, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
     reserved = set()
     if len(sys.argv) > 5 and os.path.exists(sys.argv[5]):
-        reserved.add(look(json.load(open(sys.argv[5]))))
+        with open(sys.argv[5]) as f: reserved.add(look(json.load(f)))
     cur, pal = load(lib)
     rng = random.Random(seed)
     people, seen = [], set(reserved)
@@ -166,7 +170,7 @@ def main():
         c = draw(lib, cur, pal, rng)
         if look(c) in seen: continue
         seen.add(look(c)); people.append(c)
-    json.dump(people, open(out, 'w'), ensure_ascii=False, indent=1)
+    with open(out, 'w') as f: json.dump(people, f, ensure_ascii=False, indent=1)
     print(len(people), 'characters drawn in', tries, 'tries')
 
 
