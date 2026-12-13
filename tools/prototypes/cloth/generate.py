@@ -16,9 +16,10 @@ import json, os, random, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 BODIES = {'hombre': 'm', 'mujer': 'f', 'nino': 'm', 'nina': 'f'}
 CHILDREN = ('nino', 'nina')
-# how often each body is drawn when the caller does not say: a fifth are children (with the four alike,
-# half were); in the game a family's children are set by the family, passing the body
-BODY_CHANCE = {'hombre': 0.4, 'mujer': 0.4, 'nino': 0.1, 'nina': 0.1}
+# how often each body is drawn when the caller does not say (the author's choice): 8 % children (with the
+# four alike, half were) and ten points more men than women; in the game a family's children are set by
+# the family, passing the body
+BODY_CHANCE = {'hombre': 0.51, 'mujer': 0.41, 'nino': 0.04, 'nina': 0.04}
 CLASSES = ['rags', 'work', 'common', 'martial', 'fine']
 NEAR = {'rags': ['rags', 'work'], 'work': ['rags', 'work', 'common'], 'common': ['work', 'common', 'martial', 'fine'],
         'martial': ['common', 'martial'], 'fine': ['common', 'fine']}

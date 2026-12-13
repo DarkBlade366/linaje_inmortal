@@ -165,7 +165,7 @@ class Rules(unittest.TestCase):
 
 
 class BodyAndAge(unittest.TestCase):
-    """The body and the age asked for are kept; left out, a fifth are children."""
+    """The body and the age asked for are kept; left out, they follow BODY_CHANCE and AGE_CHANCE."""
 
     def test_default_chances(self):
         # 20 000 draws: a share off by more than 1.5 points would be off by over 5 standard deviations
