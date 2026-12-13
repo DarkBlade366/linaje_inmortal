@@ -1,15 +1,16 @@
-"""build_ornaments.py: makes the cultivation ornaments the 2D sheets had (a headband with flying ends,
+"""build_ornaments.py: makes the cultivation ornaments the 2D sheets had (
 a bamboo hat, a topknot crown, a hairpin with dangling beads, a face veil, a jade pendant at the waist)
 as 3D pieces fitted to one base body's head and waist, in the same shape as harvested pieces.
 
 Usage: blender --background --python build_ornaments.py -- <body.glb> <out dir>
 
-Each piece is bound to the body's skeleton (its head or its hips); ends that should swing (the headband's
-ribbons, the beads, the tassel) get their own chain of bones, listed as springs in the piece's json.
+Each piece is bound to the body's skeleton (its head or its hips); ends that should swing (the beads, the
+tassel) get their own chain of bones, listed as springs in the piece's json.
 What is cloth is painted with a plain white texture, so the dye shader colours it; metal, jade and straw
 keep their own colour.
 """
 import bpy, bmesh, json, math, os, sys
+from mathutils.bvhtree import BVHTree
 from mathutils import Vector, Matrix
 
 a = sys.argv[sys.argv.index('--') + 1:]
@@ -41,6 +42,17 @@ def head_box():
     lo = Vector([min(p[i] for p in pts) for i in range(3)])
     hi = Vector([max(p[i] for p in pts) for i in range(3)])
     return lo, hi
+
+
+def face_surface():
+    """The head's skin as triangles in world space, for laying cloth on the face."""
+    verts, polys = [], []
+    for o in meshes:
+        me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        base = len(verts)
+        verts += [o.matrix_world @ v.co for v in me.vertices]
+        polys += [[base + i for i in p.vertices] for p in me.polygons]
+    return verts, polys
 
 
 LO, HI = head_box()
@@ -137,7 +149,7 @@ def cylinder(bm, a_, b_, r, segs=10, mat=0):
     bm.faces.new(ra[::-1]).material_index = mat; bm.faces.new(rb).material_index = mat
 
 
-def export(name, o, chains, sex, parent_bone='J_Bip_C_Head'):
+def export(name, o, chains, sex, parent_bone='J_Bip_C_Head', extra=None):
     """Binds o to a copy of the body's skeleton: to parent_bone, and to its own swinging chains (each a
     list of points from root to tip, with the vertices nearest each point bound to that bone)."""
     rig_data = arm.data.copy(); rig = bpy.data.objects.new('Armature', rig_data)
@@ -177,7 +189,8 @@ def export(name, o, chains, sex, parent_bone='J_Bip_C_Head'):
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, piece + '.glb'), export_format='GLB', use_selection=True,
                               export_animations=False, export_morph=False)
     json.dump({'piece': piece, 'source': 'build_ornaments.py', 'key': name, 'kind': 'accessory', 'sex': sex,
-               'materials': [m.name for m in o.data.materials], 'faces': len(o.data.polygons), 'springs': springs},
+               'materials': [m.name for m in o.data.materials], 'faces': len(o.data.polygons), 'springs': springs,
+               **(extra or {})},
               open(os.path.join(OUT, piece + '.json'), 'w'), indent=1)
     print('PIECE', piece, len(o.data.polygons), len(springs))
     bpy.data.objects.remove(o); bpy.data.objects.remove(rig)
@@ -185,16 +198,6 @@ def export(name, o, chains, sex, parent_bone='J_Bip_C_Head'):
 
 front = Vector((0, -1, 0))  # VRoid bodies face -Y
 brow_z = C.z + RZ * 0.05
-
-# 1. headband: a band round the forehead tied at the back, two ends flying down the back
-bm = bmesh.new()
-ring(bm, Vector((C.x, C.y, 0)), RX * 1.17, RY * 1.17, brow_z + RZ * 0.3, 0.05, RZ * 0.12)
-back = Vector((C.x, C.y + RY * 1.17, brow_z + RZ * 0.3))
-chains = []
-for side in (-1, 1):
-    st = back + Vector((side * RX * 0.08, 0, 0))
-    chains.append(strip(bm, st, Vector((side * 0.25, 0.35, -1)).normalized(), RZ * 1.6, RZ * 0.12, 4))
-export('headband', obj('headband', bm, [CLOTH('Headband')]), chains, 'both')
 
 # 2. bamboo hat: a wide flat cone over the head
 bm = bmesh.new()
@@ -221,22 +224,41 @@ chain = [pin_b + Vector((0, 0, -RZ * 0.12 * k)) for k in range(5)]
 for p in chain[1:]: sphere(bm, p, RX * 0.045, mat=1)
 export('buyao', obj('buyao', bm, [GOLD(), JADE()]), [chain], 'f')
 
-# 5. face veil: a thin cloth over the lower face, from just under the eyes, falling to the chin
+# 5. face veil: a sheer cloth from the bridge of the nose to below the chin, lying on the face and
+# hanging free under it, its hem curved lower in the middle; drawn see-through (sheer)
+face_tree = BVHTree.FromPolygons(*face_surface())
 bm = bmesh.new()
-rows, cols = 5, 14
+rows, cols = 8, 16
 grid = []
 for r in range(rows + 1):
-    z = C.z - RZ * 0.4 - RZ * 0.55 * r / rows
     line = []
     for c in range(cols + 1):
-        t = math.pi * (0.22 + 0.56 * c / cols)  # the front of the face, ear to ear
-        rr = 1.06 + 0.08 * r / rows
-        line.append(bm.verts.new(Vector((C.x - math.cos(t) * RX * rr, C.y - math.sin(t) * RY * rr, z))))
+        u = c / cols
+        x = C.x + RX * 0.66 * (2 * u - 1)
+        top = C.z - RZ * 0.42
+        hem = C.z - RZ * (0.92 + 0.28 * math.sin(math.pi * u))
+        z = top + (hem - top) * r / rows
+        hit = face_tree.ray_cast(Vector((x, C.y - RY * 3, z)), Vector((0, 1, 0)))[0]
+        if hit is not None:
+            y = hit.y - (0.004 + 0.006 * r / rows)
+        elif r:
+            y = grid[r - 1][c].co.y
+        else:  # the top edge past the cheek follows its neighbour on the face
+            y = line[-1].co.y if line else C.y - RY
+        if r:
+            # below the chin the ray meets the neck, far behind: cloth hangs, it never goes back in
+            y = min(y, grid[r - 1][c].co.y)
+        line.append(bm.verts.new(Vector((x, y, z))))
     grid.append(line)
 for r in range(rows):
     for c in range(cols):
         bm.faces.new((grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c]))
-export('face_veil', obj('face_veil', bm, [VEIL()]), [], 'f')
+bm.normal_update()
+uv = bm.loops.layers.uv.new()
+for f in bm.faces:
+    for l in f.loops:
+        l[uv].uv = ((l.vert.co.x - C.x) / (RX * 1.7) + 0.5, (l.vert.co.z - C.z) / (RZ * 1.4) + 1.0)
+export('face_veil', obj('face_veil', bm, [VEIL()]), [], 'f', extra={'sheer': True})
 
 # 6. jade pendant: a jade disc hanging at the left hip on a cord, with a tassel under it
 bm = bmesh.new()

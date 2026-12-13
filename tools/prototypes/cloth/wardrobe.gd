@@ -255,6 +255,7 @@ func _frame(cam: Camera3D, shot: String) -> void:
 
 const DYE := preload("res://tools/prototypes/cloth/dye.gdshader")
 const TINT := preload("res://tools/prototypes/cloth/tint.gdshader")
+const DYE_SHEER := preload("res://tools/prototypes/cloth/dye_sheer.gdshader")
 ## the skin colour the base bodies are painted in; a character's skin is drawn as a share of it
 const BASE_SKIN := Color8(250, 224, 204)
 
@@ -366,7 +367,7 @@ func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String,
 					km.albedo_texture = tex
 					mi.set_surface_override_material(si, km)
 					continue
-				var sm := ShaderMaterial.new(); sm.shader = DYE
+				var sm := ShaderMaterial.new(); sm.shader = DYE_SHEER if meta.get("sheer", false) else DYE
 				sm.set_shader_parameter("dye_map", tex)
 				for k in 3:
 					sm.set_shader_parameter("colour_%d" % (k + 1), _rgb(cols[min(k, cols.size() - 1)]))

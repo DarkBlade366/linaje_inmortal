@@ -386,14 +386,6 @@
    "name": "Vendas en los brazos",
    "place": "arms"
   },
-  "a__headband": {
-   "sex": "both",
-   "slot": "accessory",
-   "place": "head",
-   "name": "Cinta de frente con cintas sueltas",
-   "generate": false,
-   "pending": "flota sobre el pelo: hay que ajustarla a cada peinado"
-  },
   "a__bamboo_hat": {
    "sex": "m",
    "slot": "accessory",
@@ -416,9 +408,7 @@
    "sex": "f",
    "slot": "accessory",
    "place": "face",
-   "name": "Velo de cara",
-   "generate": false,
-   "pending": "queda opaco y mal colocado sobre la cara: hay que rehacerlo"
+   "name": "Velo de cara"
   },
   "a__jade_pendant": {
    "sex": "both",
@@ -461,6 +451,9 @@
   ],
   "too loud": [
    "h705558 falda larga estampada: el estampado teñido queda chillón"
+  ],
+  "rejected by the author": [
+   "a__headband cinta de frente con cintas sueltas: no se usará"
   ]
  },
  "expressions": {
