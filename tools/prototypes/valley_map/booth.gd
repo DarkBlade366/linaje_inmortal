@@ -72,6 +72,18 @@ const SHOTS := {
 		["5_rio", Vector2i(1280, 960), -10.0, 8.0, 7.0, 0.0, Vector2(0.0, -2.5)],
 		["6_tablero", Vector2i(1280, 960), -60.0, 30.0, 6.0, 1.2],
 	],
+	"trees": [
+		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 40.0, 2.0],
+		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 28.0, 2.5],
+		["2_tres_cuartos", Vector2i(1280, 960), -30.0, 20.0, 34.0, 3.0],
+		["3_frente", Vector2i(1280, 960), 0.0, 5.0, 32.0, 3.5],
+		["4_pino_alto", Vector2i(1280, 960), -15.0, 10.0, 15.0, 4.2, Vector2(-10.0, 6.0)],
+		["5_pino_joven", Vector2i(1280, 960), 15.0, 10.0, 9.0, 2.2, Vector2(0.0, 6.0)],
+		["6_bambu", Vector2i(1280, 960), 15.0, 10.0, 13.0, 3.4, Vector2(10.0, 6.0)],
+		["7_arbol_ancho", Vector2i(1280, 960), -10.0, 10.0, 14.0, 3.6, Vector2(-5.0, -6.0)],
+		["8_ciruelo", Vector2i(1280, 960), 10.0, 10.0, 9.0, 2.2, Vector2(4.0, -6.0)],
+		["9_arbusto", Vector2i(1280, 960), -10.0, 14.0, 5.5, 0.8, Vector2(12.0, -6.0)],
+	],
 	"house": [
 		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 48.0, 1.0],
 		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 30.0, 2.0],
