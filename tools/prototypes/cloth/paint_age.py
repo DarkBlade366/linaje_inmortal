@@ -1,6 +1,9 @@
 """Paints the layers that age a face and the beards drawn on the skin, over the VRoid face texture.
 
-python3 paint_age.py <face texture png> <out dir>
+python3 paint_age.py <face texture png> <out dir> [--wrinkles-only]
+
+--wrinkles-only repaints the wrinkles and leaves the beards as they are (their under-shade's ragged edge
+is drawn from an unseeded noise, so every run paints them a little differently).
 
 The face texture is laid out from the front (eyes, nose and mouth at fixed places), so each layer is
 drawn once for all bodies of that face and laid over the skin in the game like the other skin paints:
@@ -18,7 +21,6 @@ grey-haired elders have grey beards.
 import math, os, sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-SRC, OUT = sys.argv[1], sys.argv[2]
 S = 1024
 # the face's landmarks on its texture (pixels), from the VRoid face: eyes' outer and inner corners,
 # the nose's tip, the mouth's corners and middle
@@ -33,9 +35,9 @@ SIDEBURN = (700, 830)
 WRINKLE = (165, 110, 96)
 
 
-def face_mask():
+def face_mask(src):
     """The face itself on the texture: lighter than the margin around it."""
-    im = Image.open(SRC).convert('L')
+    im = Image.open(src).convert('L')
     margin = im.getpixel((5, 5))  # the corner is always margin; the bottom edge can still be face
     face = im.point(lambda v: 255 if v > margin + 9 else 0).filter(ImageFilter.MinFilter(9))
     # the ears and the strips at the bottom corners are cut apart from the face: keep the face's round
@@ -69,11 +71,31 @@ def stroke(draw, pts, width, alpha, both=True):
             draw.line([side[k], side[k + 1]], fill=WRINKLE + (round(alpha * fade),), width=w)
 
 
+# how strongly each grade is drawn: the lines' opacity (0-255) and width (pixels), and the opacity of the
+# soft shade laid along the deepest folds. The game draws the face mipmapped: seen whole, as a character
+# stands in front of the camera, a face is some 60 pixels wide and thin lines alone faded out, the grown
+# showing no age at all and the old little on dark skins. The shade, a few times wider than a line,
+# survives that and reads as the fold's depth; the lines give it its drawing up close
+GRADE = {1: {'alpha': 165, 'width': 6, 'shade': 55}, 2: {'alpha': 225, 'width': 8, 'shade': 80}}
+# the width of the soft shade, in pixels of the texture
+SHADE_WIDTH = 22
+
+
 def wrinkles(level):
     im = Image.new('RGBA', (S, S), WRINKLE + (0,))
     d = ImageDraw.Draw(im)
-    a = 120 if level == 1 else 190
-    w = 5 if level == 1 else 7
+    a, w, sh = GRADE[level]['alpha'], GRADE[level]['width'], GRADE[level]['shade']
+    # the folds' depth first, soft and wide (blurred apart from the lines): from the nose's wing round the
+    # mouth's corner, and the bag under the eye
+    soft = Image.new('RGBA', (S, S), WRINKLE + (0,))
+    ds = ImageDraw.Draw(soft)
+    stroke(ds, curve([(466, 688), (420, 730), (426, 806)]), SHADE_WIDTH, sh)
+    stroke(ds, curve([(316, 610), (354, 626), (400, 610)]), SHADE_WIDTH - 6, sh * 0.7)
+    if level >= 2:
+        # the cheek hollow under the cheekbone and the jowl's fold beside the chin
+        stroke(ds, curve([(250, 650), (290, 700), (330, 730)]), SHADE_WIDTH + 8, sh * 0.8)
+        stroke(ds, curve([(436, 796), (428, 834), (432, 876)]), SHADE_WIDTH - 6, sh * 0.6)
+    soft = soft.filter(ImageFilter.GaussianBlur(7))
     # from the nose's wing down round the mouth's corner
     stroke(d, curve([(462, 690), (418, 730), (424, 800)]), w, a)
     # under the eye
@@ -92,7 +114,7 @@ def wrinkles(level):
             stroke(d, curve([(400, y + 8), (512, y - 6), (624, y + 8)]), 4, a * 0.6, both=False)
         # between the brows
         stroke(d, curve([(492, 500), (490, 520), (492, 540)]), 4, a * 0.6, both=False)
-    return im.filter(ImageFilter.GaussianBlur(1.6))
+    return Image.alpha_composite(soft, im.filter(ImageFilter.GaussianBlur(1.6)))
 
 
 def jaw_band(face, depth, top):
@@ -205,10 +227,17 @@ def beard(kind, face):
     return im
 
 
-os.makedirs(OUT, exist_ok=True)
-face = face_mask()
-for level in (1, 2):
-    wrinkles(level).save(os.path.join(OUT, 'wrinkles_%d.png' % level))
-for kind in ('shadow', 'short', 'full'):
-    beard(kind, face).save(os.path.join(OUT, 'beard_%s.png' % kind))
-print('painted', OUT)
+def main(src, out, beards=True):
+    os.makedirs(out, exist_ok=True)
+    for level in (1, 2):
+        wrinkles(level).save(os.path.join(out, 'wrinkles_%d.png' % level))
+    if not beards:
+        print('painted', out, '(wrinkles only)'); return
+    face = face_mask(src)
+    for kind in ('shadow', 'short', 'full'):
+        beard(kind, face).save(os.path.join(out, 'beard_%s.png' % kind))
+    print('painted', out)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2], beards='--wrinkles-only' not in sys.argv[3:])

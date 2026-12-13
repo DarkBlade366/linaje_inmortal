@@ -5,8 +5,8 @@ library, so the author sees it on every body that may wear it before it joins th
       every piece of a VRoid character, fitted to the four bodies and given its dye maps, into
       candidatas/cosecha/<prefix>/, with a sheet of each candidate photographed on each body;
   python3 add_piece.py try <piece> --slot S --sex m|f|both --name "..." [--class C] [--place P]
-                       [--open] [--closes-torso] [--young-only] [--not-on body ...] [--sleeves short|none]
-                       [--bun] [--needs bun] [--again]
+                       [--open] [--closes-torso] [--young-only] [--sober] [--not-on body ...] [--sleeves short|none]
+                       [--bun] [--needs bun] [--ornamented] [--again]
       the piece on a copy of the pack (candidatas/prueba/<piece>/): packed, its covered skin worked out
       (cover_skin.py, precompute_hide.gd), checked for skin poking out (poke_check.py), photographed
       worn on every body and age that may wear it, beside the pieces it combines with and in every
@@ -61,7 +61,7 @@ def prefix_for(path):
 
 
 def make_card(slot, sex, name, cls=None, place=None, open_=False, closes_torso=False, young_only=False,
-              not_on=(), sleeves=None, bun=False, needs=None):
+              not_on=(), sleeves=None, bun=False, needs=None, sober=False, ornamented=False):
     """The piece's entry in curation.json, checked against what the generator reads; raises ValueError
     on anything it would not understand or would draw wrong."""
     if slot not in SLOTS: raise ValueError('slot %r: one of %s' % (slot, ', '.join(SLOTS)))
@@ -78,6 +78,9 @@ def make_card(slot, sex, name, cls=None, place=None, open_=False, closes_torso=F
     if sleeves is not None and (slot not in ('robe', 'top') or sleeves not in ('long', 'short', 'none')):
         raise ValueError('sleeves: long, short or none, and only on robes and tops')
     if bun and slot != 'hair': raise ValueError('only hairstyles have a bun')
+    if sober and slot != 'hair': raise ValueError('only hairstyles are sober')
+    if sober and young_only: raise ValueError('a sober hairstyle is for the old: not young_only')
+    if ornamented and slot != 'hair': raise ValueError('only hairstyles carry ornaments of their own')
     if needs is not None and (slot != 'accessory' or needs != 'bun'):
         raise ValueError('needs: only bun, and only on accessories')
     bad = [b for b in not_on if b not in SEX_BODIES['both']]
@@ -92,6 +95,8 @@ def make_card(slot, sex, name, cls=None, place=None, open_=False, closes_torso=F
     if sleeves and sleeves != 'long': card['sleeves'] = sleeves
     if bun: card['bun'] = True
     if needs: card['needs'] = needs
+    if sober: card['sober'] = True
+    if ornamented: card['ornamented'] = True
     return card
 
 
@@ -443,7 +448,7 @@ def try_piece(piece, card, again=False):
     print('copying the pack'); shutil.copytree(PACK, pack, symlinks=True)
     # a new garment is checked in the poses seen up close too, not only standing still
     env = {'CLOTH_CURATION': curation, 'ONLY': piece, 'POSES': 'close'}
-    ratio = P.RATIO.get(card['slot'], P.RATIO_DEFAULT)
+    ratio = P.ratio_for(card['slot'], meta)
     for body, (n, code) in zip(bodies, two_at_a_time(lambda b: P.pack_pieces(lib, pack, b, {piece: ratio}), bodies)):
         if code or n != 1: sys.exit('packing %s for %s failed' % (piece, body))
     print('packed for', ', '.join(bodies))
@@ -566,6 +571,10 @@ def main(argv=None):
     t.add_argument('--young-only', action='store_true'); t.add_argument('--not-on', nargs='*', default=[])
     t.add_argument('--sleeves', choices=('long', 'short', 'none')); t.add_argument('--bun', action='store_true')
     t.add_argument('--needs', choices=('bun',))
+    # sober: one of the hairstyles the old women are drawn with (generate.hair_choices)
+    t.add_argument('--sober', action='store_true')
+    # ornamented: a hairstyle with its own ornaments (a pin, a flower) takes no other on the head (generate.draw)
+    t.add_argument('--ornamented', action='store_true')
     t.add_argument('--again', action='store_true')
     k = sub.add_parser('keep'); k.add_argument('piece')
     d = sub.add_parser('drop'); d.add_argument('piece'); d.add_argument('--why')
@@ -574,7 +583,7 @@ def main(argv=None):
     elif a.cmd == 'try':
         try:
             card = make_card(a.slot, a.sex, a.name, a.cls, a.place, a.open, a.closes_torso, a.young_only, a.not_on,
-                             a.sleeves, a.bun, a.needs)
+                             a.sleeves, a.bun, a.needs, a.sober, a.ornamented)
         except ValueError as e:
             sys.exit(str(e))
         try_piece(a.piece, card, a.again)

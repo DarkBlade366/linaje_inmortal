@@ -41,7 +41,9 @@ class Card(unittest.TestCase):
                dict(slot='hair', sex='f', name='x', not_on=['abuela']),
                dict(slot='hair', sex='f', name='x', sleeves='short'), dict(slot='top', sex='m', name='x', cls='work', sleeves='half'),
                dict(slot='robe', sex='m', name='x', cls='work', bun=True), dict(slot='hair', sex='m', name='x', needs='bun'),
-               dict(slot='accessory', sex='m', name='x', place='head', needs='hat')]
+               dict(slot='accessory', sex='m', name='x', place='head', needs='hat'),
+               dict(slot='robe', sex='f', name='x', cls='work', sober=True),
+               dict(slot='hair', sex='f', name='x', sober=True, young_only=True)]
         for kw in bad:
             with self.subTest(**kw), self.assertRaises(ValueError):
                 A.make_card(**kw)
@@ -52,9 +54,32 @@ class Card(unittest.TestCase):
         self.assertTrue(A.make_card('hair', 'm', 'x', bun=True)['bun'])
         self.assertEqual(A.make_card('accessory', 'm', 'x', place='head', needs='bun')['needs'], 'bun')
 
+    def test_sober_hair(self):
+        # a hairstyle for the old women (generate.hair_choices); left out unless asked
+        self.assertTrue(A.make_card('hair', 'f', 'Moño bajo', sober=True, bun=True)['sober'])
+        self.assertNotIn('sober', A.make_card('hair', 'f', 'x'))
+
+    def test_ornamented_hair(self):
+        # a hairstyle wearing its own pin takes no head ornament (generate.draw); only hair carries them
+        c = A.make_card('hair', 'f', 'Moño alto con horquilla', sober=True, bun=True, ornamented=True)
+        self.assertEqual((c['ornamented'], c['sober'], c['bun']), (True, True, True))
+        self.assertNotIn('ornamented', A.make_card('hair', 'f', 'x'))
+        with self.assertRaises(ValueError): A.make_card('accessory', 'f', 'x', place='head', ornamented=True)
+
     def test_accessory_and_open_shoes(self):
         self.assertEqual(A.make_card('accessory', 'both', 'x', place='waist')['place'], 'waist')
         self.assertTrue(A.make_card('shoes', 'm', 'x', open_=True)['open'])
+
+
+class Ratio(unittest.TestCase):
+    def test_a_piece_made_by_code_keeps_every_triangle(self):
+        # hair is thinned for the phone; a hairstyle build_ornaments.py makes is not (thinned, it lost its
+        # parting and its strands blotched)
+        self.assertEqual(P.ratio_for('hair', {'source': 'build_ornaments.py'}), 1.0)
+        self.assertEqual(P.ratio_for('hair', {'source': '4353238926149796085.glb'}), P.RATIO['hair'])
+        self.assertLess(P.RATIO['hair'], 1.0)
+        self.assertEqual(P.ratio_for('robe', {}), P.RATIO_DEFAULT)
+        self.assertEqual(P.ratio_for('accessory', {'source': 'build_ornaments.py'}), 1.0)
 
 
 class Bodies(unittest.TestCase):
@@ -296,6 +321,18 @@ class RealSheets(unittest.TestCase):
                         for q in person['pieces']:
                             self.assertTrue(self.d.has(body, q), (body, n, q))
                             self.assertIn(self.p[q]['sex'], (g.BODIES[body], 'both'), (body, n, q))
+
+    def test_the_pieces_shipped_keep_their_share_of_triangles(self):
+        # pack_library.ratio_for only spares the pieces build_ornaments.py makes: every piece of the pack
+        # keeps the share its slot always gave it (no hairstyle in it is made by code yet)
+        for body in ('hombre', 'mujer', 'nino', 'nina'):
+            for n, m in self.p.items():
+                path = os.path.join(LIB, body, n + '.json')
+                if not os.path.exists(path): continue
+                meta = json.load(open(path))
+                want = 1.0 if meta.get('source') == 'build_ornaments.py' else P.RATIO.get(m['slot'], P.RATIO_DEFAULT)
+                self.assertEqual(P.ratio_for(m['slot'], meta), want, (body, n))
+                if m['slot'] != 'hair': self.assertEqual(want, P.RATIO.get(m['slot'], P.RATIO_DEFAULT), (body, n))
 
     def test_packing_one_piece_writes_the_card_the_whole_pack_wrote(self):
         hair = self.first(slot='hair', sex='m')

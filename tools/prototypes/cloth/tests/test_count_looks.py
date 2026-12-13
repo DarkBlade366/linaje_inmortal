@@ -89,12 +89,14 @@ def make_lib(root, files):
 # under it), a fine robe, an accessory on the head and a work one on the waist (far from the fine
 # robe); a 3D beard (bushy) and a second one whose piece
 # is missing (goatee: drawn as its painted beard alone). Women: no tops, one common robe, an ornamented hair and a
-# young_only one, two head accessories and one on the face.
+# young_only one, a plain one (hf3), two head accessories and one on the face. hf1 is the women's only
+# sober hairstyle: the old draw it alone, the grown twice as often as hf3 (the men have none: theirs stay).
 CUR = {'pieces': {
     'hm1': {'sex': 'm', 'slot': 'hair'},
     'hm2': {'sex': 'm', 'slot': 'hair', 'young_only': True},
-    'hf1': {'sex': 'f', 'slot': 'hair', 'ornamented': True},
+    'hf1': {'sex': 'f', 'slot': 'hair', 'ornamented': True, 'sober': True},
     'hf2': {'sex': 'f', 'slot': 'hair', 'young_only': True},
+    'hf3': {'sex': 'f', 'slot': 'hair'},
     'tm': {'sex': 'm', 'slot': 'top', 'class': 'work'},
     'bw': {'sex': 'm', 'slot': 'bottom', 'class': 'work'},
     'bf': {'sex': 'm', 'slot': 'bottom', 'class': 'fine'},
@@ -123,7 +125,7 @@ PAL = {'skin': {'s1': [200, 150, 100], 's2': [200, 150, 100]},   # one colour un
        'trim': {'t1': [1, 1, 1], 't2': [250, 250, 250], 't3': [100, 0, 0]}}
 MEN = {'hm1': None, 'hm2': None, 'tm': [0.6, 0.3, 0.1], 'bw': None, 'bf': None, 'rm': [0.7, 0.15, 0.15],
        'sm': None, 'ah': None, 'aw2': None}
-WOMEN = {'hf1': None, 'hf2': None, 'rf': None, 'sf': None, 'ah': None, 'ah2': None, 'af': None,
+WOMEN = {'hf1': None, 'hf2': None, 'hf3': None, 'rf': None, 'sf': None, 'ah': None, 'ah2': None, 'af': None,
          'xoff': None}
 FILES = {'hombre': dict(MEN, a__beard_bushy=None), 'nino': dict(MEN, a__beard_bushy=None),
          'mujer': WOMEN, 'nina': WOMEN}
@@ -179,13 +181,15 @@ class Synthetic(unittest.TestCase):
         # mujer, age 0: one robe rf (common, 2 colours), shoes sf (no class: common, 2 colours).
         # hair hf1 is ornamented: the head is taken, only the face is left: none or af in 2 colours (its
         # class, common) = 3.
-        # hair hf2: head none, ah (2) or ah2 (2) = 5, times the face 3 = 15. xoff is not drawn.
-        # pieces and their colours: 2 * 2 * (3 + 15) = 72; hair colours without canoso: 3; beard 1;
-        # skin 1 (two names, one colour); eyes 1; expression A only (B weighs 0) -> 72 * 3 = 216.
-        self.assertEqual(self.spaces[('mujer', 0)].count(), 216)
-        # age 1: hf2 is young_only, only hf1: 2 * 2 * 3 = 12; hair colours 3 + canoso = 4 -> 12 * 4 = 48
-        self.assertEqual(self.spaces[('mujer', 1)].count(), 48)
-        # age 2: the greys (canoso, plateado, blanco) add only canoso to the same 4 colours -> 48
+        # hairs hf2 and hf3: head none, ah (2) or ah2 (2) = 5, times the face 3 = 15 each. xoff is not drawn.
+        # pieces and their colours: 2 * 2 * (3 + 15 + 15) = 132; hair colours without canoso: 3; beard 1;
+        # skin 1 (two names, one colour); eyes 1; expression A only (B weighs 0) -> 132 * 3 = 396.
+        self.assertEqual(self.spaces[('mujer', 0)].count(), 396)
+        # age 1: hf2 is young_only: hf1 and hf3 (hf1 weighs more, which does not count):
+        # 2 * 2 * (3 + 15) = 72; hair colours 3 + canoso = 4 -> 72 * 4 = 288
+        self.assertEqual(self.spaces[('mujer', 1)].count(), 288)
+        # age 2: only the sober hf1: 2 * 2 * 3 = 12; the greys (canoso, plateado, blanco) add only canoso
+        # to the same 4 colours -> 48
         self.assertEqual(self.spaces[('mujer', 2)].count(), 48)
 
     def test_children_are_young_and_beardless(self):
@@ -216,6 +220,18 @@ class Synthetic(unittest.TestCase):
     def test_young_only_holds_for_men(self):
         self.assertEqual(self.spaces[('hombre', 0)].hairs, ['hm1', 'hm2'])
         self.assertEqual(self.spaces[('hombre', 1)].hairs, ['hm1'])
+
+    def test_old_women_only_sober_hair_men_unchanged(self):
+        self.assertEqual(self.spaces[('mujer', 0)].hairs, ['hf1', 'hf2', 'hf3'])
+        self.assertEqual(self.spaces[('mujer', 1)].hairs, ['hf1', 'hf3'])
+        self.assertEqual(self.spaces[('mujer', 2)].hairs, ['hf1'])
+        # the girl is only young: every hair of hers stays
+        self.assertEqual(self.spaces[('nina', 0)].hairs, ['hf1', 'hf2', 'hf3'])
+        # the men have no sober hairstyle: the old keep every one that is not young_only
+        self.assertEqual(self.spaces[('hombre', 2)].hairs, ['hm1'])
+        # and the walk of every path agrees: no old woman drawn with hf3
+        hairs = {p for k in self.found[('mujer', 2)] for p in k[3] if CUR['pieces'][p]['slot'] == 'hair'}
+        self.assertEqual(hairs, {'hf1'})
 
     def test_body_without_tops(self):
         self.assertEqual(self.spaces[('mujer', 0)].outfits, [(('rf',), 'common')])

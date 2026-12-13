@@ -59,6 +59,36 @@ class Rules(unittest.TestCase):
         for c in grown:
             self.assertFalse(CUR['pieces'][c['pieces'][0]].get('young_only'), c['pieces'][0])
 
+    def test_old_women_wear_only_sober_hair(self):
+        sober = {n for n, m in CUR['pieces'].items() if m['slot'] == 'hair' and m['sex'] == 'f' and m.get('sober')}
+        self.assertTrue(sober, 'the women have sober hairstyles')
+        old = [c for c in PEOPLE if c['body'] == 'mujer' and c['age'] == 2]
+        self.assertTrue(old)
+        self.assertEqual({c['pieces'][0] for c in old} - sober, set())
+        # every sober one comes out, not a single favourite
+        self.assertEqual({c['pieces'][0] for c in old}, sober)
+
+    def test_sober_hair_weighs_more_for_the_grown_women(self):
+        # its share among the grown women is the share hair_choices gives it, above an even one
+        grown = [c for c in PEOPLE if c['body'] == 'mujer' and c['age'] == 1]
+        names = sorted(n for n, m in CUR['pieces'].items() if m['slot'] == 'hair' and m['sex'] in ('f', 'both')
+                       and os.path.exists(os.path.join(LIB, 'mujer', n + '.glb')))
+        choices = g.hair_choices(CUR['pieces'], names, 1)
+        want = sum(w for n, w in choices if CUR['pieces'][n].get('sober')) / sum(w for _, w in choices)
+        even = sum(1 for n, _ in choices if CUR['pieces'][n].get('sober')) / len(choices)
+        self.assertGreater(want, even)
+        got = sum(1 for c in grown if CUR['pieces'][c['pieces'][0]].get('sober')) / len(grown)
+        self.assertAlmostEqual(got, want, delta=0.04)
+        # and every hairstyle a grown woman could draw before still comes out
+        self.assertEqual({c['pieces'][0] for c in grown}, {n for n, _ in choices})
+
+    def test_old_men_keep_their_hairstyles(self):
+        # no man's hairstyle is sober: the old men draw every one that is not young_only, as before
+        old = {c['pieces'][0] for c in PEOPLE if c['body'] == 'hombre' and c['age'] == 2}
+        names = {n for n, m in CUR['pieces'].items() if m['slot'] == 'hair' and m['sex'] == 'm'
+                 and not m.get('young_only') and os.path.exists(os.path.join(LIB, 'hombre', n + '.glb'))}
+        self.assertEqual(old, names)
+
     def test_every_age_drawn_for_grown_ups(self):
         self.assertEqual({c['age'] for c in PEOPLE if c['body'] in ('hombre', 'mujer')}, {0, 1, 2})
 
@@ -127,6 +157,143 @@ class Rules(unittest.TestCase):
         for c in PEOPLE:
             if c['age'] == 0: self.assertNotEqual(c['names']['hair'], 'canoso')
         self.assertTrue(any(c['names']['hair'] == 'canoso' for c in PEOPLE if c['age'] == 1))
+
+    def test_grey_shares_by_age(self):
+        # greying by its chance; the rest draw any colour but canoso, silver and white among them
+        greys = {1: {'canoso'}, 2: {'canoso', 'plateado', 'blanco'}}
+        others = [k for k in PAL['hair'] if k != 'canoso']
+        for age in (1, 2):
+            ppl = [c for c in PEOPLE if c['age'] == age]
+            p = g.GREY_CHANCE[age]
+            want = p + (1 - p) * sum(1 for k in others if k in greys[age]) / len(others)
+            got = sum(1 for c in ppl if c['names']['hair'] in greys[age]) / len(ppl)
+            self.assertAlmostEqual(got, want, delta=0.03, msg='age %d' % age)
+        self.assertGreaterEqual(g.GREY_CHANCE[2], 0.9)
+
+
+class WithTheBuns(unittest.TestCase):
+    """The bun hairstyles of block 6, with the cards add_piece.py tries them with, in a copy of the curation
+    over a library linking the real one (an empty mesh stands for each, as only its being there counts):
+    the topknot crown comes out on the topknot and on no other hair; the old women draw only sober hair,
+    the low bun and the high bun without its flower among it; the old men keep every hairstyle (the
+    topknot is not sober); the girl never draws the low bun; the high bun's pin takes the place of a head
+    ornament; and the count still holds every draw."""
+    import add_piece as A
+    CARDS = {'a__hair_topknot': A.make_card('hair', 'm', 'Moño alto', bun=True),
+             'a__hair_low_bun': A.make_card('hair', 'f', 'Moño bajo', sober=True, not_on=['nina']),
+             'h435323__hair_noflower': A.make_card('hair', 'f', 'Moño alto con horquilla', sober=True, bun=True,
+                                                   ornamented=True)}
+    WHERE = {'a__hair_topknot': ('hombre', 'nino'), 'a__hair_low_bun': ('mujer', 'nina'),
+             'h435323__hair_noflower': ('mujer', 'nina')}
+    N = 6000
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        cls.lib = os.path.join(cls.tmp, 'lib')
+        for body in g.BODIES:
+            here = os.path.join(cls.lib, body); os.makedirs(here)
+            for f in os.listdir(os.path.join(LIB, body)): os.symlink(os.path.join(LIB, body, f), os.path.join(here, f))
+        for piece, bodies in cls.WHERE.items():
+            for body in bodies:
+                # once a bun is in the real library its link is here: writing through it emptied the real file
+                place = os.path.join(cls.lib, body, piece + '.glb')
+                if os.path.lexists(place): os.remove(place)
+                open(place, 'w').close()
+        cur = json.loads(json.dumps(CUR))
+        cur['pieces'].update(cls.CARDS)
+        cls.curation = os.path.join(cls.tmp, 'curation.json')
+        with open(cls.curation, 'w') as f: json.dump(cur, f)
+        old = os.environ.get('CLOTH_CURATION'); os.environ['CLOTH_CURATION'] = cls.curation
+        try: cls.cur, cls.pal = g.load(cls.lib)
+        finally:
+            if old is None: os.environ.pop('CLOTH_CURATION')
+            else: os.environ['CLOTH_CURATION'] = old
+        rng = random.Random(11)
+        cls.drawn = {(b, a): [g.draw(cls.lib, cls.cur, cls.pal, rng, age=a, body=b) for _ in range(cls.N)]
+                     for b, a in (('hombre', 0), ('hombre', 2), ('nino', 0), ('mujer', 2), ('mujer', 1), ('nina', 0))}
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil; shutil.rmtree(cls.tmp)
+
+    def hairs(self, body, age):
+        return {c['pieces'][0] for c in self.drawn[(body, age)]}
+
+    def test_the_crown_on_the_topknot_and_only_there(self):
+        crowned = 0
+        for key, people in self.drawn.items():
+            for c in people:
+                if 'a__topknot_crown' in c['pieces']:
+                    self.assertTrue(self.cur['pieces'][c['pieces'][0]].get('bun'), c['pieces'])
+                    self.assertEqual(c['pieces'][0], 'a__hair_topknot')
+                    crowned += 1
+        # the crown is drawn at last: it never was, with no hairstyle to sit on
+        self.assertGreater(crowned, 0)
+
+    def test_old_women_draw_the_sober_buns(self):
+        sober = {n for n, m in self.cur['pieces'].items() if m['slot'] == 'hair' and m['sex'] == 'f' and m.get('sober')}
+        got = self.hairs('mujer', 2)
+        self.assertEqual(got - sober, set())
+        self.assertIn('a__hair_low_bun', got); self.assertIn('h435323__hair_noflower', got)
+        # the grown women draw them too, weighed as hair_choices says (SOBER_WEIGHT), above an even share
+        grown = [c['pieces'][0] for c in self.drawn[('mujer', 1)]]
+        names = sorted(n for n, m in self.cur['pieces'].items() if m['slot'] == 'hair' and m['sex'] == 'f'
+                       and os.path.exists(os.path.join(self.lib, 'mujer', n + '.glb')))
+        choices = dict(g.hair_choices(self.cur['pieces'], names, 1))
+        want = choices['a__hair_low_bun'] / sum(choices.values())
+        self.assertGreater(want, 1 / len(choices))
+        self.assertAlmostEqual(grown.count('a__hair_low_bun') / self.N, want, delta=0.012)
+
+    def test_old_men_keep_every_hairstyle_with_the_topknot(self):
+        men = {n for n, m in self.cur['pieces'].items() if m['slot'] == 'hair' and m['sex'] == 'm'
+               and not m.get('young_only')}
+        self.assertEqual(self.hairs('hombre', 2), men)
+        self.assertIn('a__hair_topknot', self.hairs('nino', 0))
+
+    def test_the_girl_never_draws_the_low_bun(self):
+        got = self.hairs('nina', 0)
+        self.assertNotIn('a__hair_low_bun', got)
+        self.assertIn('h435323__hair_noflower', got)
+
+    def test_the_pin_fills_the_head(self):
+        for people in self.drawn.values():
+            for c in people:
+                if c['pieces'][0] != 'h435323__hair_noflower': continue
+                heads = [p for p in c['pieces'][1:] if self.cur['pieces'][p].get('place') == 'head']
+                self.assertEqual(heads, [], c['pieces'])
+
+    def test_the_count_holds_every_draw(self):
+        spaces = cl.spaces_of(self.lib, self.cur, self.pal)
+        for people in self.drawn.values():
+            for c in people: self.assertEqual(cl.is_valid(c, spaces), [], c['pieces'])
+        before = cl.count_all(LIB, CUR, PAL)['total']
+        self.assertGreater(cl.count_all(self.lib, self.cur, self.pal)['total'], before)
+
+
+class HairChoices(unittest.TestCase):
+    """generate.hair_choices on made-up curation entries."""
+    P = {'plain': {}, 'girl': {'young_only': True}, 'neat': {'sober': True}, 'bun': {'sober': True}}
+
+    def test_young_draw_every_hair_evenly(self):
+        self.assertEqual(g.hair_choices(self.P, ['bun', 'girl', 'neat', 'plain'], 0),
+                         [('bun', 1.0), ('girl', 1.0), ('neat', 1.0), ('plain', 1.0)])
+
+    def test_grown_lose_the_girlish_and_weigh_the_sober(self):
+        w = g.SOBER_WEIGHT[1]
+        self.assertGreater(w, 1.0)
+        self.assertEqual(g.hair_choices(self.P, ['bun', 'girl', 'neat', 'plain'], 1),
+                         [('bun', w), ('neat', w), ('plain', 1.0)])
+
+    def test_old_only_the_sober(self):
+        self.assertEqual(g.hair_choices(self.P, ['bun', 'girl', 'neat', 'plain'], 2), [('bun', 1.0), ('neat', 1.0)])
+
+    def test_old_without_sober_hair_keep_the_rest(self):
+        # a sex with no sober hairstyle (the men's) is left as it was: only the girlish ones go
+        self.assertEqual(g.hair_choices(self.P, ['girl', 'plain'], 2), [('plain', 1.0)])
+
+    def test_no_hair_left(self):
+        self.assertEqual(g.hair_choices(self.P, ['girl'], 2), [])
 
     def test_everyday_expressions_only(self):
         special = set(CUR['expressions']['special_moments_only'])

@@ -132,6 +132,7 @@ if 'piezas' in PARTS:
             for n in names:
                 who = ', '.join(BODY_NAME[b] for b in SEX_BODIES[PIECES[n]['sex']] if has(b, n))
                 extra = ' · solo jóvenes' if PIECES[n].get('young_only') else ''
+                extra += ' · sobrio (ancianas)' if PIECES[n].get('sober') else ''
                 extra += ' · %s' % PIECES[n]['class'] if 'class' in PIECES[n] else ''
                 extra += ' · abierto' if PIECES[n].get('open') else (' · cerrado' if slot == 'shoes' else '')
                 label = '%s\n%s · lo llevan: %s%s' % (PIECES[n]['name'], n.split('__')[0], who, extra)

@@ -31,22 +31,60 @@ const UAL := {
 	"ual2": "res://art_bases/quaternius/ual2/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb",
 }
 
-## The poses made here, for what the libraries lack. Each bone points along a direction in world space
-## (the body faces +Z, its left is +X, Y is up); a bone not listed turns with its parent. hips_seat: the
-## hips' height over the floor, as a share of their standing height (0 to sit on the floor).
+## The poses made here, for what the libraries lack. hips_seat: the hips' height over the floor, as a
+## share of their standing height (0 to sit on the floor). In world space the body faces +Z, its left is
+## +X, Y is up; at rest (the T pose) the arms reach out sideways, the palms down, the thumbs forward.
+##   dirs   bone -> the direction it points along, in world space (the shortest turn from its rest one).
+##   roll   (optional) bone in dirs -> degrees it then twists about its own axis, right-handed about the
+##          direction it points along. The shortest turn carries no twist: this is how a palm is turned.
+##          E.g. a left forearm pointing forward (+Z), its palm down: +90 turns the palm out (+X), -90 in
+##          (-X), 180 up; on the right arm the signs swap (a mirror).
+##   bend   (optional) bone not in dirs -> [axis, degrees]: it bends from its parent by that turn about
+##          the axis, the axis as it lies at rest (T pose, world space; right-handed). The joints of a
+##          finger bent one after another curl it, each carrying the bends before it: at rest the right
+##          hand's fingers point -X with the palm down, so +Z curls them into the palm (-Z on the left).
+##   lay_palm (optional) [reach, lift]: the left upper arm and forearm aimed again on each body so that
+##          the left palm lies on the right fist (see _lay_palm); their dirs are the starting guess.
+## A bone in none of them turns with its parent.
+const _CURL := Vector3(0, 0, 1)  # the right hand's fingers curl about it, toward the palm
 const MADE := {
-	# sitting cross-legged on the floor, back straight, the hands resting on the knees
+	# sitting cross-legged on the floor, back straight, the hands resting on the knees. The forearms roll
+	# 20 degrees outward: a wide sleeve's hanging bag swings a little out and back and the hand shows at
+	# its mouth (with the arm capsules of wardrobe.gd the sleeves already fall clear of the hands; at 45
+	# the bags stood out sideways like stiff wings, the worse look from the front)
 	"meditate": {"hips_seat": 0.17, "dirs": {
 		"J_Bip_L_UpperLeg": Vector3(0.8, -0.16, 0.55), "J_Bip_R_UpperLeg": Vector3(-0.8, -0.16, 0.55),
 		"J_Bip_L_LowerLeg": Vector3(-0.97, -0.04, 0.12), "J_Bip_R_LowerLeg": Vector3(0.97, -0.1, 0.12),
 		"J_Bip_L_UpperArm": Vector3(0.25, -0.93, 0.25), "J_Bip_R_UpperArm": Vector3(-0.25, -0.93, 0.25),
 		"J_Bip_L_LowerArm": Vector3(0.45, -0.55, 0.7), "J_Bip_R_LowerArm": Vector3(-0.45, -0.55, 0.7),
-	}},
-	# standing, the right fist held in the left palm before the chest
-	"salute": {"hips_seat": 1.0, "dirs": {
-		"J_Bip_L_UpperArm": Vector3(0.3, -0.86, 0.42), "J_Bip_R_UpperArm": Vector3(-0.3, -0.86, 0.42),
-		"J_Bip_L_LowerArm": Vector3(-0.8, 0.25, 0.55), "J_Bip_R_LowerArm": Vector3(0.8, 0.25, 0.55),
-		"J_Bip_L_Hand": Vector3(-0.55, 0.5, 0.67), "J_Bip_R_Hand": Vector3(0.75, 0.0, 0.66),
+	}, "roll": {"J_Bip_L_LowerArm": 20.0, "J_Bip_R_LowerArm": -20.0}},
+	# standing, the right fist held in the left palm before the chest: the fist's knuckles point forward
+	# and left, its thumb up and its palm toward the chest; the left hand stands upright before it, fingers
+	# up, its palm laid on the fist's front. The joined hands a little below the shoulders (between the
+	# chest and the chin, the left fingertips under the mouth), some 0.17 k before the chest, the elbows out
+	# and a little lower than the hands:
+	# the arms round. The left arm reaches the fist on each body (lay_palm): its palm's middle 0.031 k off
+	# the fist's middle, which puts the skins a hair apart (0.001 to 0.004 k on the four bodies)
+	# The forearms roll so that the side a sleeve hangs from at rest faces down again (right 77, left -41):
+	# the shortest turn of a forearm brought across the chest left it facing forward or up, and a wide
+	# sleeve's bag stood up beside the face like a wing; rolled, the bags lie along the forearms.
+	"salute": {"hips_seat": 1.0, "lay_palm": [0.031, 0.012], "dirs": {
+		"J_Bip_L_UpperArm": Vector3(0.445, -0.483, 0.754), "J_Bip_R_UpperArm": Vector3(-0.487, -0.458, 0.744),
+		"J_Bip_L_LowerArm": Vector3(-0.772, 0.197, 0.605), "J_Bip_R_LowerArm": Vector3(0.856, 0.303, 0.419),
+		"J_Bip_L_Hand": Vector3(-0.05, 0.97, 0.22), "J_Bip_R_Hand": Vector3(0.75, 0.0, 0.66),
+	}, "roll": {"J_Bip_L_Hand": 180.0, "J_Bip_R_Hand": 90.0, "J_Bip_R_LowerArm": 77.0, "J_Bip_L_LowerArm": -41.0}, "bend": {
+		# the four fingers curled into the palm: knuckle, middle and last joint
+		"J_Bip_R_Index1": [_CURL, 80.0], "J_Bip_R_Index2": [_CURL, 100.0], "J_Bip_R_Index3": [_CURL, 60.0],
+		"J_Bip_R_Middle1": [_CURL, 80.0], "J_Bip_R_Middle2": [_CURL, 100.0], "J_Bip_R_Middle3": [_CURL, 60.0],
+		"J_Bip_R_Ring1": [_CURL, 80.0], "J_Bip_R_Ring2": [_CURL, 100.0], "J_Bip_R_Ring3": [_CURL, 60.0],
+		"J_Bip_R_Little1": [_CURL, 80.0], "J_Bip_R_Little2": [_CURL, 100.0], "J_Bip_R_Little3": [_CURL, 60.0],
+		# the thumb brought under the palm, then folded across the curled fingers
+		"J_Bip_R_Thumb1": [Vector3(0.65, -0.04, 0.76), 40.0], "J_Bip_R_Thumb2": [Vector3(0.12, -0.99, 0.09), 92.0],
+		"J_Bip_R_Thumb3": [Vector3(0.43, -0.75, 0.51), 20.0],
+		# the left thumb a little in: drawn toward the index, then bent toward the palm (at rest it points
+		# forward and out, 40 degrees off the fingers, and the palm faces down)
+		"J_Bip_L_Thumb1": [Vector3(0, 1, 0), 15.0], "J_Bip_L_Thumb2": [Vector3(0.62, 0, -0.79), 15.0],
+		"J_Bip_L_Thumb3": [Vector3(0.62, 0, -0.79), 15.0],
 	}},
 }
 
@@ -57,14 +95,16 @@ static func _skel(n: Node) -> Skeleton3D:
 	return n.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 
 
-## A Quaternius library, loaded once and kept hidden in the world (its skeleton poses only in the tree).
+## A Quaternius library, loaded once and kept hidden under the tree's root (its skeleton poses only in
+## the tree): not under `world`, which may be freed while the library stays cached for the next caller.
 static func _source(lib: String, world: Node) -> Node3D:
-	if _sources.has(lib) and is_instance_valid(_sources[lib]): return _sources[lib]
+	if _sources.has(lib) and is_instance_valid(_sources[lib]) and not (_sources[lib] as Node).is_queued_for_deletion(): return _sources[lib]
 	if not UAL.has(lib): push_error("no animation library %s" % lib); return null
 	var doc := GLTFDocument.new(); var st := GLTFState.new()
 	if doc.append_from_file(ProjectSettings.globalize_path(UAL[lib]), st) != OK: push_error("cannot load %s" % UAL[lib]); return null
 	var src := doc.generate_scene(st) as Node3D
-	src.visible = false; world.add_child(src)
+	src.visible = false
+	(world.get_tree().root if world.is_inside_tree() else world).add_child(src)
 	_sources[lib] = src
 	return src
 
@@ -112,20 +152,74 @@ static func _rest_dir(bs: Skeleton3D, bone: int) -> Vector3:
 	return tip.normalized()
 
 
-## The turns of a pose made here: each listed bone the shortest turn from its rest direction to its own;
-## a bone not listed keeps its parent's turn (it moves as one with it).
+## The turns of a pose made here: each bone in dirs the shortest turn from its rest direction to its own,
+## then its roll about that direction; each bone in bend its parent's turn and then its own bend (taken
+## at rest); any other bone keeps its parent's turn (it moves as one with it). With lay_palm, the left
+## upper arm and forearm are then aimed again on this body so that the left palm lies on the right fist.
 static func made_turns(bs: Skeleton3D, pose: String) -> Dictionary:
 	var spec: Dictionary = MADE[pose]
+	var dirs: Dictionary = (spec.dirs as Dictionary).duplicate()
+	var turns := _turns(bs, dirs, spec.get("roll", {}), spec.get("bend", {}))
+	if spec.has("lay_palm"):
+		dirs.merge(_lay_palm(bs, turns, spec.lay_palm), true)
+		turns = _turns(bs, dirs, spec.get("roll", {}), spec.get("bend", {}))
+	return turns
+
+
+static func _turns(bs: Skeleton3D, dirs: Dictionary, roll: Dictionary, bend: Dictionary) -> Dictionary:
 	var turns := {}
 	for i in bs.get_bone_count():
 		var name := String(bs.get_bone_name(i))
 		var par := bs.get_bone_parent(i)
 		var inherited: Basis = turns.get(String(bs.get_bone_name(par)), Basis()) if par != -1 else Basis()
-		if spec.dirs.has(name):
-			turns[name] = Basis(Quaternion(_rest_dir(bs, i), (spec.dirs[name] as Vector3).normalized()))
+		if dirs.has(name):
+			var to := (dirs[name] as Vector3).normalized()
+			turns[name] = Basis(to, deg_to_rad(roll.get(name, 0.0))) * Basis(Quaternion(_rest_dir(bs, i), to))
+		elif bend.has(name):
+			turns[name] = inherited * Basis((bend[name][0] as Vector3).normalized(), deg_to_rad(bend[name][1]))
 		else:
 			turns[name] = inherited
 	return turns
+
+
+## Where a bone stands once every bone has taken its turn (the hips where they rest): its parent's place
+## and the parent's turn carried onto the rest offset between them.
+static func _at(bs: Skeleton3D, turns: Dictionary, name: String, seen: Dictionary) -> Vector3:
+	var i := bs.find_bone(name)
+	if seen.has(i): return seen[i]
+	var par := bs.get_bone_parent(i)
+	var o := bs.get_bone_global_rest(i).origin
+	if par != -1:
+		var pname := String(bs.get_bone_name(par))
+		o = _at(bs, turns, pname, seen) + (turns[pname] as Basis) * (o - bs.get_bone_global_rest(par).origin)
+	seen[i] = o
+	return o
+
+
+## The left upper arm's and forearm's directions that lay the left palm on the right fist of this body:
+## the palm's middle (halfway from the wrist to the middle finger's knuckle) `at[0]` k off the fist's
+## middle along the palm's normal and `at[1]` k up along its fingers, k the head's height. The hands keep
+## their turns; a two-bone reach of the arm, the elbow on the side the listed directions put it. Shared
+## directions alone left the palm up to 0.03 k off or inside the fist, the bodies' arms not alike.
+static func _lay_palm(bs: Skeleton3D, turns: Dictionary, at: Array) -> Dictionary:
+	var k := bs.get_bone_global_rest(bs.find_bone("J_Bip_C_Head")).origin.y
+	var seen := {}
+	var rpalm := (_at(bs, turns, "J_Bip_R_Hand", seen) + _at(bs, turns, "J_Bip_R_Middle1", seen)) / 2.0
+	var fist := (_at(bs, turns, "J_Bip_R_Middle1", seen) + _at(bs, turns, "J_Bip_R_Middle2", seen) + rpalm) / 3.0
+	var lt: Basis = turns["J_Bip_L_Hand"]
+	var normal := (lt * Vector3.DOWN).normalized()  # the palm faces down at rest, the fingers +X
+	var up := (lt * Vector3.RIGHT).normalized()
+	var s := _at(bs, turns, "J_Bip_L_UpperArm", seen); var e := _at(bs, turns, "J_Bip_L_LowerArm", seen)
+	var w := _at(bs, turns, "J_Bip_L_Hand", seen)
+	var lpalm := (w + _at(bs, turns, "J_Bip_L_Middle1", seen)) / 2.0
+	var target := w + (fist - normal * float(at[0]) * k + up * float(at[1]) * k) - lpalm
+	var la := s.distance_to(e); var lb := e.distance_to(w)
+	var d := clampf(s.distance_to(target), absf(la - lb) + 1e-4, la + lb - 1e-4)
+	var axis := (target - s).normalized()
+	var cos_a := (la * la + d * d - lb * lb) / (2.0 * la * d)
+	var side := (e - s) - axis * (e - s).dot(axis)
+	var elbow := s + axis * la * cos_a + side.normalized() * la * sqrt(maxf(0.0, 1.0 - cos_a * cos_a))
+	return {"J_Bip_L_UpperArm": (elbow - s).normalized(), "J_Bip_L_LowerArm": (s + axis * d - elbow).normalized()}
 
 
 ## Poses the body as `pose` says (see the top). Returns false, leaving the body as it was, if the pose is

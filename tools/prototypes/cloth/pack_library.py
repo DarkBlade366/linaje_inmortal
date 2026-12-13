@@ -33,6 +33,15 @@ SEX = {'hombre': 'm', 'nino': 'm', 'mujer': 'f', 'nina': 'f'}
 # specks of the next colour on it, and garments are light anyway.
 RATIO = {'hair': 0.3, 'accessory': 1.0}
 RATIO_DEFAULT = 1.0
+
+
+def ratio_for(slot, meta):
+    """The share of its triangles a piece keeps: its slot's (RATIO), but all of them for a piece made by
+    code (build_ornaments.py: its 'source'), already as light as it should be. A hairstyle made there,
+    thinned like a harvested one, lost its parting, came out jagged at the crown and its strands blotched
+    (revision/bloque6/monos/adelgazado_30.png)."""
+    if meta.get('source') == 'build_ornaments.py': return 1.0
+    return RATIO.get(slot, RATIO_DEFAULT)
 # The face shapes the game uses: the everyday and special expressions, closed
 # and smiling eyes (blinking, meditating) and the five vowels (speaking). The
 # other forty-odd VRoid shapes are dropped: they were three quarters of a body.
@@ -303,7 +312,8 @@ def main():
             glb = os.path.join(lib, body, name + '.glb')
             if card['sex'] not in (SEX[body], 'both') or not os.path.exists(glb):
                 continue
-            lines.append(card_of(lib, body, name, here, textures, RATIO.get(card['slot'], RATIO_DEFAULT)))
+            meta = json.load(open(os.path.join(lib, body, name + '.json')))
+            lines.append(card_of(lib, body, name, here, textures, ratio_for(card['slot'], meta)))
         listing = os.path.join(here, 'meshes.txt')
         open(listing, 'w').write('\n'.join(lines) + '\n')
         jobs[body] = listing

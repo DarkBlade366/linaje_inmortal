@@ -16,7 +16,9 @@ TOES_HOLE pixels from any side lists the shoe as TOES. Skin turned into cloth is
 which poked out through a strap, now under it (counting all the skin lost listed good sandals).
 
 Every garment is also checked the other way: skin above the foot that the rule turned into background
-(more than HOLE_PX pixels) is listed as HOLE, a rule hiding skin no cloth covers.
+(more than HOLE_PX pixels) is listed as HOLE, a rule hiding skin no cloth covers; in every pose of POSES
+too, against the same pose photographed with nothing hidden (only holes onto the background are seen: one
+showing the body's far side through it is not).
 POSES=<pose>,...: every garment is also checked, the same way, in each of these poses (retarget.gd: a
 frame of a Quaternius animation like ual1:Sitting_Idle_Loop@0.8, or a pose made there like meditate).
 POSES=close takes the poses a character is seen in up close (CLOSE). In a pose only skin poking through
@@ -40,6 +42,9 @@ CLOSED = 0.9
 # the sole the foot is taken to reach, in pixels (the camera shows every body at 900 / 1.95 px a metre)
 TOES_HOLE = 40
 HOLE_PX = 40
+# a side view this much the same as the front view (shared share of their silhouettes) was not turned
+TURN_SAME = 0.97
+SHOOT_TRIES = 3
 FOOT_PX = 45
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OPEN = {n for n, m in json.load(open(os.environ.get('CLOTH_CURATION') or os.path.join(ROOT, 'curation.json')))['pieces'].items()
@@ -140,14 +145,47 @@ def save_patches(cell, body, n, tag, yaw):
     return len(found)
 
 
+def silhouette(cell):
+    """The set of pixels that are not background."""
+    px = cell.load()
+    return {(x, y) for y in range(0, cell.size[1], 3) for x in range(0, cell.size[0], 3) if not background(px[x, y])}
+
+
+def unturned(im, n):
+    """The rows of a sheet whose side view is the same picture as its front view: a view not drawn turned
+    (under load the viewer once took the picture before drawing the turned camera, and the check then read
+    the whole difference between a front and a side view as skin gone)."""
+    rows = []
+    for k in range(n):
+        a = silhouette(im.crop((0, k * CH, CW, (k + 1) * CH)))
+        b = silhouette(im.crop((CW, k * CH, 2 * CW, (k + 1) * CH)))
+        if a and len(a & b) > TURN_SAME * len(a | b): rows.append(k)
+    return rows
+
+
 def shoot(people, sheet, nohide=False):
     pj = sheet[:-4] + '_people.json'; json.dump(people, open(pj, 'w'))
     env = dict(os.environ, PEOPLE=pj, PACK=PACK, CELL='1', POKE_TEST='1', YAWS=','.join(map(str, YAWS)))
     if nohide: env['NO_HIDE'] = '1'
-    subprocess.run(['nice', 'timeout', '1500', 'godot', '--path', GAME, '-s',
-                    os.path.join(ROOT, 'wardrobe.gd'), '--', sheet, 'x', 'x'],
-                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    return Image.open(sheet).convert('RGB')
+    why = ''
+    for attempt in range(SHOOT_TRIES):
+        # a sheet left from an earlier try must not be read as this one's
+        if os.path.exists(sheet): os.remove(sheet)
+        r = subprocess.run(['nice', 'timeout', '1500', 'godot', '--path', GAME, '-s',
+                            os.path.join(ROOT, 'wardrobe.gd'), '--', sheet, 'x', 'x'],
+                           env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
+        if not os.path.exists(sheet):
+            # under load the viewer once ended without writing the sheet (a girl's salute): try again
+            tail = ' | '.join((r.stderr or '').strip().splitlines()[-3:])
+            why = 'no sheet written (exit %s%s)' % (r.returncode, ': ' + tail if tail else '')
+            print('RESHOOT', os.path.basename(sheet), why, file=sys.stderr)
+            continue
+        im = Image.open(sheet).convert('RGB')
+        bad_rows = unturned(im, len(people))
+        if not bad_rows: return im
+        why = 'rows %s still not turned' % bad_rows
+        print('RESHOOT', os.path.basename(sheet), 'rows not turned', bad_rows, file=sys.stderr)
+    sys.exit('%s: %s after %d tries' % (sheet, why, SHOOT_TRIES))
 
 
 os.makedirs(OUT, exist_ok=True)
@@ -188,12 +226,20 @@ for body in BODIES:
                 continue
             bad += save_patches(cell, body, n, '', yaw)
     for pose in POSES:
-        posed = shoot([dict(p, pose=pose) for p in people], os.path.join(OUT, '%s_%s_sheet.png' % (
-            body, pose.replace(':', '-').replace('@', '-'))))
+        tag = pose.replace(':', '-').replace('@', '-')
+        posed = shoot([dict(p, pose=pose) for p in people], os.path.join(OUT, '%s_%s_sheet.png' % (body, tag)))
+        # the skin the pose's family hides must still be under cloth in the pose: a hole is looked for too
+        posed_bare = shoot([dict(p, pose=pose) for p in people], os.path.join(OUT, '%s_%s_bare.png' % (body, tag)),
+                           nohide=True)
         for k, n in enumerate(names):
             if n in OPEN: continue  # an open shoe shows the toes in every pose
             for j, yaw in enumerate(YAWS):
-                bad += save_patches(posed.crop((j * CW, k * CH, (j + 1) * CW, (k + 1) * CH)), body, n, pose, yaw)
+                box = (j * CW, k * CH, (j + 1) * CW, (k + 1) * CH)
+                gone = skin_gone(posed.crop(box), posed_bare.crop(box))
+                if gone > HOLE_PX:
+                    bad += 1
+                    print('HOLE', body, n, pose, 'yaw', yaw, 'skin gone', gone)
+                bad += save_patches(posed.crop(box), body, n, pose, yaw)
     print('CHECKED', body, len(names), 'garments', 'in %d poses' % len(POSES) if POSES else '')
 print('POKES', bad)
 sys.exit(1 if bad else 0)

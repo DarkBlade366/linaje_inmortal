@@ -143,7 +143,12 @@ def main():
             for k, v in info.items():
                 lab = to_lab(np.array([v['zones'][0]['colour']]))[0]
                 v['keep'] = is_ornament(lab, ref_lab)
-        info = {'images': info, 'materials': glb_materials(p)}
+        mats = glb_materials(p)
+        # an ornament's stone or metal (a material named *_STONE or *_METAL, build_ornaments.py) is
+        # painted in its own colour: its texture is kept, not dyed
+        for m, img in mats.items():
+            if ('_STONE' in m or '_METAL' in m) and img in info: info[img]['keep'] = True
+        info = {'images': info, 'materials': mats}
         json.dump(info, open(os.path.join(out_dir, base + '__dye.json'), 'w'), indent=1)
         print('DYE', base, {k: len(v['zones']) for k, v in info['images'].items()})
 

@@ -23,13 +23,7 @@ func _load(path: String) -> Node3D:
 func _dress(piece: Node3D) -> Array:
 	var made := []
 	var ps := _skel(piece)
-	for i in ps.get_bone_count():
-		var nm := ps.get_bone_name(i)
-		if body_skel.find_bone(nm) != -1: continue
-		var j := body_skel.add_bone(nm)
-		var par := ps.get_bone_parent(i)
-		if par != -1: body_skel.set_bone_parent(j, body_skel.find_bone(ps.get_bone_name(par)))
-		body_skel.set_bone_rest(j, ps.get_bone_rest(i)); body_skel.set_bone_pose(j, ps.get_bone_rest(i))
+	add_bones(body_skel, ps)
 	for src in piece.find_children("*", "MeshInstance3D", true, false):
 		var mi := src as MeshInstance3D
 		var named := Skin.new()
@@ -43,32 +37,75 @@ func _dress(piece: Node3D) -> Array:
 	return made
 
 
+## The bones of a piece's skeleton ps that the body's bs lacks, added where the piece has them.
+static func add_bones(bs: Skeleton3D, ps: Skeleton3D) -> void:
+	for i in ps.get_bone_count():
+		var nm := ps.get_bone_name(i)
+		if bs.find_bone(nm) != -1: continue
+		var j := bs.add_bone(nm)
+		var par := ps.get_bone_parent(i)
+		if par != -1: bs.set_bone_parent(j, bs.find_bone(ps.get_bone_name(par)))
+		bs.set_bone_rest(j, ps.get_bone_rest(i)); bs.set_bone_pose(j, ps.get_bone_rest(i))
+
+
 ## Every chain of swinging bones under one root: a chain runs down single children and a new one
 ## starts at every fork.
-func _chains(root: int, out: Array) -> void:
+static func chains(bs: Skeleton3D, root: int, out: Array) -> void:
 	var start := root; var b := root
 	while true:
-		var kids := body_skel.get_bone_children(b)
+		var kids := bs.get_bone_children(b)
 		if kids.size() == 1: b = kids[0]; continue
 		if b != start: out.append([start, b])
-		for k in kids: _chains(k, out)
+		for k in kids: chains(bs, k, out)
 		return
 
 
 func _springs(metas: Array) -> void:
-	var sim := SpringBoneSimulator3D.new(); body_skel.add_child(sim)
+	var sim := build_springs(body_skel, metas, _skel_height() / MAN_HEIGHT)
+	# a body posed at once after it is dressed (a sitting photograph, a character placed seated) left its
+	# cloth where the standing body had it: a skirt's front caught under the thighs that rose through it.
+	# The swinging starts over from the pose the body has on each of its first frames
+	var left := [RESTART_FRAMES]; var me := []
+	var restart := func():
+		if left[0] > 0 and is_instance_valid(sim):
+			left[0] -= 1
+			sim.reset()
+		else:
+			process_frame.disconnect(me[0])
+	me.append(restart)
+	process_frame.connect(restart)
+
+
+## The swinging bones of the garments (metas: their cards) on the body's skeleton bs, under a simulator
+## made for them; k: the body's height over the man's, for the body's capsules.
+static func build_springs(bs: Skeleton3D, metas: Array, k: float) -> SpringBoneSimulator3D:
+	var sim := SpringBoneSimulator3D.new(); bs.add_child(sim)
 	var settings := []
 	for meta in metas:
 		for s in meta.get("springs", []):
 			# the bust is the body's own: letting it swing pushes it through the cloth over it
 			if "Bust" in String(s.root): continue
-			var r := body_skel.find_bone(s.root)
+			var r := bs.find_bone(s.root)
 			if r == -1: continue
-			var ch := []; _chains(r, ch)
+			hang_from_hips(bs, r)
+			var ch := []; chains(bs, r, ch)
 			for c in ch: settings.append([c, s])
 	sim.set_setting_count(settings.size())
+	# a skirt's part hung from the knee (skirt_rig.py) meets only the floor, and lies on it round a body
+	# sitting there; it hangs straight down from the knee, through the shin, which held it off and moved it
+	# standing. A wide sleeve's bag hung from the forearm (sleeve_rig.py) meets the body and the floor: it
+	# falls round the arm and the lap, and lies on the floor round a body meditating there. Nothing else
+	# meets the floor, as before
+	var ground := SpringBoneCollisionPlane3D.new(); ground.name = "Floor"; sim.add_child(ground)
 	for i in settings.size():
 		var c: Array = settings[i][0]; var s: Dictionary = settings[i][1]
+		if "Knee" in String(s.root):
+			sim.set_enable_all_child_collisions(i, false)
+			sim.set_collision_count(i, 1); sim.set_collision_path(i, 0, NodePath("Floor"))
+		elif "SleeveBag" in String(s.root):
+			pass  # every collision under the simulator: the body's capsules and the floor
+		else:
+			sim.set_exclude_collision_count(i, 1); sim.set_exclude_collision_path(i, 0, NodePath("Floor"))
 		sim.set_root_bone(i, c[0]); sim.set_end_bone(i, c[1])
 		sim.set_extend_end_bone(i, true); sim.set_end_bone_length(i, 0.04)
 		sim.set_stiffness(i, float(s.stiffness)); sim.set_drag(i, float(s.drag))
@@ -76,19 +113,76 @@ func _springs(metas: Array) -> void:
 	# the body the swinging cloth and hair cannot pass through, sized for the man and scaled to each body's
 	# height (a child's is smaller). The trunk is wide and flat: two capsules side by side, not one round
 	# one, which stood out in front of the chest and held the front locks of hair in the air
-	var k := _skel_height() / MAN_HEIGHT
-	var limbs := [["J_Bip_C_Hips", 0.10, 0.30, 0.05], ["J_Bip_C_Hips", 0.10, 0.30, -0.05],
-		["J_Bip_C_Chest", 0.085, 0.32, 0.05], ["J_Bip_C_Chest", 0.085, 0.32, -0.05], ["J_Bip_C_Head", 0.10, 0.22, 0.0],
-		["J_Bip_L_UpperLeg", 0.08, 0.42, 0.0], ["J_Bip_R_UpperLeg", 0.08, 0.42, 0.0],
-		["J_Bip_L_LowerLeg", 0.06, 0.42, 0.0], ["J_Bip_R_LowerLeg", 0.06, 0.42, 0.0],
-		["J_Bip_L_UpperArm", 0.05, 0.28, 0.0], ["J_Bip_R_UpperArm", 0.05, 0.28, 0.0],
-		["J_Bip_L_LowerArm", 0.045, 0.26, 0.0], ["J_Bip_R_LowerArm", 0.045, 0.26, 0.0]]
-	for l in limbs:
-		if body_skel.find_bone(l[0]) == -1: continue
+	add_capsules(sim, bs, k)
+	return sim
+
+
+## The body's capsules under the simulator, their sizes times k (a body's height over the man's).
+static func add_capsules(sim: SpringBoneSimulator3D, bs: Skeleton3D, k: float) -> void:
+	for l in TRUNK_CAPSULES:
+		if bs.find_bone(l[0]) == -1: continue
 		var cap := SpringBoneCollisionCapsule3D.new(); sim.add_child(cap)
 		var r: float = l[1] * k; var h: float = l[2] * k
 		cap.set_bone_name(l[0]); cap.set_radius(r); cap.set_height(h)
 		cap.set_position_offset(Vector3(l[3] * k, h / 2.0 - r, 0))
+	for l in LIMB_CAPSULES:
+		var seg := limb_segment(bs, l[0], l[1])
+		if seg == Vector3.ZERO: continue
+		var cap := SpringBoneCollisionCapsule3D.new(); sim.add_child(cap)
+		var r: float = l[2] * k
+		cap.set_bone_name(l[0]); cap.set_radius(r); cap.set_height(seg.length() + 2.0 * r)
+		cap.set_position_offset(seg / 2.0)
+		cap.set_rotation_offset(Quaternion(Vector3.UP, seg.normalized()))
+
+
+## The trunk's capsules: [bone, radius, height, sideways shift], upright from the bone (the trunk's
+## bones point up). Sized for the man.
+const TRUNK_CAPSULES := [["J_Bip_C_Hips", 0.10, 0.30, 0.05], ["J_Bip_C_Hips", 0.10, 0.30, -0.05],
+	["J_Bip_C_Chest", 0.085, 0.32, 0.05], ["J_Bip_C_Chest", 0.085, 0.32, -0.05], ["J_Bip_C_Head", 0.10, 0.22, 0.0]]
+## The limbs' capsules: [bone, the joint it reaches, radius for the man]. A VRoid body's bones all
+## have their own up pointing up in the rest pose, whichever way the limb runs, so a capsule along
+## the bone's up stood up from the knee and out of the shoulder: a sitting body held its skirt up on
+## two posts over the knees, and arms out to the sides spread the long hair. Each runs from its joint
+## to the next instead, as long as the body's own limb.
+const LIMB_CAPSULES := [["J_Bip_L_UpperLeg", "J_Bip_L_LowerLeg", 0.08], ["J_Bip_R_UpperLeg", "J_Bip_R_LowerLeg", 0.08],
+	["J_Bip_L_LowerLeg", "J_Bip_L_Foot", 0.06], ["J_Bip_R_LowerLeg", "J_Bip_R_Foot", 0.06],
+	["J_Bip_L_UpperArm", "J_Bip_L_LowerArm", 0.05], ["J_Bip_R_UpperArm", "J_Bip_R_LowerArm", 0.05],
+	["J_Bip_L_LowerArm", "J_Bip_L_Hand", 0.045], ["J_Bip_R_LowerArm", "J_Bip_R_Hand", 0.045]]
+
+
+## How many frames after it is dressed the swinging starts over from the body's pose (see _springs).
+const RESTART_FRAMES := 3
+
+
+## A skirt's swinging bones come hung from the thighs (VRoid's way), and the whole skirt turned with
+## them: a sitting body held it out level with its thighs in a flat plate, the back and the sides too,
+## swinging or not. A skirt is held at the waist: its back and side flaps hang from the hips instead,
+## and fall from there whichever way the legs go. The front flaps stay on the thighs, which they cover
+## lying on them; hung from the hips they hung straight down and the thighs came out through them (a
+## flap is one stiff bone, two at most, and cannot fold over the knee). The flaps are where they were
+## at rest, and the mesh is bound to the same bones, so a standing body looks the same.
+static func hang_from_hips(bs: Skeleton3D, bone: int) -> void:
+	var hips := bs.find_bone("J_Bip_C_Hips")
+	# a skirt's part hung from the knee (skirt_rig.py) falls from the knee: on the hips it hung under the seat
+	if hips == -1 or "Front" in String(bs.get_bone_name(bone)) or "Knee" in String(bs.get_bone_name(bone)): return
+	# the skirt's own bone nearest the body: a flap may start under a bone that does not swing
+	var top := bone
+	while bs.get_bone_parent(top) != -1 and not String(bs.get_bone_name(bs.get_bone_parent(top))).begins_with("J_Bip_"):
+		top = bs.get_bone_parent(top)
+	var p := bs.get_bone_parent(top)
+	if p == -1 or not String(bs.get_bone_name(p)).ends_with("UpperLeg"): return
+	var at := bs.get_bone_global_rest(top)
+	var local := bs.get_bone_global_rest(hips).affine_inverse() * at
+	bs.set_bone_parent(top, hips)
+	bs.set_bone_rest(top, local); bs.set_bone_pose(top, local)
+
+
+## From a bone to the joint it reaches, in the bone's own space at rest (zero if the body lacks either).
+static func limb_segment(bs: Skeleton3D, bone: String, joint: String) -> Vector3:
+	var b := bs.find_bone(bone); var j := bs.find_bone(joint)
+	if b == -1 or j == -1: return Vector3.ZERO
+	var rb := bs.get_bone_global_rest(b)
+	return rb.basis.inverse() * (bs.get_bone_global_rest(j).origin - rb.origin)
 
 
 ## the height of the man's head bone, which the collision capsules are sized for
@@ -414,6 +508,18 @@ func _layer(base: BaseMaterial3D, tex: Texture2D, priority: int) -> BaseMaterial
 
 ## Dresses and paints a packed body: hidden skin triangles, the band cover and the clothes painted on
 ## the skin as layers over it, each piece painted from its shared textures, the skin tinted.
+## Poses the body as the person says ("pose": a frame of a Quaternius animation such as
+## "ual1:Sitting_Idle_Loop@0.5", or a pose made in retarget.gd such as "meditate"); without one it stands
+## with its arms down.
+func _pose(person: Dictionary, k: int) -> void:
+	if person.get("pose", "") == "": return
+	# the first body enters the tree before the scene runs, and its skeleton, set up on the first frame,
+	# goes back to its rest: a pose set before then was lost
+	await process_frame
+	if not RETARGET.pose_body(body_skel, person.pose, world):
+		push_error("person %d: pose %s not set" % [k, person.pose])
+
+
 func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String, band_cover) -> void:
 	var colours: Dictionary = person.colours
 	var worn := []
@@ -481,6 +587,7 @@ func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String,
 					var age := int(person.get("age", 0))
 					if age > 0:
 						var l := _layer(m2, _texture(pack, "faces/wrinkles_%d.png" % age), 1)
+						l.albedo_color = m2.albedo_color.darkened(wrinkle_darker(skin))
 						last.next_pass = l; last = l
 					if person.has("beard"):
 						var l := _layer(m2, _texture(pack, "faces/beard_%s.png" % person.beard), 2)
@@ -514,6 +621,21 @@ static func beard_colour(hair: Color, skin: Color) -> Color:
 	if lh < 0.01: return Color(target, target, target)
 	var k := target / lh
 	return Color(clampf(hair.r * k, 0.0, 1.0), clampf(hair.g * k, 0.0, 1.0), clampf(hair.b * k, 0.0, 1.0))
+
+
+## how much darker the wrinkles are drawn on the darkest skin, on top of their shade of the skin; none
+## on skins as light as WRINKLE_LIGHT or lighter, growing evenly down to WRINKLE_DARK (luminance, 0-1)
+const WRINKLE_DARKER := 0.35
+const WRINKLE_LIGHT := 0.75
+const WRINKLE_DARK := 0.33
+
+
+## How much the wrinkle layer (paint_age.py) is darkened on this skin: the wrinkles are a shade of the
+## skin, the same share darker on any skin, and that share, which reads on a fair face, all but vanished
+## on a dark one.
+static func wrinkle_darker(skin: Color) -> float:
+	var t := (WRINKLE_LIGHT - skin.get_luminance()) / (WRINKLE_LIGHT - WRINKLE_DARK)
+	return WRINKLE_DARKER * clampf(t, 0.0, 1.0)
 
 
 ## POKE_TEST: the body's skin triangles that always show, from its card.
@@ -602,6 +724,7 @@ func _init() -> void:
 			var b: Node3D
 			if packed:
 				b = _outfit(root.path_join("bodies/%s.glb" % person.body), paths)
+				await _pose(person, k)
 				var card: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root.path_join("bodies/%s.json" % person.body)))
 				_open_tris = {}
 				if OS.has_environment("POKE_TEST"):
@@ -611,16 +734,9 @@ func _init() -> void:
 				paint_usec.append(Time.get_ticks_usec() - t1)
 			else:
 				b = _outfit(bodies.path_join(files[person.body] + ".glb"), paths)
+				await _pose(person, k)
 				_paint(b, _last_metas, person, lib)
 			dress_usec.append(Time.get_ticks_usec() - t0)
-			# "pose": a frame of a Quaternius animation ("ual1:Sitting_Idle_Loop@0.5") or a pose made in
-			# retarget.gd ("meditate", "salute"); without it the body stands with its arms down
-			if person.get("pose", "") != "":
-				# the first body enters the tree before the scene runs, and its skeleton, set up on the first
-				# frame, goes back to its rest: a pose set before then was lost
-				await process_frame
-				if not RETARGET.pose_body(body_skel, person.pose, world):
-					push_error("person %d: pose %s not set" % [k, person.pose])
 			# the same framing for all, so children stand smaller beside grown-ups
 			view.size = Vector2i(500, 900); cam.size = 1.95
 			cam.look_at_from_position(Vector3(0, 0.86, 6), Vector3(0, 0.86, 0))
@@ -635,6 +751,10 @@ func _init() -> void:
 				# FRAMES=<n>: how long the swinging bones get to settle (only the first view needs it)
 				var frames := int(OS.get_environment("FRAMES")) if OS.has_environment("FRAMES") else 60
 				for f in frames if j == 0 else 4: await process_frame
+				# a frame processed is not a frame drawn: under load the drawing falls behind and the picture taken
+				# was the view before the camera turned (a side view came out as a second front view). Wait for two
+				# frames drawn with the camera where it is now
+				for f in 2: await RenderingServer.frame_post_draw
 				var shot := view.get_texture().get_image()
 				shot.resize(cw, ch, Image.INTERPOLATE_LANCZOS)
 				if sheet == null: sheet = Image.create(cols * cw, rows * ch, false, shot.get_format())

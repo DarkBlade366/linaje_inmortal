@@ -47,8 +47,9 @@ class Space:
         by = lambda slot, cls=None: sorted(n for n, m in pieces.items()
                                            if m['slot'] == slot and (cls is None or m.get('class') in cls))
         self.by = by
-        # young_only is checked whatever the sex, as in draw()
-        self.hairs = [n for n in by('hair') if not (age > 0 and pieces[n].get('young_only'))]
+        # the very hairs draw() chooses among (young_only and sober, whatever the sex); their weights only
+        # change how often each comes out, not which can
+        self.hairs = [n for n, w in g.hair_choices(pieces, by('hair'), age) if w > 0]
         robes, tops = by('robe'), by('top')
         # the outfits: (pieces, class). The top branch is taken when there are tops and (no robes or
         # random < 0.3); the robe branch when there are robes and (no tops or random >= 0.3): with both
@@ -82,8 +83,7 @@ class Space:
                 else: opt = (k, None)
                 self.beards.add(opt)
         self.skins, self.eyes = rgb_set(pal['skin']), rgb_set(pal['eyes'])
-        ex = cur['expressions']['everyday']
-        self.expressions = {k for k, w in ex.items() if w > 0}
+        self.expressions = {k for k, w in g.everyday_expressions(cur, body).items() if w > 0}
         self.trims = rgb_set(pal['trim'])
         self._zones = {}
 

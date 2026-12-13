@@ -9,7 +9,8 @@ Usage: python3 generate.py <library dir> <count> <seed> <out.json> [<reserved.js
 Every character gets a body (man, woman, boy, girl), a hairstyle of its sex, either a robe or a top with
 a bottom of a nearby class, shoes of its sex, maybe an accessory, colours for its hair, skin, eyes and
 every colour zone of its clothes, an everyday expression (never one with the mouth open), and an age:
-grown-ups and the old get wrinkles, more grey hair and, the men, beards (painted on the face or 3D). No two
+grown-ups and the old get wrinkles, more grey hair, soberer hairstyles and, the men, beards (painted on
+the face or 3D). No two
 characters drawn share the same look, nor the one reserved for the protagonist.
 """
 import json, os, random, sys
@@ -173,9 +174,28 @@ BEARDS = {0: {None: 0.85, 'shadow': 0.15},
               'a__beard_moustache_goatee': 0.07},
           2: {None: 0.20, 'short': 0.12, 'full': 0.18, 'a__beard_immortal': 0.22, 'a__beard_bushy': 0.14,
               'a__beard_moustache_goatee': 0.14}}
-# grey hair: how likely at each age, and its shades at each age (the grown only begin to grey)
-GREY_CHANCE = [0.0, 0.25, 0.8]
+# grey hair: how likely at each age, and its shades at each age (the grown only begin to grey). Raised in
+# block 6 (from 0.25 and 0.8) so age shows in the old women, whose faces their hair often frames
+GREY_CHANCE = [0.0, 0.35, 0.9]
 GREYS = {1: ['canoso'], 2: ['canoso', 'plateado', 'blanco']}
+
+
+# sober hairstyles ('sober' in curation.json: tied back, or plain and neat) for the old: from this age on
+# only those are drawn, when the body has any (the men's hairs, all short, carry no mark and stay as they
+# are); at the ages in SOBER_WEIGHT they weigh that much against one for any other hairstyle
+SOBER_FROM = 2
+SOBER_WEIGHT = {1: 2.0}
+
+
+def hair_choices(pieces, names, age):
+    """The hairstyles someone of this age may draw among names (the body's hairs, their curation entries
+    in pieces), with their weights: never a girlish one (young_only) past youth; at SOBER_FROM or older
+    only the sober ones, if there are any; at an age in SOBER_WEIGHT the sober ones weigh more."""
+    hairs = [n for n in names if not (age > 0 and pieces[n].get('young_only'))]
+    sober = [n for n in hairs if pieces[n].get('sober')]
+    if age >= SOBER_FROM and sober: return [(n, 1.0) for n in sober]
+    w = SOBER_WEIGHT.get(age, 1.0)
+    return [(n, w if pieces[n].get('sober') else 1.0) for n in hairs]
 
 
 def weighted(rng, d):
@@ -205,6 +225,15 @@ def check_body_age(body=None, age=None):
         raise ValueError('a child (%s) is only young: age %r' % (body, age))
 
 
+def everyday_expressions(cur, body):
+    """The everyday expressions this body is drawn with and their weights: those of the curation, less
+    the ones kept off it because they open its mouth there (curation expressions.not_on)."""
+    off = cur['expressions'].get('not_on', {})
+    ex = {k: w for k, w in cur['expressions']['everyday'].items() if body not in off.get(k, ()) and w > 0}
+    if not ex: raise ValueError('no everyday expression left for body %r' % body)
+    return ex
+
+
 def draw(lib, cur, pal, rng, age=None, body=None, chances=None):
     """One character. body and age, when given, are kept; otherwise drawn with the group's chances
     (group_chances()) or, alone, with BODY_CHANCE and AGE_CHANCE (an age given alone is for the grown-ups:
@@ -222,8 +251,9 @@ def draw(lib, cur, pal, rng, age=None, body=None, chances=None):
     pieces = {n: m for n, m in cur['pieces'].items()
               if m['sex'] in (sex, 'both') and m.get('generate', True) and have(n) and body not in m.get('not_on', [])}
     by = lambda slot, cls=None: sorted(n for n, m in pieces.items() if m['slot'] == slot and (cls is None or m.get('class') in cls))
-    hairs = [n for n in by('hair') if not (age > 0 and pieces[n].get('young_only'))]
-    worn = [rng.choice(hairs)]
+    hairs = hair_choices(pieces, by('hair'), age)
+    if len({w for _, w in hairs}) == 1: worn = [rng.choice([n for n, _ in hairs])]
+    else: worn = [rng.choices([n for n, _ in hairs], weights=[w for _, w in hairs])[0]]
     robes, tops = by('robe'), by('top')
     if tops and (not robes or rng.random() < 0.3):
         top = rng.choice(tops); cls = pieces[top]['class']
@@ -270,7 +300,7 @@ def draw(lib, cur, pal, rng, age=None, body=None, chances=None):
         shares = zones_of(lib, body, p)
         colours[p] = [main] + [zone_colour(pal, group, main, i, share, rng.choice)
                                for i, share in enumerate(shares[1:3], 1)]
-    ex = cur['expressions']['everyday']
+    ex = everyday_expressions(cur, body)
     expr = rng.choices(sorted(ex), weights=[ex[k] for k in sorted(ex)])[0]
     out = {'body': body, 'sex': sex, 'class': cls, 'age': age, 'pieces': worn, 'colours': colours,
            'skin': skin_rgb, 'eyes': eyes_rgb, 'expression': expr,
