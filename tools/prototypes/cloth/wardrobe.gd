@@ -228,7 +228,8 @@ func _outfit(body_path: String, pieces: Array) -> Node3D:
 			var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(jp))
 			meta.dir = (p as String).get_base_dir(); meta.nodes = nodes; metas.append(meta)
 	_last_metas = metas
-	_wear_on_skin(body, metas)
+	# a packed library paints the skin in _paint_packed, from precomputed layers
+	if not OS.has_environment("PACK"): _wear_on_skin(body, metas)
 	_wear_face(body, metas)
 	_arms_down()
 	if OS.has_environment("HIDE_BODY"):  # debugging: only the pieces show
@@ -311,6 +312,133 @@ func _paint(body: Node3D, metas: Array, person: Dictionary, lib: String) -> void
 			if e != -1: mi.set_blend_shape_value(e, 1.0)
 
 
+## --- Packed library (pack_library.py): what the game will ship --------------------------------
+
+var _textures := {}
+var dress_usec: Array = []
+var paint_usec: Array = []
+var skip_usec: Array = []
+var load_count := 0
+
+
+## One texture per file for every character that uses it.
+func _texture(pack: String, rel: String) -> Texture2D:
+	if not _textures.has(rel):
+		load_count += 1
+		var img := Image.load_from_file(pack.path_join(rel))
+		img.generate_mipmaps()
+		_textures[rel] = ImageTexture.create_from_image(img)
+	return _textures[rel]
+
+
+## A layer drawn over a material, on the same surface: the same shading, its own picture.
+func _layer(base: BaseMaterial3D, tex: Texture2D, priority: int) -> BaseMaterial3D:
+	var m := base.duplicate() as BaseMaterial3D
+	m.albedo_texture = tex
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.render_priority = priority
+	m.next_pass = null
+	return m
+
+
+## Dresses and paints a packed body: hidden skin triangles, the band cover and the clothes painted on
+## the skin as layers over it, each piece painted from its shared textures, the skin tinted.
+func _paint_packed(body: Node3D, metas: Array, person: Dictionary, pack: String, band_cover) -> void:
+	var colours: Dictionary = person.colours
+	var worn := []
+	for meta in metas: worn.append_array(meta.nodes)
+	for meta in metas:
+		var cols: Array = colours.get(meta.piece, [[200, 200, 200]])
+		var paints: Dictionary = meta.get("paints", {})
+		for n in meta.nodes:
+			var mi := n as MeshInstance3D
+			for si in mi.mesh.get_surface_count():
+				var mat := mi.get_active_material(si)
+				if mat == null: continue
+				var paint: Dictionary = {}
+				for mname in paints:
+					if String(mname) in mat.resource_name: paint = paints[mname]
+				if paint.is_empty(): continue
+				var tex := _texture(pack, paint.texture)
+				if paint.get("keep", false):
+					var km := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					km.albedo_texture = tex
+					mi.set_surface_override_material(si, km)
+					continue
+				var sm := ShaderMaterial.new(); sm.shader = DYE
+				sm.set_shader_parameter("dye_map", tex)
+				for k in 3:
+					sm.set_shader_parameter("colour_%d" % (k + 1), _rgb(cols[min(k, cols.size() - 1)]))
+				mi.set_surface_override_material(si, sm)
+	var skin := _rgb(person.skin)
+	var mult := Color(minf(skin.r / BASE_SKIN.r, 1.0), minf(skin.g / BASE_SKIN.g, 1.0), minf(skin.b / BASE_SKIN.b, 1.0))
+	var clothed := metas.any(func(x): return x.kind in ["tops", "onepiece"])
+	var wears_shoes := metas.any(func(x): return x.kind == "shoes")
+	for m in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if worn.has(mi): continue
+		var hide := {}
+		for meta in metas:
+			if int(meta.get("skin_surface", -1)) != -1 and mi.name.begins_with("Body"):
+				for t in meta.get("hide_tris", []): hide[int(t)] = true
+		for si in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(si) as BaseMaterial3D
+			if mat == null: continue
+			if "Shoes" in mat.resource_name and wears_shoes:
+				var gone := StandardMaterial3D.new(); gone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				gone.albedo_color = Color(0, 0, 0, 0); mi.set_surface_override_material(si, gone)
+				continue
+			if "_SKIN" in mat.resource_name:
+				var m2 := mat.duplicate() as BaseMaterial3D; m2.albedo_color = mult
+				if m2.emission_enabled: m2.emission = m2.emission * mult
+				if "Body_00_SKIN" in mat.resource_name:
+					var layers := []
+					if clothed and band_cover != null: layers.append(_texture(pack, band_cover))
+					for meta in metas:
+						if meta.has("skin_paint"): layers.append(_texture(pack, meta.skin_paint))
+					var last: BaseMaterial3D = m2
+					for k in layers.size():
+						var l := _layer(m2, layers[k], k + 1)
+						last.next_pass = l; last = l
+				mi.set_surface_override_material(si, m2)
+			elif "EyeIris" in mat.resource_name and mat.albedo_texture:
+				var sm := ShaderMaterial.new(); sm.shader = TINT
+				sm.set_shader_parameter("tex", mat.albedo_texture)
+				sm.set_shader_parameter("colour", _rgb(person.eyes)); sm.set_shader_parameter("mean_light", 0.35)
+				mi.set_surface_override_material(si, sm)
+		if not hide.is_empty():
+			var ts := Time.get_ticks_usec()
+			_skip_triangles(mi, hide)
+			skip_usec.append(Time.get_ticks_usec() - ts)
+		if mi.name.begins_with("Face") and mi.visible:
+			var e := mi.find_blend_shape_by_name(person.expression)
+			if e != -1: mi.set_blend_shape_value(e, 1.0)
+
+
+## The body's skin surface without the triangles a garment hides (precompute_hide.gd numbered them).
+func _skip_triangles(mi: MeshInstance3D, hide: Dictionary) -> void:
+	var overrides := []
+	for k in mi.mesh.get_surface_count(): overrides.append(mi.get_surface_override_material(k))
+	var mesh := ArrayMesh.new()
+	for k in mi.mesh.get_surface_count():
+		var arr := mi.mesh.surface_get_arrays(k)
+		var mat := mi.mesh.surface_get_material(k)
+		if mat and "Body_00_SKIN" in mat.resource_name:
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var kept := PackedInt32Array(); kept.resize(idx.size())
+			var n := 0
+			for t in idx.size() / 3:
+				if hide.has(t): continue
+				kept[n] = idx[3 * t]; kept[n + 1] = idx[3 * t + 1]; kept[n + 2] = idx[3 * t + 2]; n += 3
+			kept.resize(n)
+			arr[Mesh.ARRAY_INDEX] = kept
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mesh.surface_set_material(k, mat)
+	mi.mesh = mesh
+	for k in overrides.size(): mi.set_surface_override_material(k, overrides[k])
+
+
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	var out: String = a[0]
@@ -330,14 +458,27 @@ func _init() -> void:
 		var lib: String = a[1]; var bodies: String = a[2]
 		var files := {"hombre": "hombredesnudo", "mujer": "mujerdesnuda", "nino": "ninodesnudo", "nina": "ninadesnuda"}
 		var cols := 5; var cw := 300; var ch := 560
+		if OS.has_environment("CELL"): cw = 500; ch = 900
 		var rows := ceili(people.size() / float(cols))
 		var sheet: Image = null
 		for k in people.size():
 			var person: Dictionary = people[k]
 			var paths := []
-			for p in person.pieces: paths.append(lib.path_join(person.body).path_join(String(p) + ".glb"))
-			var b := _outfit(bodies.path_join(files[person.body] + ".glb"), paths)
-			_paint(b, _last_metas, person, lib)
+			var packed := OS.has_environment("PACK")
+			var root: String = OS.get_environment("PACK") if packed else lib
+			for p in person.pieces: paths.append(root.path_join(person.body).path_join(String(p) + ".glb"))
+			var t0 := Time.get_ticks_usec()
+			var b: Node3D
+			if packed:
+				b = _outfit(root.path_join("bodies/%s.glb" % person.body), paths)
+				var card: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root.path_join("bodies/%s.json" % person.body)))
+				var t1 := Time.get_ticks_usec()
+				_paint_packed(b, _last_metas, person, root, card.band_cover)
+				paint_usec.append(Time.get_ticks_usec() - t1)
+			else:
+				b = _outfit(bodies.path_join(files[person.body] + ".glb"), paths)
+				_paint(b, _last_metas, person, lib)
+			dress_usec.append(Time.get_ticks_usec() - t0)
 			# the same framing for all, so children stand smaller beside grown-ups
 			view.size = Vector2i(500, 900); cam.size = 1.95
 			cam.look_at_from_position(Vector3(0, 0.86, 6), Vector3(0, 0.86, 0))
@@ -347,7 +488,15 @@ func _init() -> void:
 			if sheet == null: sheet = Image.create(cols * cw, rows * ch, false, shot.get_format())
 			sheet.blit_rect(shot, Rect2i(0, 0, cw, ch), Vector2i((k % cols) * cw, (k / cols) * ch))
 			b.queue_free(); await process_frame
-		sheet.save_png(out); quit(); return
+		sheet.save_png(out)
+		dress_usec.sort()
+		print("DRESS ms median ", dress_usec[dress_usec.size() / 2] / 1000.0, " max ", dress_usec[-1] / 1000.0)
+		if not paint_usec.is_empty():
+			paint_usec.sort()
+			print("PAINT ms median ", paint_usec[paint_usec.size() / 2] / 1000.0, " max ", paint_usec[-1] / 1000.0)
+			skip_usec.sort()
+			print("SKIP ms median ", skip_usec[skip_usec.size() / 2] / 1000.0, " n ", skip_usec.size(), " textures loaded ", load_count)
+		quit(); return
 	# SHEET=1: <out dir> <body> <piece>...: each piece alone on the body, from the front, one picture each
 	if OS.has_environment("SHEET"):
 		for p in a.slice(2):
