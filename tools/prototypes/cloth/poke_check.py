@@ -38,7 +38,10 @@ TOES_HOLE = 40
 HOLE_PX = 40
 FOOT_PX = 45
 ROOT = os.path.dirname(os.path.abspath(__file__))
-OPEN = {n for n, m in json.load(open(os.path.join(ROOT, 'curation.json')))['pieces'].items() if m.get('open')}
+OPEN = {n for n, m in json.load(open(os.environ.get('CLOTH_CURATION') or os.path.join(ROOT, 'curation.json')))['pieces'].items()
+        if m.get('open')}
+# ONLY=<piece>,...: check only these garments (add_piece.py trying one)
+ONLY = set(filter(None, os.environ.get('ONLY', '').split(',')))
 GAME = os.path.normpath(os.path.join(ROOT, '..', '..', '..'))
 
 
@@ -132,7 +135,7 @@ for body in BODIES:
     people, names = [], []
     d = os.path.join(PACK, body)
     for f in sorted(os.listdir(d)):
-        if not f.endswith('.json'): continue
+        if not f.endswith('.json') or (ONLY and f[:-5] not in ONLY): continue
         meta = json.load(open(os.path.join(d, f)))
         if meta.get('kind') not in KINDS: continue
         n = f[:-5]

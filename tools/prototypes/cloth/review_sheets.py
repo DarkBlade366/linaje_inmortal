@@ -28,11 +28,8 @@ AGE_NAME = ['joven', 'mayor', 'anciano']
 def age_name(body, a):
     return 'anciana' if a == 2 and g.BODIES[body] == 'f' else AGE_NAME[a]
 SEX_BODIES = {'m': ['hombre', 'nino'], 'f': ['mujer', 'nina'], 'both': ['hombre', 'mujer', 'nino', 'nina']}
-# a plain look to show one thing at a time on: a common hairstyle and robe, plain shoes, a middle skin
-# the look every sheet starts from: pieces every body of the sex can wear (h154076's hair is kept off the
-# girl, 'not_on')
-BASE = {'m': {'hair': 'h671560__hair', 'robe': 'h452488__N00_007_01_Tops_01', 'shoes': 'o10__N00_002_01_Shoes_01'},
-        'f': {'hair': 'h452488__hair', 'robe': 'h226465__N00_007_01_Tops_01', 'shoes': 'h598057__F00_001_01_Shoes_01'}}
+# the look every sheet starts from, with a middle skin
+BASE = g.PLAIN_LOOK
 SKIN = PAL['skin']['melocotón']; EYES = PAL['eyes']['castaño']; HAIR = PAL['hair']['castaño oscuro']
 TRIM = PAL['trim']['dorado']
 JOBS = []

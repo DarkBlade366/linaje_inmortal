@@ -191,7 +191,10 @@ card_path = os.path.join(PACK, 'bodies', BODY + '.json')
 card = json.load(open(card_path)); card.pop('open_tris', None); card['open_skin'] = open_skin
 json.dump(card, open(card_path, 'w'), indent=1)
 
-CURATION = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'curation.json')))['pieces']
+CURATION = json.load(open(os.environ.get('CLOTH_CURATION') or
+                          os.path.join(os.path.dirname(os.path.abspath(__file__)), 'curation.json')))['pieces']
+# ONLY=<piece>,...: only these garments (add_piece.py trying one), the others' cards left as they are
+ONLY = set(filter(None, os.environ.get('ONLY', '').split(',')))
 
 
 def rim_of(objs):
@@ -222,7 +225,7 @@ def under_rim(kd, p, n):
 
 dir_ = os.path.join(PACK, BODY)
 for f in sorted(os.listdir(dir_)):
-    if not f.endswith('.json'): continue
+    if not f.endswith('.json') or (ONLY and f[:-5] not in ONLY): continue
     card_path = os.path.join(dir_, f)
     meta = json.load(open(card_path))
     if meta.get('kind') not in KINDS: continue

@@ -22,7 +22,8 @@ from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CURATION = os.path.join(HERE, 'curation.json')
+# add_piece.py tries a new piece with a copy of curation.json (CLOTH_CURATION)
+CURATION = os.environ.get('CLOTH_CURATION') or os.path.join(HERE, 'curation.json')
 BLENDER = os.path.expanduser('~/.local/share/blender/blender')
 BODIES = {'hombre': 'hombredesnudo', 'mujer': 'mujerdesnuda', 'nino': 'ninodesnudo', 'nina': 'ninadesnuda'}
 # Who wears what: a body gets only the pieces of its sex and those for both.
@@ -216,6 +217,56 @@ def band_cover(doc, binary, textures):
     return None
 
 
+def card_of(lib, body, name, here, textures, ratio):
+    """Writes the packed card of one piece (its json, saying which texture paints each material) into
+    here and returns its line for pack_meshes.py."""
+    glb = os.path.join(lib, body, name + '.glb')
+    meta = json.load(open(os.path.join(lib, body, name + '.json')))
+    dye_path = os.path.join(lib, body, 'dye', name + '__dye.json')
+    dye = json.load(open(dye_path)) if os.path.exists(dye_path) else {'images': {}, 'materials': {}}
+    src_doc, src_bin = read_glb(glb)
+    named = {im.get('name'): k for k, im in enumerate(src_doc.get('images', []))}
+    paints = {}
+    for mat, image in dye['materials'].items():
+        info = dye['images'].get(image)
+        if info is None:
+            continue
+        if info.get('keep'):
+            img = Image.open(io.BytesIO(image_bytes(src_doc, src_bin, named[image])))
+            paints[mat] = {'texture': textures.add(img), 'keep': True}
+        else:
+            img = Image.open(os.path.join(lib, body, 'dye', info['dye']))
+            paints[mat] = {'texture': textures.add(img), 'zones': info['zones']}
+    meta['paints'] = paints
+    if 'paint' in meta:
+        meta['skin_paint'] = textures.add(Image.open(os.path.join(lib, body, meta.pop('paint'))))
+    meta.pop('dir', None)
+    json.dump(meta, open(os.path.join(here, name + '.json'), 'w'), indent=1)
+    return f'{glb} {os.path.join(here, name + ".glb")} {ratio}'
+
+
+def pack_meshes(listing):
+    """pack_meshes.py over one listing: how many meshes it packed and its exit status."""
+    r = subprocess.run(['nice', BLENDER, '--background', '--python', os.path.join(HERE, 'pack_meshes.py'), '--', listing],
+                       capture_output=True, text=True)
+    return sum(1 for l in r.stdout.splitlines() if l.startswith('PACKED')), r.returncode
+
+
+def pack_pieces(lib, out, body, ratios):
+    """Packs a few pieces of one body into an already packed library (add_piece.py): ratios is
+    {piece: the share of its triangles kept}. Returns the count packed and pack_meshes' exit status."""
+    textures = Textures(out)
+    here = os.path.join(out, body)
+    os.makedirs(here, exist_ok=True)
+    lines = [card_of(lib, body, name, here, textures, ratio) for name, ratio in ratios.items()]
+    listing = os.path.join(here, 'pieces.txt')
+    open(listing, 'w').write('\n'.join(lines) + '\n')
+    try:
+        return pack_meshes(listing)
+    finally:
+        os.remove(listing)
+
+
 def main():
     lib, bodies, out = sys.argv[1:4]
     cur = json.load(open(CURATION))['pieces']
@@ -235,37 +286,13 @@ def main():
             glb = os.path.join(lib, body, name + '.glb')
             if card['sex'] not in (SEX[body], 'both') or not os.path.exists(glb):
                 continue
-            meta = json.load(open(os.path.join(lib, body, name + '.json')))
-            dye_path = os.path.join(lib, body, 'dye', name + '__dye.json')
-            dye = json.load(open(dye_path)) if os.path.exists(dye_path) else {'images': {}, 'materials': {}}
-            src_doc, src_bin = read_glb(glb)
-            named = {im.get('name'): k for k, im in enumerate(src_doc.get('images', []))}
-            paints = {}
-            for mat, image in dye['materials'].items():
-                info = dye['images'].get(image)
-                if info is None:
-                    continue
-                if info.get('keep'):
-                    img = Image.open(io.BytesIO(image_bytes(src_doc, src_bin, named[image])))
-                    paints[mat] = {'texture': textures.add(img), 'keep': True}
-                else:
-                    img = Image.open(os.path.join(lib, body, 'dye', info['dye']))
-                    paints[mat] = {'texture': textures.add(img), 'zones': info['zones']}
-            meta['paints'] = paints
-            if 'paint' in meta:
-                meta['skin_paint'] = textures.add(Image.open(os.path.join(lib, body, meta.pop('paint'))))
-            meta.pop('dir', None)
-            json.dump(meta, open(os.path.join(here, name + '.json'), 'w'), indent=1)
-            ratio = RATIO.get(card['slot'], RATIO_DEFAULT)
-            lines.append(f'{glb} {os.path.join(here, name + ".glb")} {ratio}')
+            lines.append(card_of(lib, body, name, here, textures, RATIO.get(card['slot'], RATIO_DEFAULT)))
         listing = os.path.join(here, 'meshes.txt')
         open(listing, 'w').write('\n'.join(lines) + '\n')
         jobs[body] = listing
     # two Blender runs at a time keeps the machine well under its limits
     def run(listing):
-        r = subprocess.run(['nice', BLENDER, '--background', '--python', os.path.join(HERE, 'pack_meshes.py'), '--', listing],
-                           capture_output=True, text=True)
-        return listing, sum(1 for l in r.stdout.splitlines() if l.startswith('PACKED')), r.returncode
+        return (listing,) + pack_meshes(listing)
     with ThreadPoolExecutor(2) as pool:
         for listing, n, code in pool.map(run, jobs.values()):
             print('meshes', listing, n, 'exit', code)

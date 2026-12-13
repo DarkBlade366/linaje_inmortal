@@ -22,8 +22,13 @@ ACCESSORY_CHANCE = 0.25
 DRIFT = 18
 
 
+def curation_path():
+    """curation.json, or the copy CLOTH_CURATION names: add_piece.py tries a new piece on a copy of it."""
+    return os.environ.get('CLOTH_CURATION') or os.path.join(HERE, 'curation.json')
+
+
 def load(lib):
-    with open(os.path.join(HERE, 'curation.json')) as f: cur = json.load(f)
+    with open(curation_path()) as f: cur = json.load(f)
     with open(os.path.join(HERE, 'palette.json')) as f: pal = json.load(f)
     return cur, pal
 
@@ -71,6 +76,10 @@ def pick(rng, d):
 # 0 young, 1 grown (the first wrinkles), 2 old (deep wrinkles, grey hair, long beards); drawn here
 # with these chances until the game decides it
 AGE_CHANCE = [0.6, 0.25, 0.15]
+# the plain look the review sheets (review_sheets.py, add_piece.py) show one thing at a time on: pieces
+# every body of the sex can wear (h154076's hair is kept off the girl, 'not_on')
+PLAIN_LOOK = {'m': {'hair': 'h671560__hair', 'robe': 'h452488__N00_007_01_Tops_01', 'shoes': 'o10__N00_002_01_Shoes_01'},
+              'f': {'hair': 'h452488__hair', 'robe': 'h226465__N00_007_01_Tops_01', 'shoes': 'h598057__F00_001_01_Shoes_01'}}
 # the beards of a man of each age, with their chances: none, painted on the face (shadow, short,
 # full), or a 3D one hanging from the chin (curation.json, slot beard)
 BEARDS = {0: {None: 0.85, 'shadow': 0.15},
