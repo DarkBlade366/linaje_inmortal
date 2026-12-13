@@ -72,6 +72,22 @@
     "waterfall": {"texture": "waterfall", "tile": 1.2, "glow": 0.12, "two_sided": true},
     "foam": {"colour": [0.78, 0.9, 0.97], "glow": 0.1},
     "rock_wet": {"texture": "rock", "tile": 3.0, "tint": [0.45, 0.48, 0.5]},
+    "bark": {"texture": "wood", "tile": 0.9, "tint": [0.42, 0.33, 0.27], "saturation": 0.5},
+    "pine_a": {"colour": [0.025, 0.09, 0.04]},
+    "pine_b": {"colour": [0.045, 0.14, 0.055]},
+    "pine_c": {"colour": [0.1, 0.24, 0.08]},
+    "straw_mat": {"colour": [0.46, 0.33, 0.12]},
+    "smoke": {"colour": [0.55, 0.58, 0.62], "two_sided": true},
+    "ash": {"colour": [0.32, 0.3, 0.28]},
+    "bronze": {"colour": [0.2, 0.16, 0.08]},
+    "incense": {"colour": [0.25, 0.06, 0.04]},
+    "ember": {"colour": [1.0, 0.35, 0.08], "glow": 0.8},
+    "lily": {"colour": [0.07, 0.24, 0.05]},
+    "flower_pink": {"colour": [0.8, 0.3, 0.45], "two_sided": true},
+    "pillar_red": {"texture": "wood", "tile": 1.6, "tint": [0.95, 0.35, 0.28], "saturation": 1.1},
+    "silk_red": {"colour": [0.5, 0.06, 0.05]},
+    "silk_blue": {"colour": [0.08, 0.16, 0.42]},
+    "silk_gold": {"colour": [0.62, 0.42, 0.1]},
     "cloth_faded": {"colour": [0.20, 0.22, 0.25]}
   }
 }

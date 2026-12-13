@@ -10,6 +10,7 @@ const MAP_PITCH := 50.0
 ## name, size, yaw (0 = in front), pitch, distance, height looked at,
 ## optional point looked at (Blender plan x, y). One list per piece, picked by
 ## the start of the .glb's name.
+const MANNEQUIN := "res://art_bases/quaternius/ual1/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb"
 const SHOTS := {
 	"hall": [
 		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 34.0, 2.0],
@@ -51,6 +52,16 @@ const SHOTS := {
 		["6_bancal", Vector2i(1280, 960), -20.0, 28.0, 7.0, 0.9, Vector2(-0.6, -1.3)],
 		["7_cosas", Vector2i(1280, 960), -40.0, 25.0, 8.0, 1.6, Vector2(4.2, 1.6)],
 		["8_manantial", Vector2i(1280, 960), -10.0, 22.0, 9.0, 1.8, Vector2(-0.8, 5.6)],
+	],
+	"meditation": [
+		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 30.0, 1.0, Vector2(0.0, 1.0)],
+		["1_mapa_cerca", Vector2i(720, 1280), 0.0, 35.0, 19.0, 1.0, Vector2(0.0, 1.0)],
+		["2_tres_cuartos", Vector2i(1280, 960), -35.0, 30.0, 18.0, 1.2, Vector2(0.0, 1.2)],
+		["3_frente", Vector2i(1280, 960), 0.0, 10.0, 16.0, 1.4, Vector2(0.0, 1.2)],
+		["4_lado", Vector2i(1280, 960), 80.0, 16.0, 17.0, 1.4, Vector2(0.0, 1.5)],
+		["5_detras", Vector2i(1280, 960), 160.0, 30.0, 18.0, 1.4, Vector2(0.0, 1.5)],
+		["6_plaza", Vector2i(1280, 960), -20.0, 32.0, 7.5, 0.6, Vector2(0.0, -0.2)],
+		["7_pabellon", Vector2i(1280, 960), -15.0, 14.0, 8.5, 1.8, Vector2(0.0, 5.8)],
 	],
 	"house": [
 		["1_mapa_lejos", Vector2i(720, 1280), 0.0, MAP_PITCH, 48.0, 1.0],
@@ -95,6 +106,13 @@ func _init() -> void:
 				node.queue_free()
 		world.add_child(piece)
 		var stem := path.get_file().get_basename()
+		var people := _people(stem)
+		for person in people:
+			world.add_child(person)
+		if not people.is_empty():
+			await process_frame
+			for person in people:
+				_settle(person)
 		var shots: Array = SHOTS["hall"]
 		for key in SHOTS:
 			if stem.begins_with(key):
@@ -113,8 +131,73 @@ func _init() -> void:
 			view.get_texture().get_image().save_png(file)
 			print("saved ", file)
 		piece.queue_free()
+		for person in people:
+			person.queue_free()
 		await process_frame
 	quit()
+
+
+## Scale check: PEOPLE names a JSON file of {"piece": prefix, "at": [x, y, z]
+## in Blender metres, "yaw": degrees, "pose": "stand" or "lotus"}; a 1.83 m
+## mannequin is put at each spot of the piece being shot.
+func _people(stem: String) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var list_path := OS.get_environment("PEOPLE")
+	if list_path.is_empty():
+		return out
+	var list: Array = JSON.parse_string(FileAccess.get_file_as_string(list_path))
+	for entry: Dictionary in list:
+		if not stem.begins_with(String(entry["piece"])):
+			continue
+		var at: Array = entry["at"]
+		var man := _load_glb(ProjectSettings.globalize_path(MANNEQUIN))
+		var ap: AnimationPlayer = man.find_children("*", "AnimationPlayer", true, false)[0]
+		var sk: Skeleton3D = man.find_children("*", "Skeleton3D", true, false)[0]
+		var lotus := String(entry.get("pose", "stand")) == "lotus"
+		man.set_meta("lotus", lotus)
+		man.set_meta("seat", float(at[2]))
+		ap.play("Sitting_Idle_Loop" if lotus else "Idle_Loop")
+		man.rotation.y = deg_to_rad(float(entry.get("yaw", 0.0)))
+		man.position = Vector3(float(at[0]), float(at[2]), -float(at[1]))
+		out.append(man)
+	return out
+
+
+## Freezes the mannequin's pose once it is in the tree; a lotus one gets
+## its legs crossed and its hips set about 0.16 m above the seat.
+func _settle(man: Node3D) -> void:
+	var ap: AnimationPlayer = man.find_children("*", "AnimationPlayer", true, false)[0]
+	var sk: Skeleton3D = man.find_children("*", "Skeleton3D", true, false)[0]
+	ap.seek(0.5, true)
+	ap.active = false
+	if not man.get_meta("lotus"):
+		return
+	_cross_legs(sk)
+	var hip := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis"))).origin
+	man.global_position.y += float(man.get_meta("seat")) + 0.16 - hip.y
+
+
+## Turns a chair-sitting pose into a cross-legged one: thighs out and
+## forward, shins crossed in front.
+func _cross_legs(sk: Skeleton3D) -> void:
+	for side in [["l", 1.0], ["r", -1.0]]:
+		var s: float = side[1]
+		_aim(sk, "thigh_" + side[0], "calf_" + side[0], Vector3(s * 0.75, -0.12, 0.65))
+		_aim(sk, "calf_" + side[0], "foot_" + side[0], Vector3(-s * 0.95, -0.05, 0.3))
+		_aim(sk, "foot_" + side[0], "ball_" + side[0], Vector3(-s * 0.4, 0.0, 0.9))
+
+
+func _aim(sk: Skeleton3D, bone: String, child: String, want: Vector3) -> void:
+	var b := sk.find_bone(bone)
+	var c := sk.find_bone(child)
+	var gb := sk.get_bone_global_pose(b)
+	var gc := sk.get_bone_global_pose(c)
+	var have := (gc.origin - gb.origin).normalized()
+	var turn := Quaternion(have, want.normalized())
+	var new_basis := Basis(turn) * gb.basis
+	var parent := sk.get_bone_parent(b)
+	var pg := sk.get_bone_global_pose(parent) if parent >= 0 else Transform3D()
+	sk.set_bone_pose_rotation(b, (pg.basis.inverse() * new_basis).get_rotation_quaternion())
 
 
 func _load_glb(path: String) -> Node3D:
