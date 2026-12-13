@@ -12,7 +12,9 @@ What it does to a piece (RIGS), in this order:
 - lap: a skirt's front came hung from the thighs (VRoid's way) and turned with them whole: a sitting body
   held it up level with its thighs, as high over them as the skirt stood out in front of the legs, a board
   or a balloon. Below the waist the front now follows the thighs by a set share (the rest stays with the
-  hips), so sitting it lies lower, over the thighs.
+  hips), so sitting it lies lower, over the thighs. Towards the knee the hips' part fades out again: left on
+  the cloth at the knee and on the skirt hung below it, it pulled them back towards where the hips stay, the
+  knee's front came out through the skirt (two round patches of skin, sitting, from the front).
 - knee: the skirt below the knee no longer follows the thigh (it stood out past the knee) nor the shin (the
   hem turned up into a plate when the legs crossed to meditate). It hangs from the knee instead, on a new
   chain of swinging bones per leg (J_Sec_<side>_KneeSkirt<n>), hung from the thigh near the knee and
@@ -37,7 +39,9 @@ SIDES = {'L': 1.0, 'R': -1.0}   # a VRoid body's left is +x
 # like a woman's; {s} in a bone's name is the side, L or R.
 # lap: source, the bones of the front on each thigh; share, how much of the front (all its weight but the
 #   other flaps') follows them, from none at `from` over the hip joint to all of share at `to` under it;
-#   front, only vertices this far in front of the knee or more.
+#   front, only vertices this far in front of the knee or more; full [from, to], over the knee: from `from`
+#   down to `to` the share grows on to all (none left on the hips), smoothly; it reaches all where the knee's
+#   band starts (knee's top), so the cloth over the knee and the skirt hung from it carry nothing of the hips.
 # knee: source, the bones whose weight the skirt below the knee takes from; top, bottom: from top above the
 #   knee (nothing moved) to bottom below it (all moved), smoothly; front, only vertices this far in front
 #   of the knee (faded over FADE; None: all round the leg); head, where the chain starts at rest [up, forward]
@@ -53,7 +57,7 @@ RIGS = {
         'knee': {'source': ['J_Sec_{s}_SkirtFront1', 'J_Sec_{s}_SkirtFront2', 'J_Sec_{s}_SkirtSide1', 'J_Sec_{s}_SkirtSide2'],
                  'top': 0.15, 'bottom': 0.35, 'front': 0.0, 'head': [-0.1, 0.3], 'bones': 2,
                  'spring': {'stiffness': 0.2, 'gravity': 3.0, 'drag': 0.4, 'radius': 0.02}},
-        'lap': {'source': ['J_Sec_{s}_SkirtFront1', 'J_Sec_{s}_SkirtFront2'], 'share': 0.8, 'from': 0.15, 'to': 0.25,
+        'lap': {'source': ['J_Sec_{s}_SkirtFront1', 'J_Sec_{s}_SkirtFront2'], 'share': 0.8, 'from': 0.15, 'to': 0.25, 'full': [0.5, 0.15],
                 'front': 0.0},
         'centre': {'pairs': [['J_Sec_L_SkirtFront1', 'J_Sec_R_SkirtFront1'], ['J_Sec_L_SkirtFront2', 'J_Sec_R_SkirtFront2'],
                              ['J_Sec_L_KneeSkirt1', 'J_Sec_R_KneeSkirt1'], ['J_Sec_L_KneeSkirt2', 'J_Sec_R_KneeSkirt2']],
@@ -63,7 +67,7 @@ RIGS = {
         'knee': {'source': ['J_Sec_{s}_SkirtFront_01', 'J_Sec_{s}_SkirtSide_01', 'J_Bip_{s}_UpperLeg'],
                  'top': 0.15, 'bottom': 0.35, 'front': 0.0, 'head': [-0.1, 0.3], 'bones': 2,
                  'spring': {'stiffness': 0.2, 'gravity': 3.0, 'drag': 0.4, 'radius': 0.02}},
-        'lap': {'source': ['J_Sec_{s}_SkirtFront_01', 'J_Bip_{s}_UpperLeg'], 'share': 0.8, 'from': 0.15, 'to': 0.25,
+        'lap': {'source': ['J_Sec_{s}_SkirtFront_01', 'J_Bip_{s}_UpperLeg'], 'share': 0.8, 'from': 0.15, 'to': 0.25, 'full': [0.5, 0.15],
                 'front': 0.0},
         'centre': {'pairs': [['J_Sec_L_SkirtFront_01', 'J_Sec_R_SkirtFront_01'],
                              ['J_Sec_L_KneeSkirt1', 'J_Sec_R_KneeSkirt1'], ['J_Sec_L_KneeSkirt2', 'J_Sec_R_KneeSkirt2']],
@@ -74,7 +78,7 @@ RIGS = {
                             'J_Sec_{s}_CoatSkirtSide1', 'J_Sec_{s}_CoatSkirtSide2'],
                  'top': 0.15, 'bottom': 0.35, 'front': None, 'head': [-0.01, 0.13], 'bones': 2,
                  'spring': {'stiffness': 0.2, 'gravity': 3.0, 'drag': 0.4, 'radius': 0.02}},
-        'lap': {'source': ['J_Bip_{s}_UpperLeg'], 'share': 0.8, 'from': 0.15, 'to': 0.25, 'front': 0.0},
+        'lap': {'source': ['J_Bip_{s}_UpperLeg'], 'share': 0.8, 'from': 0.15, 'to': 0.25, 'full': [0.5, 0.15], 'front': 0.0},
         'centre': {'pairs': [['J_Bip_L_UpperLeg', 'J_Bip_R_UpperLeg'],
                              ['J_Sec_L_KneeSkirt1', 'J_Sec_R_KneeSkirt1'], ['J_Sec_L_KneeSkirt2', 'J_Sec_R_KneeSkirt2']],
                    'angle': 35.0},
@@ -292,6 +296,10 @@ def lay_on_lap(pc, spec):
     for pos, w in zip(pc.pos, pc.weights):
         front = pos[:, 2] - knee[2] >= spec['front'] * thigh
         share = spec['share'] * smooth(hip[1] + spec['from'] * thigh, hip[1] - spec['to'] * thigh, pos[:, 1])
+        if 'full' in spec:
+            # down to the knee the hips' part goes, so the knee's cloth follows the leg whole (see the module's doc)
+            top = spec['full'][2] if len(spec['full']) > 2 else 1.0
+            share = share + (top - share) * smooth(knee[1] + spec['full'][0] * thigh, knee[1] + spec['full'][1] * thigh, pos[:, 1])
         legs = w[:, both].sum(axis=1); body = w[:, trunk].sum(axis=1); total = legs + body
         sel = front & (total > 1e-6)
         want = share * total

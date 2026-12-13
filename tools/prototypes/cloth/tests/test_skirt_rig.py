@@ -127,8 +127,9 @@ class Rigged(unittest.TestCase):
                         l, r = pc.joint(lb), pc.joint(rb)
                         both = w[:, l] + w[:, r]
                         mid = (np.abs(ang) < 3) & (pos[:, 2] > 0) & (both > 0.05)
-                        # half and half at the middle
-                        if mid.any(): self.assertLess(np.abs(w[mid, l] - w[mid, r]).max() / both[mid].min(), 0.25, lb)
+                        # half and half at the middle, each vertex (its difference over its own sum: the greatest
+                        # difference over the least sum compared two vertices, a heavy one and a light one)
+                        if mid.any(): self.assertLess((np.abs(w[mid, l] - w[mid, r]) / both[mid]).max(), 0.25, lb)
                         # some way out, both sides still, the near side more
                         near = (ang > 8) & (ang < 25) & (pos[:, 2] > 0) & (both > 0.05)
                         if near.any():
@@ -148,13 +149,56 @@ class Rigged(unittest.TestCase):
             chain = [pc.joint(S.chain_name(s, k)) for s in S.SIDES for k in (1, 2)]
             trunk = [pc.joint(b) for b in S.TRUNK if pc.joint(b) != -1]
             for pos, w in zip(pc.pos, pc.weights):
-                # between the share's full depth and the knee's band, in front
-                sel = (pos[:, 1] < hip[1] - spec['to'] * thigh) & (pos[:, 1] > knee[1] + 0.2 * thigh) & (pos[:, 2] > knee[2] + 0.02)
                 legs = w[:, fam + chain].sum(axis=1); body_ = w[:, trunk].sum(axis=1)
-                ok = sel & (legs + body_ > 0.5)
-                self.assertTrue(ok.any())
-                share = legs[ok] / (legs[ok] + body_[ok])
+                front = (pos[:, 2] > knee[2] + 0.02) & (legs + body_ > 0.5)
+                # between the share's full depth and the knee's fade (full), in front: the set share
+                sel = front & (pos[:, 1] < hip[1] - spec['to'] * thigh) & (pos[:, 1] > knee[1] + spec['full'][0] * thigh)
+                self.assertTrue(sel.any(), body)
+                share = legs[sel] / (legs[sel] + body_[sel])
                 self.assertTrue(np.allclose(share, spec['share'], atol=0.02), share)
+                # over the knee's fade it grows from the set share to all, with the height: lower, more
+                fade = front & (pos[:, 1] < knee[1] + spec['full'][0] * thigh - 0.02 * thigh) & (pos[:, 1] > knee[1] + spec['full'][1] * thigh)
+                self.assertTrue(fade.any(), body)
+                share = legs[fade] / (legs[fade] + body_[fade])
+                self.assertTrue((share > spec['share'] + 1e-4).all() and (share < 1.0 + 1e-6).all(), share)
+                order = np.argsort(-pos[fade, 1])
+                self.assertTrue((np.diff(share[order]) > -0.02).all(), 'grows downwards')
+
+    def test_the_knee_and_the_skirt_below_it_carry_nothing_of_the_hips(self):
+        # sitting, the hips stay back while the knees go forward: a share on the hips pulled the cloth over the
+        # knee back into it, and the knee came out through the skirt in front
+        for body in BODIES:
+            for piece in (BLOUSE, LONG, TUNIC):
+                before, pc = self.pair(body, piece)
+                spec = S.RIGS[piece]['lap']
+                trunk = [pc.joint(b) for b in S.TRUNK if pc.joint(b) != -1]
+                knee = pc.at('J_Bip_L_LowerLeg'); thigh = pc.at('J_Bip_L_UpperLeg')[1] - knee[1]
+                n = 0
+                for pos, w, w0 in zip(pc.pos, pc.weights, before.weights):
+                    sel = (pos[:, 2] - knee[2] >= spec['front'] * thigh) & (pos[:, 1] <= knee[1] + spec['full'][1] * thigh)
+                    # the front's vertices the lap takes (some weight on the legs or the hips at all)
+                    sel &= w0.sum(axis=1) > 0.5
+                    n += sel.sum()
+                    self.assertLess(w[np.ix_(sel, trunk)].max(initial=0), 1e-6, '%s %s' % (body, piece))
+                self.assertGreater(n, 20, '%s %s: some front below the knee' % (body, piece))
+
+    def test_without_full_the_lap_is_as_before_and_full_changes_only_below_its_start(self):
+        with tempfile.TemporaryDirectory() as t:
+            for body in BODIES:
+                for piece in (BLOUSE, LONG):
+                    for k, spec in (('with', S.RIGS[piece]), ('without', dict(S.RIGS[piece], lap={a: b for a, b in S.RIGS[piece]['lap'].items() if a != 'full'}))):
+                        d = os.path.join(t, k, body); os.makedirs(d, exist_ok=True)
+                        for e in ('.glb', '.json'): shutil.copyfile(os.path.join(PACK, body, piece + e), os.path.join(d, piece + e))
+                        self.assertTrue(S.rig(os.path.join(d, piece + '.glb'), os.path.join(d, piece + '.json'), spec))
+                    a = S.Piece(os.path.join(t, 'with', body, piece + '.glb')); b = S.Piece(os.path.join(t, 'without', body, piece + '.glb'))
+                    knee = a.at('J_Bip_L_LowerLeg'); thigh = a.at('J_Bip_L_UpperLeg')[1] - knee[1]
+                    top = knee[1] + S.RIGS[piece]['lap']['full'][0] * thigh
+                    changed = 0
+                    for pos, wa, wb in zip(a.pos, a.weights, b.weights):
+                        high = pos[:, 1] >= top
+                        self.assertLess(np.abs(wa[high] - wb[high]).max(initial=0), 1e-6, '%s %s above the fade' % (body, piece))
+                        changed += (np.abs(wa[~high] - wb[~high]).max(axis=1) > 1e-3).sum()
+                    self.assertGreater(changed, 20, '%s %s: the knee changes' % (body, piece))
 
     def test_the_card_gets_the_chains_springs(self):
         for body in BODIES:

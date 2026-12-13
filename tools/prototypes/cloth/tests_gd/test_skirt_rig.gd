@@ -12,6 +12,9 @@ const PACK := "res://art_bases/generador/sin_rig"
 const BODIES := "res://art_bases/generador/paquete_nuevo"
 const RIG := "res://tools/prototypes/cloth/skirt_rig.py"
 const PIECES := ["h820373__F00_002_01_Tops_01", "h815870__N00_001_03_Bottoms_01", "h351327__F00_008_01_Tops_01"]
+## Knees still out a little sitting, accepted by the author on 2026-12-13 (doc 005, section 18): body and piece,
+## the most triangles per knee seen then (97 and 62 sitting, 65 standing up). Every other case must be none.
+const KNEES_ACCEPTED := {"nina h820373__F00_002_01_Tops_01": 100}
 ## a skirt skirt_rig.py leaves alone
 const OTHER := "h139493__F00_002_01_Onepice_01"
 
@@ -184,3 +187,101 @@ func test_meditating_the_skirt_lies_over_the_floor() -> void:
 			# not standing up off the knee as the hem did when it followed the shin
 			assert_lt(_at(bs, "J_Sec_%s_KneeSkirt2_end" % side).y, _at(bs, "J_Sec_%s_KneeSkirt1" % side).y + 0.02, "%s %s not up" % [piece, side])
 		after_each()
+
+
+## The points of a mesh skinned as the skeleton was last seen (_look): each vertex by its bones' poses
+## times their binds, weighed. names: the bind's bone name when the skin gives none (a piece's own skeleton).
+func _skinned(mi: MeshInstance3D, surface: int, names: Skeleton3D) -> PackedVector3Array:
+	var arr := mi.mesh.surface_get_arrays(surface)
+	var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]; var weights: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var per := bones.size() / pos.size()
+	var mats := []
+	for b in mi.skin.get_bind_count():
+		var nm := String(mi.skin.get_bind_name(b))
+		if nm == "": nm = names.get_bone_name(mi.skin.get_bind_bone(b))
+		mats.append((_seen[nm] as Transform3D) * mi.skin.get_bind_pose(b))
+	var out := PackedVector3Array(); out.resize(pos.size())
+	for i in pos.size():
+		var p := Vector3.ZERO
+		for k in per:
+			var w := weights[i * per + k]
+			if w > 0.0: p += w * ((mats[bones[i * per + k]] as Transform3D) * pos[i])
+		out[i] = p
+	return out
+
+
+## How many drawn skin triangles round each knee come out in front of the skirt, seen from the front (+z): no
+## cloth in front of them and cloth behind them, close (the cloth passes behind the knee's front). [left, right]
+func _knee_pokes(body: String, piece: String, pose: String) -> Array:
+	var n := _load(ProjectSettings.globalize_path(BODIES.path_join("bodies/%s.glb" % body)))
+	add_child(n); _made.append(n)
+	var bs := R._skel(n)
+	var p := _load(_dir.path_join(body).path_join(piece + ".glb")); _made.append(p)
+	var ps := R._skel(p)
+	WARDROBE.add_bones(bs, ps)
+	var card: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_dir.path_join(body).path_join(piece + ".json")))
+	# the skin the pack hides under this piece (cover_skin.py; it goes by the rest pose, which the rig leaves alone)
+	var packed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path(BODIES.path_join(body).path_join(piece + ".json"))))
+	var hidden := {}
+	for t in packed.hide_tris: hidden[int(t)] = true
+	assert_true(R.pose_body(bs, pose, get_tree().root), pose)
+	await _run(bs, card, 1.0, 60)
+	# the body's skin
+	var skin_mi: MeshInstance3D = null; var surface := -1
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if not mi.name.begins_with("Body"): continue
+		for si in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(si)
+			if mat and "Body_00_SKIN" in mat.resource_name: skin_mi = mi; surface = si
+	assert_eq(surface, int(packed.skin_surface), "the pack's skin surface")
+	var sv := _skinned(skin_mi, surface, bs)
+	var sidx: PackedInt32Array = skin_mi.mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX]
+	var out := []
+	for side in ["L", "R"]:
+		var knee: Vector3 = (_seen["J_Bip_%s_LowerLeg" % side] as Transform3D).origin
+		# the cloth's triangles near the knee
+		var cloth := []
+		for m in p.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			for si in mi.mesh.get_surface_count():
+				var cv := _skinned(mi, si, ps)
+				var ci: PackedInt32Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_INDEX]
+				for t in ci.size() / 3:
+					var a := cv[ci[3 * t]]; var b := cv[ci[3 * t + 1]]; var c := cv[ci[3 * t + 2]]
+					if a.distance_to(knee) < 0.3 or b.distance_to(knee) < 0.3 or c.distance_to(knee) < 0.3: cloth.append([a, b, c])
+		var pokes := 0; var seen := 0
+		for t in sidx.size() / 3:
+			if hidden.has(t): continue
+			var at := (sv[sidx[3 * t]] + sv[sidx[3 * t + 1]] + sv[sidx[3 * t + 2]]) / 3.0
+			if at.distance_to(knee) > 0.08: continue
+			seen += 1
+			var ahead := false; var behind := false
+			for tri in cloth:
+				if not ahead and Geometry3D.ray_intersects_triangle(at + Vector3(0, 0, 1e-4), Vector3.BACK, tri[0], tri[1], tri[2]) != null: ahead = true
+				if not behind:
+					var h = Geometry3D.ray_intersects_triangle(at - Vector3(0, 0, 1e-4), Vector3.FORWARD, tri[0], tri[1], tri[2])
+					if h != null and (h as Vector3).distance_to(at) < 0.08: behind = true
+				if ahead: break
+			if behind and not ahead: pokes += 1
+		assert_gt(seen, 50, "%s %s %s: skin round the knee" % [body, piece, side])
+		out.append(pokes)
+	return out
+
+
+func test_sitting_the_knees_stay_under_the_skirt() -> void:
+	# the hips' share of the lap, left on the cloth over the knee and below it, pulled it back into the knee:
+	# sitting, the knee's front came out through the skirt, two patches of skin from the front
+	for body in ["mujer", "nina"]:
+		for piece in PIECES:
+			for pose in ["ual1:Sitting_Idle_Loop@0.8", "ual1:Sitting_Exit@0.2", "ual1:Sitting_Exit@0.5"]:
+				var pokes: Array = await _knee_pokes(body, piece, pose)
+				var msg := "%s %s %s: skin triangles of the knees out in front of the skirt (left, right)" % [body, piece, pose]
+				if KNEES_ACCEPTED.has("%s %s" % [body, piece]):
+					# a little thigh by the hands, accepted by the author: held to what was seen then, so it gets no worse
+					var most: int = KNEES_ACCEPTED["%s %s" % [body, piece]]
+					assert_true(pokes[0] <= most and pokes[1] <= most, "%s (at most %d each, accepted)" % [msg, most])
+				else:
+					assert_eq(pokes, [0, 0], msg)
+				after_each()
