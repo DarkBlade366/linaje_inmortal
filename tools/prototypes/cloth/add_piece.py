@@ -5,7 +5,8 @@ library, so the author sees it on every body that may wear it before it joins th
       every piece of a VRoid character, fitted to the four bodies and given its dye maps, into
       candidatas/cosecha/<prefix>/, with a sheet of each candidate photographed on each body;
   python3 add_piece.py try <piece> --slot S --sex m|f|both --name "..." [--class C] [--place P]
-                       [--open] [--closes-torso] [--young-only] [--not-on body ...] [--again]
+                       [--open] [--closes-torso] [--young-only] [--not-on body ...] [--sleeves short|none]
+                       [--bun] [--needs bun] [--again]
       the piece on a copy of the pack (candidatas/prueba/<piece>/): packed, its covered skin worked out
       (cover_skin.py, precompute_hide.gd), checked for skin poking out (poke_check.py), photographed
       worn on every body and age that may wear it, beside the pieces it combines with and in every
@@ -60,7 +61,7 @@ def prefix_for(path):
 
 
 def make_card(slot, sex, name, cls=None, place=None, open_=False, closes_torso=False, young_only=False,
-              not_on=()):
+              not_on=(), sleeves=None, bun=False, needs=None):
     """The piece's entry in curation.json, checked against what the generator reads; raises ValueError
     on anything it would not understand or would draw wrong."""
     if slot not in SLOTS: raise ValueError('slot %r: one of %s' % (slot, ', '.join(SLOTS)))
@@ -74,6 +75,11 @@ def make_card(slot, sex, name, cls=None, place=None, open_=False, closes_torso=F
     if closes_torso and slot != 'robe': raise ValueError('only robes close over the torso')
     if young_only and slot != 'hair': raise ValueError('only hairstyles are young_only')
     if slot == 'beard' and sex != 'm': raise ValueError('beards are for men')
+    if sleeves is not None and (slot not in ('robe', 'top') or sleeves not in ('long', 'short', 'none')):
+        raise ValueError('sleeves: long, short or none, and only on robes and tops')
+    if bun and slot != 'hair': raise ValueError('only hairstyles have a bun')
+    if needs is not None and (slot != 'accessory' or needs != 'bun'):
+        raise ValueError('needs: only bun, and only on accessories')
     bad = [b for b in not_on if b not in SEX_BODIES['both']]
     if bad: raise ValueError('not_on: unknown bodies %s' % bad)
     card = {'sex': sex, 'slot': slot, 'name': name.strip()}
@@ -83,6 +89,9 @@ def make_card(slot, sex, name, cls=None, place=None, open_=False, closes_torso=F
     if closes_torso: card['closes_torso'] = True
     if young_only: card['young_only'] = True
     if not_on: card['not_on'] = sorted(set(not_on))
+    if sleeves and sleeves != 'long': card['sleeves'] = sleeves
+    if bun: card['bun'] = True
+    if needs: card['needs'] = needs
     return card
 
 
@@ -550,6 +559,8 @@ def main(argv=None):
     t.add_argument('--class', dest='cls'); t.add_argument('--place')
     t.add_argument('--open', action='store_true'); t.add_argument('--closes-torso', action='store_true')
     t.add_argument('--young-only', action='store_true'); t.add_argument('--not-on', nargs='*', default=[])
+    t.add_argument('--sleeves', choices=('long', 'short', 'none')); t.add_argument('--bun', action='store_true')
+    t.add_argument('--needs', choices=('bun',))
     t.add_argument('--again', action='store_true')
     k = sub.add_parser('keep'); k.add_argument('piece')
     d = sub.add_parser('drop'); d.add_argument('piece'); d.add_argument('--why')
@@ -557,7 +568,8 @@ def main(argv=None):
     if a.cmd == 'harvest': harvest(a.character, a.prefix)
     elif a.cmd == 'try':
         try:
-            card = make_card(a.slot, a.sex, a.name, a.cls, a.place, a.open, a.closes_torso, a.young_only, a.not_on)
+            card = make_card(a.slot, a.sex, a.name, a.cls, a.place, a.open, a.closes_torso, a.young_only, a.not_on,
+                             a.sleeves, a.bun, a.needs)
         except ValueError as e:
             sys.exit(str(e))
         try_piece(a.piece, card, a.again)

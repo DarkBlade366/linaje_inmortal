@@ -38,10 +38,19 @@ class Card(unittest.TestCase):
                dict(slot='hair', sex='m', name='x', place='head'), dict(slot='robe', sex='m', name='x', cls='work', open_=True),
                dict(slot='top', sex='m', name='x', cls='work', closes_torso=True),
                dict(slot='shoes', sex='m', name='x', young_only=True), dict(slot='beard', sex='f', name='x'),
-               dict(slot='hair', sex='f', name='x', not_on=['abuela'])]
+               dict(slot='hair', sex='f', name='x', not_on=['abuela']),
+               dict(slot='hair', sex='f', name='x', sleeves='short'), dict(slot='top', sex='m', name='x', cls='work', sleeves='half'),
+               dict(slot='robe', sex='m', name='x', cls='work', bun=True), dict(slot='hair', sex='m', name='x', needs='bun'),
+               dict(slot='accessory', sex='m', name='x', place='head', needs='hat')]
         for kw in bad:
             with self.subTest(**kw), self.assertRaises(ValueError):
                 A.make_card(**kw)
+
+    def test_sleeves_bun_and_needs(self):
+        self.assertEqual(A.make_card('top', 'm', 'x', 'work', sleeves='short')['sleeves'], 'short')
+        self.assertNotIn('sleeves', A.make_card('robe', 'm', 'x', 'work', sleeves='long'))
+        self.assertTrue(A.make_card('hair', 'm', 'x', bun=True)['bun'])
+        self.assertEqual(A.make_card('accessory', 'm', 'x', place='head', needs='bun')['needs'], 'bun')
 
     def test_accessory_and_open_shoes(self):
         self.assertEqual(A.make_card('accessory', 'both', 'x', place='waist')['place'], 'waist')

@@ -213,13 +213,13 @@ class Synthetic(unittest.TestCase):
     def test_far_bottom_and_far_accessory_left_out(self):
         sp = self.spaces[('hombre', 0)]
         self.assertEqual(sp.outfits, [(('tm', 'bw'), 'work'), (('rm',), 'fine')])
-        self.assertEqual(sp.eligible('work', False), {'head': ['ah'], 'waist': ['aw2']})
-        self.assertEqual(sp.eligible('fine', False), {'head': ['ah']})
+        self.assertEqual(sp.eligible('work', 'hm1', ('tm', 'bw')), {'head': ['ah'], 'waist': ['aw2']})
+        self.assertEqual(sp.eligible('fine', 'hm1', ('rm',)), {'head': ['ah']})
 
     def test_ornamented_hair_takes_the_head(self):
         sp = self.spaces[('mujer', 0)]
-        self.assertEqual(sp.eligible('common', True), {'face': ['a__face_veil']})
-        self.assertEqual(sp.eligible('common', False), {'head': ['ah', 'ah2'], 'face': ['a__face_veil']})
+        self.assertEqual(sp.eligible('common', 'hf1', ('rf',)), {'face': ['a__face_veil']})
+        self.assertEqual(sp.eligible('common', 'hf2', ('rf',)), {'head': ['ah', 'ah2'], 'face': ['a__face_veil']})
         self.assertEqual(self.ornamented_heads[:3], [])
 
     def test_trim_and_shade_zones(self):
@@ -248,6 +248,71 @@ class Synthetic(unittest.TestCase):
         self.assertTrue(cl.is_valid(bad, self.spaces))          # an expression that weighs 0
         bad = json.loads(json.dumps(c)); bad['skin'] = [0, 0, 0]
         self.assertTrue(cl.is_valid(bad, self.spaces))
+
+
+# arm wraps only without long sleeves and a crown only on a bun: a second tiny world, men only dressed
+# up to the rule (a short-sleeved top and a long-sleeved robe, a hair with a bun and one without)
+CUR2 = {'pieces': {
+    'hbun': {'sex': 'm', 'slot': 'hair', 'bun': True},
+    'hplain': {'sex': 'm', 'slot': 'hair'},
+    'hf': {'sex': 'f', 'slot': 'hair'},
+    'tshort': {'sex': 'm', 'slot': 'top', 'class': 'work', 'sleeves': 'short'},
+    'bw': {'sex': 'm', 'slot': 'bottom', 'class': 'work'},
+    'rlong': {'sex': 'm', 'slot': 'robe', 'class': 'work'},
+    'rnone': {'sex': 'f', 'slot': 'robe', 'class': 'common', 'sleeves': 'none'},
+    'sm': {'sex': 'm', 'slot': 'shoes'}, 'sf': {'sex': 'f', 'slot': 'shoes'},
+    'wraps': {'sex': 'm', 'slot': 'accessory', 'place': 'arms'},
+    'crown': {'sex': 'm', 'slot': 'accessory', 'place': 'head', 'needs': 'bun'}},
+    'expressions': {'everyday': {'A': 1}}}
+FILES2 = {b: {p: None for p, m in CUR2['pieces'].items() if m['sex'] == g.BODIES[b]} for b in g.BODIES}
+
+
+class SleevesAndBun(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lib = tempfile.mkdtemp()
+        make_lib(cls.lib, FILES2)
+        cls.spaces = cl.spaces_of(cls.lib, CUR2, PAL)
+        cls.found, cls.drawn, cls.invalid = {}, [], []
+        for c in all_draws(cls.lib, CUR2, PAL):
+            cls.found.setdefault((c['body'], c['age']), set()).add(key(c))
+            cls.drawn.append(c)
+            errs = cl.is_valid(c, cls.spaces)
+            if errs: cls.invalid.append((c, errs))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.lib)
+
+    def test_brute_force_equals_count(self):
+        for k, found in self.found.items():
+            self.assertEqual(len(found), self.spaces[k].count(), k)
+        self.assertEqual(self.invalid[:3], [])
+
+    def test_wraps_never_under_long_sleeves_and_crown_only_on_a_bun(self):
+        wraps = crowns = 0
+        for c in self.drawn:
+            if 'wraps' in c['pieces']:
+                wraps += 1; self.assertIn('tshort', c['pieces'])
+            if 'crown' in c['pieces']:
+                crowns += 1; self.assertEqual(c['pieces'][0], 'hbun')
+        self.assertGreater(wraps, 0); self.assertGreater(crowns, 0)
+
+    def test_eligible(self):
+        sp = self.spaces[('hombre', 0)]
+        self.assertEqual(sp.eligible('work', 'hbun', ('tshort', 'bw')), {'arms': ['wraps'], 'head': ['crown']})
+        self.assertEqual(sp.eligible('work', 'hplain', ('rlong',)), {})
+        self.assertEqual(sp.eligible('work', 'hplain', ('tshort', 'bw')), {'arms': ['wraps']})
+
+    def test_by_hand(self):
+        # hombre 0: hairs hbun, hplain; outfits (tshort, bw) and (rlong,), both work: 2 colours a piece;
+        # men's shoes sm in the one shoes_m colour. Each place: none, or one of its accessories in 2
+        # colours. Pieces only: (tshort, bw) with hbun 2 x 2 (wraps, crown) + hplain 2 (wraps) = 6,
+        # (rlong,) with hbun 2 (crown) + hplain 1 = 3: 9. With colours: (tshort, bw) 4 x [hbun 3 x 3 +
+        # hplain 3] = 48, (rlong,) 2 x [hbun 3 + hplain 1] = 8: 56, times the hair colours and beards
+        sp = self.spaces[('hombre', 0)]
+        self.assertEqual(sp.count(colours=False) // len(sp.beards), 9)
+        self.assertEqual(sp.count(), 56 * len(sp.hair_rgbs) * len(sp.beards))
 
 
 class Drift(unittest.TestCase):

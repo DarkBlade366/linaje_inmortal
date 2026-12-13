@@ -97,6 +97,18 @@ def weighted(rng, d):
     return rng.choices(keys, weights=[d[k] for k in keys])[0]
 
 
+def accessory_fits(m, cls, hair, clothes):
+    """Whether an accessory (its curation entry m) may be worn with this hair and these clothes (the
+    entries of the robe or top worn), whatever its place: not one of a class far from the clothes' (a
+    martial ornament on a fine robe); not arm wraps under long sleeves, where they would not show
+    (clothes are long-sleeved unless curation says 'sleeves': 'short' or 'none'); not an ornament made to
+    sit on a bun ('needs': 'bun', the topknot crown) on a hairstyle with none ('bun')."""
+    if 'class' in m and m['class'] not in NEAR[cls]: return False
+    if m.get('place') == 'arms' and any(c.get('sleeves', 'long') == 'long' for c in clothes): return False
+    if m.get('needs') == 'bun' and not hair.get('bun'): return False
+    return True
+
+
 def draw(lib, cur, pal, rng, age=None):
     body = rng.choice(sorted(BODIES)); sex = BODIES[body]
     child = body in ('nino', 'nina')
@@ -116,14 +128,14 @@ def draw(lib, cur, pal, rng, age=None):
     else:
         top = rng.choice(robes); cls = pieces[top]['class']; worn.append(top)
     worn.append(rng.choice(by('shoes')))
-    # accessories: at most one in each place (head, face, waist, arms); one of a class far from the
-    # clothes' (arm wraps on a fine robe) is left out; a hairstyle with its own ornaments takes no more
-    # on the head
+    # accessories: at most one in each place (head, face, waist, arms), each only where it fits
+    # (accessory_fits); a hairstyle with its own ornaments takes no more on the head
     taken = set()
     if cur['pieces'][worn[0]].get('ornamented'): taken.add('head')
+    clothes = [pieces[p] for p in worn[1:] if pieces[p]['slot'] in ('robe', 'top')]
     for a in rng.sample(by('accessory'), len(by('accessory'))):
         m = pieces[a]; place = m.get('place', 'head')
-        if place in taken or ('class' in m and m['class'] not in NEAR[cls]): continue
+        if place in taken or not accessory_fits(m, cls, pieces[worn[0]], clothes): continue
         if rng.random() < ACCESSORY_CHANCE:
             worn.append(a); taken.add(place)
     if rng.random() < GREY_CHANCE[age]:

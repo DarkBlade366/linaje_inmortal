@@ -17,7 +17,7 @@ Writes into <out dir>:
 - bodies/<body>.json: its skin's band cover, if it has one;
 - faces/: the wrinkles and painted beards laid over grown faces (paint_age.py).
 """
-import hashlib, io, json, os, struct, subprocess, sys
+import hashlib, io, json, os, struct, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
@@ -243,6 +243,23 @@ def card_of(lib, body, name, here, textures, ratio):
     meta.pop('dir', None)
     json.dump(meta, open(os.path.join(here, name + '.json'), 'w'), indent=1)
     return f'{glb} {os.path.join(here, name + ".glb")} {ratio}'
+
+
+def repaint(lib, pack, body, name):
+    """A packed piece given the textures its library dye maps now hold (retouch_dye.py), the rest of its
+    card (the skin it hides, its swinging bones) and its mesh kept. Returns the textures it no longer
+    uses (other pieces may still)."""
+    path = os.path.join(pack, body, name + '.json')
+    card = json.load(open(path))
+    old = {p['texture'] for p in card.get('paints', {}).values()}
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, body))
+        card_of(lib, body, name, os.path.join(tmp, body), Textures(pack), 1.0)
+        fresh = json.load(open(os.path.join(tmp, body, name + '.json')))
+    card['paints'] = fresh['paints']
+    if 'skin_paint' in fresh: card['skin_paint'] = fresh['skin_paint']
+    json.dump(card, open(path, 'w'), indent=1)
+    return sorted(old - {p['texture'] for p in card['paints'].values()})
 
 
 def pack_meshes(listing):

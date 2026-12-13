@@ -27,6 +27,8 @@ EYE_R_OUT, EYE_R_IN = (730, 545), (620, 560)
 NOSE = (507, 670)
 MOUTH_L, MOUTH_R, MOUTH = (448, 775), (576, 775), (512, 775)
 CHIN = (512, 935)
+# the full beard thins from full strength at the lower of these heights to 30 % at the upper (the sideburn)
+SIDEBURN = (700, 830)
 # wrinkles: a shade of the skin, multiplied in the game by its tone
 WRINKLE = (165, 110, 96)
 
@@ -110,6 +112,14 @@ def beard_area(kind, face):
     chin's sides), the chin under the mouth and the moustache over the lip; never the mouth."""
     full = kind == 'full'
     m = jaw_band(face, 110 if full else 60, 700 if full else 800)
+    if full:
+        # thinning up the cheek to the sideburn: at full strength up to the cheek it read, in profile, as a
+        # dark band from the ear down
+        fade = Image.new('L', (S, S), 0)
+        for y in range(S):
+            t = min(1.0, max(0.0, (y - SIDEBURN[0]) / (SIDEBURN[1] - SIDEBURN[0])))
+            ImageDraw.Draw(fade).line([(0, y), (S, y)], fill=int(255 * (0.3 + 0.7 * t * t)))
+        m = ImageChops.multiply(m, fade)
     if kind == 'short':
         sides = Image.new('L', (S, S), 0)
         ImageDraw.Draw(sides).ellipse((300, 700, 724, 1060), fill=255)
@@ -152,8 +162,12 @@ def beard(kind, face):
         count, length, width, under, strand_a = 5000, (12, 24), 2, 255, (200, 255)
     else:
         area = beard_area('full', face)
-        count, length, width, under, strand_a = 9000, (16, 34), 2, 255, (200, 255)
+        # as many strands again for the sides the margins cut off before (a fifth of the area)
+        count, length, width, under, strand_a = 11000, (16, 34), 2, 255, (200, 255)
     ap = area.load()
+    # strands over the whole area: drawn only between fixed margins, the full beard's sides up the cheeks
+    # kept the dark under-shade bare, a dark band in profile
+    x0, y0, x1, y1 = area.getbbox()
     rgb = Image.new('RGB', (S, S), (255, 255, 255))
     alpha = Image.new('L', (S, S), 0)
     # the under-shade, the beard's body: seen small, a face averages the strands with the gaps between
@@ -171,7 +185,7 @@ def beard(kind, face):
     drawn = 0; tries = 0
     while drawn < count and tries < count * 20:
         tries += 1
-        x, y = rnd.uniform(200, 824), rnd.uniform(640, 1010)
+        x, y = rnd.uniform(x0, x1 - 1), rnd.uniform(y0, y1 - 1)
         dens = ap[int(x), int(y)] / 255.0
         if rnd.random() > dens ** 1.5: continue
         drawn += 1

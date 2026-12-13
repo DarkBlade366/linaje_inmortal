@@ -113,23 +113,26 @@ class Space:
     def dyed(self, p):
         return g.dyed(self.lib, self.body, p)
 
-    def eligible(self, cls, ornamented):
-        """The accessories that can be worn, by place: a place the hair already fills (an ornamented
-        hairstyle fills the head) and one of a class far from the clothes' are left out."""
-        taken = {'head'} if ornamented else set()
+    def eligible(self, cls, hair, outfit):
+        """The accessories that can be worn with this hair and outfit, by place: a place the hair already
+        fills (an ornamented hairstyle fills the head) and one that does not fit (generate.accessory_fits:
+        a far class, arm wraps under long sleeves, a crown without a bun) are left out."""
+        h = self.pieces[hair]
+        taken = {'head'} if h.get('ornamented') else set()
+        clothes = [self.pieces[p] for p in outfit if self.pieces[p]['slot'] in ('robe', 'top')]
         places = {}
         for a in self.accessories:
             m = self.pieces[a]; place = m.get('place', 'head')
-            if place in taken or ('class' in m and m['class'] not in g.NEAR[cls]): continue
+            if place in taken or not g.accessory_fits(m, cls, h, clothes): continue
             places.setdefault(place, []).append(a)
         return places
 
-    def accessory_poly(self, cls, ornamented, colours=True):
+    def accessory_poly(self, cls, hair, outfit, colours=True):
         """The accessories as a polynomial: coefficient k = the looks with k accessories worn. In draw()
         the accessories come in a random order and each is worn with ACCESSORY_CHANCE unless its place is
         taken, so each place ends with none of its candidates or any single one, whatever the others."""
         poly = [1]
-        for place, cands in self.eligible(cls, ornamented).items():
+        for place, cands in self.eligible(cls, hair, outfit).items():
             none = 1 if g.ACCESSORY_CHANCE < 1 else 0
             one = sum(self.colourings(a, cls) if colours else 1 for a in cands) if g.ACCESSORY_CHANCE > 0 else 0
             new = [0] * (len(poly) + 1)
@@ -148,7 +151,7 @@ class Space:
             shoes = sum(cnt(s, cls) for s in self.shoes)
             acc = 0
             for h in self.hairs:
-                poly = self.accessory_poly(cls, self.cur['pieces'][h].get('ornamented'), colours)
+                poly = self.accessory_poly(cls, h, outfit, colours)
                 acc += sum(poly)
             total += out * shoes * acc
         if not colours: return total * len(self.beards)
@@ -200,7 +203,8 @@ def is_valid(c, spaces, d=None):
     rest = worn[i + 1:]
     beard_piece = rest[-1] if rest and sp.pieces.get(rest[-1], {}).get('slot') == 'beard' else None
     accs = rest[:-1] if beard_piece else rest
-    places = sp.eligible(cls, sp.cur['pieces'][hair].get('ornamented'))
+    if hair not in sp.pieces: return errs
+    places = sp.eligible(cls, hair, o)
     used = []
     for a in accs:
         place = next((p for p, cands in places.items() if a in cands), None)

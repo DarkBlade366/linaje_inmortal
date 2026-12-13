@@ -1,5 +1,5 @@
 {
- "note": "Which harvested pieces the character generator uses, for whom, and how. sex: m (hombre, nino) or f (mujer, nina). slot: hair, robe (reaches the feet and hides the legs: nothing is worn under it that shows), top (upper body only: needs a bottom), bottom, shoes, accessory. class: the clothing classes of data/character_pieces.json (rags, work, common, martial, fine), which pick the colours. Anything not listed is left out; 'dropped' says why. Pieces come from VRoid Hub models used regardless of their licence, by the author's decision; 'source' in each piece's json says which model, in case one has to be replaced before release. place (accessories): head, face, waist or arms; a character wears at most one of each. sex both: worn by anyone. The a__ ornaments are built by build_ornaments.py. generate false: shown in the catalogue but not drawn yet ('pending' says why). young_only (hair): a girlish style (twin tails, two buns) an old woman does not wear. slot beard: a 3D beard of a grown man, hanging from the chin, worn over the beard painted on the face that 'paint' names (paint_age.py). open (shoes): sandals and other footwear the foot shows out of (a sandal with a closed boot-like upper is not open: skin pokes through the sides of its upper); only skin poking through their straps and soles is hidden, the toes and instep show (cover_skin.py). closes_torso (robes): shut from the obi up to the bust; the trunk's skin under the bust line is hidden even where a slit between the sewn-in bust and the obi would show it (cover_skin.py). not_on: the bodies a piece does not fit and is never drawn on (h154076's hair sits inside the girl's bigger skull: she looked bald).",
+ "note": "Which harvested pieces the character generator uses, for whom, and how. sex: m (hombre, nino) or f (mujer, nina). slot: hair, robe (reaches the feet and hides the legs: nothing is worn under it that shows), top (upper body only: needs a bottom), bottom, shoes, accessory. class: the clothing classes of data/character_pieces.json (rags, work, common, martial, fine), which pick the colours. Anything not listed is left out; 'dropped' says why. Pieces come from VRoid Hub models used regardless of their licence, by the author's decision; 'source' in each piece's json says which model, in case one has to be replaced before release. place (accessories): head, face, waist or arms; a character wears at most one of each. sex both: worn by anyone. The a__ ornaments are built by build_ornaments.py. generate false: shown in the catalogue but not drawn yet ('pending' says why). young_only (hair): a girlish style (twin tails, two buns) an old woman does not wear. slot beard: a 3D beard of a grown man, hanging from the chin, worn over the beard painted on the face that 'paint' names (paint_age.py). open (shoes): sandals and other footwear the foot shows out of (a sandal with a closed boot-like upper is not open: skin pokes through the sides of its upper); only skin poking through their straps and soles is hidden, the toes and instep show (cover_skin.py). closes_torso (robes): shut from the obi up to the bust; the trunk's skin under the bust line is hidden even where a slit between the sewn-in bust and the obi would show it (cover_skin.py). not_on: the bodies a piece does not fit and is never drawn on (h154076's hair sits inside the girl's bigger skull: she looked bald). sleeves (robes, tops): long unless 'short' or 'none'; arm wraps (place arms) are only worn over short sleeves or none, where they show. bun (hair): a hairstyle with a bun on top; needs bun (accessories): worn only on such a hairstyle (the topknot crown; no hairstyle has a bun yet, so the crown is not drawn until one is approved).",
  "pieces": {
   "h139493__hair": {
    "sex": "f",
@@ -169,12 +169,6 @@
    "slot": "hair",
    "name": "Raya al medio con coleta"
   },
-  "h154076__F00_008_01_Tops_01": {
-   "sex": "m",
-   "slot": "robe",
-   "class": "common",
-   "name": "Túnica con faja"
-  },
   "h303920__N00_007_01_Tops_01": {
    "sex": "m",
    "slot": "robe",
@@ -209,7 +203,8 @@
    "sex": "m",
    "slot": "top",
    "class": "work",
-   "name": "Camisa china de manga corta"
+   "name": "Camisa china de manga corta",
+   "sleeves": "short"
   },
   "h563284__N00_007_01_Tops_01": {
    "sex": "m",
@@ -314,12 +309,6 @@
    "class": "common",
    "name": "Falda larga plisada"
   },
-  "h170849__N00_003_01_Shoes_01": {
-   "sex": "m",
-   "slot": "shoes",
-   "name": "Sandalias de tacón",
-   "open": true
-  },
   "h303920__N00_008_01_Shoes_01": {
    "sex": "m",
    "slot": "shoes",
@@ -401,7 +390,6 @@
   "o8__N00_010_01_Onepiece_00": {
    "sex": "m",
    "slot": "accessory",
-   "class": "martial",
    "name": "Vendas en los brazos",
    "place": "arms"
   },
@@ -415,7 +403,8 @@
    "sex": "m",
    "slot": "accessory",
    "place": "head",
-   "name": "Corona de moño con pasador"
+   "name": "Corona de moño con pasador",
+   "needs": "bun"
   },
   "a__buyao": {
    "sex": "f",
@@ -490,7 +479,9 @@
    "h705558 falda larga estampada: el estampado teñido queda chillón"
   ],
   "rejected by the author": [
-   "a__headband cinta de frente con cintas sueltas: no se usará"
+   "a__headband cinta de frente con cintas sueltas: no se usará",
+   "h170849 sandalias de tacón en hombre y niño: un tacón de mujer",
+   "h154076 túnica con faja en hombre y niño: es de mujer, se nota el pecho de perfil"
   ],
   "broken": [
    "h323379 sandalias de paja: una suela finísima que no toma el color"

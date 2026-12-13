@@ -85,6 +85,26 @@ class Rules(unittest.TestCase):
                 if slot(p) == 'accessory' and 'class' in m:
                     self.assertIn(m['class'], g.NEAR[c['class']], (p, c['class']))
 
+    def test_arm_wraps_never_under_long_sleeves(self):
+        wraps = 0
+        for c in PEOPLE:
+            if not any(CUR['pieces'][p].get('place') == 'arms' for p in c['pieces']): continue
+            wraps += 1
+            for p in c['pieces']:
+                if slot(p) in ('robe', 'top'): self.assertIn(CUR['pieces'][p].get('sleeves'), ('short', 'none'), c['pieces'])
+        # the short-sleeved work shirt is drawn, so the wraps must show up with it
+        self.assertGreater(wraps, 0)
+
+    def test_crown_only_on_a_bun(self):
+        for c in PEOPLE:
+            for p in c['pieces']:
+                if CUR['pieces'][p].get('needs') == 'bun':
+                    self.assertTrue(CUR['pieces'][c['pieces'][0]].get('bun'), c['pieces'])
+
+    def test_dropped_pieces_are_not_curated(self):
+        for p in ('h170849__N00_003_01_Shoes_01', 'h154076__F00_008_01_Tops_01'):
+            self.assertNotIn(p, CUR['pieces'])
+
     def test_beards_by_age(self):
         for c in PEOPLE:
             if 'beard' not in c: continue
