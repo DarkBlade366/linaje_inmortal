@@ -32,6 +32,11 @@ var cell: float
 var nx: int
 var nz: int
 var heights := PackedFloat32Array()
+## Where the baked ground is kept (tools/bake_valley_terrain.gd).
+const BAKED := "res://assets/world/valley_terrain.res"
+# The meshes read from the bake, if this terrain came from it.
+var _baked_ground: ArrayMesh
+var _baked_water: ArrayMesh
 var _sites: Array[ValleyLayout.Site] = ValleyLayout.sites()
 var _roll := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
@@ -81,10 +86,17 @@ func ground(p: Vector2) -> float:
 	h = lerpf(h, 0.0, 1.0 - L.ss(LEVEL_NEAR, LEVEL_FAR, L.water_dist(p)))
 	h += _sink(p)
 	# The nearest pad is blended in last, so on its own footprint it wins.
-	var near: Array[ValleyLayout.Site] = _sites.duplicate()
-	near.sort_custom(func(a: ValleyLayout.Site, b: ValleyLayout.Site) -> bool: return a.distance(p) > b.distance(p))
-	for s in near:
-		h = lerpf(h, s.rise, 1.0 - L.ss(PAD_FLAT, PAD_FLAT + PAD_FALL, s.distance(p)))
+	# Only the pads within reach count (a farther one blends in nothing), so
+	# most points sort none.
+	var near: Array = []
+	for s in _sites:
+		var d := s.distance(p)
+		if d < PAD_FLAT + PAD_FALL:
+			near.append([d, s])
+	if near.size() > 1:
+		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for n: Array in near:
+		h = lerpf(h, (n[1] as ValleyLayout.Site).rise, 1.0 - L.ss(PAD_FLAT, PAD_FLAT + PAD_FALL, n[0]))
 	return h
 
 
@@ -139,8 +151,40 @@ func colour(p: Vector2, up: float) -> Color:
 	return c
 
 
+## The valley's terrain as baked, or null when there is no bake.
+static func baked(path: String = BAKED) -> ValleyTerrain:
+	if not ResourceLoader.exists(path):
+		return null
+	var b := load(path) as ValleyTerrainBake
+	if b == null:
+		return null
+	var t := ValleyTerrain.new(b.lo, b.hi, b.cell)
+	if b.heights.size() != t.nx * t.nz:
+		push_error("the baked valley does not fit its grid: bake it again")
+		return null
+	t.heights = b.heights
+	t._baked_ground = b.ground
+	t._baked_water = b.water
+	return t
+
+
+## Works the terrain out and keeps it at `path`.
+func bake(path: String = BAKED) -> Error:
+	build()
+	var b := ValleyTerrainBake.new()
+	b.lo = lo
+	b.hi = hi
+	b.cell = cell
+	b.heights = heights
+	b.ground = mesh()
+	b.water = water_mesh()
+	return ResourceSaver.save(b, path, ResourceSaver.FLAG_COMPRESS)
+
+
 ## The ground as one mesh, coloured per vertex.
 func mesh() -> ArrayMesh:
+	if _baked_ground != null:
+		return _baked_ground
 	if heights.is_empty():
 		build()
 	var verts := PackedVector3Array()
@@ -169,6 +213,8 @@ func mesh() -> ArrayMesh:
 ## The water's surface: a level sheet at WATER_Y over the cells of the
 ## river and the lake whose ground dips below it (none elsewhere).
 func water_mesh() -> ArrayMesh:
+	if _baked_water != null:
+		return _baked_water
 	if heights.is_empty():
 		build()
 	var verts := PackedVector3Array()

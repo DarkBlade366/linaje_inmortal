@@ -15,8 +15,11 @@ signal list_asked
 signal member_asked(id: int)
 
 const LOOK := preload("res://src/world/look.gd")
-## Where the built models are read from until they move into assets/.
-const MODELS := "res://art_bases/map/built"
+## Where the built models are read from: as Godot imported them into
+## assets/valley/ (tools/art/sync_valley_art.sh), else straight from
+## art_bases/, slower, until they move into assets/ for good.
+const MODELS := "res://assets/valley"
+const MODELS_RAW := "res://art_bases/map/built"
 ## The generator's packed library, until it moves into assets/ too.
 const PEOPLE_PACK := "res://art_bases/generador/paquete_nuevo"
 
@@ -89,7 +92,9 @@ func _init(game: Game, rules: GameRules, table: RealmTable, models_dir: String) 
 
 ## The folder the models are in on this machine, or "" if it is not there.
 static func models_dir() -> String:
-	var dir := ProjectSettings.globalize_path(MODELS)
+	if ResourceLoader.exists(MODELS.path_join("props.glb")):
+		return MODELS
+	var dir := ProjectSettings.globalize_path(MODELS_RAW)
 	return dir if DirAccess.dir_exists_absolute(dir) else ""
 
 
@@ -148,7 +153,12 @@ func _add_people() -> void:
 	rng.seed = hash([_game.state.family_name, "walks"])
 	people = ValleyPeople.new(world.terrain, rng, func(f: Node3D, anim: String) -> void: CharacterDresser.play(f, anim))
 	world.add_child(people)
-	people.add_people(force(_game), func(person: Dictionary) -> Node3D: return _dresser.dress(person.look))
+	# One a frame: the valley shows at once and each person steps out in turn.
+	# Their pictures are decoded first, all at once on other threads.
+	var everyone := force(_game)
+	_dresser.prefetch(everyone.map(func(p: Dictionary) -> Dictionary: return p.look))
+	people.add_people_later(everyone, func(person: Dictionary) -> Node3D: return _dresser.dress(person.look),
+		func() -> bool: return not _dresser.prefetching())
 	_people_for = family_key(_game.state)
 
 

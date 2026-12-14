@@ -126,11 +126,21 @@ static func _painted(full_name: String, tex_dir: String) -> ShaderMaterial:
 static func _texture(tex_dir: String, name: String) -> Texture2D:
 	var path := "%s/%s.png" % [tex_dir, name]
 	if not _textures.has(path):
-		var img := Image.load_from_file(path)
-		assert(img != null, "missing texture %s" % path)
-		img.generate_mipmaps()
-		_textures[path] = ImageTexture.create_from_image(img)
+		_textures[path] = texture(path)
+		assert(_textures[path] != null, "missing texture %s" % path)
 	return _textures[path]
+
+
+## A texture from a path: as Godot imported it under res:// (compressed, with
+## its mipmaps, read at once), else decoded from the file. Null if missing.
+static func texture(path: String) -> Texture2D:
+	if path.begins_with("res://"):
+		return load(path) as Texture2D if ResourceLoader.exists(path) else null
+	if not FileAccess.file_exists(path):
+		return null
+	var img := Image.load_from_file(path)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 static func _weather_noise() -> Texture2D:

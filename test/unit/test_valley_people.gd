@@ -109,3 +109,84 @@ func test_a_figure_that_tells_its_pace_walks_at_it() -> void:
 		return f)
 	assert_almost_eq(p.walkers.walkers[0].speed, 0.6, 0.0001)
 	assert_between(p.walkers.walkers[1].speed, ValleyWalkers.SPEED * 0.85, ValleyWalkers.SPEED * 1.15, "else its own pace")
+
+
+# --- made in the background ----------------------------------------------------
+
+func _later(n: int, slow_ms := 0) -> ValleyPeople:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var p := ValleyPeople.new(terrain, rng, func(_f: Node3D, _a: String) -> void: pass)
+	add_child_autofree(p)
+	var people := []
+	for i in n:
+		people.append({"n": i, "id": i + 10})
+	p.add_people_later(people, func(person: Dictionary) -> Node3D:
+		if slow_ms > 0:
+			OS.delay_msec(slow_ms)
+		if person.n == 2:
+			return null
+		var f := Node3D.new()
+		f.name = "P%d" % person.n
+		return f)
+	return p
+
+
+func test_figures_made_in_the_background_all_step_out_in_order() -> void:
+	var p := _later(5)
+	p.finish_loading()
+	assert_false(p.loading())
+	assert_eq(p.figures.size(), 4, "the one given no figure is left out")
+	var ids := p.figures.map(func(f: Node3D) -> int: return f.get_meta("person_id"))
+	assert_eq(ids, [10, 11, 13, 14], "in the order given")
+	for f in p.figures:
+		assert_true(f.is_inside_tree())
+
+
+func test_the_frames_put_them_out_as_they_are_ready() -> void:
+	var p := _later(4, 5)
+	assert_true(p.loading(), "still making them")
+	assert_eq(p.figures.size(), 0, "nothing out before the first frame")
+	var frames := 0
+	while p.loading() and frames < 300:
+		await get_tree().process_frame
+		frames += 1
+	assert_false(p.loading(), "done within 300 frames")
+	assert_eq(p.figures.size(), 3)
+
+
+func test_one_steps_out_each_frame() -> void:
+	var p := _later(4)
+	assert_eq(p.figures.size(), 0, "nothing made yet")
+	await get_tree().process_frame
+	assert_eq(p.figures.size(), 1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(p.figures.size(), 3, "four frames, four made, one gave no figure")
+	assert_false(p.loading())
+
+
+func test_adding_later_again_waits_for_the_first_batch() -> void:
+	var p := _later(3)
+	p.add_people_later([{"n": 7, "id": 99}], func(_x: Dictionary) -> Node3D: return Node3D.new())
+	p.finish_loading()
+	assert_eq(p.figures.size(), 3, "two of the first three and the new one")
+	assert_eq(p.figures[-1].get_meta("person_id"), 99)
+
+
+func test_nobody_steps_out_until_ready_says_so() -> void:
+	var rng := RandomNumberGenerator.new()
+	var p := ValleyPeople.new(terrain, rng, func(_f: Node3D, _a: String) -> void: pass)
+	add_child_autofree(p)
+	var open := [false]
+	p.add_people_later([{"n": 0}, {"n": 1}], func(_x: Dictionary) -> Node3D: return Node3D.new(),
+		func() -> bool: return open[0])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(p.figures.size(), 0, "held back")
+	open[0] = true
+	await get_tree().process_frame
+	assert_eq(p.figures.size(), 1)
+	p.finish_loading()
+	assert_eq(p.figures.size(), 2)

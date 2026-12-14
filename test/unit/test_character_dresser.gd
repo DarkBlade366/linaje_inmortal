@@ -421,3 +421,107 @@ func test_unknown_body_gives_nothing() -> void:
 	p.body = "dragon"
 	assert_null(dresser.dress(p))
 	assert_push_error("dragon")
+
+
+func test_the_pictures_a_look_needs_are_known_ahead() -> void:
+	if _no_art():
+		return
+	var d := DRESSER.new(lib)
+	var looks := [_person("hombre", 3, 2), _person("mujer", 4), _person("nina", 5)]
+	var rels := d.textures_for(looks)
+	assert_gt(rels.size(), 0)
+	for rel in rels:
+		assert_true(FileAccess.file_exists(lib.path_join(rel)), rel)
+	assert_true(rels.has("faces/wrinkles_2.png"), "the old man's wrinkles")
+	for look: Dictionary in looks:
+		_dressed(look, d)
+	# every picture dressing them read is one known ahead
+	assert_eq(d.texture_count(), rels.size(), "known ahead: exactly what dressing reads")
+
+
+func test_pictures_decoded_ahead_dress_the_same() -> void:
+	if _no_art():
+		return
+	var looks := [_person("mujer", 21), _person("nino", 22)]
+	var ahead := DRESSER.new(lib)
+	ahead.prefetch(looks)
+	var frames := 0
+	while ahead.prefetching() and frames < 600:
+		await get_tree().process_frame
+		frames += 1
+	assert_false(ahead.prefetching(), "decoded within 600 frames")
+	var plain := DRESSER.new(lib)
+	for look: Dictionary in looks:
+		var a := _dressed(look, ahead)
+		var b := _dressed(look, plain)
+		var ta := (a.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.has_meta("piece"))[0] as MeshInstance3D).get_surface_override_material(0)
+		var tb := (b.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.has_meta("piece"))[0] as MeshInstance3D).get_surface_override_material(0)
+		if ta is ShaderMaterial and tb is ShaderMaterial:
+			var ia := ((ta as ShaderMaterial).get_shader_parameter("dye_map") as Texture2D).get_image()
+			var ib := ((tb as ShaderMaterial).get_shader_parameter("dye_map") as Texture2D).get_image()
+			assert_eq(ia.get_size(), ib.get_size())
+			assert_eq(ia.get_data(), ib.get_data(), "the same picture, mipmaps and all")
+	assert_eq(ahead.texture_count(), plain.texture_count())
+
+
+func test_dressing_while_still_decoding_waits_for_it() -> void:
+	if _no_art():
+		return
+	var look := _person("hombre", 31)
+	var d := DRESSER.new(lib)
+	d.prefetch([look])
+	assert_not_null(_dressed(look, d), "dressed at once, the decoding waited for")
+	assert_false(d.prefetching())
+
+
+func test_a_baked_body_is_kept_and_read_back_the_same() -> void:
+	if _no_art():
+		return
+	var dir := "user://test_body_cache/"
+	if DirAccess.dir_exists_absolute(dir):
+		TestFolders.clear(dir)
+	var first := DRESSER.new(lib)
+	first.cache_dir = dir
+	var look := _person("nina", 41)
+	var a := _dressed(look, first)
+	assert_eq(first.cache_hits, 0, "baked the first time")
+	assert_eq(DirAccess.get_files_at(dir).size(), 2, "its scene and its animations kept")
+	var second := DRESSER.new(lib)
+	second.cache_dir = dir
+	var b := _dressed(look, second)
+	assert_eq(second.cache_hits, 1, "read back the second time")
+	assert_almost_eq(DRESSER.walk_speed(b), DRESSER.walk_speed(a), 0.0001, "the same pace")
+	var wa := (a.get_node(DRESSER.PLAYER) as AnimationPlayer).get_animation("walk")
+	var wb := (b.get_node(DRESSER.PLAYER) as AnimationPlayer).get_animation("walk")
+	assert_eq(wb.get_track_count(), wa.get_track_count())
+	assert_almost_eq(wb.length, wa.length, 0.0001)
+	for t in wa.get_track_count():
+		assert_eq(wb.track_get_path(t), wa.track_get_path(t))
+		assert_eq(wb.track_get_key_count(t), wa.track_get_key_count(t))
+	assert_eq(_skel(b).get_bone_count(), _skel(a).get_bone_count())
+	assert_eq(b.find_children("*", "MeshInstance3D", true, false).size(), a.find_children("*", "MeshInstance3D", true, false).size())
+	TestFolders.clear(dir)
+	DirAccess.remove_absolute(dir)
+
+
+func test_a_kept_body_of_another_key_is_not_read() -> void:
+	if _no_art():
+		return
+	var dir := "user://test_body_cache2/"
+	if DirAccess.dir_exists_absolute(dir):
+		TestFolders.clear(dir)
+	var first := DRESSER.new(lib)
+	first.cache_dir = dir
+	_dressed(_person("nino", 42), first)
+	# rename what was kept as if baked from another file or older code
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.rename_absolute(dir.path_join(f), dir.path_join(f.replace("nino_", "nino_old")))
+	var second := DRESSER.new(lib)
+	second.cache_dir = dir
+	_dressed(_person("nino", 42), second)
+	assert_eq(second.cache_hits, 0, "baked again")
+	var kept := Array(DirAccess.get_files_at(dir))
+	assert_eq(kept.size(), 2, "the old ones replaced")
+	assert_false(kept.any(func(f: String) -> bool: return f.contains("old")))
+	TestFolders.clear(dir)
+	DirAccess.remove_absolute(dir)

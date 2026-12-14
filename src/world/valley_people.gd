@@ -18,6 +18,10 @@ var figures: Array[Node3D] = []
 var _terrain: ValleyTerrain
 var _animate: Callable
 var _playing: Array[String] = []
+# People waiting for their figures (add_people_later), and how to make them.
+var _waiting: Array = []
+var _make_later: Callable
+var _ready_later: Callable
 
 
 func _init(terrain: ValleyTerrain, rng: RandomNumberGenerator, animate: Callable) -> void:
@@ -49,6 +53,34 @@ func add_people(people: Array, make: Callable) -> void:
 		_place(figures.size() - 1, 0.0, true)
 
 
+## Adds everyone as add_people does, but one a frame, so the screen never
+## stops for long: the valley shows at once and each person steps out in
+## turn. With `ready`, nobody steps out until it says true (what they need
+## is still being made ready).
+func add_people_later(people: Array, make: Callable, ready: Callable = Callable()) -> void:
+	finish_loading()
+	_waiting = people.duplicate()
+	_make_later = make
+	_ready_later = ready
+
+
+## Whether some people are still waiting for their figures.
+func loading() -> bool:
+	return not _waiting.is_empty()
+
+
+## Makes the figures of everyone still waiting, now.
+func finish_loading() -> void:
+	while not _waiting.is_empty():
+		_step_out()
+
+
+# The next one waiting gets their figure.
+func _step_out() -> void:
+	var person: Dictionary = _waiting.pop_front()
+	add_people([person], _make_later)
+
+
 ## Sends someone to another work place (their task changed).
 func set_work(i: int, work: String) -> void:
 	if i >= 0 and i < walkers.walkers.size():
@@ -64,6 +96,8 @@ func index_of(id: int) -> int:
 
 
 func _process(delta: float) -> void:
+	if not _waiting.is_empty() and (not _ready_later.is_valid() or _ready_later.call()):
+		_step_out()
 	advance(delta)
 
 

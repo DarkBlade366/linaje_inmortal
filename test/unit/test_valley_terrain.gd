@@ -157,3 +157,36 @@ func test_water_lies_only_over_the_river_and_the_lake() -> void:
 	# Far from any water, even where the ground rolls low, there is none.
 	assert_eq(_patch(Vector2(20, 30), 6.0).water_mesh().get_surface_count(), 0)
 	assert_eq(_patch(Vector2(-20, -40), 6.0).water_mesh().get_surface_count(), 0)
+
+
+# --- the baked ground ---------------------------------------------------------
+
+func test_the_baked_ground_matches_the_worked_out_one() -> void:
+	var baked := ValleyTerrain.baked()
+	assert_not_null(baked, "assets/world/valley_terrain.res is there")
+	if baked == null:
+		return
+	var fresh := ValleyTerrain.new()
+	fresh.build()
+	assert_eq([baked.lo, baked.hi, baked.cell, baked.nx, baked.nz], [fresh.lo, fresh.hi, fresh.cell, fresh.nx, fresh.nz])
+	var worst := 0.0
+	for k in fresh.heights.size():
+		worst = maxf(worst, absf(fresh.heights[k] - baked.heights[k]))
+	assert_lt(worst, 0.0001, "bake it again: godot --headless --path . -s tools/bake_valley_terrain.gd")
+	var water := fresh.water_mesh()
+	assert_eq(baked.water_mesh().get_surface_count(), water.get_surface_count())
+	if water.get_surface_count() > 0:
+		assert_eq(baked.water_mesh().surface_get_array_len(0), water.surface_get_array_len(0), "the same water")
+	assert_eq(baked.mesh().surface_get_array_len(0), fresh.nx * fresh.nz, "a vertex per grid point")
+
+
+func test_no_bake_where_there_is_none() -> void:
+	assert_null(ValleyTerrain.baked("res://no/such/bake.res"))
+
+
+func test_a_baked_terrain_answers_heights_as_the_worked_out_one() -> void:
+	var baked := ValleyTerrain.baked()
+	if baked == null:
+		return
+	for p: Vector2 in [Vector2(0, -20), Vector2(-2, 1), Vector2(30, 10)]:
+		assert_almost_eq(baked.sample(p), baked.height(p), 0.3, "%s" % p)

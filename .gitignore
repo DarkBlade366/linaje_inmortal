@@ -12,3 +12,5 @@ export_presets.cfg
 /art_bases/
 # Python caches
 __pycache__/
+# The valley art while it is heavy: copied from art_bases by tools/art/sync_valley_art.sh
+/assets/valley/

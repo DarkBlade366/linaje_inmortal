@@ -71,6 +71,12 @@ var pack: String
 ## How many texture files were read, and how many .glb (bodies and pieces).
 var texture_loads := 0
 var scene_loads := 0
+## Where bodies already baked are kept between runs (empty: none kept). A
+## body is baked again when its file, the animations' file or the code that
+## bakes them changes (body_key).
+var cache_dir := "user://cache/bodies"
+## How many bodies were read baked from the cache.
+var cache_hits := 0
 
 var _textures := {}
 ## body -> {scene: PackedScene, card: Dictionary, anims: AnimationLibrary, speed: float}
@@ -80,6 +86,12 @@ var _bodies := {}
 var _pieces := {}
 ## "<body>|<pieces hiding skin>" -> the body's mesh without the hidden skin triangles
 var _hidden_meshes := {}
+# Pictures decoded ahead on other threads (prefetch), by path in the pack,
+# waiting to become textures; and the task decoding them.
+var _decoded := {}
+var _prefetch_task := -1
+var _prefetch_rels := PackedStringArray()
+var _prefetch_images: Array = []
 
 
 func _init(pack_dir: String) -> void:
@@ -202,10 +214,15 @@ func _body(body: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		push_error("body %s not in %s" % [body, pack])
 		return {}
+	var card: Variant = _json(path.get_basename() + ".json")
+	var kept := _cached_body(body, path)
+	if not kept.is_empty():
+		kept.card = card if card is Dictionary else {}
+		_bodies[body] = kept
+		return kept
 	var node := _load_glb(path)
 	if node == null:
 		return {}
-	var card: Variant = _json(path.get_basename() + ".json")
 	var scene := PackedScene.new()
 	scene.pack(node)
 	var skel := _skel(node)
@@ -222,7 +239,63 @@ func _body(body: String) -> Dictionary:
 	node.free()
 	var b := {"scene": scene, "card": card if card is Dictionary else {}, "anims": lib, "speed": speed}
 	_bodies[body] = b
+	_keep_body(body, path, b)
 	return b
+
+
+## What a baked body depends on: its file, the animations' file and the code
+## baking it. Any change gives another key, so a body baked by older code or
+## from an older file is never read.
+func body_key(path: String) -> String:
+	# Each file by its size and when it last changed: reading the big ones
+	# whole to fingerprint them would cost about what baking does.
+	var files := PackedStringArray([path])
+	for m: String in MOTIONS:
+		files.append(POSE.library_file(MOTIONS[m][0]))
+	var pose_code: Script = POSE
+	files.append(pose_code.resource_path)
+	files.append((get_script() as Script).resource_path)
+	var parts := PackedStringArray([str(ANIM_FPS)])
+	for f in files:
+		parts.append("%s:%d:%d" % [f, FileAccess.get_size(f) if FileAccess.file_exists(f) else -1, FileAccess.get_modified_time(f)])
+	return "|".join(parts).md5_text()
+
+
+func _cache_paths(body: String, path: String) -> PackedStringArray:
+	var key := body_key(path)
+	return PackedStringArray([cache_dir.path_join("%s_%s.scn" % [body, key]), cache_dir.path_join("%s_%s.res" % [body, key])])
+
+
+# The body as baked on an earlier run, or {}.
+func _cached_body(body: String, path: String) -> Dictionary:
+	if cache_dir.is_empty():
+		return {}
+	var files := _cache_paths(body, path)
+	if not FileAccess.file_exists(files[0]) or not FileAccess.file_exists(files[1]):
+		return {}
+	var scene := ResourceLoader.load(files[0], "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var lib := ResourceLoader.load(files[1], "", ResourceLoader.CACHE_MODE_IGNORE) as AnimationLibrary
+	if scene == null or lib == null:
+		return {}
+	scene_loads += 1
+	cache_hits += 1
+	return {"scene": scene, "anims": lib, "speed": float(lib.get_meta("walk_speed", 0.0))}
+
+
+# Keeps a baked body for the next runs, in place of any older one of it.
+func _keep_body(body: String, path: String, b: Dictionary) -> void:
+	if cache_dir.is_empty():
+		return
+	DirAccess.make_dir_recursive_absolute(cache_dir)
+	for old in DirAccess.get_files_at(cache_dir):
+		if old.begins_with(body + "_"):
+			DirAccess.remove_absolute(cache_dir.path_join(old))
+	var files := _cache_paths(body, path)
+	var lib: AnimationLibrary = b.anims
+	lib.set_meta("walk_speed", b.speed)
+	if ResourceSaver.save(b.scene, files[0], ResourceSaver.FLAG_COMPRESS) != OK \
+			or ResourceSaver.save(lib, files[1], ResourceSaver.FLAG_COMPRESS) != OK:
+		push_warning("could not keep the baked body %s in %s" % [body, cache_dir])
 
 
 ## A piece read once: the bones it brings, its meshes bound to bones by name, its card. {} when the
@@ -477,9 +550,91 @@ static func _rgb(a: Array) -> Color:
 
 
 ## One texture per file for every character that uses it.
+## The pictures dressing these looks will read (relative to the pack): the
+## paints of their pieces, the skin painted under them, the band cover, the
+## wrinkles and the beard.
+func textures_for(looks: Array) -> PackedStringArray:
+	var out := {}
+	for look: Dictionary in looks:
+		var body := String(look.get("body", ""))
+		var body_card: Variant = _json(pack.path_join("bodies/%s.json" % body))
+		if body_card is Dictionary and (body_card as Dictionary).get("band_cover") != null:
+			out[String(body_card.band_cover)] = true
+		for p in look.get("pieces", []):
+			var card: Variant = _json(pack.path_join("%s/%s.json" % [body, p]))
+			if not card is Dictionary:
+				continue
+			for paint: Dictionary in (card as Dictionary).get("paints", {}).values():
+				if paint.has("texture"):
+					out[String(paint.texture)] = true
+			if (card as Dictionary).has("skin_paint"):
+				out[String(card.skin_paint)] = true
+		if int(look.get("age", 0)) > 0:
+			out["faces/wrinkles_%d.png" % int(look.age)] = true
+		if look.has("beard"):
+			out["faces/beard_%s.png" % look.beard] = true
+	return PackedStringArray(out.keys())
+
+
+## Starts decoding these looks' pictures on other threads, all at once, so
+## dressing them later only hands them to the screen. Decoding a picture is
+## most of what dressing someone costs.
+func prefetch(looks: Array) -> void:
+	_finish_prefetch()
+	var rels := PackedStringArray()
+	for rel in textures_for(looks):
+		if not _textures.has(rel) and not _decoded.has(rel):
+			rels.append(rel)
+	if rels.is_empty():
+		return
+	_prefetch_rels = rels
+	_prefetch_images = []
+	_prefetch_images.resize(rels.size())
+	var images := _prefetch_images
+	var dir := pack
+	_prefetch_task = WorkerThreadPool.add_group_task(func(i: int) -> void:
+		# Only files and pictures here: nothing of the screen's, so safe.
+		var path := dir.path_join(rels[i])
+		if not FileAccess.file_exists(path):
+			return
+		var img := Image.load_from_file(path)
+		if img != null:
+			img.generate_mipmaps()
+		images[i] = img, rels.size(), -1, false, "decode the people's pictures")
+
+
+## Whether pictures are still being decoded ahead.
+func prefetching() -> bool:
+	if _prefetch_task != -1 and WorkerThreadPool.is_group_task_completed(_prefetch_task):
+		_finish_prefetch()
+	return _prefetch_task != -1
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _prefetch_task != -1:
+		WorkerThreadPool.wait_for_group_task_completion(_prefetch_task)
+
+
+func _finish_prefetch() -> void:
+	if _prefetch_task == -1:
+		return
+	WorkerThreadPool.wait_for_group_task_completion(_prefetch_task)
+	_prefetch_task = -1
+	for i in _prefetch_rels.size():
+		if _prefetch_images[i] != null:
+			_decoded[_prefetch_rels[i]] = _prefetch_images[i]
+	_prefetch_images = []
+	_prefetch_rels = PackedStringArray()
+
+
 func _texture(rel: String) -> Texture2D:
 	if not _textures.has(rel):
 		texture_loads += 1
+		_finish_prefetch()
+		if _decoded.has(rel):
+			_textures[rel] = ImageTexture.create_from_image(_decoded[rel])
+			_decoded.erase(rel)
+			return _textures[rel]
 		var img := Image.load_from_file(pack.path_join(rel))
 		if img == null:
 			push_error("cannot read texture %s" % pack.path_join(rel))

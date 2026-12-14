@@ -61,8 +61,11 @@ var _tex_dir := ""
 ## `ground` may be given (a smaller one in tests); else the whole valley's.
 func build(state: GameState, loader: Callable, tex_dir: String = "", ground: ValleyTerrain = null) -> void:
 	_loader = loader
-	terrain = ground if ground != null else ValleyTerrain.new()
-	terrain.build()
+	terrain = ground if ground != null else ValleyTerrain.baked()
+	if terrain == null:
+		terrain = ValleyTerrain.new()
+	if terrain.heights.is_empty():
+		terrain.build()
 	add_child(_ground(tex_dir))
 	add_child(_water(tex_dir))
 	add_child(ValleyClouds.new())
@@ -111,6 +114,9 @@ func _notification(what: int) -> void:
 static func glb_loader(dir: String) -> Callable:
 	return func(model: String) -> Node3D:
 		var path := "%s/%s.glb" % [dir, model]
+		if path.begins_with("res://"):
+			# Imported by Godot: a scene read at once.
+			return (load(path) as PackedScene).instantiate() as Node3D if ResourceLoader.exists(path) else null
 		if not FileAccess.file_exists(path):
 			return null
 		var doc := GLTFDocument.new()
@@ -157,11 +163,9 @@ func _ground(tex_dir: String) -> MeshInstance3D:
 	var sh := Shader.new()
 	sh.code = GROUND_SHADER
 	mat.shader = sh
-	var grass := "%s/turf.png" % tex_dir
-	if not tex_dir.is_empty() and FileAccess.file_exists(grass):
-		var img := Image.load_from_file(grass)
-		img.generate_mipmaps()
-		mat.set_shader_parameter("grass", ImageTexture.create_from_image(img))
+	var grass := LOOK.texture("%s/turf.png" % tex_dir) if not tex_dir.is_empty() else null
+	if grass != null:
+		mat.set_shader_parameter("grass", grass)
 		mat.set_shader_parameter("use_grass", true)
 	g.material_override = mat
 	return g
@@ -175,11 +179,9 @@ func _water(tex_dir: String) -> MeshInstance3D:
 	var sh := Shader.new()
 	sh.code = WATER_SHADER
 	mat.shader = sh
-	var painted := "%s/waterfall.png" % tex_dir
-	if not tex_dir.is_empty() and FileAccess.file_exists(painted):
-		var img := Image.load_from_file(painted)
-		img.generate_mipmaps()
-		mat.set_shader_parameter("ripples", ImageTexture.create_from_image(img))
+	var painted := LOOK.texture("%s/waterfall.png" % tex_dir) if not tex_dir.is_empty() else null
+	if painted != null:
+		mat.set_shader_parameter("ripples", painted)
 		mat.set_shader_parameter("use_ripples", true)
 	w.material_override = mat
 	return w
