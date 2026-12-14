@@ -21,6 +21,10 @@ SRC, BODY, OUT, PREFIX = a[0], a[1], a[2], a[3]
 SKIN_GAP = 0.003
 # how many smoothing steps undo the folds the push makes
 UNFOLD_STEPS = 12
+# the push follows the skin with the chest's tips rounded off, this many smoothing steps over the bust: pushed
+# over the tips themselves, a dress kept two small bumps there that read as nipples through the cloth (h299121).
+# The tips left under the cloth are hidden by cover_skin.py, as any skin poking through a garment
+ROUND_BUST_STEPS = 30
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -60,6 +64,28 @@ skin = next(o for o in body_meshes if o.name.startswith('Body'))
 body_face = next((o for o in body_meshes if o.name.startswith('Face')), None)
 for o in body_meshes:
     if o is not skin and o is not body_face: bpy.data.objects.remove(o)
+
+
+def rounded_skin():
+    """A copy of the skin with its bust smoothed round (ROUND_BUST_STEPS), what the garments are pushed out of."""
+    me = bpy.data.meshes.new_from_object(skin.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    wrap = bpy.data.objects.new('RoundedSkin', me); wrap.matrix_world = skin.matrix_world
+    bpy.context.scene.collection.objects.link(wrap)
+    bust = [g.index for g in skin.vertex_groups if 'Bust' in g.name]
+    if bust:
+        vg = wrap.vertex_groups.new(name='round')
+        for v in me.vertices:
+            w = max((g.weight for g in v.groups if g.group in bust), default=0.0)
+            if w > 0: vg.add([v.index], w, 'REPLACE')
+        md = wrap.modifiers.new('round', 'SMOOTH'); md.vertex_group = 'round'
+        md.factor = 1.0; md.iterations = ROUND_BUST_STEPS
+        bpy.context.view_layer.objects.active = wrap
+        bpy.ops.object.modifier_apply(modifier='round')
+    wrap.hide_render = True
+    return wrap
+
+
+wrap_skin = rounded_skin()
 src_arm, src_meshes = import_glb(SRC)
 
 # 1. face the same way
@@ -321,7 +347,7 @@ for key, parts in pieces.items():
         for name, kind in (('fit', 'SHRINKWRAP'), ('unfold', 'CORRECTIVE_SMOOTH'), ('fit2', 'SHRINKWRAP')):
             md = piece.modifiers.new(name, kind)
             if kind == 'SHRINKWRAP':
-                md.target = skin; md.wrap_method = 'NEAREST_SURFACEPOINT'; md.wrap_mode = 'OUTSIDE'
+                md.target = wrap_skin; md.wrap_method = 'NEAREST_SURFACEPOINT'; md.wrap_mode = 'OUTSIDE'
                 md.offset = SKIN_GAP * (1 if name == 'fit' else 2)
             else:
                 md.rest_source = 'ORCO'; md.iterations = UNFOLD_STEPS; md.factor = 0.5

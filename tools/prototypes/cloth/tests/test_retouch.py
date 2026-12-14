@@ -81,5 +81,93 @@ class Repaint(unittest.TestCase):
             for p in new['paints'].values(): self.assertTrue(os.path.exists(os.path.join(pack, p['texture'])))
 
 
+
+def dye_dir(tmp, mains, trim_share=1.0):
+    """A piece's dye folder: a main texture with these zone shares, and a belt texture of one zone."""
+    imgs = {'_main': {'dye': 'main.png', 'zones': [{'colour': [0.5, 0.5, 0.5], 'share': s} for s in mains]},
+            '_belt': {'dye': 'belt.png', 'zones': [{'colour': [0.9, 0.9, 0.9], 'share': trim_share}]}}
+    for name in ('main.png', 'belt.png'):
+        px = np.zeros((16, 16, 4), np.uint8); px[..., 0] = 140; px[..., 3] = 255; px[:4, :4, 3] = 0
+        Image.fromarray(px).save(os.path.join(tmp, name))
+    path = os.path.join(tmp, 'p__dye.json')
+    json.dump({'images': imgs, 'materials': {'CLOTH_01': '_main', 'CLOTH_02': '_belt'}}, open(path, 'w'))
+    return path
+
+
+class Trim(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.tmp)
+
+    def test_a_belt_on_a_one_colour_cloth_takes_the_second_zone(self):
+        path = dye_dir(self.tmp, [1.0])
+        self.assertEqual(R.trim(path, '_belt'), 1)
+        px = np.array(Image.open(os.path.join(self.tmp, 'belt.png')))
+        self.assertTrue((px[..., 1] == 255).all() and (px[..., 2] == 0).all())
+        # its lightness and alpha kept
+        self.assertTrue((px[..., 0] == 140).all() and (px[:4, :4, 3] == 0).all() and (px[4:, 4:, 3] == 255).all())
+        self.assertEqual(json.load(open(path))['images']['_belt']['trim'], 1)
+        # the main texture untouched
+        self.assertTrue((np.array(Image.open(os.path.join(self.tmp, 'main.png')))[..., 1] == 0).all())
+
+    def test_beside_a_trim_it_shares_it_and_beside_a_pattern_it_takes_the_third(self):
+        self.assertEqual(R.trim(dye_dir(self.tmp, [0.9, 0.1]), '_belt'), 1)
+        self.assertEqual(R.trim(dye_dir(self.tmp, [0.6, 0.4]), '_belt'), 2)
+        px = np.array(Image.open(os.path.join(self.tmp, 'belt.png')))
+        self.assertTrue((px[..., 2] == 255).all() and (px[..., 1] == 0).all())
+        self.assertEqual(R.trim(dye_dir(self.tmp, [0.5, 0.4, 0.1]), '_belt'), 2)
+
+    def test_a_box_paints_only_its_texels_as_trim_and_leaves_the_rest_cloth(self):
+        path = dye_dir(self.tmp, [1.0])
+        self.assertEqual(R.trim(path, '_belt', (0.0, 0.5, 1.0, 0.75)), 1)
+        px = np.array(Image.open(os.path.join(self.tmp, 'belt.png')))
+        self.assertTrue((px[8:12, :, 1] == 255).all())
+        self.assertTrue((px[:8, :, 1] == 0).all() and (px[12:, :, 1] == 0).all())
+        self.assertEqual(json.load(open(path))['images']['_belt']['trim_box'], [0.0, 0.5, 1.0, 0.75])
+        # marked again without a box: all of it, and the box forgotten
+        R.trim(path, '_belt')
+        self.assertTrue((np.array(Image.open(os.path.join(self.tmp, 'belt.png')))[..., 1] == 255).all())
+        self.assertNotIn('trim_box', json.load(open(path))['images']['_belt'])
+        for bad in ((0.5, 0, 0.5, 1), (0, 0.8, 1, 0.2), (-0.1, 0, 1, 1), (0, 0, 1, 1.2)):
+            with self.assertRaises(ValueError): R.trim(path, '_belt', bad)
+
+    def test_marking_it_twice_gives_the_same(self):
+        path = dye_dir(self.tmp, [0.6, 0.4])
+        R.trim(path, '_belt')
+        before = open(path).read()
+        self.assertEqual(R.trim(path, '_belt'), 2)
+        self.assertEqual(open(path).read(), before)
+
+    def test_what_cannot_be_a_trim_is_refused(self):
+        path = dye_dir(self.tmp, [0.5, 0.25, 0.25])
+        with self.assertRaises(ValueError): R.trim(path, '_belt')
+        with self.assertRaises(ValueError): R.trim(path, '_nothing')
+        d = json.load(open(path)); d['images']['_belt']['keep'] = True; json.dump(d, open(path, 'w'))
+        with self.assertRaises(ValueError): R.trim(path, '_belt')
+        d['images'] = {'_belt': d['images']['_belt']}; d['images']['_belt'].pop('keep'); json.dump(d, open(path, 'w'))
+        with self.assertRaises(ValueError): R.trim(path, '_belt')
+
+    def test_the_draw_gives_the_belt_a_trim_colour_apart_from_the_cloth(self):
+        import random
+        import generate as g
+        lib = self.tmp
+        os.makedirs(os.path.join(lib, 'mujer', 'dye'))
+        for f in os.listdir(self.tmp):
+            if f.endswith('.png') or f.endswith('.json'): os.remove(os.path.join(self.tmp, f))
+        path = dye_dir(os.path.join(lib, 'mujer', 'dye'), [1.0])
+        os.rename(path, os.path.join(lib, 'mujer', 'dye', 'p__dye.json'))
+        self.assertEqual(g.zones_of(lib, 'mujer', 'p'), [1.0])
+        R.trim(os.path.join(lib, 'mujer', 'dye', 'p__dye.json'), '_belt')
+        self.assertEqual(g.zones_of(lib, 'mujer', 'p'), [1.0, 0.0])
+        pal = json.load(open(os.path.join(HERE, 'palette.json')))
+        rng = random.Random(3)
+        # on every cloth colour of every class, the belt drawn is a trim that shows against it
+        for cls, group in pal['cloth'].items():
+            for cloth_ in group.values():
+                for _ in range(5):
+                    belt = g.zone_colour(pal, group, list(cloth_), 1, 0.0, rng.choice)
+                    self.assertIn(belt, [list(t) for t in pal['trim'].values()])
+                    self.assertGreaterEqual(g.apart(belt, cloth_), g.TRIM_APART, (cls, cloth_, belt))
+
+
 if __name__ == '__main__':
     unittest.main()

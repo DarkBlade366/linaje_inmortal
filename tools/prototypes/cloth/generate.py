@@ -45,13 +45,18 @@ def load(lib):
 
 def zones_of(lib, body, piece):
     """The colour zones of a piece's main texture (from dye_zones.py): the share of the cloth each
-    covers, biggest first."""
+    covers, biggest first; a trim texture's zone (a belt apart) is one more, of share 0."""
     p = os.path.join(lib, body, 'dye', piece + '__dye.json')
     if not os.path.exists(p): return [1.0]
     with open(p) as f: imgs = [v for v in json.load(f)['images'].values() if not v.get('keep')]
     if not imgs: return [1.0]
-    main = max(imgs, key=lambda v: len(v['zones']))
-    return [z['share'] for z in main['zones']] or [1.0]
+    main = max([v for v in imgs if not v.get('trim')] or imgs, key=lambda v: len(v['zones']))
+    shares = [z['share'] for z in main['zones']] or [1.0]
+    # a texture that is all trim (a belt made as its own material, retouch_dye.py trim) paints in the zone it
+    # names: past the main texture's zones it adds one, a trim of no share of the cloth
+    for t in {v['trim'] for v in imgs if v.get('trim')}:
+        if t == len(shares): shares.append(0.0)
+    return shares
 
 
 def dyed(lib, body, piece):
