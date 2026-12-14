@@ -38,14 +38,16 @@ func _init() -> void:
 func _draw() -> void:
 	var c := size / 2.0
 	var bright := is_hovered() or has_focus()
+	if kind == Kind.MENU:
+		# Inside the game, a wooden disc like the round menu's flame.
+		NavBar.draw_disc(self, c, RADIUS + 4.0, bright)
+		for bar in menu_bars(c, RADIUS):
+			draw_line(bar[0], bar[1], Style.CREAM, 3.0, true)
+		return
 	draw_circle(c, RADIUS, Color(Style.NIGHT, 0.6))
 	draw_arc(c, RADIUS, 0, TAU, 40, Style.GOLD if bright else Color(Style.GOLD_DEEP, 0.8), 1.5, true)
-	if kind == Kind.GEAR:
-		draw_colored_polygon(gear_outline(c, RADIUS), Style.GOLD)
-		draw_circle(c, RADIUS * GEAR_HOLE, Style.NIGHT)
-	else:
-		for bar in menu_bars(c, RADIUS):
-			draw_line(bar[0], bar[1], Style.GOLD, 3.0, true)
+	draw_colored_polygon(gear_outline(c, RADIUS), Style.GOLD)
+	draw_circle(c, RADIUS * GEAR_HOLE, Style.NIGHT)
 
 
 ## The outline of the gear around that centre: TEETH square teeth on a round

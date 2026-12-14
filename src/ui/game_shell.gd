@@ -72,9 +72,6 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_theme_constant_override("separation", 0)
 
-	resources = ResourceBar.new()
-	add_child(resources)
-
 	var stage := Control.new()
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage.clip_contents = true
@@ -84,12 +81,14 @@ func _ready() -> void:
 	cultivation.embed(_game, _table, _rules, _panel)
 	cultivation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stage.add_child(cultivation)
+	_under_bar(cultivation)
 	cultivation.restarted.connect(_build_family_places)
 	_stage = stage
 	valley = ValleyScreen.new(_game, _rules)
 	valley.panel = _panel
 	valley.visible = false
 	stage.add_child(valley)
+	_under_bar(valley)
 	map = ValleyMap.new(_game, _rules, _table, valley_models)
 	map.member_asked.connect(func(id: int) -> void:
 		if id == ForceLooks.PLAYER:
@@ -107,13 +106,21 @@ func _ready() -> void:
 	storage = StorageScreen.new(_game)
 	storage.visible = false
 	stage.add_child(storage)
+	_under_bar(storage)
 	_build_family_places()
 
 	back_button = Style.word_button("‹ Valle", Style.SIZE_BODY, Style.GOLD, true)
 	back_button.name = "BackToValley"
-	back_button.position = Vector2(12, 8)
+	back_button.position = Vector2(12, ResourceBar.HEIGHT + 8)
 	back_button.pressed.connect(show_map)
 	stage.add_child(back_button)
+
+	# What the family has floats over the top, with no band: the map shows
+	# through to the very top.
+	resources = ResourceBar.new()
+	resources.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	resources.offset_bottom = ResourceBar.HEIGHT
+	stage.add_child(resources)
 
 	nav = NavBar.new()
 	stage.add_child(nav)
@@ -150,9 +157,11 @@ func _build_family_places() -> void:
 	family = FamilyScreen.new(_game, _table, _rules, _family_rules)
 	family.panel = _panel
 	_stage.add_child(family)
+	_under_bar(family)
 	hall = HallScreen.new(_game, _family_rules)
 	hall.member_chosen.connect(show_member)
 	_stage.add_child(hall)
+	_under_bar(hall)
 	_places = {PLACE_CULTIVATION: cultivation, PLACE_FAMILY: family, PLACE_HALL: hall, PLACE_VALLEY: valley, PLACE_STORAGE: storage, PLACE_MAP: map}
 	_family_mark = _mark_of_family()
 	if nav != null:
@@ -269,6 +278,7 @@ func _on_place_chosen(id: String) -> void:
 		_places[place].visible = place == id
 	back_button.visible = id != PLACE_MAP
 	_stage.move_child(back_button, -1)
+	_stage.move_child(resources, -1)
 	_stage.move_child(nav, -1)
 	_show_nav()
 	# The pulse does not go on by itself while the player looks elsewhere.
@@ -288,6 +298,12 @@ func _on_place_chosen(id: String) -> void:
 			map.refresh()
 	elif id == PLACE_STORAGE:
 		storage.refresh()
+
+
+# A place other than the map starts below the resources, which float over
+# it; the map alone reaches the very top.
+func _under_bar(place: Control) -> void:
+	place.offset_top = ResourceBar.HEIGHT
 
 
 # The round buttons show over the map alone, and not under a card of it.

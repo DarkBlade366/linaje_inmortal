@@ -1152,6 +1152,19 @@ func test_the_events_waiting_show_on_the_menu_and_open_from_it() -> void:
 	assert_true(shell.valley.visible)
 
 
+func test_the_resources_float_over_the_top_with_no_band() -> void:
+	_begin_game()
+	app.panel.press()
+	var shell := app.shell
+	assert_eq(shell.resources.get_parent(), shell.map.get_parent(), "over the places, not above them")
+	assert_eq(shell.map.offset_top, 0.0, "the map reaches the very top")
+	for place: Control in [shell.cultivation, shell.family, shell.hall, shell.storage, shell.valley]:
+		assert_eq(place.offset_top, float(ResourceBar.HEIGHT), "%s starts below the resources" % place.name)
+	assert_eq(shell.resources.mouse_filter, Control.MOUSE_FILTER_IGNORE, "touches go through to the map")
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	assert_eq(shell.resources.get_index(), shell.nav.get_index() - 1, "the resources over the place shown")
+
+
 func test_the_round_buttons_show_over_the_map_alone() -> void:
 	_begin_game()
 	app.panel.press()

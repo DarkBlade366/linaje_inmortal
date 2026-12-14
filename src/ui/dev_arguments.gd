@@ -88,6 +88,7 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.map3d = "default"
 		elif argument == "--map-menu":
 			parsed.map_menu = true
+
 		elif argument.begins_with("--map-person="):
 			parsed.map_person = int(argument.trim_prefix("--map-person="))
 		elif argument.begins_with("--map-card="):

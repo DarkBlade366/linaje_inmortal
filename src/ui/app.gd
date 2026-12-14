@@ -88,6 +88,7 @@ func _ready() -> void:
 		arguments = DevArguments.read()
 	if arguments.save_folder != "":
 		save_folder = arguments.save_folder
+
 	_build_sound()
 	if arguments.shot_path != "":
 		_take_shot_later(arguments.shot_path, arguments.shot_after)
