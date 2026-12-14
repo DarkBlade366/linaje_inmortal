@@ -270,6 +270,93 @@ func set_beard(new_beard: String) -> bool:
 	return true
 
 
+# --- pictures of the choices -------------------------------------------------
+
+## The neutral colours a choice's picture is shown in: the cloth a light
+## stone grey, the hair a dark grey, so every picture compares alike and the
+## colour is chosen apart.
+const NEUTRAL_CLOTH := [196, 192, 182]
+const NEUTRAL_HAIR := [74, 70, 66]
+const NEUTRAL_SKIN := "clara"
+const NEUTRAL_EYES := "castaño"
+## Where a choice's picture looks: the head, the whole figure, the legs or the
+## feet.
+const FRAMES := {
+	"body": "whole", "expression": "head", "beard": "head", "hair": "head", "clothes": "whole",
+	"bottom": "legs", "shoes": "feet",
+}
+
+
+## What a choice's picture shows: a young figure of this body in neutral
+## colours wearing the choice (row: body, expression, beard, or a slot) and,
+## round it, the first plain hair, robe and shoes of the body, so the choice
+## is seen on someone. A bottom is shown under the first top; an ornament,
+## on the first hair and robe it goes with.
+func sample_look(body_name: String, row: String, value: String) -> Dictionary:
+	var keep := look
+	look = {"body": body_name, "sex": CharacterDraw.BODIES.get(body_name, "m"), "age": AGE, "class": "common",
+		"pieces": [], "colours": {}, "expression": "Fcl_ALL_Neutral", "names": {},
+		"skin": _rgb(pal["skin"][NEUTRAL_SKIN]), "eyes": _rgb(pal["eyes"][NEUTRAL_EYES])}
+	var hairs := offered("hair").filter(func(h: String) -> bool: return not _pieces()[h].get("ornamented", false))
+	if hairs.is_empty():
+		hairs = offered("hair")
+	var hair: String = value if row == "hair" else (hairs[0] if not hairs.is_empty() else "")
+	var robes := _of("robe")
+	var tops := _of("top")
+	var clothes := value if row == "clothes" else ""
+	if clothes == "":
+		clothes = tops[0] if row == "bottom" and not tops.is_empty() else (robes[0] if not robes.is_empty() else "")
+	var pieces: Array = []
+	for p: String in [hair, clothes]:
+		if p != "":
+			pieces.append(p)
+	look["pieces"] = pieces
+	if clothes != "":
+		look["class"] = String(_pieces()[clothes].get("class", "common"))
+	if _slot_of(clothes) == "top":
+		var bottom := value if row == "bottom" else ""
+		if bottom == "":
+			var bottoms := _of("bottom")
+			bottom = bottoms[0] if not bottoms.is_empty() else ""
+		if bottom != "":
+			pieces.append(bottom)
+	var shoes := _of("shoes")
+	var shoe := value if row == "shoes" else (shoes[0] if not shoes.is_empty() else "")
+	if shoe != "":
+		pieces.append(shoe)
+	if row == "accessory" and value != "":
+		pieces.append(value)
+	match row:
+		"expression":
+			look["expression"] = value
+		"beard":
+			if value != "":
+				look["beard"] = value
+	for p: String in pieces:
+		if _slot_of(p) == "hair":
+			look["colours"][p] = [NEUTRAL_HAIR.duplicate()]
+		elif not CharacterDraw.dyed(lib, body_name, p):
+			look["colours"][p] = []
+		else:
+			var cs: Array = []
+			for i in mini(CharacterDraw.zones_of(lib, body_name, p).size(), 3):
+				cs.append(NEUTRAL_CLOTH.duplicate())
+			look["colours"][p] = cs
+	var out := look
+	look = keep
+	return out
+
+
+## Where a choice's picture looks (see FRAMES): an ornament where it is worn,
+## the head or the whole figure.
+func frame_of(row: String, value: String) -> String:
+	if row == "accessory":
+		if value == "" or String(_pieces().get(value, {}).get("place", "head")) != "head":
+			return "whole"
+		return "head"
+	return String(FRAMES.get(row, "whole"))
+
+
 # --- inside ------------------------------------------------------------------
 
 func _pieces() -> Dictionary:

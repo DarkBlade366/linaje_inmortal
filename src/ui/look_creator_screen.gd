@@ -50,9 +50,12 @@ const TURN_PER_PIXEL := 0.012
 const FACE_SECONDS := 0.35
 ## How long the screen takes to rise out of the dark.
 const RISE_SECONDS := 0.6
-## How many choices a page lists.
+## How many choices a page shows: two columns of three.
 const PAGE := 6
-const SWATCH := 34.0
+const COLUMNS := 2
+## A choice's tile's height, its picture over its name.
+const TILE_HEIGHT := 178.0
+const SWATCH := 30.0
 const SIZE_PART := 21
 const SIZE_CHOICE := 21
 const SIZE_SMALL := 17
@@ -73,8 +76,13 @@ var curtain: ColorRect
 var part := "body"
 ## A button for each part, by part.
 var part_buttons := {}
-## The choices of each list of the part shown, on its page: row -> buttons.
+## The choices of each list of the part shown, on its page: row -> tiles,
+## each a picture of the choice over its name (meta "value", "chosen").
 var choice_buttons := {}
+## The pictures of the choices.
+var thumbs: PieceThumbs
+## The picture of each tile shown, by its picture's key.
+var _tile_pictures := {}
 ## Each list's page: row -> page (from 0).
 var pages := {}
 ## The page counter of each list, "2 / 5": row -> label.
@@ -138,6 +146,11 @@ func _ready() -> void:
 
 	if maker != null and maker.look.is_empty():
 		maker.draw_new()
+	if thumbs == null and maker != null and dresser != null:
+		thumbs = PieceThumbs.new(maker, dresser)
+		add_child(thumbs)
+	if thumbs != null:
+		thumbs.made.connect(_on_picture)
 	_refresh()
 	_dress()
 	_rise()
@@ -337,6 +350,7 @@ func _refresh(follow: bool = true) -> void:
 		child.queue_free()
 	part_buttons.clear()
 	choice_buttons.clear()
+	_tile_pictures.clear()
 	page_labels.clear()
 	swatches.clear()
 	colour_label = null
@@ -368,24 +382,18 @@ func _add_list(row: String) -> void:
 	var choices := _choices(row)
 	var page := clampi(int(pages.get(row, 0)), 0, page_count(row) - 1)
 	pages[row] = page
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 2)
-	_panel.add_child(list)
+	var grid := GridContainer.new()
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	_panel.add_child(grid)
 	var buttons: Array[Button] = []
 	var chosen := _chosen(row)
 	for value: String in choices.slice(page * PAGE, (page + 1) * PAGE):
-		var is_chosen := value == chosen
-		var b := Style.word_button(("›  " if is_chosen else "") + _choice_name(row, value), SIZE_CHOICE,
-			Style.GOLD if is_chosen else Style.INK, true)
-		b.add_theme_font_override("font", Style.bold() if is_chosen else Style.regular())
-		b.size_flags_horizontal = Control.SIZE_FILL
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.add_theme_constant_override("outline_size", 6)
-		b.pressed.connect(choose.bind(row, value))
-		WordAnswer.attach(b)
-		list.add_child(b)
-		buttons.append(b)
+		var tile := _tile(row, value, value == chosen)
+		tile.pressed.connect(choose.bind(row, value))
+		grid.add_child(tile)
+		buttons.append(tile)
 	choice_buttons[row] = buttons
 	if page_count(row) > 1:
 		var turner := HBoxContainer.new()
@@ -399,6 +407,66 @@ func _add_list(row: String) -> void:
 		page_labels[row] = counter
 		var on := MenuFrame.word(turner, "›", 36, Style.GOLD)
 		on.pressed.connect(turn_page.bind(row, 1))
+
+
+## A choice's tile: its picture (made the first time, in neutral colours)
+## over its name, ringed in cream when it is the one chosen.
+func _tile(row: String, value: String, is_chosen: bool) -> Button:
+	var tile := Button.new()
+	tile.custom_minimum_size = Vector2(0, TILE_HEIGHT)
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.focus_mode = Control.FOCUS_NONE
+	tile.tooltip_text = _choice_name(row, value)
+	tile.set_meta("value", value)
+	tile.set_meta("chosen", is_chosen)
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		tile.add_theme_stylebox_override(state, _tile_box(is_chosen))
+	var inside := VBoxContainer.new()
+	inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inside.offset_left = 6
+	inside.offset_right = -6
+	inside.offset_top = 6
+	inside.offset_bottom = -4
+	inside.add_theme_constant_override("separation", 2)
+	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(inside)
+	var picture := TextureRect.new()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.add_child(picture)
+	var body_name := value if row == "body" else maker.body()
+	if thumbs != null and not (row == "accessory" and value == ""):
+		picture.texture = thumbs.texture(body_name, row, value)
+		_tile_pictures[thumbs.key_of(body_name, row, value)] = picture
+	var name := Label.new()
+	name.text = _choice_name(row, value)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name.max_lines_visible = 2
+	name.add_theme_font_override("font", Style.bold() if is_chosen else Style.regular())
+	name.add_theme_font_size_override("font_size", SIZE_SMALL - 2)
+	name.add_theme_color_override("font_color", Style.GOLD if is_chosen else Style.INK)
+	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.add_child(name)
+	WordAnswer.attach(tile)
+	return tile
+
+
+static func _tile_box(chosen: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(Style.NIGHT, 0.55)
+	box.border_color = Style.CREAM if chosen else Color(Style.INK_FAINT, 0.6)
+	box.set_border_width_all(3 if chosen else 1)
+	box.set_corner_radius_all(12)
+	return box
+
+
+func _on_picture(key: String, texture: Texture2D) -> void:
+	var picture: TextureRect = _tile_pictures.get(key)
+	if picture != null and is_instance_valid(picture):
+		picture.texture = texture
 
 
 func _add_swatches(paint: String) -> void:

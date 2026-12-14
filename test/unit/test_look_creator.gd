@@ -147,8 +147,9 @@ func test_a_step_changes_the_piece_and_its_name() -> void:
 	creator.step("hair", 1)
 	var now := creator.maker.worn("hair")
 	assert_ne(now, before)
-	var shown: Array = creator.choice_buttons["hair"].map(func(b: Button) -> String: return b.text)
-	assert_true(shown.has("›  " + creator.maker.piece_name(now)), "its page shows it chosen")
+	var chosen: Array = creator.choice_buttons["hair"].filter(func(b: Button) -> bool: return b.get_meta("chosen"))
+	assert_eq(chosen.size(), 1, "one tile chosen on its page")
+	assert_eq(chosen[0].get_meta("value"), now)
 	creator.step("hair", -1)
 	assert_eq(creator.maker.worn("hair"), before, "and back")
 
@@ -246,10 +247,9 @@ func test_touching_a_choice_wears_it() -> void:
 	_open_creator()
 	creator.show_part("shoes")
 	var buttons: Array = creator.choice_buttons["shoes"]
-	var other: Button = buttons.filter(func(b: Button) -> bool: return not b.text.begins_with("›"))[0]
-	var name := other.text
+	var other: Button = buttons.filter(func(b: Button) -> bool: return not b.get_meta("chosen"))[0]
 	other.pressed.emit()
-	assert_eq(creator.maker.piece_name(creator.maker.worn("shoes")), name)
+	assert_eq(creator.maker.worn("shoes"), other.get_meta("value"))
 
 
 func test_a_long_list_comes_in_pages() -> void:
@@ -345,3 +345,51 @@ func test_random_and_next_are_where_they_belong() -> void:
 	assert_gt(next.position.y, random.position.y, "at the bottom")
 	assert_lt(stage.end.x, creator.size.x * 0.55, "the figure on the left")
 	assert_gt(stage.size.y, creator.size.y * 0.6, "and tall")
+
+
+func test_each_choice_is_a_tile_with_its_picture_and_name() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.thumbs.renderer = func(_look: Dictionary, _frame: String) -> Image:
+		return Image.create(8, 10, false, Image.FORMAT_RGBA8)
+	creator.thumbs.cache_dir = "user://test_look_creator/thumbs"
+	if creator.maker.body() != "mujer":
+		creator.choose("body", "mujer")
+	creator.choose("shoes", creator.maker.offered("shoes")[-1])
+	creator.show_part("shoes")
+	var tiles: Array = creator.choice_buttons["shoes"]
+	var on_page: int = creator.maker.offered("shoes").size() - creator.pages["shoes"] * LookCreatorScreen.PAGE
+	assert_eq(tiles.size(), mini(on_page, LookCreatorScreen.PAGE), "the last page holds what is left")
+	var tile: Button = tiles[0]
+	var name: Label = tile.find_children("*", "Label", true, false)[0]
+	assert_eq(name.text, creator.maker.piece_name(tile.get_meta("value")))
+	var picture: TextureRect = tile.find_children("*", "TextureRect", true, false)[0]
+	for i in 30:
+		await get_tree().process_frame
+		if picture.texture != null:
+			break
+	assert_not_null(picture.texture, "its picture comes once made")
+	assert_eq(picture.texture.get_size(), Vector2(8, 10))
+
+
+func test_the_tiles_go_two_by_three() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.show_part("hair")
+	var grid: GridContainer = creator.choice_buttons["hair"][0].get_parent()
+	assert_eq(grid.columns, 2)
+	assert_eq(LookCreatorScreen.PAGE, 6)
+
+
+func test_no_ornament_is_a_tile_too() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.choose("accessory", "")
+	creator.show_part("accessory")
+	var first: Button = creator.choice_buttons["accessory"][0]
+	assert_eq(first.get_meta("value"), "")
+	assert_true(first.get_meta("chosen"))
+	assert_eq(first.tooltip_text, "Ninguno")
