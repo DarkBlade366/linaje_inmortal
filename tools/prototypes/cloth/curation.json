@@ -461,6 +461,12 @@
    "name": "Moño alto con horquilla",
    "bun": true,
    "ornamented": true
+  },
+  "h299121__N00_001_01_Bottoms_01": {
+   "sex": "m",
+   "slot": "bottom",
+   "name": "Pantalón ancho hasta media pierna",
+   "class": "work"
   }
  },
  "dropped": {

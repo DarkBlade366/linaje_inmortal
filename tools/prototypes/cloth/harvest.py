@@ -115,6 +115,15 @@ for o in src_meshes:
         pieces.setdefault(o.name.split('.')[0], []).append((o, None))
 
 
+# HARVEST_JOIN="A=B[,C=D]": the asset B is harvested as part of A, one piece (VRoid splits some robes in two
+# layers, each with one sleeve: h299121's outer robe has the left, its inner one the right)
+for pair in filter(None, os.environ.get('HARVEST_JOIN', '').split(',')):
+    into, part = pair.split('=')
+    if into not in pieces or part not in pieces:
+        raise SystemExit('HARVEST_JOIN %s: no such asset (%s)' % (pair, ', '.join(sorted(pieces))))
+    pieces[into] += pieces.pop(part)
+
+
 def kind_of(key):
     for k in ('Tops', 'Bottoms', 'Onepiece', 'Onepice', 'Shoes', 'Accessory', 'hair'):
         if k.lower() in key.lower(): return {'Onepice': 'Onepiece'}.get(k, k).lower()
