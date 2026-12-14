@@ -53,6 +53,7 @@ var _stage: Control
 var resources: ResourceBar
 var message_button: MessageButton
 var notice_board: NoticeBoard
+var notice_toast: NoticeToast
 # The notices the list was last drawn with, to draw it again when more come.
 var _notices_seen_id := 0
 # Who is in the family and as what: when it changes, its places are built again.
@@ -135,6 +136,9 @@ func _ready() -> void:
 	message_button.offset_bottom = 10 + MessageButton.SIZE
 	message_button.pressed.connect(open_notices)
 	stage.add_child(message_button)
+	notice_toast = NoticeToast.new(_game)
+	notice_toast.opened.connect(_on_toast_opened)
+	stage.add_child(notice_toast)
 	notice_board = NoticeBoard.new(_game)
 	notice_board.go_asked.connect(_on_notice_go)
 	notice_board.closed.connect(_show_notice_count)
@@ -211,6 +215,7 @@ func advance(delta: float) -> void:
 	nav.set_badge(PLACE_FAMILY, asking)
 	resources.show_state(_game.state)
 	_show_notice_count()
+	_drop_notices(delta)
 	if notice_board.visible and _notices_seen_id != _game.state.next_notice_id:
 		_notices_seen_id = _game.state.next_notice_id
 		notice_board.refresh()
@@ -302,6 +307,7 @@ func _on_place_chosen(id: String) -> void:
 	_stage.move_child(back_button, -1)
 	_stage.move_child(resources, -1)
 	_stage.move_child(message_button, -1)
+	_stage.move_child(notice_toast, -1)
 	_stage.move_child(nav, -1)
 	_stage.move_child(notice_board, -1)
 	_show_nav()
@@ -329,6 +335,26 @@ func open_notices() -> void:
 	_notices_seen_id = _game.state.next_notice_id
 	notice_board.open()
 	_stage.move_child(notice_board, -1)
+
+
+# What drops down on its own: nothing while the list is open (it shows them
+# already) and nothing new over a window or a page of the story.
+func _drop_notices(delta: float) -> void:
+	var drops := Notices.take_drops(_game.state)
+	if notice_board.visible:
+		notice_toast.dismiss()
+		notice_toast.queue.clear()
+		return
+	notice_toast.add(drops)
+	notice_toast.step(delta, _panel.is_open() or not _telling.is_empty())
+
+
+# A dropped notice touched: the list, open at it (or whole when many came).
+func _on_toast_opened(notice: Notice) -> void:
+	open_notices()
+	if notice != null:
+		notice_board.section = notice.section()
+		notice_board.open_notice(notice)
 
 
 func _show_notice_count() -> void:

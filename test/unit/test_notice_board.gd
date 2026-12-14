@@ -271,3 +271,125 @@ func test_its_cross_stays_clear_of_the_menus_button() -> void:
 	await wait_frames(2)
 	assert_false(board.close_button.get_global_rect().intersects(app.corner_button.get_global_rect()))
 	assert_false(board.close_button.get_global_rect().intersects(shell.message_button.get_global_rect()))
+
+
+# --- what drops down on its own ---------------------------------------------------
+
+func _stage_notice() -> Notice:
+	var state := app.game.state
+	# Only the stage is told: the stage itself is left as it is, so no
+	# page of the story comes with it and nothing else opens.
+	var before := app.game.notice_marks()
+	Notices.note(state, rules, before, app.game.notice_marks(), 1, false, null, app.game.now())
+	return state.notices[-1]
+
+
+func _touch(at: Vector2, pressed: bool) -> void:
+	var touch := InputEventMouseButton.new()
+	touch.button_index = MOUSE_BUTTON_LEFT
+	touch.pressed = pressed
+	touch.position = at
+	shell.notice_toast.strip.gui_input.emit(touch)
+
+
+func test_what_matters_drops_down_says_itself_and_goes_after_a_while() -> void:
+	var toast := shell.notice_toast
+	var notice := _stage_notice()
+	shell.advance(0.01)
+	assert_true(toast.showing)
+	assert_eq(toast.current, notice)
+	assert_eq(toast.line.text, NoticeWords.line(notice, app.game.state, app.game))
+	shell.advance(NoticeToast.STAY)
+	assert_true(toast.showing, "still there")
+	shell.advance(NoticeToast.SLIDE * 2.0 + 0.1)
+	assert_false(toast.showing, "gone after about four seconds")
+	assert_true(notice.popped)
+	assert_false(notice.read, "dropping is not reading")
+
+
+func test_what_only_counts_never_drops() -> void:
+	var family := FamilyAdvance.new()
+	family.flames_rose = 1
+	Notices.note(app.game.state, rules, app.game.notice_marks(), app.game.notice_marks(), 0, false, family, app.game.now())
+	shell.advance(0.01)
+	assert_false(shell.notice_toast.showing)
+
+
+func test_they_drop_one_at_a_time() -> void:
+	var toast := shell.notice_toast
+	var first := _stage_notice()
+	var second := _stage_notice()
+	shell.advance(0.01)
+	assert_eq(toast.current, first)
+	shell.advance(NoticeToast.STAY + NoticeToast.SLIDE * 2.0 + 0.1)
+	shell.advance(0.01)
+	assert_eq(toast.current, second, "then the next")
+
+
+func test_many_at_once_are_told_together_and_open_the_list() -> void:
+	var toast := shell.notice_toast
+	for i in NoticeToast.MANY + 1:
+		_stage_notice()
+	shell.advance(0.01)
+	assert_true(toast.showing)
+	assert_null(toast.current)
+	assert_eq(toast.line.text, "Tienes %d avisos nuevos" % (NoticeToast.MANY + 1))
+	toast.open_shown()
+	assert_true(board.visible)
+	assert_null(board.shown, "the list")
+	assert_true(toast.queue.is_empty())
+
+
+func test_touching_it_opens_that_notice_whole() -> void:
+	var notice := _stage_notice()
+	shell.advance(0.01)
+	_touch(Vector2(40, 30), true)
+	_touch(Vector2(42, 32), false)
+	assert_false(shell.notice_toast.showing)
+	assert_true(board.visible)
+	assert_eq(board.shown, notice)
+	assert_true(notice.read)
+
+
+func test_sliding_it_up_sends_it_away_unopened() -> void:
+	var notice := _stage_notice()
+	shell.advance(0.01)
+	_touch(Vector2(40, 50), true)
+	_touch(Vector2(40, 50 - NoticeToast.SEND_AWAY - 5), false)
+	assert_false(shell.notice_toast.showing)
+	assert_false(board.visible)
+	assert_false(notice.read)
+
+
+func test_nothing_drops_over_a_window_until_it_closes() -> void:
+	_stage_notice()
+	app.panel.notice("Un aviso", "Algo")
+	shell.advance(0.01)
+	assert_false(shell.notice_toast.showing, "held under the window")
+	app.panel.press()
+	shell.advance(0.01)
+	assert_true(shell.notice_toast.showing)
+
+
+func test_with_the_list_open_nothing_drops_and_it_does_not_drop_later() -> void:
+	shell.open_notices()
+	var notice := _stage_notice()
+	shell.advance(0.01)
+	assert_false(shell.notice_toast.showing)
+	assert_true(notice.popped, "the list shows it already")
+	board.close()
+	shell.advance(0.01)
+	assert_false(shell.notice_toast.showing)
+
+
+func test_it_drops_under_the_resources_inside_the_screen() -> void:
+	_stage_notice()
+	shell.advance(0.01)
+	shell.advance(NoticeToast.SLIDE)
+	await wait_frames(2)
+	var strip := shell.notice_toast.strip.get_global_rect()
+	assert_gte(strip.position.y, float(ResourceBar.HEIGHT), "under the resources")
+	var bubble := shell.message_button.get_global_rect()
+	assert_gte(strip.position.y, bubble.end.y + 12.0, "clear of the round buttons' rims")
+	assert_lt(strip.end.x, shell.size.x, "inside the screen")
+	assert_gt(strip.position.x, 0.0)
