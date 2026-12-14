@@ -474,6 +474,49 @@
    "name": "Vestido largo sencillo",
    "class": "common",
    "closes_torso": true
+  },
+  "a__hair_ponytail": {
+   "sex": "both",
+   "slot": "hair",
+   "name": "Coleta alta de cultivo",
+   "ornamented": true
+  },
+  "a__hair_halfup": {
+   "sex": "both",
+   "slot": "hair",
+   "name": "Media coleta de cultivo",
+   "ornamented": true
+  },
+  "h505443__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "robe",
+   "name": "Túnica de funcionario con pantalón",
+   "class": "martial"
+  },
+  "h731375__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "top",
+   "name": "Chaqueta corta cruzada",
+   "class": "work",
+   "sleeves": "short"
+  },
+  "h731375__N00_001_01_Bottoms_01": {
+   "sex": "m",
+   "slot": "bottom",
+   "name": "Pantalón corto de faena",
+   "class": "work"
+  },
+  "h720475__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "top",
+   "name": "Chaqueta de kung fu",
+   "class": "martial"
+  },
+  "h720475__N00_001_02_Bottoms_01": {
+   "sex": "both",
+   "slot": "bottom",
+   "name": "Pantalón de kung fu",
+   "class": "martial"
   }
  },
  "dropped": {

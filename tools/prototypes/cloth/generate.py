@@ -27,6 +27,16 @@ CLASSES = ['rags', 'work', 'common', 'martial', 'fine']
 NEAR = {'rags': ['rags', 'work'], 'work': ['rags', 'work', 'common'], 'common': ['work', 'common', 'martial', 'fine'],
         'martial': ['common', 'martial'], 'fine': ['common', 'fine']}
 ACCESSORY_CHANCE = 0.25
+# an accessory that would stand out if a quarter of the men wore it (the official's round hat) says its own,
+# smaller chance in curation.json ('chance')
+
+
+def accessory_chance(m):
+    """How often an accessory (its curation entry m) is put on when it fits and its place is free."""
+    c = m.get('chance', ACCESSORY_CHANCE)
+    if isinstance(c, bool) or not isinstance(c, (int, float)) or not 0 < c <= 1:
+        raise ValueError('an accessory chance is a number over 0 and at most 1: %r' % (c,))
+    return c
 # a share of everyone's hair is drawn off its colour a little, so two black-haired people are not the
 # same black
 DRIFT = 18
@@ -275,7 +285,7 @@ def draw(lib, cur, pal, rng, age=None, body=None, chances=None):
     for a in rng.sample(by('accessory'), len(by('accessory'))):
         m = pieces[a]; place = m.get('place', 'head')
         if place in taken or not accessory_fits(m, cls, pieces[worn[0]], clothes): continue
-        if rng.random() < ACCESSORY_CHANCE:
+        if rng.random() < accessory_chance(m):
             worn.append(a); taken.add(place)
     if rng.random() < GREY_CHANCE[age]:
         hair_name = rng.choice(GREYS[age]); hair_rgb = pal['hair'][hair_name]

@@ -3,7 +3,7 @@ none may break a rule the author approved.
 
 Run from tools/prototypes/cloth: python3 -m unittest tests.test_generate_rules -v
 """
-import json, os, random, subprocess, sys, tempfile, unittest
+import copy, json, os, random, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
@@ -83,9 +83,10 @@ class Rules(unittest.TestCase):
         self.assertEqual({c['pieces'][0] for c in grown}, {n for n, _ in choices})
 
     def test_old_men_keep_their_hairstyles(self):
-        # no man's hairstyle is sober: the old men draw every one that is not young_only, as before
+        # no man's hairstyle is sober: the old men draw every one that is not young_only, as before, those
+        # made for both sexes (the cultivation ponytails) too
         old = {c['pieces'][0] for c in PEOPLE if c['body'] == 'hombre' and c['age'] == 2}
-        names = {n for n, m in CUR['pieces'].items() if m['slot'] == 'hair' and m['sex'] == 'm'
+        names = {n for n, m in CUR['pieces'].items() if m['slot'] == 'hair' and m['sex'] in ('m', 'both')
                  and not m.get('young_only') and os.path.exists(os.path.join(LIB, 'hombre', n + '.glb'))}
         self.assertEqual(old, names)
 
@@ -115,6 +116,36 @@ class Rules(unittest.TestCase):
                 m = CUR['pieces'][p]
                 if slot(p) == 'accessory' and 'class' in m:
                     self.assertIn(m['class'], g.NEAR[c['class']], (p, c['class']))
+
+    def test_an_accessory_comes_as_often_as_its_chance(self):
+        cur = copy.deepcopy(CUR)
+        hats = [n for n, m in cur['pieces'].items() if m['slot'] == 'accessory' and m.get('place', 'head') == 'head' and m['sex'] in ('m', 'both') and not m.get('needs')]
+        self.assertTrue(hats)
+        for n, m in cur['pieces'].items():
+            if m['slot'] == 'accessory': m['chance'] = 1.0 if n == hats[0] else 1e-9
+        # a hair with its own ornaments takes no head accessory: the rest always wear the hat
+        rng = random.Random(3)
+        people = [g.draw(LIB, cur, PAL, rng, body='hombre') for _ in range(150)]
+        free = [c for c in people if not cur['pieces'][c['pieces'][0]].get('ornamented')]
+        self.assertTrue(free)
+        for c in free: self.assertIn(hats[0], c['pieces'])
+        for c in people:
+            self.assertEqual([p for p in c['pieces'] if slot(p) == 'accessory' and p != hats[0]], [])
+        # and a small chance, rarely
+        cur['pieces'][hats[0]]['chance'] = 0.05
+        rng = random.Random(4)
+        n = sum(hats[0] in g.draw(LIB, cur, PAL, rng, body='hombre')['pieces'] for _ in range(600))
+        self.assertLess(n, 60)
+
+    def test_an_accessory_without_a_chance_takes_the_usual_one_and_a_bad_chance_is_refused(self):
+        self.assertEqual(g.accessory_chance({}), g.ACCESSORY_CHANCE)
+        self.assertEqual(g.accessory_chance({'chance': 1}), 1)
+        for bad in (0, -0.1, 1.5, '0.1', None, True):
+            with self.assertRaises(ValueError): g.accessory_chance({'chance': bad})
+
+    def test_every_chance_in_the_curation_is_good(self):
+        for n, m in CUR['pieces'].items():
+            if m['slot'] == 'accessory': g.accessory_chance(m)
 
     def test_arm_wraps_never_under_long_sleeves(self):
         wraps = 0
@@ -246,7 +277,7 @@ class WithTheBuns(unittest.TestCase):
         self.assertAlmostEqual(grown.count('a__hair_low_bun') / self.N, want, delta=0.012)
 
     def test_old_men_keep_every_hairstyle_with_the_topknot(self):
-        men = {n for n, m in self.cur['pieces'].items() if m['slot'] == 'hair' and m['sex'] == 'm'
+        men = {n for n, m in self.cur['pieces'].items() if m['slot'] == 'hair' and m['sex'] in ('m', 'both')
                and not m.get('young_only')}
         self.assertEqual(self.hairs('hombre', 2), men)
         self.assertIn('a__hair_topknot', self.hairs('nino', 0))
