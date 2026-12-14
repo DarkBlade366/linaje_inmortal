@@ -467,6 +467,13 @@
    "slot": "bottom",
    "name": "Pantalón ancho hasta media pierna",
    "class": "work"
+  },
+  "h299121__N00_007_01_Tops_01": {
+   "sex": "f",
+   "slot": "robe",
+   "name": "Vestido largo sencillo",
+   "class": "common",
+   "closes_torso": true
   }
  },
  "dropped": {

@@ -80,6 +80,18 @@ class Repaint(unittest.TestCase):
             self.assertEqual(new['paints'], shipped['paints'])
             for p in new['paints'].values(): self.assertTrue(os.path.exists(os.path.join(pack, p['texture'])))
 
+    def test_a_belt_dyed_as_a_trim_says_so_in_the_pack(self):
+        name = 'h299121__N00_007_01_Tops_01'
+        for body in ('mujer', 'nina'):
+            with tempfile.TemporaryDirectory() as tmp:
+                here = os.path.join(tmp, body); os.makedirs(here)
+                P.card_of(os.path.join(ART, 'lib'), body, name, here, P.Textures(tmp), 1.0)
+                paints = json.load(open(os.path.join(here, name + '.json')))['paints']
+                dye = json.load(open(os.path.join(ART, 'lib', body, 'dye', name + '__dye.json')))
+                trims = {m: dye['images'][i]['trim'] for m, i in dye['materials'].items() if dye['images'][i].get('trim')}
+                self.assertEqual(list(trims.values()), [1])
+                self.assertEqual({m: p['trim'] for m, p in paints.items() if 'trim' in p}, trims)
+
 
 
 def dye_dir(tmp, mains, trim_share=1.0):

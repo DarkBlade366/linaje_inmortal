@@ -246,6 +246,8 @@ def card_of(lib, body, name, here, textures, ratio):
         else:
             img = Image.open(os.path.join(lib, body, 'dye', info['dye']))
             paints[mat] = {'texture': textures.add(img), 'zones': info['zones']}
+            # a belt dyed as a trim (retouch_dye.py trim): the zone of the colours it is painted in
+            if info.get('trim'): paints[mat]['trim'] = info['trim']
     meta['paints'] = paints
     if 'paint' in meta:
         meta['skin_paint'] = textures.add(Image.open(os.path.join(lib, body, meta.pop('paint'))))
