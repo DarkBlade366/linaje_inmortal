@@ -30,6 +30,7 @@ func before_each() -> void:
 	dice = FixedDice.new([0.0, 0.0])
 	kin_dice = FixedDice.new()
 	app = load("res://src/ui/app.tscn").instantiate()
+	app.look_pack = ""  # straight to the names: the look-maker has its own tests
 	app.save_folder = FOLDER
 	app.clock = clock
 	app.dice = dice

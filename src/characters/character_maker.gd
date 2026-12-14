@@ -1,0 +1,421 @@
+class_name CharacterMaker
+extends RefCounted
+## The player's own look, made by hand at the start of a game: a young man or
+## woman of the character generator (CharacterDraw), whose hair, clothes,
+## shoes, ornament, colours, beard and expression the player chooses one by
+## one. Every piece offered is read from the pack and its curation, with no
+## list of names here, so a piece added to the pack shows by itself.
+##
+## The look kept is the same dictionary CharacterDraw.draw() gives, so the map
+## dresses the player as it dresses everyone. The colour names chosen are kept
+## in look.names too.
+
+## Where the generator's pack is, inside the project.
+const PACK := "res://art_bases/generador/paquete_nuevo"
+## The bodies a player may take: grown-ups, young.
+const BODIES := ["hombre", "mujer"]
+const BODY_NAMES := {"hombre": "Hombre", "mujer": "Mujer"}
+## The player is young: the generator's age 0.
+const AGE := 0
+## The slots the player picks a piece for. clothes is a robe or a top; a top
+## takes a bottom too. Only the accessory may be none.
+const SLOTS := ["hair", "clothes", "bottom", "shoes", "accessory"]
+## What a colour is chosen for: the skin, the eyes, and each worn slot.
+const PAINTS := ["skin", "eyes", "hair", "clothes", "bottom", "shoes", "accessory"]
+## The everyday expressions, as the player reads them.
+const EXPRESSION_NAMES := {
+	"Fcl_ALL_Neutral": "Sereno", "Fcl_ALL_Fun": "Alegre", "Fcl_EYE_Joy": "Sonriente",
+	"Fcl_ALL_Angry": "Serio", "Fcl_ALL_Sorrow": "Triste",
+}
+## The beards a young man may have (painted on the face), as the player reads them.
+const BEARD_NAMES := {"": "Sin barba", "shadow": "Sombra de barba"}
+## The name of no accessory.
+const NO_ACCESSORY := "Ninguno"
+
+var lib: String
+var cur: Dictionary
+var pal: Dictionary
+## The look as it is now; empty until made.
+var look: Dictionary = {}
+
+var _rng := RandomNumberGenerator.new()
+
+
+## The pack's folder on this machine, or "" when it is not here.
+static func pack_dir() -> String:
+	var path := ProjectSettings.globalize_path(PACK)
+	return path if DirAccess.dir_exists_absolute(path.path_join("hombre")) else ""
+
+
+func _init(lib_dir: String, curation: Dictionary, palette: Dictionary, seed: int = 0) -> void:
+	lib = lib_dir
+	cur = curation
+	pal = palette
+	_rng.seed = seed
+
+
+## A new look drawn at random: of this body, or of either when "". True when
+## it could be drawn.
+func draw_new(body: String = "") -> bool:
+	if body == "":
+		body = BODIES[_rng.randi_range(0, BODIES.size() - 1)]
+	if not BODIES.has(body):
+		return false
+	var drawn := CharacterDraw.draw(lib, cur, pal, _rng, AGE, body)
+	if drawn.has("error"):
+		push_error("making a look for %s: %s" % [body, drawn.error])
+		return false
+	look = drawn
+	_name_colours()
+	return true
+
+
+## Takes a look already made (a game's), to change it.
+func take(made: Dictionary) -> bool:
+	if made.is_empty() or not BODIES.has(String(made.get("body", ""))):
+		return false
+	look = made.duplicate(true)
+	if not look.has("names"):
+		look["names"] = {}
+	_name_colours()
+	return true
+
+
+func body() -> String:
+	return String(look.get("body", ""))
+
+
+## Another body takes a whole new look: hair, clothes and shoes are not the same.
+func set_body(new_body: String) -> bool:
+	if new_body == body():
+		return true
+	return draw_new(new_body)
+
+
+# --- pieces ------------------------------------------------------------------
+
+## The pieces this body can wear in a slot, in a steady order. For clothes,
+## the robes first, then the tops; for an accessory, only those that go with
+## the hair and clothes worn (a hairstyle with its own ornaments takes no more
+## on the head), "" (none) first.
+func offered(slot: String) -> Array[String]:
+	var out: Array[String] = []
+	match slot:
+		"hair":
+			var hairs := CharacterDraw.hair_choices(_pieces(), _of("hair"), AGE)
+			for h: Array in hairs:
+				out.append(String(h[0]))
+		"clothes":
+			out.append_array(_of("robe"))
+			out.append_array(_of("top"))
+		"bottom":
+			if _top_worn():
+				out.append_array(_of("bottom"))
+		"shoes":
+			out.append_array(_of("shoes"))
+		"accessory":
+			out.append("")
+			for a in _of("accessory"):
+				if _accessory_fits(a):
+					out.append(a)
+	return out
+
+
+## The piece worn in a slot, or "" for none.
+func worn(slot: String) -> String:
+	for p: String in look.get("pieces", []):
+		if _slot_of(p) == slot or (slot == "clothes" and _slot_of(p) in ["robe", "top"]):
+			return p
+	return ""
+
+
+## Puts a piece on in its slot, its colour kept when it can be. A top brings
+## a bottom with it (the one worn, else the nearest to its class); a robe
+## takes the bottom off. Accessories that no longer go are taken off. True
+## when the piece is one offered.
+func wear(slot: String, piece: String) -> bool:
+	if not offered(slot).has(piece):
+		return false
+	if piece == worn(slot):
+		return true
+	var colour_name := colour_of(slot)
+	var pieces: Array = look["pieces"]
+	var colours: Dictionary = look["colours"]
+	var old := worn(slot)
+	if old != "":
+		pieces.erase(old)
+		colours.erase(old)
+	if piece == "":
+		return true
+	match slot:
+		"hair":
+			pieces.insert(0, piece)
+			colours[piece] = [_rgb(_choices("hair").get(colour_name, [40, 30, 25]))]
+			for b in pieces.filter(func(p: String) -> bool: return _slot_of(p) == "beard"):
+				colours[b] = (colours[piece][0] as Array).duplicate()
+		"clothes":
+			pieces.insert(1, piece)
+			look["class"] = String(_pieces()[piece].get("class", look.get("class", "common")))
+			if _slot_of(piece) == "robe":
+				var bottom := worn("bottom")
+				if bottom != "":
+					pieces.erase(bottom)
+					colours.erase(bottom)
+			elif worn("bottom") == "":
+				_add_bottom()
+		_:
+			pieces.append(piece)
+	_paint_piece(slot, piece, colour_name)
+	_drop_misfits()
+	return true
+
+
+## The name a piece is shown by: its name in the curation.
+func piece_name(piece: String) -> String:
+	if piece == "":
+		return NO_ACCESSORY
+	return String(_pieces().get(piece, {}).get("name", piece))
+
+
+# --- colours -----------------------------------------------------------------
+
+## The colours offered for a paint: name -> [r, g, b], in the palette's order.
+## Hair has no greying (the player is young); clothes and ornaments take any
+## cloth colour; a man's shoes, the sober leathers of men's shoes.
+func colours(paint: String) -> Dictionary:
+	return _choices(paint)
+
+
+## The name of the colour a paint has now, or "" when it has none (no piece
+## worn there, or a piece the game does not dye).
+func colour_of(paint: String) -> String:
+	var names: Dictionary = look.get("names", {})
+	if paint in ["skin", "eyes"]:
+		return String(names.get(paint, ""))
+	var piece := worn(paint)
+	if piece == "" or not CharacterDraw.dyed(lib, body(), piece):
+		return ""
+	return String(names.get(paint, ""))
+
+
+## Whether a paint can be coloured now: always the skin and eyes; a slot,
+## when what it wears is dyed.
+func can_paint(paint: String) -> bool:
+	if paint in ["skin", "eyes"]:
+		return true
+	var piece := worn(paint)
+	return piece != "" and CharacterDraw.dyed(lib, body(), piece)
+
+
+## Paints with one of colours(paint). True when it was one of them.
+func paint(paint: String, name: String) -> bool:
+	if not _choices(paint).has(name) or not can_paint(paint):
+		return false
+	var rgb := _rgb(_choices(paint)[name])
+	match paint:
+		"skin", "eyes":
+			look[paint] = rgb
+			look["names"][paint] = name
+		"hair":
+			var colours: Dictionary = look["colours"]
+			colours[worn("hair")] = [rgb]
+			for b: String in look["pieces"]:
+				if _slot_of(b) == "beard":
+					colours[b] = [rgb.duplicate()]
+			look["names"]["hair"] = name
+		_:
+			_paint_piece(paint, worn(paint), name)
+	return true
+
+
+# --- face --------------------------------------------------------------------
+
+## The expressions this body can have, in a steady order.
+func expressions() -> Array[String]:
+	var out: Array[String] = []
+	var ex := CharacterDraw.everyday_expressions(cur, body())
+	for k: String in EXPRESSION_NAMES:
+		if ex.has(k):
+			out.append(k)
+	return out
+
+
+func set_expression(expression: String) -> bool:
+	if not expressions().has(expression):
+		return false
+	look["expression"] = expression
+	return true
+
+
+## The beards this body can have: a young man's, none for a woman.
+func beards() -> Array[String]:
+	var out: Array[String] = []
+	if body() == "hombre":
+		for b: String in CharacterDraw.BEARDS[AGE]:
+			out.append(b)
+	return out
+
+
+func beard() -> String:
+	return String(look.get("beard", ""))
+
+
+func set_beard(new_beard: String) -> bool:
+	if not beards().has(new_beard):
+		return false
+	if new_beard == "":
+		look.erase("beard")
+	else:
+		look["beard"] = new_beard
+	return true
+
+
+# --- inside ------------------------------------------------------------------
+
+func _pieces() -> Dictionary:
+	return cur["pieces"]
+
+
+func _slot_of(piece: String) -> String:
+	return String(_pieces().get(piece, {}).get("slot", ""))
+
+
+## The pieces of a curated slot this body can wear, sorted (as the generator
+## offers them).
+func _of(slot: String) -> Array[String]:
+	var out: Array[String] = []
+	var b := body()
+	var sex: String = CharacterDraw.BODIES.get(b, "")
+	for n: String in _pieces():
+		var m: Dictionary = _pieces()[n]
+		if m["slot"] == slot and (m["sex"] == sex or m["sex"] == "both") and m.get("generate", true) \
+				and FileAccess.file_exists(lib.path_join(b).path_join(n + ".glb")) \
+				and not (m.get("not_on", []) as Array).has(b):
+			out.append(n)
+	out.sort()
+	return out
+
+
+func _top_worn() -> bool:
+	return _slot_of(worn("clothes")) == "top"
+
+
+func _accessory_fits(a: String) -> bool:
+	var m: Dictionary = _pieces()[a]
+	var hair: Dictionary = _pieces().get(worn("hair"), {})
+	if m.get("place", "head") == "head" and hair.get("ornamented", false):
+		return false
+	var clothes: Array = []
+	var c := worn("clothes")
+	if c != "":
+		clothes.append(_pieces()[c])
+	return CharacterDraw.accessory_fits(m, String(look.get("class", "common")), hair, clothes)
+
+
+func _drop_misfits() -> void:
+	var a := worn("accessory")
+	if a != "" and not _accessory_fits(a):
+		(look["pieces"] as Array).erase(a)
+		(look["colours"] as Dictionary).erase(a)
+
+
+## A bottom for the top just put on: the nearest to its class, of a colour
+## that stands apart from the top's.
+func _add_bottom() -> void:
+	var cls := String(look.get("class", "common"))
+	var bottoms := _of("bottom").filter(func(b: String) -> bool:
+		return (CharacterDraw.NEAR[cls] as Array).has(_pieces()[b].get("class", "")))
+	if bottoms.is_empty():
+		bottoms = _of("bottom")
+	if bottoms.is_empty():
+		return
+	var bottom: String = bottoms[0]
+	(look["pieces"] as Array).insert(2, bottom)
+	var top_colours: Array = (look["colours"] as Dictionary).get(worn("clothes"), [])
+	var top_rgb: Array = top_colours[0] if not top_colours.is_empty() else [0, 0, 0]
+	var name := ""
+	for n: String in _choices("bottom"):
+		name = n
+		if CharacterDraw.apart(_choices("bottom")[n], top_rgb) >= CharacterDraw.TRIM_APART:
+			break
+	_paint_piece("bottom", bottom, name)
+
+
+## Colours a piece: the main colour named (or, should it have none or not be
+## one offered, the first of its group), and its other zones worked out from
+## it, the same for the same piece and colour.
+func _paint_piece(slot: String, piece: String, colour_name: String) -> void:
+	var colours: Dictionary = look["colours"]
+	if not CharacterDraw.dyed(lib, body(), piece):
+		colours[piece] = []
+		(look["names"] as Dictionary).erase(slot)
+		return
+	if slot == "hair":
+		look["names"]["hair"] = colour_name
+		return
+	var offered_colours := _choices(slot)
+	var m: Dictionary = _pieces()[piece]
+	var group := CharacterDraw.cloth_group(pal, m, String(look.get("class", "common")), String(look["sex"]))
+	if not offered_colours.has(colour_name):
+		colour_name = String(group.keys()[0])
+	var main := _rgb(offered_colours[colour_name])
+	var shares := CharacterDraw.zones_of(lib, body(), piece)
+	var zone_rng := RandomNumberGenerator.new()
+	zone_rng.seed = hash([piece, main])
+	var cs: Array = [main]
+	for i in range(1, mini(shares.size(), 3)):
+		cs.append(CharacterDraw.zone_colour(pal, group, main, i, shares[i], zone_rng))
+	colours[piece] = cs
+	look["names"][slot] = colour_name
+
+
+func _choices(paint: String) -> Dictionary:
+	match paint:
+		"skin", "eyes":
+			return pal[paint]
+		"hair":
+			var hair: Dictionary = (pal["hair"] as Dictionary).duplicate()
+			for grey: String in CharacterDraw.GREYS[1]:
+				hair.erase(grey)
+			return hair
+		"shoes":
+			if String(look.get("sex", "")) == "m":
+				return pal["shoes_m"]
+	var all := {}
+	var cloth: Dictionary = pal["cloth"]
+	for cls: String in CharacterDraw.CLASSES:
+		var group: Dictionary = cloth.get(cls, {})
+		for n: String in group:
+			if not all.has(n):
+				all[n] = group[n]
+	return all
+
+
+## Names the colours of a look drawn by the generator: its skin, eyes and
+## hair carry their names; each dyed piece's main colour is found among the
+## ones offered.
+func _name_colours() -> void:
+	var names: Dictionary = look.get("names", {})
+	look["names"] = names
+	for slot in ["clothes", "bottom", "shoes", "accessory"]:
+		var piece := worn(slot)
+		if piece == "" or names.has(slot):
+			continue
+		var cs: Array = (look["colours"] as Dictionary).get(piece, [])
+		if cs.is_empty():
+			continue
+		for n: String in _choices(slot):
+			if _rgb(_choices(slot)[n]) == _rgb(cs[0]):
+				names[slot] = n
+				break
+	# the hair is drawn a shade off its palette colour: it is named, and
+	# chosen again it takes the palette's own
+	if not _choices("hair").has(String(names.get("hair", ""))):
+		names["hair"] = String(_choices("hair").keys()[0])
+
+
+static func _rgb(v: Array) -> Array:
+	var out: Array = []
+	for c: Variant in v:
+		out.append(int(c))
+	return out

@@ -935,6 +935,7 @@ func test_the_real_game_rolls_streaks_for_the_player() -> void:
 	assert_null(app.game.tide_dice, "nor tides")
 	_close_app()
 	app = load("res://src/ui/app.tscn").instantiate()
+	app.look_pack = ""  # straight to the names: the look-maker has its own tests
 	app.save_folder = FOLDER
 	app.clock = clock
 	app.dice = dice
@@ -1089,6 +1090,7 @@ func _slot_1() -> SaveStore:
 
 func _open_app(arguments: DevArguments = null) -> App:
 	var opened: App = load("res://src/ui/app.tscn").instantiate()
+	opened.look_pack = ""  # straight to the names: the look-maker has its own tests
 	opened.save_folder = FOLDER
 	opened.clock = clock
 	opened.dice = dice

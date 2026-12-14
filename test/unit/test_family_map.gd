@@ -11,6 +11,7 @@ var map: FamilyMap
 func before_each() -> void:
 	_clear()
 	app = load("res://src/ui/app.tscn").instantiate()
+	app.look_pack = ""  # straight to the names: the look-maker has its own tests
 	app.save_folder = FOLDER
 	app.clock = FixedClock.new()
 	app.dice = FixedDice.new([0.0, 0.0])

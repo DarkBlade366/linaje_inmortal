@@ -45,6 +45,7 @@ func _board() -> SoundBoard:
 # Opens the game the way a player does, up to the place where it is played.
 func _play() -> void:
 	app = load("res://src/ui/app.tscn").instantiate()
+	app.look_pack = ""  # straight to the names: the look-maker has its own tests
 	app.save_folder = FOLDER
 	app.clock = FixedClock.new()
 	app.dice = FixedDice.new([0.0, 0.0])
@@ -599,6 +600,7 @@ func test_the_settings_outlive_starting_the_game_over() -> void:
 	remove_child(app)
 	app.free()
 	app = load("res://src/ui/app.tscn").instantiate()
+	app.look_pack = ""  # straight to the names: the look-maker has its own tests
 	app.save_folder = FOLDER
 	app.clock = FixedClock.new()
 	app.dice = FixedDice.new([0.0, 0.0])

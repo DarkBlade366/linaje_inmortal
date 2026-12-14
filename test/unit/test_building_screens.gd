@@ -15,6 +15,7 @@ func before_each() -> void:
 	_clear()
 	clock = FixedClock.new()
 	app = load("res://src/ui/app.tscn").instantiate()
+	app.look_pack = ""  # straight to the names: the look-maker has its own tests
 	app.save_folder = FOLDER
 	app.clock = clock
 	app.dice = FixedDice.new([0.0, 0.0])

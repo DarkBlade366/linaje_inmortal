@@ -52,6 +52,12 @@ var corner_button: CornerIcon
 var title: TitleScreen
 var slots_screen: SlotsScreen
 var new_game: NewGameScreen
+## Where the player makes their own look, before the names: only when the
+## character generator's pack is on this machine (look_pack).
+var creator: LookCreatorScreen
+## The generator's pack the player's look is made from; "" to begin without
+## making one (the look is drawn later, as for anyone).
+var look_pack: String = CharacterMaker.pack_dir()
 var story: StoryScreen
 ## The card of the chapter between the opening and the game, while shown.
 var chapter_card: ChapterCard
@@ -73,6 +79,10 @@ var _report: StartReport
 var _stage: Control
 var _chosen_given: String = ""
 var _chosen_family: String = ""
+## The look the player made, kept for when the game begins.
+var _chosen_look: Dictionary = {}
+var _maker: CharacterMaker
+var _dresser: CharacterDresser
 
 
 func _ready() -> void:
@@ -296,12 +306,50 @@ func _erase(chosen: int) -> void:
 	show_slots()
 
 
+## A new game begins with the player's look, when it can be made, then the
+## names.
 func show_new_game() -> void:
+	_chosen_look = {}
+	_maker = null
+	if look_pack.is_empty():
+		show_names()
+	else:
+		show_creator()
+
+
+## The player makes their look (kept while going back and forth from the names).
+func show_creator() -> void:
+	if _maker == null:
+		_maker = CharacterMaker.new(look_pack, CharacterDraw.load_curation(), CharacterDraw.load_palette(),
+			hash([Time.get_ticks_usec(), "look"]))
+		if not _chosen_look.is_empty():
+			_maker.take(_chosen_look)
+	if _dresser == null:
+		_dresser = CharacterDresser.new(look_pack)
+	creator = LookCreatorScreen.new()
+	creator.maker = _maker
+	creator.dresser = _dresser
+	creator.made.connect(_on_look_made)
+	creator.back_pressed.connect(_on_names_back)
+	_show(creator)
+
+
+func _on_look_made(look: Dictionary) -> void:
+	_chosen_look = look
+	show_names()
+
+
+## The names, with the lamp that lights to begin.
+func show_names() -> void:
 	new_game = NewGameScreen.new()
 	new_game.lists = _names
 	new_game.dice = dice
 	new_game.names_chosen.connect(_on_names_chosen)
-	new_game.back_pressed.connect(_on_names_back)
+	new_game.back_pressed.connect(func() -> void:
+		if look_pack.is_empty():
+			_on_names_back()
+		else:
+			show_creator())
 	_show(new_game)
 
 
@@ -351,6 +399,9 @@ func _on_story_finished() -> void:
 	if not game.begin(_chosen_given, _chosen_family):
 		show_new_game()
 		return
+	if not _chosen_look.is_empty():
+		game.state.character.look = _chosen_look.duplicate(true)
+		game.save_now()
 	slots.remember(slot)
 	chapter_card = ChapterCard.new()
 	chapter_card.finished.connect(_on_chapter_card_finished)
@@ -430,6 +481,8 @@ func _show(screen: Control) -> void:
 		slots_screen = null
 	if screen != new_game:
 		new_game = null
+	if screen != creator:
+		creator = null
 	if screen != story:
 		story = null
 	if screen != chapter_card:
@@ -484,6 +537,12 @@ func _open_first_screen() -> void:
 	match arguments.screen:
 		"new":
 			show_new_game()
+			if creator != null:
+				if arguments.look_body != "":
+					_maker.set_body(arguments.look_body)
+					creator._changed()
+				if arguments.look_part != "":
+					creator.show_part(arguments.look_part)
 		"slots":
 			show_slots()
 		"story":

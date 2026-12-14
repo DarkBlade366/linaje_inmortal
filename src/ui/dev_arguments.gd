@@ -52,6 +52,10 @@ var away_hours: float = 0.0
 var notices: bool = false
 ## Opens the first notice of the list whole.
 var notice_open: bool = false
+## The part the look-maker opens at (body, face, hair...), with --screen=new.
+var look_part: String = ""
+## The body the look-maker begins with (hombre, mujer), or "" for either.
+var look_body: String = ""
 
 
 ## Reads the command line. In a released game it reads nothing.
@@ -99,6 +103,10 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 		elif argument == "--notice-open":
 			parsed.notices = true
 			parsed.notice_open = true
+		elif argument.begins_with("--look-part="):
+			parsed.look_part = argument.trim_prefix("--look-part=")
+		elif argument.begins_with("--look-body="):
+			parsed.look_body = argument.trim_prefix("--look-body=")
 		elif argument.begins_with("--away="):
 			parsed.away_hours = maxf(float(argument.trim_prefix("--away=")), 0.0)
 

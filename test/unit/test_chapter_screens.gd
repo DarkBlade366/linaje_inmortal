@@ -28,6 +28,7 @@ func before_each() -> void:
 	# The two rolls of the names suggested on the way in.
 	dice = FixedDice.new([0.0, 0.0])
 	app = load("res://src/ui/app.tscn").instantiate()
+	app.look_pack = ""  # straight to the names: the look-maker has its own tests
 	app.save_folder = FOLDER
 	app.clock = clock
 	app.dice = dice

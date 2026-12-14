@@ -50,6 +50,7 @@ func after_all() -> void:
 
 func _open() -> App:
 	var opened: App = load("res://src/ui/app.tscn").instantiate()
+	opened.look_pack = ""  # straight to the names: the look-maker has its own tests
 	opened.save_folder = FOLDER
 	opened.clock = clock
 	opened.dice = FixedDice.new([0.0, 0.0])

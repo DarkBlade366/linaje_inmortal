@@ -1,0 +1,347 @@
+extends GutTest
+## "¿Quién eres?": the player's look made by hand before the names
+## (LookCreatorScreen), and the new game that keeps it. The generator's pack
+## is not in the repository: without it these tests are pending.
+
+const FOLDER := "user://test_look_creator/"
+
+var app: App
+var creator: LookCreatorScreen
+
+
+func before_each() -> void:
+	_clear()
+	app = load("res://src/ui/app.tscn").instantiate()
+	app.save_folder = FOLDER
+	app.clock = FixedClock.new()
+	app.dice = FixedDice.new([0.0, 0.0])
+	app.family_dice = SeededDice.new(21)
+	add_child(app)
+
+
+func after_each() -> void:
+	remove_child(app)
+	app.free()
+
+
+func after_all() -> void:
+	_clear()
+	DirAccess.remove_absolute(FOLDER)
+
+
+func _clear() -> void:
+	if DirAccess.dir_exists_absolute(FOLDER):
+		TestFolders.clear(FOLDER)
+
+
+func _ready_pack() -> bool:
+	if CharacterMaker.pack_dir() == "":
+		pending("the generator's package is not on this machine")
+		return false
+	return true
+
+
+func _open_creator() -> void:
+	app.title.main_button.pressed.emit()
+	creator = app.creator
+	assert_not_null(creator, "the look comes first")
+
+
+# --- the flow ------------------------------------------------------------------
+
+func test_a_new_game_begins_with_the_look_when_the_pack_is_here() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	assert_null(app.new_game, "the names come after")
+	assert_eq(app.look_pack, CharacterMaker.pack_dir())
+
+
+func test_without_the_pack_the_names_come_straight_away() -> void:
+	remove_child(app)
+	app.free()
+	app = load("res://src/ui/app.tscn").instantiate()
+	app.look_pack = ""
+	app.save_folder = FOLDER
+	app.clock = FixedClock.new()
+	app.dice = FixedDice.new([0.0, 0.0])
+	app.family_dice = SeededDice.new(21)
+	add_child(app)
+	app.title.main_button.pressed.emit()
+	assert_null(app.creator)
+	assert_not_null(app.new_game)
+
+
+func test_next_goes_to_the_names_and_back_keeps_the_look() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.pick_colour(creator.maker.colours("skin").keys()[3])
+	var made := creator.maker.look.duplicate(true)
+	creator.next_button.pressed.emit()
+	assert_not_null(app.new_game, "the names")
+	app.new_game.back_button.pressed.emit()
+	assert_not_null(app.creator, "back to the look")
+	assert_eq(app.creator.maker.look, made, "as it was left")
+
+
+func test_back_from_the_look_goes_to_the_title() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.back_button.pressed.emit()
+	assert_not_null(app.title)
+
+
+func test_the_game_begins_with_the_look_made() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.show_part("body")
+	if creator.maker.body() != "mujer":
+		creator.step("body", 1)
+	creator.show_part("hair")
+	creator.pick_colour("jade")
+	var made := creator.maker.look.duplicate(true)
+	creator.next_button.pressed.emit()
+	app.new_game.set_names("Mei", "Zhao")
+	app.new_game.begin_button.pressed.emit()
+	app.new_game.finish_lighting()
+	app.story.skip()
+	app.finish_chapter_card()
+	assert_eq(app.game.state.character.look, made, "kept in the game")
+	assert_eq(app.game.state.character.look.body, "mujer")
+
+
+# --- the screen ----------------------------------------------------------------
+
+func test_every_part_shows_and_the_bottom_only_under_a_top() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	var m := creator.maker
+	creator.show_part("clothes")
+	var robe: String = m.offered("clothes").filter(func(p: String) -> bool: return m.cur.pieces[p].slot == "robe")[0]
+	while m.worn("clothes") != robe:
+		creator.step("clothes", 1)
+	assert_false(creator.part_buttons.has("bottom"), "nothing under a robe")
+	creator.show_part("bottom")
+	assert_eq(creator.part, "clothes", "a part with nothing to choose is not shown")
+	while m.cur.pieces[m.worn("clothes")].slot != "top":
+		creator.step("clothes", 1)
+	assert_true(creator.part_buttons.has("bottom"), "a top brings its bottom")
+	creator.show_part("bottom")
+	assert_eq(creator.part, "bottom")
+	for p: String in ["body", "face", "hair", "shoes", "accessory"]:
+		creator.show_part(p)
+		assert_eq(creator.part, p)
+		assert_false(creator.choice_buttons.is_empty(), "%s has something to choose" % p)
+
+
+func test_a_step_changes_the_piece_and_its_name() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.show_part("hair")
+	var before := creator.maker.worn("hair")
+	creator.step("hair", 1)
+	var now := creator.maker.worn("hair")
+	assert_ne(now, before)
+	var shown: Array = creator.choice_buttons["hair"].map(func(b: Button) -> String: return b.text)
+	assert_true(shown.has("›  " + creator.maker.piece_name(now)), "its page shows it chosen")
+	creator.step("hair", -1)
+	assert_eq(creator.maker.worn("hair"), before, "and back")
+
+
+func test_the_steps_go_round_their_ends() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.show_part("hair")
+	var offered := creator.maker.offered("hair")
+	var first := creator.maker.worn("hair")
+	for i in offered.size():
+		creator.step("hair", 1)
+	assert_eq(creator.maker.worn("hair"), first, "round once, back where it began")
+
+
+func test_a_swatch_paints_and_shows_chosen() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.show_part("hair")
+	assert_true(creator.swatches.has("caoba"))
+	creator.swatches["caoba"].pressed.emit()
+	assert_eq(creator.maker.colour_of("hair"), "caoba")
+	assert_string_contains(creator.colour_label.text, "caoba")
+	var box: StyleBoxFlat = creator.swatches["caoba"].get_theme_stylebox("normal")
+	assert_eq(box.border_color, Style.CREAM, "the chosen one is ringed")
+
+
+func test_the_face_has_a_beard_only_for_a_man() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.show_part("body")
+	for i in 2:
+		creator.show_part("face")
+		var man := creator.maker.body() == "hombre"
+		assert_eq(creator.choice_buttons.has("beard"), man, "a beard list for a man only")
+		assert_true(creator.choice_buttons.has("expression"))
+		assert_true(creator.swatches.has(creator.maker.colour_of("eyes")), "the eyes' colours")
+		creator.show_part("body")
+		creator.step("body", 1)
+
+
+func test_random_keeps_the_body() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	var body := creator.maker.body()
+	var before := creator.maker.look.duplicate(true)
+	creator.random_button.pressed.emit()
+	assert_eq(creator.maker.body(), body)
+	assert_ne(creator.maker.look, before, "a new look")
+
+
+func test_the_figure_is_dressed_with_every_piece_and_changes_with_the_look() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	await wait_frames(2)
+	var first := creator.figure
+	assert_not_null(first, "the figure stands there")
+	assert_eq((first.get_meta("missing") as Array).size(), 0)
+	creator.show_part("hair")
+	creator.step("hair", 1)
+	for i in 3:
+		await get_tree().process_frame
+	assert_ne(creator.figure, first, "dressed anew")
+	assert_true(is_instance_valid(creator.figure) and creator.figure.is_inside_tree())
+
+
+func test_dragging_the_stage_turns_the_figure() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	var drag := InputEventScreenDrag.new()
+	drag.relative = Vector2(100, 0)
+	creator._on_stage_input(drag)
+	assert_almost_eq(creator._turn, 100 * LookCreatorScreen.TURN_PER_PIXEL, 0.001)
+
+
+func test_it_rises_out_of_the_dark() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	assert_not_null(creator.curtain, "dark at first")
+	assert_almost_eq(creator.curtain.color.a, 1.0, 0.05)
+	await wait_seconds(LookCreatorScreen.RISE_SECONDS + 0.2)
+	assert_null(creator.curtain, "risen")
+
+
+func test_touching_a_choice_wears_it() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.show_part("shoes")
+	var buttons: Array = creator.choice_buttons["shoes"]
+	var other: Button = buttons.filter(func(b: Button) -> bool: return not b.text.begins_with("›"))[0]
+	var name := other.text
+	other.pressed.emit()
+	assert_eq(creator.maker.piece_name(creator.maker.worn("shoes")), name)
+
+
+func test_a_long_list_comes_in_pages() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	if creator.maker.body() != "mujer":
+		creator.choose("body", "mujer")
+	creator.show_part("hair")
+	var count := creator.maker.offered("hair").size()
+	assert_gt(count, LookCreatorScreen.PAGE, "more hairstyles than a page")
+	assert_eq(creator.page_count("hair"), ceili(float(count) / LookCreatorScreen.PAGE))
+	var chosen_page: int = creator.pages["hair"]
+	assert_eq(creator.maker.offered("hair").find(creator.maker.worn("hair")) / LookCreatorScreen.PAGE, chosen_page,
+		"it opens on the page of what is worn")
+	assert_lte(creator.choice_buttons["hair"].size(), LookCreatorScreen.PAGE)
+	creator.turn_page("hair", 1)
+	assert_eq(creator.pages["hair"], (chosen_page + 1) % creator.page_count("hair"))
+	assert_string_contains(creator.page_labels["hair"].text, "/ %d" % creator.page_count("hair"))
+	for i in creator.page_count("hair") - 1:
+		creator.turn_page("hair", 1)
+	assert_eq(creator.pages["hair"], chosen_page, "round all the pages, back where it began")
+
+
+func test_a_part_brings_the_camera_near_and_the_magnifier_goes_whole() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	await wait_frames(2)
+	creator.show_part("body")
+	assert_false(creator.has_zone(), "the body is seen whole")
+	assert_false(creator.zoom_button.visible)
+	var whole: Array = creator.view()
+	creator.show_part("face")
+	assert_true(creator.zoom_button.visible)
+	var near: Array = creator.view()
+	assert_lt(near[0].z, whole[0].z * 0.6, "much nearer")
+	assert_gt(near[1].y, whole[1].y, "on the face, above the middle")
+	for p: String in ["clothes", "shoes", "accessory"]:
+		creator.show_part(p)
+		assert_false(creator.has_zone(), "%s is seen whole" % p)
+		assert_false(creator.zoom_button.visible)
+		assert_eq(creator.view(), whole)
+	creator.show_part("hair")
+	assert_lt(creator.view()[0].z, whole[0].z * 0.6, "the hair near too")
+	creator.zoom_button.pressed.emit()
+	assert_false(creator.zoomed)
+	assert_eq(creator.view(), whole, "the whole figure again")
+	creator.zoom_button.pressed.emit()
+	assert_true(creator.zoomed, "and near again")
+
+
+func test_another_part_goes_near_again() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	creator.show_part("face")
+	creator.toggle_zoom()
+	creator.show_part("hair")
+	assert_true(creator.zoomed, "each part opens near")
+
+
+func test_the_figure_turns_all_the_way_and_faces_again() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	var drag := InputEventScreenDrag.new()
+	drag.relative = Vector2(PI / LookCreatorScreen.TURN_PER_PIXEL, 0)
+	creator._on_stage_input(drag)
+	await wait_frames(2)
+	assert_almost_eq(creator._pivot.rotation.y, PI, 0.01, "its back, and it stays there")
+	await wait_seconds(0.5)
+	assert_almost_eq(creator._pivot.rotation.y, PI, 0.01, "no sway brings it back")
+	var touch := InputEventScreenTouch.new()
+	touch.double_tap = true
+	touch.pressed = true
+	creator._on_stage_input(touch)
+	await wait_seconds(LookCreatorScreen.FACE_SECONDS + 0.2)
+	assert_almost_eq(fposmod(creator._turn, TAU), 0.0, 0.01, "facing the player")
+
+
+func test_random_and_next_are_where_they_belong() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	await wait_frames(3)
+	var stage := creator.stage_box.get_global_rect()
+	var random := creator.random_button.get_global_rect()
+	var next := creator.next_button.get_global_rect()
+	assert_gte(random.position.y, stage.end.y - 1.0, "Al azar under the figure")
+	assert_lt(random.get_center().x, stage.end.x, "on the figure's side")
+	assert_gt(next.get_center().x, creator.size.x * 0.7, "Siguiente at the right")
+	assert_gt(next.position.y, random.position.y, "at the bottom")
+	assert_lt(stage.end.x, creator.size.x * 0.55, "the figure on the left")
+	assert_gt(stage.size.y, creator.size.y * 0.6, "and tall")
