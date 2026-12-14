@@ -15,6 +15,12 @@ signal list_asked
 const LOOK := preload("res://src/world/look.gd")
 ## Where the built models are read from until they move into assets/.
 const MODELS := "res://art_bases/map/built"
+## The generator's packed library, until it moves into assets/ too.
+const PEOPLE_PACK := "res://art_bases/generador/paquete_nuevo"
+## How many people walk the valley.
+const PEOPLE := 14
+## The same people every time, for now.
+const PEOPLE_SEED := 1
 
 ## What each building is called and where its button leads: [name, button,
 ## place]. A place "list" is the valley's list.
@@ -30,6 +36,8 @@ const SITES := {
 const TOUCH_HEIGHT := 2.0
 
 var world: ValleyWorld
+## The people walking the valley, or null without the generator's library.
+var people: ValleyPeople
 var camera: ValleyCamera
 var view: SubViewport
 ## The building whose card is shown, or "".
@@ -93,8 +101,39 @@ func ensure_built() -> void:
 	var loader := ValleyWorld.glb_loader(_models_dir) if not _models_dir.is_empty() else func(_m: String) -> Node3D: return null
 	var tex := _models_dir.path_join("textures") if not _models_dir.is_empty() else ""
 	world.build(_game.state, loader, tex)
+	_add_people()
 	if not tex.is_empty() and camera.get_child_count() == 0:
 		LOOK.outline(camera)
+
+
+## Draws the valley's people with the generator and sets them walking.
+func _add_people() -> void:
+	var pack := ProjectSettings.globalize_path(PEOPLE_PACK)
+	if _models_dir.is_empty() or not DirAccess.dir_exists_absolute(pack):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = PEOPLE_SEED
+	var cur := CharacterDraw.load_curation()
+	var pal := CharacterDraw.load_palette()
+	var chances := CharacterDraw.group_chances(rng)
+	var drawn := []
+	var seen := {}
+	var tries := 0
+	while drawn.size() < PEOPLE and tries < PEOPLE * 50:
+		tries += 1
+		var person := CharacterDraw.draw(pack, cur, pal, rng, -1, "", chances)
+		if person.has("error"):
+			push_error("drawing a person: %s" % person.error)
+			break
+		var key := CharacterDraw.look(person)
+		if seen.has(key):
+			continue
+		seen[key] = true
+		drawn.append(person)
+	var dresser := CharacterDresser.new(pack)
+	people = ValleyPeople.new(world.terrain, rng, func(f: Node3D, anim: String) -> void: CharacterDresser.play(f, anim))
+	world.add_child(people)
+	people.add_people(drawn, dresser.dress)
 
 
 ## Builds the valley again if a building changed level since it was built.

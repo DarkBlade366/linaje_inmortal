@@ -59,6 +59,8 @@ func test_map3d_reads_its_folder_or_the_default() -> void:
 	assert_eq(DevArguments.parse(PackedStringArray()).map3d, "")
 	assert_eq(DevArguments.parse(PackedStringArray(["--map3d"])).map3d, "default")
 	assert_eq(DevArguments.parse(PackedStringArray(["--map3d=/a/b"])).map3d, "/a/b")
+	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1.5,-20,0.8"])).map_look, PackedFloat64Array([1.5, -20.0, 0.8]))
+	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1,2"])).map_look.size(), 0, "three numbers or nothing")
 
 
 func test_without_map3d_the_valley_is_its_list() -> void:
