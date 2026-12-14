@@ -76,15 +76,35 @@ func test_the_ground_is_level_along_the_water() -> void:
 		assert_almost_eq(terrain.ground(p), 0.0, 0.001, "not level at %s" % p)
 
 
-func test_mountains_rise_behind_and_at_the_sides_but_not_in_front() -> void:
-	assert_gt(terrain.height(Vector2(0, -95)), 15.0, "behind")
-	assert_gt(terrain.height(Vector2(-90, -20)), 15.0, "left")
-	assert_gt(terrain.height(Vector2(90, -20)), 15.0, "right")
-	assert_lt(terrain.height(Vector2(0, 62)), 3.0, "in front")
+func test_past_the_floor_the_land_sinks_under_the_clouds() -> void:
+	# Nothing out there rises to the lowest cloud layer, anywhere round.
+	var lowest: float = ValleyClouds.LAYERS[0][0]
+	for k in 72:
+		var a := TAU * k / 72
+		var dir := Vector2(cos(a), sin(a))
+		for e in [1.05, 1.15, 1.3, 1.6]:
+			var p: Vector2 = L.FLOOR_CENTRE + dir * L.FLOOR_RADII * float(e)
+			assert_lt(terrain.height(p), lowest, "at %s" % p)
+			if float(e) >= ValleyClouds.WHOLE + ValleyClouds.WOBBLE:
+				assert_eq(ValleyClouds.cover(p), 1.0, "and it is under the clouds at %s" % p)
+	assert_lt(terrain.height(Vector2(0, -100)), -15.0, "far out it is deep down")
 
 
-func test_the_vein_has_its_hill_beside_it() -> void:
-	assert_gt(terrain.height(ValleyTerrain.HILL), 6.0)
+func test_the_water_runs_on_under_the_clouds() -> void:
+	# Each end of the river: where it leaves the floor its water goes on until
+	# the clouds hide it whole.
+	var r := L.river()
+	for end in [[r[0], r[1]], [r[-1], r[-2]]]:
+		var p: Vector2 = end[0]
+		var inward: Vector2 = (end[1] - end[0]).normalized()
+		# Walk in from the end until the floor's edge.
+		while L.outside(p) > 0.0:
+			p += inward
+		# Out past the edge the water still runs while the cover is not whole.
+		var q := p
+		while ValleyClouds.cover(q) < 1.0:
+			assert_lt(terrain.height(q), L.WATER_Y, "the bed is under the water at %s" % q)
+			q -= inward * 0.5
 
 
 ## A small piece of ground, to test the meshes without building all of it.

@@ -2,9 +2,10 @@ class_name ValleyTerrain
 extends RefCounted
 ## The valley's ground built from numbers (see ValleyLayout for where things
 ## are). Gentle rolling grass, level ground along the water, a flat pad under
-## every building, a hill behind the vein, the river's channel and the lake's
-## bowl, and mountains behind and at the sides, never in front, where the
-## camera looks from. Painted by vertex colour: grass, rock where it is steep,
+## every building (the vein brings its own mound), the river's channel and the lake's
+## bowl. Past the floor's edge the land sinks away under the sea of clouds
+## (ValleyClouds), with the river still running on under them: nothing out
+## there shows, so the world can later open in any direction. Painted by vertex colour: grass, rock where it is steep,
 ## earth on the paths, a pebbly bed under the water.
 
 const L := preload("res://src/world/valley_layout.gd")
@@ -24,8 +25,6 @@ const LEVEL_FAR := 14.0
 ## A pad is flat to PAD_FLAT past its footprint, blending out by PAD_FALL.
 const PAD_FLAT := 1.0
 const PAD_FALL := 8.0
-## The hill the vein is cut into, west of it.
-const HILL := Vector2(-47.0, -9.0)
 
 var lo: Vector2
 var hi: Vector2
@@ -64,25 +63,23 @@ static func _bump(p: Vector2, c: Vector2, r: float, fall: float) -> float:
 	return 1.0 - L.ss(r, r + fall, p.distance_to(c))
 
 
-func _hill(p: Vector2) -> float:
-	return (10.0 + _roll.get_noise_2d(p.x * 3.0, p.y * 3.0) * 2.5) * _bump(p, HILL, 5.0, 10.0)
+## How far past the floor's edge (ValleyLayout.outside) the land starts to
+## sink, and how deep it goes: the water runs on past the edge first, under
+## the clouds, so it never ends in sight.
+const SINK_FROM := 0.18
+const SINK_TO := 0.45
+const SINK := 24.0
 
 
-func _mountains(p: Vector2) -> float:
-	var e := L.outside(p)
-	if e <= 0.0:
-		return 0.0
-	var front := L.ss(52.0, 34.0, p.y)
-	var ridge := _ridge.get_noise_2d(p.x, p.y) * 0.5 + 0.5
-	# A slope that climbs steadily away from the floor, with ridged peaks on it.
-	return (e * 28.0 + ridge * 30.0 * L.ss(0.0, 0.6, e)) * front
+func _sink(p: Vector2) -> float:
+	return -SINK * L.ss(SINK_FROM, SINK_TO, L.outside(p))
 
 
 ## The ground before the water's channel is cut into it.
 func ground(p: Vector2) -> float:
 	var h := _roll.get_noise_2d(p.x, p.y) * 1.2
 	h = lerpf(h, 0.0, 1.0 - L.ss(LEVEL_NEAR, LEVEL_FAR, L.water_dist(p)))
-	h += _hill(p) + _mountains(p)
+	h += _sink(p)
 	# The nearest pad is blended in last, so on its own footprint it wins.
 	var near: Array[ValleyLayout.Site] = _sites.duplicate()
 	near.sort_custom(func(a: ValleyLayout.Site, b: ValleyLayout.Site) -> bool: return a.distance(p) > b.distance(p))
@@ -93,7 +90,7 @@ func ground(p: Vector2) -> float:
 
 func height(p: Vector2) -> float:
 	var h := ground(p)
-	if L.outside(p) < 0.25:
+	if L.outside(p) < SINK_FROM:
 		var cut := 1.0 - L.ss(0.0, L.RIVER_BANK, L.water_dist(p))
 		h = lerpf(h, L.BED_Y, cut)
 	return h
@@ -180,7 +177,7 @@ func water_mesh() -> ArrayMesh:
 	for j in nz - 1:
 		for i in nx - 1:
 			var p := at(i, j) + Vector2(cell, cell) * 0.5
-			if L.water_dist(p) > L.RIVER_BANK or L.outside(p) > 0.05:
+			if L.water_dist(p) > L.RIVER_BANK or L.outside(p) > SINK_FROM:
 				continue
 			var k := j * nx + i
 			var low := minf(minf(heights[k], heights[k + 1]), minf(heights[k + nx], heights[k + nx + 1]))

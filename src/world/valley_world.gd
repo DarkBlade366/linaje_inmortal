@@ -64,6 +64,7 @@ func build(state: GameState, loader: Callable, tex_dir: String = "", ground: Val
 	terrain.build()
 	add_child(_ground(tex_dir))
 	add_child(_water(tex_dir))
+	add_child(ValleyClouds.new())
 	var buildings := Node3D.new()
 	buildings.name = "Buildings"
 	add_child(buildings)

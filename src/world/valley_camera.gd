@@ -14,7 +14,7 @@ const NEAR := 16.0
 const PITCH_FAR := 50.0
 const PITCH_NEAR := 35.0
 ## Where the point looked at may go: the floor in front of the mountains.
-const BOUNDS := Rect2(Vector2(-46, -46), Vector2(92, 80))
+const BOUNDS := Rect2(Vector2(-38, -40), Vector2(76, 66))
 ## Metres moved by a key in a second, at the zoom of the whole valley.
 const KEY_SPEED := 40.0
 ## How much one wheel step zooms.
