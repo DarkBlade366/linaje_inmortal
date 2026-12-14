@@ -66,6 +66,8 @@ func test_map3d_reads_its_folder_or_the_default() -> void:
 	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1,2,3,4,5"])).map_look.size(), 0, "three or four numbers or nothing")
 	assert_eq(DevArguments.parse(PackedStringArray(["--map-person=3"])).map_person, 3)
 	assert_eq(DevArguments.parse(PackedStringArray()).map_person, -1, "no card")
+	assert_true(DevArguments.parse(PackedStringArray(["--map-menu"])).map_menu)
+	assert_false(DevArguments.parse(PackedStringArray()).map_menu)
 
 
 func test_without_map3d_the_map_reads_the_models_on_this_machine() -> void:
@@ -155,7 +157,7 @@ func test_touching_the_screen_over_a_building_shows_its_card() -> void:
 	map.camera.tapped.emit(point)
 	assert_true(map.card_visible())
 	assert_eq(map.card_title(), "Salón de las Lámparas")
-	assert_eq(map.card_button().text, "Entrar")
+	assert_eq(map.card_button().caption, "Entrar")
 	map.camera.tapped.emit(map.camera.unproject_position(Vector3(-2, 0, -28)))
 	assert_false(map.card_visible(), "touching open ground closes it")
 
@@ -178,7 +180,7 @@ func test_the_vein_and_fields_lead_to_sharing_out_the_work() -> void:
 	for site: String in ["vein", "fields"]:
 		shell.show_map()
 		map.show_card(site)
-		assert_eq(map.card_button().text, "Repartir trabajos")
+		assert_eq(map.card_button().caption, "Repartir trabajos")
 		map.card_button().pressed.emit()
 		assert_eq(shell.nav.current(), GameShell.PLACE_FAMILY, site)
 
@@ -241,16 +243,16 @@ func test_a_building_is_raised_from_its_card() -> void:
 	assert_string_contains(map.card_line_text(), "Nivel %d" % (level + 1))
 
 
-func test_a_building_that_cannot_be_raised_says_why() -> void:
+func test_improving_shows_only_when_it_can_be_done_now() -> void:
 	_open_valley()
 	var map := shell.map
 	var game := app.game
-	# Closed: before the stage that opens the buildings.
+	# Closed: before the stage that opens the buildings, no bubble and no word of it.
 	game.state.character.stage = 1
 	shell.advance(0.001)
 	map.show_card("vein")
-	assert_true(map.improve_button().disabled)
-	assert_string_contains(map.card_why(), "etapa")
+	assert_false(map.improve_button().visible)
+	assert_eq(map.card_why(), "")
 	# Open but short of stones.
 	game.state.character.stage = 9
 	shell.advance(0.001)
@@ -266,6 +268,27 @@ func test_a_building_that_cannot_be_raised_says_why() -> void:
 	map.show_card("storehouse")
 	assert_false(map.improve_button().visible)
 
+
+
+func test_the_bubble_names_what_it_does_and_hides_while_closed() -> void:
+	_open_valley()
+	var map := shell.map
+	var game := app.game
+	game.state.character.stage = 3
+	shell.advance(0.001)
+	for site in ["vein", "fields", "meditation", "hall", "storehouse", "house"]:
+		map.show_card(site)
+		assert_false(map.improve_button().visible, "closed at stage 3: %s" % site)
+	game.state.character.stage = 9
+	shell.advance(0.001)
+	game.state.stones = 1000
+	map.show_card("meditation")
+	assert_eq(map.improve_button().caption, "Construir", "not built yet")
+	map.show_card("hall")
+	assert_eq(map.improve_button().caption, "Reparar")
+	map.show_card("fields")
+	assert_eq(map.improve_button().caption, "Mejorar")
+	assert_false(map.improve_button().disabled)
 
 # --- the force on the map ----------------------------------------------------------
 
@@ -403,13 +426,36 @@ func test_a_persons_card_covers_the_map_and_its_cross_closes_it() -> void:
 	assert_eq(map.shown_person, -1)
 
 
-func test_the_list_buttons_hide_under_a_card_and_come_back() -> void:
+func test_a_cards_actions_are_small_round_buttons_at_its_foot_right() -> void:
 	_open_valley()
 	var map := shell.map
-	assert_true(map.list_buttons_visible())
-	map.show_card("hall")
-	assert_false(map.list_buttons_visible(), "a building's card is alone over the map")
+	app.game.state.character.stage = 9
+	shell.advance(0.001)
+	map.show_card("vein")
+	var card := map.get_node("BuildingCard") as ValleyCard
+	assert_eq(map.card_button().caption, "Repartir trabajos")
+	assert_eq(map.card_button().picture, "family")
+	assert_eq(map.improve_button().picture, "up")
+	assert_eq(map.improve_button().caption, "Mejorar", "no price on it")
+	await wait_frames(3)
+	var go := map.card_button().get_global_rect()
+	var up := map.improve_button().get_global_rect()
+	assert_lt(go.size.x, card.size.x * 0.25, "small, not across the card")
+	assert_gt(go.position.x, card.size.x * 0.5, "on the right")
+	assert_gt(go.position.y, card.size.y * 0.6, "at the foot")
+	assert_lt(up.position.x, go.position.x, "improving first, then going in")
+	map.show_card("storehouse")
+	assert_eq(map.card_button().picture, "storage")
+	await wait_frames(3)
+	assert_gt(map.card_button().get_global_rect().position.x, card.size.x * 0.5,
+		"alone, with nothing to say why, it still stands on the right")
+
+
+func test_a_persons_button_leads_to_their_sheet_with_the_right_icon() -> void:
+	_open_valley()
+	var map := shell.map
 	map.show_person(ForceLooks.PLAYER)
-	assert_false(map.list_buttons_visible(), "so is a person's")
-	map.close_person()
-	assert_true(map.list_buttons_visible(), "closed, they come back")
+	assert_eq(map.person_sheet_button().caption, "Ver ficha")
+	assert_eq(map.person_sheet_button().picture, "cultivation", "the player's sheet is their cultivation")
+	map.show_person(app.game.state.family[0].id)
+	assert_eq(map.person_sheet_button().picture, "family")

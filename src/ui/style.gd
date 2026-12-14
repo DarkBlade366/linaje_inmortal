@@ -19,6 +19,20 @@ const OLD_FLAME := Color("ffe9b8")
 const PULSE := Color("fff1cf")
 const DULL_GOLD := Color("c9b48a")
 
+## The valley's wood and paper (chosen 14 December 2026 for the map's
+## buttons and cards, livelier than the night and gold): warm wood, its
+## light edge, cream letters on wood, and dark wood letters on light paper.
+const WOOD := Color("7e4f2c")
+const WOOD_DARK := Color("3e2413")
+const WOOD_EDGE := Color("f4d69c")
+const WOOD_GLOW := Color("ffe9b8")
+const CREAM := Color("fff4de")
+const CREAM_GOLD := Color("ffe39a")
+const PAPER_LIGHT := Color("f6ecd6")
+const INK_WOOD := Color("3e2413")
+const INK_WOOD_DIM := Color("7a5a40")
+const LACQUER := Color("9c3a1f")
+
 const SIZE_TITLE := 46
 const SIZE_HEADING := 34
 const SIZE_BODY := 24
@@ -122,6 +136,44 @@ static func sheet() -> StyleBoxFlat:
 	box.shadow_color = Color(0, 0, 0, 0.5)
 	box.shadow_size = 24
 	return box
+
+
+## Light paper in a frame of wood: the valley's cards.
+static func wood_sheet() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = PAPER_LIGHT
+	box.border_color = WOOD
+	box.set_border_width_all(6)
+	box.set_corner_radius_all(14)
+	box.shadow_color = Color(0, 0, 0, 0.35)
+	box.shadow_size = 18
+	box.shadow_offset = Vector2(0, 4)
+	return box
+
+
+## A button of wood with cream letters; dimmed, it is the colour of the
+## paper with faint letters.
+static func wood_button(button: Button, font_size: int) -> void:
+	var states := {"normal": WOOD, "hover": WOOD.lightened(0.12), "pressed": WOOD.darkened(0.15),
+		"focus": WOOD, "disabled": Color(WOOD, 0.25)}
+	for state: String in states:
+		var box := StyleBoxFlat.new()
+		box.bg_color = states[state]
+		box.border_color = WOOD_EDGE if state != "disabled" else Color(WOOD, 0.35)
+		box.set_border_width_all(2)
+		box.set_corner_radius_all(26)
+		box.content_margin_left = 22
+		box.content_margin_right = 22
+		box.content_margin_top = 10
+		box.content_margin_bottom = 10
+		if state == "focus":
+			box.draw_center = false
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_font_override("font", display())
+	button.add_theme_font_size_override("font_size", font_size)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(state, CREAM)
+	button.add_theme_color_override("font_disabled_color", Color(CREAM, 0.5))
 
 
 ## A button made only of words in the letters of the title, centred. With

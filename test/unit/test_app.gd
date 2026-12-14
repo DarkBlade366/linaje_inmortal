@@ -946,13 +946,28 @@ func test_the_real_game_rolls_streaks_for_the_player() -> void:
 
 # --- the places of the game and the one it was left in ------------------------
 
-func test_the_bar_shows_four_places_and_the_valley_lies_under_them() -> void:
-	_begin_game()
+func _shown_places() -> Array[String]:
+	var nav := app.shell.nav
+	nav.set_unfolded(true)
 	var ids: Array[String] = []
-	for child: Node in app.shell.nav.get_children():
-		if (child as Control).visible:
+	# From the round button up.
+	var kids := nav.get_children()
+	kids.reverse()
+	for child: Node in kids:
+		if child is NavBar.Place and (child as Control).visible:
 			ids.append((child as NavBar.Place).id)
-	assert_eq(ids, [GameShell.PLACE_CULTIVATION, GameShell.PLACE_FAMILY, GameShell.PLACE_HALL, GameShell.PLACE_STORAGE] as Array[String])
+	nav.set_unfolded(false)
+	return ids
+
+
+func test_the_buttons_show_each_place_once_it_opens_and_the_valley_lies_under_them() -> void:
+	_begin_game()
+	assert_eq(_shown_places(), [GameShell.PLACE_CULTIVATION, GameShell.PLACE_FAMILY] as Array[String],
+		"at stage 1 only what there is: no lock for what is to come")
+	app.game.state.progress_peak = 2
+	app.shell.advance(0.001)
+	assert_eq(_shown_places(), [GameShell.PLACE_CULTIVATION, GameShell.PLACE_FAMILY, GameShell.PLACE_HALL, GameShell.PLACE_STORAGE, GameShell.PLACE_VALLEY] as Array[String],
+		"the valley's events with them, from stage 2")
 	assert_eq(app.shell.nav.title(GameShell.PLACE_STORAGE), "Almacén")
 	# The map and the valley's list are places with no button: the map is
 	# under all, the list opens from it.
@@ -1118,18 +1133,46 @@ func test_closing_a_place_or_touching_it_again_shows_the_map() -> void:
 	assert_eq(shell.nav.current(), GameShell.PLACE_MAP, "touching the place on screen closes it")
 
 
-func test_the_map_shows_the_events_waiting_and_opens_them() -> void:
+func test_the_events_waiting_show_on_the_menu_and_open_from_it() -> void:
 	_begin_game()
 	app.panel.press()
 	var shell := app.shell
 	app.game.state.character.stage = 3
 	shell.advance(0.001)
 	shell.show_map()
-	assert_false(shell.map.events_button().visible, "no events, no banner")
+	assert_eq(shell.nav.badge_text(GameShell.PLACE_VALLEY), "", "no events, no number")
 	assert_true(app.game.force_event("beast"))
 	shell.advance(0.001)
-	assert_true(shell.map.events_button().visible)
-	assert_eq(shell.map.events_button().text, "Sucesos (%d)" % app.game.events().size())
-	shell.map.events_button().pressed.emit()
+	var n := app.game.events().size()
+	assert_eq(shell.nav.badge_text(GameShell.PLACE_VALLEY), str(n))
+	assert_gte(shell.nav.waiting(), n, "the folded menu counts them too")
+	shell.nav.menu.pressed.emit()
+	shell.nav.place(GameShell.PLACE_VALLEY).pressed.emit()
 	assert_eq(shell.nav.current(), GameShell.PLACE_VALLEY)
 	assert_true(shell.valley.visible)
+
+
+func test_the_round_buttons_show_over_the_map_alone() -> void:
+	_begin_game()
+	app.panel.press()
+	var shell := app.shell
+	shell.show_map()
+	assert_true(shell.nav.visible, "over the map")
+	assert_same(shell.nav.get_parent(), shell.map.get_parent(), "floating on the map, not in a bar under it")
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	assert_false(shell.nav.visible, "inside a place only '‹ Valle' leads out")
+	assert_true(shell.back_button.visible)
+	shell.show_map()
+	shell.map.show_person(ForceLooks.PLAYER)
+	assert_false(shell.nav.visible, "a card is alone over the map")
+	shell.map.close_person()
+	assert_true(shell.nav.visible)
+
+
+func test_the_map_has_no_list_button_of_its_own() -> void:
+	_begin_game()
+	app.panel.press()
+	app.game.state.progress_peak = 2
+	app.shell.advance(0.001)
+	assert_null(app.shell.map.find_child("ListButton", true, false))
+	assert_null(app.shell.map.find_child("EventsButton", true, false))

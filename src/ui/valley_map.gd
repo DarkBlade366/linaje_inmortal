@@ -14,6 +14,8 @@ signal place_asked(place: String)
 signal list_asked
 ## Asks to show the sheet of a person of the force (0 the player).
 signal member_asked(id: int)
+## A card opened or closed.
+signal cards_changed
 
 const LOOK := preload("res://src/world/look.gd")
 ## Where the built models are read from: as Godot imported them into
@@ -24,15 +26,15 @@ const MODELS_RAW := "res://art_bases/map/built"
 ## The generator's packed library, until it moves into assets/ too.
 const PEOPLE_PACK := "res://art_bases/generador/paquete_nuevo"
 
-## What each building is called and where its button leads: [name, button,
-## place]. A place "list" is the valley's list.
+## What each building is called and where its round button leads: [name,
+## button's words, place, button's icon]. A place "list" is the valley's list.
 const SITES := {
-	"hall": ["Salón de las Lámparas", "Entrar", "hall"],
-	"meditation": ["Sala de meditación", "Meditar", "cultivation"],
-	"vein": ["Vena espiritual", "Repartir trabajos", "family"],
-	"fields": ["Campos de hierbas", "Repartir trabajos", "family"],
-	"storehouse": ["Almacén", "Entrar", "storage"],
-	"house": ["Casa de la familia", "Ver a la familia", "family"],
+	"hall": ["Salón de las Lámparas", "Entrar", "hall", "hall"],
+	"meditation": ["Sala de meditación", "Meditar", "cultivation", "cultivation"],
+	"vein": ["Vena espiritual", "Repartir trabajos", "family", "family"],
+	"fields": ["Campos de hierbas", "Repartir trabajos", "family", "family"],
+	"storehouse": ["Almacén", "Entrar", "storage", "storage"],
+	"house": ["Casa de la familia", "Ver a la familia", "family", "family"],
 }
 ## The building of the game each site is, for those that can be raised.
 const BUILDINGS := {
@@ -67,9 +69,6 @@ var _table: RealmTable
 ## The person whose card is shown (their id), or -1.
 var shown_person := -1
 var _person_card: ValleyCard
-var _events: Button
-# The list's buttons over the map, hidden while a card is up.
-var _buttons: Control
 var _holder: Node3D
 
 
@@ -106,8 +105,6 @@ func _ready() -> void:
 	camera = ValleyCamera.new()
 	_holder.add_child(camera)
 	camera.tapped.connect(_on_tapped)
-	# The list's buttons first: the cards, over the whole map, cover them.
-	_build_list_button()
 	_build_card()
 	_build_person_card()
 
@@ -280,7 +277,8 @@ func show_card(site: String) -> void:
 	var info: Array = SITES[site]
 	shown = site
 	_card.title.text = info[0]
-	_card.go.text = info[1]
+	_card.go.caption = info[1]
+	_card.go.picture = info[3]
 	_fill_card()
 	_card.open(world.building_copy(site, _game.state) if world != null else null)
 
@@ -293,19 +291,22 @@ func _fill_card() -> void:
 	_card.line.visible = not _card.line.text.is_empty()
 	_card.text.text = card_text(shown, _game)
 	_card.text.visible = not _card.text.text.is_empty()
-	var raised := BUILDINGS.has(shown) and not BuildingInfo.finished(_game, BUILDINGS[shown])
+	# The bubble is there only while this building can be raised now: not
+	# before improving opens, not past its highest level, and never with its
+	# price on it. Short of stones it shows, held back, saying what is missing.
+	var raised := BUILDINGS.has(shown) and BuildingInfo.can_offer(_game, BUILDINGS[shown])
 	_card.improve.visible = raised
 	_card.why.visible = false
 	if raised:
 		var which: BuildingRules.Building = BUILDINGS[shown]
-		_card.improve.text = BuildingInfo.improve_text(_game, which)
+		_card.improve.caption = Words.building_verb(which, _game.building_level(which))
 		var why := BuildingInfo.refusal_text(_game, _rules, which)
 		_card.improve.disabled = not why.is_empty()
 		_card.why.text = why
 		_card.why.visible = not why.is_empty()
 
 
-func improve_button() -> Button:
+func improve_button() -> RoundButton:
 	return _card.improve
 
 
@@ -351,7 +352,7 @@ func card_line_text() -> String:
 	return _card.line.text
 
 
-func card_button() -> Button:
+func card_button() -> RoundButton:
 	return _card.go
 
 
@@ -432,6 +433,8 @@ func show_person(id: int) -> void:
 	var figure: Node3D = null
 	if _dresser != null and not look.is_empty():
 		figure = _dresser.dress(look)
+	# The player's sheet is their cultivation.
+	_person_card.go.picture = "cultivation" if id == ForceLooks.PLAYER else "family"
 	_person_card.open(figure, true)
 	if figure != null:
 		CharacterDresser.play(figure, "idle")
@@ -501,7 +504,8 @@ func _build_person_card() -> void:
 	_person_card.improve.visible = false
 	_person_card.why.visible = false
 	_person_card.go.name = "SheetButton"
-	_person_card.go.text = "Ver ficha"
+	_person_card.go.caption = "Ver ficha"
+	_person_card.go.picture = "family"
 	add_child(_person_card)
 	_person_card.go.pressed.connect(func() -> void:
 		var id := shown_person
@@ -511,67 +515,16 @@ func _build_person_card() -> void:
 	_person_card.visibility_changed.connect(_show_buttons)
 
 
-# The list's buttons show only with no card up.
+# A card opened or closed.
 func _show_buttons() -> void:
-	_buttons.visible = not (_card.visible or _person_card.visible)
+	cards_changed.emit()
 
 
-func list_buttons_visible() -> bool:
-	return _buttons.visible
+## Whether a building's or a person's card is up.
+func card_up() -> bool:
+	return _card.visible or _person_card.visible
 
 
-func person_sheet_button() -> Button:
+
+func person_sheet_button() -> RoundButton:
 	return _person_card.go
-
-
-## Shows how many events wait in the valley: a banner that opens them, or
-## nothing when none wait.
-func set_events(count: int) -> void:
-	_events.visible = count > 0
-	_events.text = "Sucesos (%d)" % count
-
-
-func events_button() -> Button:
-	return _events
-
-
-func _build_list_button() -> void:
-	_events = Button.new()
-	_events.name = "EventsButton"
-	_events.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-	_events.add_theme_color_override("font_color", Style.GOLD)
-	_events.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	_events.offset_left = 16
-	_events.offset_right = 230
-	_events.offset_top = 70
-	_events.offset_bottom = 124
-	_events.visible = false
-	_on_paper(_events)
-	_events.pressed.connect(func() -> void: list_asked.emit())
-	_buttons = Control.new()
-	_buttons.name = "Buttons"
-	_buttons.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_buttons)
-	_buttons.add_child(_events)
-	var b := Button.new()
-	b.name = "ListButton"
-	b.text = "Sucesos y edificios"
-	b.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-	b.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	b.offset_left = -300
-	b.offset_right = -16
-	b.offset_top = 16
-	b.offset_bottom = 70
-	b.pressed.connect(func() -> void: list_asked.emit())
-	_on_paper(b)
-	_buttons.add_child(b)
-
-
-# A button over the map stands on the game's dark paper, to read over clouds
-# and grass alike.
-static func _on_paper(b: Button) -> void:
-	for state in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(state, Style.sheet())
-	b.add_theme_color_override("font_color", Style.GOLD)
-	b.add_theme_color_override("font_hover_color", Style.GOLD)

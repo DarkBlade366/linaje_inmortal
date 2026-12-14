@@ -21,6 +21,7 @@ extends RefCounted
 ##                                     turn in degrees round the point)
 ##   --map-card=storehouse             with --place=map, open that building's card
 ##   --map-person=0                    with --place=map, open that person's card (0 you)
+##   --map-menu                        with --place=map, unfold the round menu
 
 var save_folder: String = ""
 var shot_path: String = ""
@@ -44,6 +45,7 @@ var map_look: PackedFloat64Array = []
 var map_card: String = ""
 ## The person whose card the map opens (0 the player), or -1.
 var map_person: int = -1
+var map_menu: bool = false
 
 
 ## Reads the command line. In a released game it reads nothing.
@@ -84,6 +86,8 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.skip_panels = true
 		elif argument == "--map3d":
 			parsed.map3d = "default"
+		elif argument == "--map-menu":
+			parsed.map_menu = true
 		elif argument.begins_with("--map-person="):
 			parsed.map_person = int(argument.trim_prefix("--map-person="))
 		elif argument.begins_with("--map-card="):

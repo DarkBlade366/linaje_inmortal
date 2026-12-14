@@ -520,6 +520,8 @@ func _open_first_screen() -> void:
 			map.show_card(arguments.map_card)
 		if map != null and arguments.map_person >= 0:
 			map.show_person(arguments.map_person)
+		if arguments.map_menu:
+			shell.nav.set_unfolded(true)
 		if arguments.member > 0:
 			shell.family.open_member(arguments.member)
 	if arguments.start_pulse and shell != null:

@@ -2,7 +2,8 @@ class_name BuildingInfo
 extends RefCounted
 ## What is said about a building of the valley, wherever it is shown (the
 ## valley's list, the card on the map): where it stands, what it gives, what
-## raising it costs and, when it cannot be raised, why.
+## raising it costs and, when it cannot be raised, why; and, for the card's
+## page of improving, what the next level brings and what it needs.
 
 const Building := BuildingRules.Building
 
@@ -51,3 +52,10 @@ static func refusal_text(game: Game, rules: GameRules, which: Building) -> Strin
 		BuildingRules.Refusal.NOT_ENOUGH_STONES:
 			return "Faltan piedras: tienes %s de %s." % [Format.whole(game.state.stones), Format.whole(game.building_cost(which))]
 	return ""
+
+
+## Whether the card offers to improve it: improving buildings is open and
+## it has a next level. Before that, the card says nothing of it.
+static func can_offer(game: Game, which: Building) -> bool:
+	var refusal := game.improve_refusal(which)
+	return refusal != BuildingRules.Refusal.CLOSED and refusal != BuildingRules.Refusal.FINISHED

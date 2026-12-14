@@ -10,7 +10,8 @@ extends Control
 ## why it cannot be done yet), and go (where it leads).
 
 ## How dark the veil over the map is.
-const VEIL := Color(0.03, 0.035, 0.05, 0.62)
+const VEIL := Color(0.10, 0.06, 0.03, 0.62)
+
 ## The 3D stage's share of the card's height, from the top.
 const STAGE_SHARE := 0.42
 ## Radians a second the building turns.
@@ -31,9 +32,9 @@ signal closed
 var title: Label
 var line: Label
 var text: Label
-var improve: Button
+var improve: RoundButton
 var why: Label
-var go: Button
+var go: RoundButton
 var close_button: Button
 var stage: SubViewport
 var stage_box: SubViewportContainer
@@ -248,7 +249,10 @@ func _build() -> void:
 	close_button.text = "✕"
 	close_button.tooltip_text = "Cerrar"
 	close_button.add_theme_font_size_override("font_size", Style.SIZE_TITLE)
-	close_button.add_theme_color_override("font_color", Style.INK)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		close_button.add_theme_color_override(state, Style.CREAM)
+	close_button.add_theme_color_override("font_outline_color", Style.WOOD_DARK)
+	close_button.add_theme_constant_override("outline_size", 8)
 	close_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	close_button.offset_left = -84
 	close_button.offset_right = -16
@@ -260,7 +264,8 @@ func _build() -> void:
 
 	var sheet := PanelContainer.new()
 	sheet.name = "Sheet"
-	sheet.add_theme_stylebox_override("panel", Style.sheet())
+	# No panel: the words stand on the veil itself.
+	sheet.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	sheet.anchor_left = 0.0
 	sheet.anchor_right = 1.0
 	sheet.anchor_top = STAGE_SHARE
@@ -282,17 +287,22 @@ func _build() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", Style.display())
 	title.add_theme_font_size_override("font_size", Style.SIZE_TITLE)
-	title.add_theme_color_override("font_color", Style.GOLD)
+	title.add_theme_color_override("font_color", Style.CREAM_GOLD)
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+	title.add_theme_constant_override("shadow_offset_y", 2)
 	column.add_child(title)
 	line = Label.new()
 	line.name = "Line"
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.add_theme_font_size_override("font_size", Style.SIZE_BODY)
-	line.add_theme_color_override("font_color", Style.DULL_GOLD)
+	line.add_theme_color_override("font_color", Style.WOOD_EDGE)
 	column.add_child(line)
 	var rule := HSeparator.new()
-	rule.add_theme_color_override("separator", Style.GOLD_DEEP)
+	var rule_line := StyleBoxLine.new()
+	rule_line.color = Color(Style.WOOD_EDGE, 0.4)
+	rule_line.thickness = 2
+	rule.add_theme_stylebox_override("separator", rule_line)
 	column.add_child(rule)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -303,24 +313,29 @@ func _build() -> void:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_theme_font_size_override("font_size", Style.SIZE_LARGE)
-	text.add_theme_color_override("font_color", Style.INK)
+	text.add_theme_color_override("font_color", Style.CREAM)
+	text.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
+	text.add_theme_constant_override("shadow_offset_y", 1)
 	text.add_theme_constant_override("line_spacing", 6)
 	scroll.add_child(text)
-	improve = Button.new()
-	improve.name = "Improve"
-	improve.add_theme_font_size_override("font_size", Style.SIZE_BODY)
-	improve.custom_minimum_size = Vector2(0, 64)
-	column.add_child(improve)
+	# At the foot: why it cannot be improved yet, small, on the left; the
+	# round buttons on the right.
+	var foot := HBoxContainer.new()
+	foot.name = "Foot"
+	foot.add_theme_constant_override("separation", 8)
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	column.add_child(foot)
 	why = Label.new()
 	why.name = "Why"
-	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	why.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-	why.add_theme_color_override("font_color", Style.EMBER)
-	column.add_child(why)
-	go = Button.new()
+	why.add_theme_color_override("font_color", Color("ffb08f"))
+	foot.add_child(why)
+	improve = RoundButton.new("up", "Mejorar")
+	improve.name = "Improve"
+	foot.add_child(improve)
+	go = RoundButton.new()
 	go.name = "Go"
-	go.add_theme_font_size_override("font_size", Style.SIZE_MAIN_BUTTON)
-	go.add_theme_color_override("font_color", Style.GOLD)
-	go.custom_minimum_size = Vector2(0, 76)
-	column.add_child(go)
+	foot.add_child(go)

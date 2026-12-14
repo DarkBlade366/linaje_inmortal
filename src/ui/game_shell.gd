@@ -1,7 +1,8 @@
 class_name GameShell
 extends VBoxContainer
-## The game being played: the place the player is in, and the bar that moves
-## between places. Time passes here, whichever place is on screen.
+## The game being played: the place the player is in, over the valley's map,
+## and the round buttons on the map that move between places. Time passes
+## here, whichever place is on screen.
 
 const PLACE_CULTIVATION := "cultivation"
 const PLACE_FAMILY := "family"
@@ -97,6 +98,9 @@ func _ready() -> void:
 			show_member(id))
 	map.visible = false
 	map.place_asked.connect(func(place: String) -> void: nav.choose(place))
+	map.cards_changed.connect(func() -> void:
+		if nav != null:
+			_show_nav())
 	map.list_asked.connect(func() -> void: nav.choose(PLACE_VALLEY))
 	stage.add_child(map)
 	stage.move_child(map, 0)
@@ -112,16 +116,17 @@ func _ready() -> void:
 	stage.add_child(back_button)
 
 	nav = NavBar.new()
-	add_child(nav)
+	stage.add_child(nav)
 	nav.home = PLACE_MAP
 	nav.add_place(PLACE_MAP, "Valle", true)
 	nav.hide_place(PLACE_MAP)
-	nav.add_place(PLACE_VALLEY, "Sucesos", false)
-	nav.hide_place(PLACE_VALLEY)
+	# Nearest the round button first.
 	nav.add_place(PLACE_CULTIVATION, "Cultivo", false)
 	nav.add_place(PLACE_FAMILY, "Familia", false)
 	nav.add_place(PLACE_HALL, "Salón", false)
 	nav.add_place(PLACE_STORAGE, "Almacén", false)
+	# The valley's events, until they find their place.
+	nav.add_place(PLACE_VALLEY, "Sucesos", false)
 	_open_places()
 	nav.closed_place_touched.connect(_on_closed_place)
 	nav.place_chosen.connect(_on_place_chosen)
@@ -174,7 +179,6 @@ func advance(delta: float) -> void:
 		SoundBoard.cue("event")
 	_events_waiting = waiting
 	nav.set_badge(PLACE_VALLEY, waiting)
-	map.set_events(waiting if nav.is_open(PLACE_VALLEY) else 0)
 	_tell_moments()
 	var asking := _game.breakthrough_requests().size()
 	nav.set_badge(PLACE_FAMILY, asking)
@@ -265,6 +269,8 @@ func _on_place_chosen(id: String) -> void:
 		_places[place].visible = place == id
 	back_button.visible = id != PLACE_MAP
 	_stage.move_child(back_button, -1)
+	_stage.move_child(nav, -1)
+	_show_nav()
 	# The pulse does not go on by itself while the player looks elsewhere.
 	if id != PLACE_CULTIVATION and cultivation.runner != null:
 		cultivation.runner.stop()
@@ -282,6 +288,11 @@ func _on_place_chosen(id: String) -> void:
 			map.refresh()
 	elif id == PLACE_STORAGE:
 		storage.refresh()
+
+
+# The round buttons show over the map alone, and not under a card of it.
+func _show_nav() -> void:
+	nav.visible = nav.current() == PLACE_MAP and not map.card_up()
 
 
 # Places open on the bar as the player reaches the stage that opens them.

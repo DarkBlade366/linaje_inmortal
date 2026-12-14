@@ -11,6 +11,9 @@ const FOLDER := "res://assets/icons/"
 const NAMES: Array[String] = [
 	"valley", "cultivation", "family", "hall", "storage",
 	"stones", "herbs", "roots", "pills",
+	# The lineage's flame, on the round button of the places (painted by
+	# Gemini, cut from its white by hand: art_bases/icons/flame_source.jpeg).
+	"flame",
 ]
 const FADE_SHADER := """
 shader_type canvas_item;
