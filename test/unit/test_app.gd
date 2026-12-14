@@ -946,13 +946,18 @@ func test_the_real_game_rolls_streaks_for_the_player() -> void:
 
 # --- the places of the game and the one it was left in ------------------------
 
-func test_the_bar_has_five_places_with_the_valley_first() -> void:
+func test_the_bar_shows_four_places_and_the_valley_lies_under_them() -> void:
 	_begin_game()
 	var ids: Array[String] = []
 	for child: Node in app.shell.nav.get_children():
-		ids.append((child as NavBar.Place).id)
-	assert_eq(ids, [GameShell.PLACE_VALLEY, GameShell.PLACE_CULTIVATION, GameShell.PLACE_FAMILY, GameShell.PLACE_HALL, GameShell.PLACE_STORAGE] as Array[String])
+		if (child as Control).visible:
+			ids.append((child as NavBar.Place).id)
+	assert_eq(ids, [GameShell.PLACE_CULTIVATION, GameShell.PLACE_FAMILY, GameShell.PLACE_HALL, GameShell.PLACE_STORAGE] as Array[String])
 	assert_eq(app.shell.nav.title(GameShell.PLACE_STORAGE), "Almacén")
+	# The map and the valley's list are places with no button: the map is
+	# under all, the list opens from it.
+	assert_true(app.shell.nav.is_open(GameShell.PLACE_MAP))
+	assert_eq(app.shell.nav.home, GameShell.PLACE_MAP)
 
 
 func test_a_new_game_starts_in_cultivation() -> void:
@@ -1007,8 +1012,10 @@ func test_the_game_opens_again_in_the_place_it_was_left_in() -> void:
 	_close_app()
 	app = _open_app()
 	assert_not_null(app.shell)
-	assert_eq(app.shell.nav.current(), GameShell.PLACE_VALLEY)
-	assert_true(app.shell.valley.visible)
+	# The valley's list was left: the game opens on the map it hangs from.
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_MAP)
+	assert_true(app.shell.map.visible)
+	assert_false(app.shell.valley.visible)
 	assert_false(app.shell.cultivation.visible)
 
 
@@ -1084,3 +1091,36 @@ func _clear() -> void:
 	if not DirAccess.dir_exists_absolute(FOLDER):
 		return
 	TestFolders.clear(FOLDER)
+
+
+func test_closing_a_place_or_touching_it_again_shows_the_map() -> void:
+	_begin_game()
+	app.panel.press()
+	var shell := app.shell
+	assert_eq(shell.nav.current(), GameShell.PLACE_CULTIVATION)
+	assert_true(shell.back_button.visible, "a place shows the way back")
+	shell.back_button.pressed.emit()
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP)
+	assert_true(shell.map.visible)
+	assert_false(shell.cultivation.visible)
+	assert_false(shell.back_button.visible, "the map needs no way back")
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	shell.nav.place(GameShell.PLACE_CULTIVATION).pressed.emit()
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP, "touching the place on screen closes it")
+
+
+func test_the_map_shows_the_events_waiting_and_opens_them() -> void:
+	_begin_game()
+	app.panel.press()
+	var shell := app.shell
+	app.game.state.character.stage = 3
+	shell.advance(0.001)
+	shell.show_map()
+	assert_false(shell.map.events_button().visible, "no events, no banner")
+	assert_true(app.game.force_event("beast"))
+	shell.advance(0.001)
+	assert_true(shell.map.events_button().visible)
+	assert_eq(shell.map.events_button().text, "Sucesos (%d)" % app.game.events().size())
+	shell.map.events_button().pressed.emit()
+	assert_eq(shell.nav.current(), GameShell.PLACE_VALLEY)
+	assert_true(shell.valley.visible)

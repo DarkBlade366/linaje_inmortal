@@ -506,7 +506,7 @@ func _open_first_screen() -> void:
 		panel.press()
 	if shell != null and arguments.place != "":
 		shell.nav.choose(arguments.place)
-		var map := shell.valley.map
+		var map := shell.map
 		if map != null and map.camera != null and arguments.map_look.size() == 3:
 			map.camera.focus = Vector2(arguments.map_look[0], arguments.map_look[1])
 			map.camera.zoom = clampf(arguments.map_look[2], 0.0, 1.0)

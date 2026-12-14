@@ -50,7 +50,8 @@ func _clear() -> void:
 func _open_valley() -> void:
 	app.game.state.character.stage = 3
 	shell.advance(0.001)
-	shell.nav.choose(GameShell.PLACE_VALLEY)
+	shell.build_map = true
+	shell.show_map()
 
 
 # --- the command line ------------------------------------------------------------
@@ -63,7 +64,7 @@ func test_map3d_reads_its_folder_or_the_default() -> void:
 	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1,2"])).map_look.size(), 0, "three numbers or nothing")
 
 
-func test_without_map3d_the_valley_is_its_list() -> void:
+func test_without_map3d_the_map_has_no_models() -> void:
 	remove_child(app)
 	app.free()
 	_clear()
@@ -81,41 +82,42 @@ func test_without_map3d_the_valley_is_its_list() -> void:
 	app.story.skip()
 	app.finish_chapter_card()
 	app.panel.press()
-	assert_null(app.shell.valley.map)
+	assert_eq(app.shell.valley_models, "", "the map shows the ground alone")
 
 
 # --- opening the map ------------------------------------------------------------
 
 func test_the_valley_opens_on_the_map_built_once() -> void:
-	assert_not_null(valley.map)
-	assert_null(valley.map.world, "nothing is built before the valley is shown")
+	assert_not_null(shell.map)
+	assert_null(shell.map.world, "nothing is built before the map is shown")
 	_open_valley()
-	assert_true(valley.map.visible)
-	assert_not_null(valley.map.world)
-	assert_eq(valley.map.world.get_node("Buildings").get_child_count(), 0, "no models in that folder")
-	assert_gt(valley.map.world.missing.size(), 0, "and what is missing is noted")
-	var built := valley.map.world
+	assert_true(shell.map.visible)
+	assert_not_null(shell.map.world)
+	assert_eq(shell.map.world.get_node("Buildings").get_child_count(), 0, "no models in that folder")
+	assert_gt(shell.map.world.missing.size(), 0, "and what is missing is noted")
+	var built := shell.map.world
 	shell.nav.choose(GameShell.PLACE_CULTIVATION)
-	shell.nav.choose(GameShell.PLACE_VALLEY)
-	assert_same(valley.map.world, built, "shown again, it is not built again")
+	shell.show_map()
+	assert_same(shell.map.world, built, "shown again, it is not built again")
 
 
 func test_a_building_changing_level_builds_the_valley_again() -> void:
 	_open_valley()
-	var built := valley.map.world
+	var built := shell.map.world
 	app.game.state.vein_level += 1
 	shell.nav.choose(GameShell.PLACE_CULTIVATION)
-	shell.nav.choose(GameShell.PLACE_VALLEY)
-	assert_not_same(valley.map.world, built)
+	shell.show_map()
+	assert_not_same(shell.map.world, built)
 
 
 func test_the_list_and_the_map_take_turns() -> void:
 	_open_valley()
-	valley.map.list_asked.emit()
-	assert_false(valley.map.visible)
-	assert_true(valley.map.get_parent().get_child(-1).visible, "the button back to the map shows")
-	valley.show_map()
-	assert_true(valley.map.visible)
+	shell.map.list_asked.emit()
+	assert_eq(shell.nav.current(), GameShell.PLACE_VALLEY)
+	assert_false(shell.map.visible)
+	assert_true(shell.valley.visible)
+	shell.back_button.pressed.emit()
+	assert_true(shell.map.visible)
 
 
 # --- touching ---------------------------------------------------------------------
@@ -137,7 +139,7 @@ func test_a_ray_onto_open_ground_or_up_finds_nothing() -> void:
 
 func test_touching_the_screen_over_a_building_shows_its_card() -> void:
 	_open_valley()
-	var map := valley.map
+	var map := shell.map
 	var hall := ValleyLayout.site("hall")
 	map.camera.focus = hall.centre
 	map.camera.zoom = 0.5
@@ -153,9 +155,9 @@ func test_touching_the_screen_over_a_building_shows_its_card() -> void:
 
 func test_each_card_leads_to_its_place() -> void:
 	_open_valley()
-	var map := valley.map
+	var map := shell.map
 	for site: String in ["hall", "storehouse", "house", "meditation"]:
-		shell.nav.choose(GameShell.PLACE_VALLEY)
+		shell.show_map()
 		map.show_card(site)
 		watch_signals(map)
 		map.card_button().pressed.emit()
@@ -165,9 +167,9 @@ func test_each_card_leads_to_its_place() -> void:
 
 func test_the_vein_and_fields_lead_to_the_list() -> void:
 	_open_valley()
-	var map := valley.map
+	var map := shell.map
 	for site: String in ["vein", "fields"]:
-		valley.show_map()
+		shell.show_map()
 		map.show_card(site)
 		assert_eq(map.card_button().text, "Mejorar")
 		map.card_button().pressed.emit()
@@ -176,9 +178,9 @@ func test_the_vein_and_fields_lead_to_the_list() -> void:
 
 func test_the_hall_card_takes_the_player_to_the_hall_when_it_is_open() -> void:
 	_open_valley()
-	valley.map.show_card("hall")
-	valley.map.card_button().pressed.emit()
-	var want := GameShell.PLACE_HALL if shell.nav.is_open(GameShell.PLACE_HALL) else GameShell.PLACE_VALLEY
+	shell.map.show_card("hall")
+	shell.map.card_button().pressed.emit()
+	var want := GameShell.PLACE_HALL if shell.nav.is_open(GameShell.PLACE_HALL) else GameShell.PLACE_MAP
 	assert_eq(shell.nav.current(), want, "a closed place stays closed")
 
 

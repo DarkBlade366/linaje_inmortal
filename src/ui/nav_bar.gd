@@ -101,6 +101,9 @@ var _places: Dictionary[String, Place] = {}
 var _open: Dictionary[String, bool] = {}
 var _badges: Dictionary[String, int] = {}
 var _current: String = ""
+## The place a tap on the current place goes back to (the valley's map), or
+## "" to stay.
+var home: String = ""
 
 
 func _ready() -> void:
@@ -120,12 +123,18 @@ static func look(is_current: bool, is_open_now: bool) -> Dictionary:
 ## Adds a place to the bar. A place that is not open is shown asleep.
 func add_place(id: String, title: String, is_open_now: bool) -> void:
 	var place := Place.new(id, title)
-	place.pressed.connect(func() -> void: choose(id))
+	place.pressed.connect(func() -> void: choose(home if id == _current and not home.is_empty() else id))
 	add_child(place)
 	_places[id] = place
 	_open[id] = is_open_now
 	_badges[id] = 0
 	_paint()
+
+
+## Keeps a place out of sight on the bar: it can still be chosen by code.
+func hide_place(id: String) -> void:
+	if _places.has(id):
+		_places[id].visible = false
 
 
 ## Opens or closes a place that is already on the bar.

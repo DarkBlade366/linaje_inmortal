@@ -51,6 +51,7 @@ var _card: PanelContainer
 var _card_title: Label
 var _card_line: Label
 var _card_go: Button
+var _events: Button
 var _holder: Node3D
 
 
@@ -276,7 +277,31 @@ func _build_card() -> void:
 	row.add_child(close)
 
 
+## Shows how many events wait in the valley: a banner that opens them, or
+## nothing when none wait.
+func set_events(count: int) -> void:
+	_events.visible = count > 0
+	_events.text = "Sucesos (%d)" % count
+
+
+func events_button() -> Button:
+	return _events
+
+
 func _build_list_button() -> void:
+	_events = Button.new()
+	_events.name = "EventsButton"
+	_events.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_events.add_theme_color_override("font_color", Style.GOLD)
+	_events.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_events.offset_left = 16
+	_events.offset_right = 230
+	_events.offset_top = 70
+	_events.offset_bottom = 124
+	_events.visible = false
+	_on_paper(_events)
+	_events.pressed.connect(func() -> void: list_asked.emit())
+	add_child(_events)
 	var b := Button.new()
 	b.name = "ListButton"
 	b.text = "Sucesos y edificios"
@@ -287,4 +312,14 @@ func _build_list_button() -> void:
 	b.offset_top = 16
 	b.offset_bottom = 70
 	b.pressed.connect(func() -> void: list_asked.emit())
+	_on_paper(b)
 	add_child(b)
+
+
+# A button over the map stands on the game's dark paper, to read over clouds
+# and grass alike.
+static func _on_paper(b: Button) -> void:
+	for state in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(state, Style.sheet())
+	b.add_theme_color_override("font_color", Style.GOLD)
+	b.add_theme_color_override("font_hover_color", Style.GOLD)

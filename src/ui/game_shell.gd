@@ -8,6 +8,9 @@ const PLACE_FAMILY := "family"
 const PLACE_HALL := "hall"
 const PLACE_VALLEY := "valley"
 const PLACE_STORAGE := "storage"
+## The valley's map: the place under all the others. Closing any of them
+## comes back to it; it has no button of its own on the bar.
+const PLACE_MAP := "map"
 ## What has to be open for each place to be visited.
 const PLACE_FEATURES: Dictionary[String, Unlocks.Feature] = {
 	PLACE_CULTIVATION: Unlocks.Feature.CULTIVATE,
@@ -27,9 +30,14 @@ var nav: NavBar
 ## The place to show first: the one the player was in last time. If it is
 ## not open (or not known), the game starts in cultivation.
 var start_place: String = PLACE_CULTIVATION
-## The folder of the valley's 3D models: set, the valley is shown as the 3D
-## map, with its list a touch away.
+## The folder of the valley's 3D models; empty, the map shows its ground
+## and water without buildings.
 var valley_models: String = ""
+## Whether the map builds its valley when shown. Off where nothing is drawn
+## (the tests), where building it would only take time.
+var build_map: bool = DisplayServer.get_name() != "headless"
+var map: ValleyMap
+var back_button: Button
 ## The written story. Set by whoever makes the shell; without it the
 ## moments of the story come without being told.
 var story: Story
@@ -81,18 +89,30 @@ func _ready() -> void:
 	valley.panel = _panel
 	valley.visible = false
 	stage.add_child(valley)
-	if not valley_models.is_empty():
-		var map := ValleyMap.new(_game, valley_models)
-		map.place_asked.connect(func(place: String) -> void: nav.choose(place))
-		valley.use_map(map)
+	map = ValleyMap.new(_game, valley_models)
+	map.visible = false
+	map.place_asked.connect(func(place: String) -> void: nav.choose(place))
+	map.list_asked.connect(func() -> void: nav.choose(PLACE_VALLEY))
+	stage.add_child(map)
+	stage.move_child(map, 0)
 	storage = StorageScreen.new(_game)
 	storage.visible = false
 	stage.add_child(storage)
 	_build_family_places()
 
+	back_button = Style.word_button("‹ Valle", Style.SIZE_BODY, Style.GOLD, true)
+	back_button.name = "BackToValley"
+	back_button.position = Vector2(12, 8)
+	back_button.pressed.connect(show_map)
+	stage.add_child(back_button)
+
 	nav = NavBar.new()
 	add_child(nav)
-	nav.add_place(PLACE_VALLEY, "Valle", false)
+	nav.home = PLACE_MAP
+	nav.add_place(PLACE_MAP, "Valle", true)
+	nav.hide_place(PLACE_MAP)
+	nav.add_place(PLACE_VALLEY, "Sucesos", false)
+	nav.hide_place(PLACE_VALLEY)
 	nav.add_place(PLACE_CULTIVATION, "Cultivo", false)
 	nav.add_place(PLACE_FAMILY, "Familia", false)
 	nav.add_place(PLACE_HALL, "Salón", false)
@@ -100,8 +120,14 @@ func _ready() -> void:
 	_open_places()
 	nav.closed_place_touched.connect(_on_closed_place)
 	nav.place_chosen.connect(_on_place_chosen)
-	nav.choose(start_place if nav.is_open(start_place) else PLACE_CULTIVATION)
+	var first := PLACE_MAP if start_place == PLACE_VALLEY else start_place
+	nav.choose(first if nav.is_open(first) else PLACE_CULTIVATION)
 	resources.show_state(_game.state)
+
+
+## Closes the place on screen and shows the valley's map.
+func show_map() -> void:
+	nav.choose(PLACE_MAP)
 
 
 # The places that show the relatives are built for the family of the game.
@@ -117,7 +143,7 @@ func _build_family_places() -> void:
 	hall = HallScreen.new(_game, _family_rules)
 	hall.member_chosen.connect(show_member)
 	_stage.add_child(hall)
-	_places = {PLACE_CULTIVATION: cultivation, PLACE_FAMILY: family, PLACE_HALL: hall, PLACE_VALLEY: valley, PLACE_STORAGE: storage}
+	_places = {PLACE_CULTIVATION: cultivation, PLACE_FAMILY: family, PLACE_HALL: hall, PLACE_VALLEY: valley, PLACE_STORAGE: storage, PLACE_MAP: map}
 	_family_mark = _mark_of_family()
 	if nav != null:
 		nav.choose(PLACE_CULTIVATION)
@@ -143,6 +169,7 @@ func advance(delta: float) -> void:
 		SoundBoard.cue("event")
 	_events_waiting = waiting
 	nav.set_badge(PLACE_VALLEY, waiting)
+	map.set_events(waiting if nav.is_open(PLACE_VALLEY) else 0)
 	_tell_moments()
 	var asking := _game.breakthrough_requests().size()
 	nav.set_badge(PLACE_FAMILY, asking)
@@ -231,6 +258,8 @@ func show_member(id: int) -> void:
 func _on_place_chosen(id: String) -> void:
 	for place: String in _places:
 		_places[place].visible = place == id
+	back_button.visible = id != PLACE_MAP
+	_stage.move_child(back_button, -1)
 	# The pulse does not go on by itself while the player looks elsewhere.
 	if id != PLACE_CULTIVATION and cultivation.runner != null:
 		cultivation.runner.stop()
@@ -241,8 +270,11 @@ func _on_place_chosen(id: String) -> void:
 		hall.refresh()
 	elif id == PLACE_VALLEY:
 		valley.close_event()
-		valley.show_map()
 		valley.refresh()
+	elif id == PLACE_MAP:
+		if build_map:
+			map.ensure_built()
+			map.refresh()
 	elif id == PLACE_STORAGE:
 		storage.refresh()
 
