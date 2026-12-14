@@ -111,6 +111,22 @@ func test_each_model_is_loaded_once_and_let_go_after() -> void:
 	assert_true(loads.has("props"))
 
 
+
+func test_the_buildings_go_up_again_alone_at_a_new_level() -> void:
+	var state := GameState.new()
+	var w := _world(state, _fake)
+	var ground := w.get_node("Ground")
+	var decor := w.get_node("Decor")
+	state.vein_level = 3
+	loads.clear()
+	w.rebuild_buildings(state)
+	assert_same(w.get_node("Ground"), ground)
+	assert_same(w.get_node("Decor"), decor)
+	assert_not_null(w.get_node("Buildings").get_node_or_null("vein_3"))
+	assert_null(w.get_node("Buildings").get_node_or_null("vein_1"))
+	assert_eq(loads, ["vein_3"], "only the new level's model is read; the others were kept")
+
+
 func test_a_missing_model_or_node_is_reported_and_skipped() -> void:
 	var lacking := func(model: String) -> Node3D:
 		if model == "storehouse":

@@ -80,13 +80,11 @@ func refresh() -> void:
 	_closed_note.text = "Los edificios se podrán mejorar en la etapa %d." % _rules.unlock_progress[Unlocks.Feature.BUILDINGS]
 	for building: int in _buttons:
 		var which := building as BuildingRules.Building
-		var level := _game.building_level(which)
-		var finished := level >= _game.building_max_level(which)
-		_status[building].text = Words.building_status(which, level, _game.building_max_level(which))
-		_gives[building].text = _gives_line(which, level)
+		_status[building].text = BuildingInfo.status(_game, which)
+		_gives[building].text = BuildingInfo.gives(_game, which)
 		var button := _buttons[building]
-		button.visible = open and not finished
-		button.text = "%s por %s piedras" % [Words.building_verb(which, level), Format.whole(_game.building_cost(which))]
+		button.visible = open and not BuildingInfo.finished(_game, which)
+		button.text = BuildingInfo.improve_text(_game, which)
 		button.disabled = _game.improve_refusal(which) != BuildingRules.Refusal.NONE
 
 
@@ -234,25 +232,6 @@ func _duel() -> void:
 func _tell(title: String, body: String) -> void:
 	if panel != null:
 		panel.notice(title, body)
-
-
-func _gives_line(building: BuildingRules.Building, level: int) -> String:
-	match building:
-		Building.VEIN:
-			return "Puestos para cuidar la vena: %d. Cada nivel da uno más." % _game.task_slots(FamilyMember.Task.VEIN)
-		Building.FIELDS:
-			var dry := " Sin el arroyo dan la mitad." if _game.fields_share() < 1.0 else ""
-			return "Puestos para trabajar los campos: %d. Cada nivel da uno más.%s" % [_game.task_slots(FamilyMember.Task.FIELDS), dry]
-		Building.MEDITATION:
-			if level == 0:
-				return "Construida, todos reúnen qi un %s más rápido." % Format.percent(_game.meditation_bonus(1))
-			var now := "Todos reúnen qi un %s más rápido." % Format.percent(_game.meditation_bonus(level))
-			if level >= _game.building_max_level(building):
-				return now
-			return "%s Con el siguiente nivel, un %s." % [now, Format.percent(_game.meditation_bonus(level + 1))]
-	if level == 0:
-		return "El humo y el polvo no dejan ver cómo arden las lámparas. Reparado, se distingue la de cada uno."
-	return "Se distingue cómo arde la lámpara de cada uno."
 
 
 func _build() -> void:

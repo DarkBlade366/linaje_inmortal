@@ -89,7 +89,7 @@ func _ready() -> void:
 	valley.panel = _panel
 	valley.visible = false
 	stage.add_child(valley)
-	map = ValleyMap.new(_game, valley_models)
+	map = ValleyMap.new(_game, _rules, valley_models)
 	map.visible = false
 	map.place_asked.connect(func(place: String) -> void: nav.choose(place))
 	map.list_asked.connect(func() -> void: nav.choose(PLACE_VALLEY))

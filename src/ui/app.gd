@@ -511,6 +511,8 @@ func _open_first_screen() -> void:
 			map.camera.focus = Vector2(arguments.map_look[0], arguments.map_look[1])
 			map.camera.zoom = clampf(arguments.map_look[2], 0.0, 1.0)
 			map.camera.place()
+		if map != null and ValleyMap.SITES.has(arguments.map_card):
+			map.show_card(arguments.map_card)
 		if arguments.member > 0:
 			shell.family.open_member(arguments.member)
 	if arguments.start_pulse and shell != null:

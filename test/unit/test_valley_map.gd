@@ -101,13 +101,16 @@ func test_the_valley_opens_on_the_map_built_once() -> void:
 	assert_same(shell.map.world, built, "shown again, it is not built again")
 
 
-func test_a_building_changing_level_builds_the_valley_again() -> void:
+func test_a_building_changing_level_puts_the_buildings_up_again() -> void:
 	_open_valley()
 	var built := shell.map.world
+	var buildings := built.get_node("Buildings")
 	app.game.state.vein_level += 1
 	shell.nav.choose(GameShell.PLACE_CULTIVATION)
 	shell.show_map()
-	assert_not_same(shell.map.world, built)
+	assert_same(shell.map.world, built, "the ground is not built again")
+	assert_false(is_instance_valid(buildings), "only the buildings are")
+	assert_not_null(built.get_node("Buildings"))
 
 
 func test_the_list_and_the_map_take_turns() -> void:
@@ -165,15 +168,15 @@ func test_each_card_leads_to_its_place() -> void:
 		assert_false(map.card_visible())
 
 
-func test_the_vein_and_fields_lead_to_the_list() -> void:
+func test_the_vein_and_fields_lead_to_sharing_out_the_work() -> void:
 	_open_valley()
 	var map := shell.map
 	for site: String in ["vein", "fields"]:
 		shell.show_map()
 		map.show_card(site)
-		assert_eq(map.card_button().text, "Mejorar")
+		assert_eq(map.card_button().text, "Repartir trabajos")
 		map.card_button().pressed.emit()
-		assert_false(map.visible, "%s shows the list" % site)
+		assert_eq(shell.nav.current(), GameShell.PLACE_FAMILY, site)
 
 
 func test_the_hall_card_takes_the_player_to_the_hall_when_it_is_open() -> void:
@@ -184,13 +187,77 @@ func test_the_hall_card_takes_the_player_to_the_hall_when_it_is_open() -> void:
 	assert_eq(shell.nav.current(), want, "a closed place stays closed")
 
 
-func test_the_card_tells_the_state_of_the_building() -> void:
-	var s := GameState.new()
-	s.hall_repaired = false
-	s.vein_level = 2
-	assert_eq(ValleyMap.level_line("hall", s), "En mal estado")
-	assert_eq(ValleyMap.level_line("vein", s), "Nivel 2")
-	assert_eq(ValleyMap.level_line("storehouse", s), "")
-	s.hall_repaired = true
-	assert_eq(ValleyMap.level_line("hall", s), "Reparado")
-	assert_ne(ValleyMap.levels_key(s), ValleyMap.levels_key(GameState.new()))
+func test_the_card_tells_the_state_and_use_of_each_building() -> void:
+	var game := app.game
+	game.state.hall_repaired = false
+	game.state.vein_level = 2
+	assert_eq(ValleyMap.level_line("hall", game), "En mal estado")
+	assert_eq(ValleyMap.level_line("vein", game), "Nivel 2 de %d" % game.building_max_level(BuildingRules.Building.VEIN))
+	assert_eq(ValleyMap.level_line("storehouse", game), "")
+	assert_string_contains(ValleyMap.card_text("vein", game), "Puestos para cuidar la vena")
+	assert_string_contains(ValleyMap.card_text("meditation", game), "qi")
+	game.state.hall_repaired = true
+	assert_eq(ValleyMap.level_line("hall", game), "Reparado")
+	assert_ne(ValleyMap.levels_key(game.state), ValleyMap.levels_key(GameState.new()))
+
+
+func test_the_storehouse_card_shows_what_is_kept() -> void:
+	app.game.state.stones = 42
+	app.game.state.debt = 0
+	var text := ValleyMap.card_text("storehouse", app.game)
+	assert_string_contains(text, "Piedras espirituales: 42")
+	assert_string_contains(text, "Hierbas:")
+	assert_false(text.contains("Deuda"), "no debt, no line")
+	app.game.state.debt = 60
+	assert_string_contains(ValleyMap.card_text("storehouse", app.game), "Deuda con los Shen: 60 piedras")
+
+
+func test_the_home_card_counts_the_family() -> void:
+	var n := app.game.state.family.size() + 1
+	assert_eq(ValleyMap.card_text("house", app.game), "Aquí vive la familia: %d personas." % n)
+
+
+func test_a_building_is_raised_from_its_card() -> void:
+	_open_valley()
+	var map := shell.map
+	var game := app.game
+	game.state.character.stage = 9
+	shell.advance(0.001)
+	var vein := BuildingRules.Building.VEIN
+	var level := game.building_level(vein)
+	game.state.stones = game.building_cost(vein) + 1
+	map.show_card("vein")
+	assert_true(map.improve_button().visible)
+	assert_false(map.improve_button().disabled)
+	assert_eq(map.card_why(), "")
+	map.improve_button().pressed.emit()
+	assert_eq(game.building_level(vein), level + 1, "raised")
+	assert_almost_eq(game.state.stones, 1.0, 0.001, "paid for")
+	assert_true(map.card_visible(), "the card stays, saying the new level")
+	assert_string_contains(map.card_line_text(), "Nivel %d" % (level + 1))
+
+
+func test_a_building_that_cannot_be_raised_says_why() -> void:
+	_open_valley()
+	var map := shell.map
+	var game := app.game
+	# Closed: before the stage that opens the buildings.
+	game.state.character.stage = 1
+	shell.advance(0.001)
+	map.show_card("vein")
+	assert_true(map.improve_button().disabled)
+	assert_string_contains(map.card_why(), "etapa")
+	# Open but short of stones.
+	game.state.character.stage = 9
+	shell.advance(0.001)
+	game.state.stones = 0
+	map.show_card("vein")
+	assert_true(map.improve_button().disabled)
+	assert_string_contains(map.card_why(), "Faltan piedras")
+	# At its highest level the button is not there at all.
+	game.state.vein_level = game.building_max_level(BuildingRules.Building.VEIN)
+	map.show_card("vein")
+	assert_false(map.improve_button().visible)
+	# The storehouse and the home are not raised.
+	map.show_card("storehouse")
+	assert_false(map.improve_button().visible)

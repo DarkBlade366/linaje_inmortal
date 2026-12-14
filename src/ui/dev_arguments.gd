@@ -18,6 +18,7 @@ extends RefCounted
 ##   --map3d[=/models/dir]             show the valley as the 3D map, with the models of
 ##                                     art_bases/map/built or of the folder given
 ##   --map-look=x,z,zoom               with --map3d, where the map's camera looks (zoom 0-1)
+##   --map-card=storehouse             with --place=map, open that building's card
 
 var save_folder: String = ""
 var shot_path: String = ""
@@ -38,6 +39,7 @@ var start_pulse: bool = false
 var map3d: String = ""
 ## The point the 3D map looks at and its zoom (x, z, zoom), or empty.
 var map_look: PackedFloat64Array = []
+var map_card: String = ""
 
 
 ## Reads the command line. In a released game it reads nothing.
@@ -78,6 +80,8 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.skip_panels = true
 		elif argument == "--map3d":
 			parsed.map3d = "default"
+		elif argument.begins_with("--map-card="):
+			parsed.map_card = argument.trim_prefix("--map-card=")
 		elif argument.begins_with("--map-look="):
 			var parts := argument.trim_prefix("--map-look=").split(",")
 			if parts.size() == 3:

@@ -53,6 +53,7 @@ var terrain: ValleyTerrain
 var missing: Array[String] = []
 var _models := {}
 var _loader: Callable
+var _tex_dir := ""
 
 
 ## Builds everything. `tex_dir` is the folder of the shared paintings (with
@@ -65,24 +66,45 @@ func build(state: GameState, loader: Callable, tex_dir: String = "", ground: Val
 	add_child(_ground(tex_dir))
 	add_child(_water(tex_dir))
 	add_child(ValleyClouds.new())
-	var buildings := Node3D.new()
-	buildings.name = "Buildings"
-	add_child(buildings)
-	for p in ValleyPieces.buildings(state):
-		_put(buildings, p, p.rise)
+	_tex_dir = tex_dir
+	rebuild_buildings(state)
 	var decor := Node3D.new()
 	decor.name = "Decor"
 	add_child(decor)
 	for p in ValleyPieces.decor():
 		_put(decor, p, terrain.height(p.at))
 	if not tex_dir.is_empty():
-		LOOK.paint(buildings, tex_dir)
 		LOOK.paint(decor, tex_dir)
-	# The loaded models were only copied from: let them go.
-	for m in _models.values():
-		if m != null:
-			(m as Node).free()
-	_models.clear()
+	# The decor's models were only copied from: let them go. The buildings'
+	# stay, to put a building up again when it changes level.
+	for name: String in ["trees", "props"]:
+		if _models.get(name) != null:
+			(_models[name] as Node).free()
+		_models.erase(name)
+
+
+## Puts every building up again as the state has it (after one changed
+## level), without touching the ground, the water or the decor.
+func rebuild_buildings(state: GameState) -> void:
+	var old := get_node_or_null("Buildings")
+	if old != null:
+		remove_child(old)
+		old.free()
+	var buildings := Node3D.new()
+	buildings.name = "Buildings"
+	add_child(buildings)
+	for p in ValleyPieces.buildings(state):
+		_put(buildings, p, p.rise)
+	if not _tex_dir.is_empty():
+		LOOK.paint(buildings, _tex_dir)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for m in _models.values():
+			if m != null:
+				(m as Node).free()
+		_models.clear()
 
 
 ## A loader reading <dir>/<name>.glb, each file once.

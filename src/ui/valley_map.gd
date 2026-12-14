@@ -27,10 +27,17 @@ const PEOPLE_SEED := 1
 const SITES := {
 	"hall": ["Salón de las Lámparas", "Entrar", "hall"],
 	"meditation": ["Sala de meditación", "Meditar", "cultivation"],
-	"vein": ["Vena espiritual", "Mejorar", "list"],
-	"fields": ["Campos de hierbas", "Mejorar", "list"],
+	"vein": ["Vena espiritual", "Repartir trabajos", "family"],
+	"fields": ["Campos de hierbas", "Repartir trabajos", "family"],
 	"storehouse": ["Almacén", "Entrar", "storage"],
 	"house": ["Casa de la familia", "Ver a la familia", "family"],
+}
+## The building of the game each site is, for those that can be raised.
+const BUILDINGS := {
+	"hall": BuildingRules.Building.HALL,
+	"meditation": BuildingRules.Building.MEDITATION,
+	"vein": BuildingRules.Building.VEIN,
+	"fields": BuildingRules.Building.FIELDS,
 }
 ## How high above its floor a building is touched (its walls' middle).
 const TOUCH_HEIGHT := 2.0
@@ -51,14 +58,19 @@ var _card: PanelContainer
 var _card_title: Label
 var _card_line: Label
 var _card_go: Button
+var _card_text: Label
+var _card_improve: Button
+var _card_why: Label
+var _rules: GameRules
 var _events: Button
 var _holder: Node3D
 
 
 ## `models_dir` is the folder of the built .glb files (with textures/ in
 ## it); empty, the buildings are left out and only the ground shows.
-func _init(game: Game, models_dir: String) -> void:
+func _init(game: Game, rules: GameRules, models_dir: String) -> void:
 	_game = game
+	_rules = rules
 	_models_dir = models_dir
 
 
@@ -141,9 +153,8 @@ func _add_people() -> void:
 func refresh() -> void:
 	if world == null or levels_key(_game.state) == _built_for:
 		return
-	world.free()
-	world = null
-	ensure_built()
+	_built_for = levels_key(_game.state)
+	world.rebuild_buildings(_game.state)
 
 
 ## What the buildings look like in this state: the same key, the same valley.
@@ -197,10 +208,50 @@ func show_card(site: String) -> void:
 	var info: Array = SITES[site]
 	shown = site
 	_card_title.text = info[0]
-	_card_line.text = level_line(site, _game.state)
-	_card_line.visible = not _card_line.text.is_empty()
 	_card_go.text = info[1]
+	_fill_card()
 	_card.visible = true
+
+
+# What the card of the building shown says now.
+func _fill_card() -> void:
+	if shown.is_empty():
+		return
+	_card_line.text = level_line(shown, _game)
+	_card_line.visible = not _card_line.text.is_empty()
+	_card_text.text = card_text(shown, _game)
+	_card_text.visible = not _card_text.text.is_empty()
+	var raised := BUILDINGS.has(shown) and not BuildingInfo.finished(_game, BUILDINGS[shown])
+	_card_improve.visible = raised
+	_card_why.visible = false
+	if raised:
+		var which: BuildingRules.Building = BUILDINGS[shown]
+		_card_improve.text = BuildingInfo.improve_text(_game, which)
+		var why := BuildingInfo.refusal_text(_game, _rules, which)
+		_card_improve.disabled = not why.is_empty()
+		_card_why.text = why
+		_card_why.visible = not why.is_empty()
+
+
+func improve_button() -> Button:
+	return _card_improve
+
+
+func card_text_shown() -> String:
+	return _card_text.text
+
+
+func card_why() -> String:
+	return _card_why.text if _card_why.visible else ""
+
+
+func _improve() -> void:
+	if not BUILDINGS.has(shown):
+		return
+	if _game.improve(BUILDINGS[shown]) == BuildingRules.Refusal.NONE:
+		SoundBoard.cue("coins")
+		refresh()
+	_fill_card()
 
 
 func close_card() -> void:
@@ -216,21 +267,38 @@ func card_title() -> String:
 	return _card_title.text
 
 
+func card_line_text() -> String:
+	return _card_line.text
+
+
 func card_button() -> Button:
 	return _card_go
 
 
 ## What the card says of a building's state, or "" for one without levels.
-static func level_line(site: String, state: GameState) -> String:
+## Where a building stands (its level, or its state), or "" for one with no
+## levels.
+static func level_line(site: String, game: Game) -> String:
+	if BUILDINGS.has(site):
+		return BuildingInfo.status(game, BUILDINGS[site])
+	return ""
+
+
+## What the card says about a building: what it gives, or what it holds.
+static func card_text(site: String, game: Game) -> String:
+	if BUILDINGS.has(site):
+		return BuildingInfo.gives(game, BUILDINGS[site])
 	match site:
-		"hall":
-			return "Reparado" if state.hall_repaired else "En mal estado"
-		"vein":
-			return "Nivel %d" % state.vein_level
-		"fields":
-			return "Nivel %d" % state.fields_level
-		"meditation":
-			return "Nivel %d" % state.meditation_level
+		"storehouse":
+			var lines: PackedStringArray = []
+			for thing: Array in StorageScreen.THINGS:
+				lines.append("%s: %s" % [thing[1], ResourceBar.amount(game.state, thing[0])])
+			if game.state.debt > 0.0:
+				lines.append("Deuda con los Shen: %s piedras" % Format.whole(game.state.debt))
+			return "\n".join(lines)
+		"house":
+			var n := game.state.family.size() + 1
+			return "Aquí vive la familia: %d %s." % [n, "persona" if n == 1 else "personas"]
 	return ""
 
 
@@ -249,8 +317,9 @@ func _build_card() -> void:
 	_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_card.offset_left = -260
 	_card.offset_right = 260
-	_card.offset_top = -260
+	_card.offset_top = -40
 	_card.offset_bottom = -40
+	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_card.visible = false
 	add_child(_card)
 	var column := VBoxContainer.new()
@@ -262,7 +331,22 @@ func _build_card() -> void:
 	column.add_child(_card_title)
 	_card_line = Label.new()
 	_card_line.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_card_line.add_theme_color_override("font_color", Style.INK_DIM)
 	column.add_child(_card_line)
+	_card_text = Label.new()
+	_card_text.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_card_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_card_text.custom_minimum_size = Vector2(480, 0)
+	column.add_child(_card_text)
+	_card_improve = Button.new()
+	_card_improve.add_theme_font_size_override("font_size", Style.SIZE_BODY)
+	_card_improve.pressed.connect(_improve)
+	column.add_child(_card_improve)
+	_card_why = Label.new()
+	_card_why.add_theme_font_size_override("font_size", Style.SIZE_TINY)
+	_card_why.add_theme_color_override("font_color", Style.EMBER)
+	_card_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_card_why)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	column.add_child(row)
