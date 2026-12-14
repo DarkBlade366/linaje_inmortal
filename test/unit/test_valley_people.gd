@@ -33,13 +33,15 @@ func _people(n: int) -> ValleyPeople:
 	return p
 
 
-func test_each_person_gets_a_figure_at_a_door_standing_idle() -> void:
+func test_each_person_gets_a_figure_by_a_door_standing_idle() -> void:
 	var p := _people(8)
 	assert_eq(p.figures.size(), 8)
 	assert_eq(p.get_child_count(), 8)
 	for i in 8:
 		var w: ValleyWalkers.Walker = p.walkers.walkers[i]
-		assert_eq(w.at, ValleyWalkers.DOORS[ValleyPeople.START[i % ValleyPeople.START.size()]])
+		var door: String = ValleyPeople.START[i % ValleyPeople.START.size()]
+		var spot: Vector2 = ValleyWalkers.DOORS[door] + ValleyWalkers._spot_offset(door, w.spot)
+		assert_lt(w.at.distance_to(spot), ValleyWalkers.GAP, "at its spot by the door, give or take the push apart")
 		assert_almost_eq(p.figures[i].position.y, terrain.height(w.at), 0.001, "on the ground")
 	assert_eq(played.size(), 8)
 	for e: Array in played:

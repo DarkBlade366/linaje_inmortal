@@ -86,7 +86,7 @@ func test_someone_waits_then_walks_to_another_door_and_stops_there() -> void:
 			break
 	assert_false(w.moving(), "arrived within five minutes")
 	assert_eq(w.stands_at, going)
-	assert_lt(w.at.distance_to(ValleyWalkers.DOORS[going]), 0.01, "at the door")
+	assert_lt(w.at.distance_to(ValleyWalkers.DOORS[going] + ValleyWalkers._spot_offset(going, w.spot)), 0.01, "at its spot by the door")
 	assert_between(w.wait, ValleyWalkers.WAIT.x, ValleyWalkers.WAIT.y)
 
 
@@ -109,7 +109,8 @@ func test_walkers_keep_to_their_lane_off_the_middle() -> void:
 		walkers.step(0.1)
 		if not w.moving():
 			break
-		offs.append(L.path_dist(w.at))
+		# Off the middle of its own way (which may run along a link, not a drawn path).
+		offs.append(L.dist_to(w.route, w.at))
 	offs.sort()
 	assert_almost_eq(float(offs[offs.size() / 2]), absf(w.lane), 0.25, "most of the way on its lane")
 	assert_lt(absf(w.lane), 1.0, "a lane stays on the path")
@@ -130,3 +131,52 @@ func test_the_same_seed_walks_the_same() -> void:
 		two.step(0.1)
 	for k in 3:
 		assert_eq(one.walkers[k].at, two.walkers[k].at)
+
+
+func test_a_worker_goes_to_work_and_mostly_stays_there() -> void:
+	var w := walkers.add("house", "vein")
+	w.wait = 0.0
+	var seen := {}
+	var at_work := 0.0
+	for i in 60000:
+		walkers.step(0.1)
+		if not w.moving() and not w.stands_at.is_empty():
+			seen[w.stands_at] = true
+			if w.stands_at == "vein":
+				at_work += 0.1
+	assert_true(seen.has("vein"))
+	assert_true(seen.has("storehouse"), "carries what it gathers to the storehouse")
+	assert_false(seen.has("hall"), "goes nowhere else but home")
+	assert_gt(at_work, 6000.0 * 0.5, "most of the time at work")
+
+
+func test_someone_without_gatherings_never_carries_to_the_storehouse() -> void:
+	var w := walkers.add("house", "hall")
+	w.wait = 0.0
+	for i in 30000:
+		walkers.step(0.1)
+		assert_ne(w.going_to, "storehouse")
+
+
+func test_nobody_ever_walks_inside_another() -> void:
+	# Fourteen people, all working at the same place, crossing on the way.
+	for i in 14:
+		walkers.add(["house", "hall", "fields"][i % 3], "vein" if i % 2 == 0 else "fields")
+	for w in walkers.walkers:
+		w.wait = 0.0
+	var closest := INF
+	for i in 4000:
+		walkers.step(0.1)
+		for a in walkers.walkers.size():
+			for b in range(a + 1, walkers.walkers.size()):
+				closest = minf(closest, walkers.walkers[a].at.distance_to(walkers.walkers[b].at))
+	assert_gt(closest, ValleyWalkers.GAP * 0.8, "never inside each other")
+
+
+func test_people_stand_by_a_door_outside_its_building() -> void:
+	for door: String in ValleyWalkers.DOOR_SITES:
+		var site := L.site(ValleyWalkers.DOOR_SITES[door])
+		for k in 18:
+			var p: Vector2 = ValleyWalkers.DOORS[door] + ValleyWalkers._spot_offset(door, ValleyWalkers._spot_for(k))
+			assert_false(site.rect().grow(-0.3).has_point(p), "%s spot %d inside at %s" % [door, k, p])
+			assert_gt(L.water_dist(p), 0.0, "%s spot %d in the water" % [door, k])

@@ -23,7 +23,7 @@ extends RefCounted
 ## Version 13 (review of realm 1): the failed breakthroughs of each relative
 ## and the bath they are taking.
 ## Version 14 (variety): the tide of qi in the valley.
-const VERSION := 14
+const VERSION := 15
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -53,6 +53,7 @@ var migrations: Dictionary[int, Callable] = {
 	11: _upgrade_11_to_12,
 	12: _upgrade_12_to_13,
 	13: _upgrade_13_to_14,
+	14: _upgrade_14_to_15,
 }
 
 
@@ -128,6 +129,7 @@ func _encode_character(character: Character) -> Dictionary:
 		"injury_seconds_left": character.injury_seconds_left,
 		"injury_streak": character.injury_streak,
 		"weak_foundation": character.weak_foundation,
+		"look": character.look,
 	}
 
 
@@ -293,6 +295,11 @@ func _decode_character(data: Dictionary, character: Character, where: String, er
 	character.injury_seconds_left = _number(data.get("injury_seconds_left"), "%s: injury_seconds_left" % where, 0.0, INF, errors)
 	character.injury_streak = _whole_in(data.get("injury_streak"), "%s: injury_streak" % where, 0, 1_000_000, errors)
 	character.weak_foundation = _flag(data.get("weak_foundation"), "%s: 'weak_foundation'" % where, errors)
+	var raw_look: Variant = data.get("look")
+	if typeof(raw_look) != TYPE_DICTIONARY:
+		errors.append("%s: 'look' must be an object" % where)
+	else:
+		character.look = (raw_look as Dictionary).duplicate(true)
 
 
 # A list of moments of the story the game knows, none of them twice.
@@ -665,6 +672,20 @@ func _upgrade_12_to_13(data: Dictionary) -> Dictionary:
 func _upgrade_13_to_14(data: Dictionary) -> Dictionary:
 	data["tide_multiplier"] = 1.0
 	data["tide_day"] = ""
+	return data
+
+
+# Version 15 keeps how each person looks in 3D. Older games have no look
+# yet: it is drawn the first time the valley shows them.
+func _upgrade_14_to_15(data: Dictionary) -> Dictionary:
+	var character: Variant = data.get("character")
+	if typeof(character) == TYPE_DICTIONARY:
+		character["look"] = {}
+	var family: Variant = data.get("family")
+	if typeof(family) == TYPE_ARRAY:
+		for member: Variant in family:
+			if typeof(member) == TYPE_DICTIONARY and typeof(member.get("character")) == TYPE_DICTIONARY:
+				member["character"]["look"] = {}
 	return data
 
 

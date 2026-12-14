@@ -4,6 +4,12 @@ extends RefCounted
 ## over the bridge to cross the river, stopping a while at each. Only where
 ## they are; how they look is someone else's.
 ##
+## Someone with a work place (their task's building) goes there and stays,
+## now and then taking what they gather to the storehouse or going home a
+## while, and back. Someone without one wanders from door to door. Each
+## stands at their own spot by a door, and nobody ever walks inside another:
+## two who come too close are pushed apart.
+##
 ## The paths of ValleyLayout make one network: a branch that starts beside
 ## another path is joined to it, and LINKS join what the drawn paths leave
 ## apart. Everyone walks a little to one side of the path's middle, on its
@@ -19,7 +25,26 @@ const DOORS := {
 	"storehouse": Vector2(9, -16.2),
 	"fields": Vector2(31, 11.6),
 	"house": Vector2(0, 37.0),
+	# Out of the valley by the front gate, to the mountains.
+	"gate": Vector2(3, 46),
+	# The bridge's north end, where the guard stands.
+	"guard": Vector2(-2, -7.6),
 }
+## The building each door belongs to, to stand off its walls.
+const DOOR_SITES := {
+	"hall": "hall", "meditation": "meditation", "vein": "vein",
+	"storehouse": "storehouse", "fields": "fields", "house": "house",
+}
+## Nobody comes closer to anyone than this (metres between their middles).
+const GAP := 0.7
+## How long someone stays at their work before thinking of going somewhere,
+## and the chances then of taking their harvest to the storehouse (for
+## those who gather) or of going home a while.
+const WORK_WAIT := Vector2(25.0, 70.0)
+const TO_STORE := 0.3
+const TO_HOME := 0.15
+## Who gathers something to carry to the storehouse.
+const GATHERERS := ["vein", "fields", "gate"]
 ## Ways walked that are not drawn as paths: round the home's east side, from
 ## its gate to where the fields' path starts.
 const LINKS := [
@@ -48,6 +73,10 @@ class Walker:
 	## Sideways from the path's middle, metres (right of the way walked).
 	var lane := 0.0
 	var facing := Vector2(0, 1)
+	## The door of their work, or "" to wander.
+	var work := ""
+	## Where they stand at a door, from its point: their own spot.
+	var spot := Vector2.ZERO
 
 	func moving() -> bool:
 		return next < route.size()
@@ -64,9 +93,12 @@ func _init(rng: RandomNumberGenerator) -> void:
 
 
 ## Someone standing at a building's door, who will set off after a while.
-func add(at_door: String) -> Walker:
+## With a work door they keep to it (see the class); without, they wander.
+func add(at_door: String, work: String = "") -> Walker:
 	var w := Walker.new()
-	w.at = DOORS[at_door]
+	w.work = work if DOORS.has(work) else ""
+	w.spot = _spot_for(walkers.size())
+	w.at = DOORS[at_door] + _spot_offset(at_door, w.spot)
 	w.stands_at = at_door
 	w.wait = _rng.randf_range(0.0, WAIT.y)
 	w.speed = SPEED * _rng.randf_range(0.85, 1.15)
@@ -84,6 +116,45 @@ func way(from: Vector2, to: Vector2) -> PackedVector2Array:
 func step(delta: float) -> void:
 	for w in walkers:
 		_step(w, delta)
+	_keep_apart()
+
+
+# Two who come closer than GAP are pushed apart, each half the way, along
+# the line between them (sideways if they stand on the very same point).
+# A few rounds, so that a crowd at a door settles too.
+func _keep_apart() -> void:
+	for round in 3:
+		for i in walkers.size():
+			for j in range(i + 1, walkers.size()):
+				var a := walkers[i]
+				var b := walkers[j]
+				var d := b.at - a.at
+				var n := d.length()
+				if n >= GAP:
+					continue
+				var dir := d / n if n > 0.0001 else Vector2(1, 0).rotated(i * 2.4)
+				var push := (GAP - n) * 0.5
+				a.at -= dir * push
+				b.at += dir * push
+
+
+## A spot of its own for the k-th person at a door: on rings round it, so up
+## to six stand on the first ring, twelve on the second...
+static func _spot_for(k: int) -> Vector2:
+	var ring := 1 + k / 6
+	var angle := TAU * float(k % 6) / 6.0 + ring * 0.5
+	return Vector2(cos(angle), sin(angle)) * (0.4 + 0.9 * ring)
+
+
+## The spot moved off the building's wall: a door on a building's edge has
+## its people stand in front of it, not inside.
+static func _spot_offset(door: String, spot: Vector2) -> Vector2:
+	if not DOOR_SITES.has(door):
+		return spot
+	var site := L.site(DOOR_SITES[door])
+	var out: Vector2 = ((DOORS[door] as Vector2) - site.rect().get_center()).normalized()
+	# Half the ring turned to face out of the building.
+	return out * (spot.length() + 0.6) + out.orthogonal() * spot.dot(out.orthogonal())
 
 
 func _step(w: Walker, delta: float) -> void:
@@ -109,12 +180,17 @@ func _step(w: Walker, delta: float) -> void:
 	if not w.moving():
 		w.stands_at = w.going_to
 		w.going_to = ""
-		w.wait = _rng.randf_range(WAIT.x, WAIT.y)
+		var at_work := not w.work.is_empty() and w.stands_at == w.work
+		w.wait = _rng.randf_range(WORK_WAIT.x, WORK_WAIT.y) if at_work else _rng.randf_range(WAIT.x, WAIT.y)
 
 
 func _set_off(w: Walker) -> void:
-	var choices: Array = DOORS.keys().filter(func(d: String) -> bool: return d != w.stands_at)
-	w.going_to = choices[_rng.randi_range(0, choices.size() - 1)]
+	w.going_to = _next_door(w)
+	if w.going_to == w.stands_at:
+		# Staying a while longer at work.
+		w.going_to = ""
+		w.wait = _rng.randf_range(WORK_WAIT.x, WORK_WAIT.y)
+		return
 	var route := way(DOORS[w.stands_at], DOORS[w.going_to])
 	if route.size() < 2:
 		# No way there: it stays and tries again later.
@@ -122,9 +198,29 @@ func _set_off(w: Walker) -> void:
 		w.going_to = ""
 		w.wait = WAIT.x
 		return
+	# From where they stand to the way, and at the end to their own spot.
+	route[0] = w.at
+	route.append(DOORS[w.going_to] + _spot_offset(w.going_to, w.spot))
 	w.route = route
 	w.next = 1
 	w.stands_at = ""
+
+
+## Where someone goes next: to their work if away from it; from their work,
+## now and then to the storehouse with what they gathered or home a while,
+## else they stay; wandering, any other door.
+func _next_door(w: Walker) -> String:
+	if not w.work.is_empty():
+		if w.stands_at != w.work:
+			return w.work
+		var roll := _rng.randf()
+		if w.work in GATHERERS and roll < TO_STORE:
+			return "storehouse"
+		if roll > 1.0 - TO_HOME and w.work != "house":
+			return "house"
+		return w.work
+	var choices: Array = DOORS.keys().filter(func(d: String) -> bool: return d != w.stands_at)
+	return choices[_rng.randi_range(0, choices.size() - 1)]
 
 
 ## Point i of a walker's way, moved sideways onto its lane: right of the way

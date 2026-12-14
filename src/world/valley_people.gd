@@ -34,7 +34,11 @@ func add_people(people: Array, make: Callable) -> void:
 		var figure: Node3D = make.call(person)
 		if figure == null:
 			continue
-		var w := walkers.add(START[figures.size() % START.size()])
+		# Someone with a work place starts there; anyone else at the next door.
+		var work: String = person.get("work", "")
+		var w := walkers.add(work if ValleyWalkers.DOORS.has(work) else START[figures.size() % START.size()], work)
+		if person.has("id"):
+			figure.set_meta("person_id", person.id)
 		# A figure that says how fast its walk goes is moved at that pace, so
 		# its feet do not slide.
 		if figure.has_meta("walk_speed"):
@@ -43,6 +47,20 @@ func add_people(people: Array, make: Callable) -> void:
 		_playing.append("")
 		add_child(figure)
 		_place(figures.size() - 1, 0.0, true)
+
+
+## Sends someone to another work place (their task changed).
+func set_work(i: int, work: String) -> void:
+	if i >= 0 and i < walkers.walkers.size():
+		walkers.walkers[i].work = work if ValleyWalkers.DOORS.has(work) else ""
+
+
+## The index of the figure of the person with that id, or -1.
+func index_of(id: int) -> int:
+	for i in figures.size():
+		if figures[i].get_meta("person_id", -1) == id:
+			return i
+	return -1
 
 
 func _process(delta: float) -> void:

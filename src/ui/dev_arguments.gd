@@ -15,10 +15,11 @@ extends RefCounted
 ##   --stones=60 --roots=3 --pills=2   with --screen=play, what the storehouse holds
 ##   --skip-panels                     close the opening panels by themselves
 ##   --start-pulse                     start guided cultivation right away
-##   --map3d[=/models/dir]             show the valley as the 3D map, with the models of
-##                                     art_bases/map/built or of the folder given
-##   --map-look=x,z,zoom               with --map3d, where the map's camera looks (zoom 0-1)
+##   --map3d=/models/dir               the valley's 3D map with the models of that folder
+##                                     (without it, those of art_bases/map/built, if there)
+##   --map-look=x,z,zoom               where the map's camera looks (zoom 0-1)
 ##   --map-card=storehouse             with --place=map, open that building's card
+##   --map-person=0                    with --place=map, open that person's card (0 you)
 
 var save_folder: String = ""
 var shot_path: String = ""
@@ -40,6 +41,8 @@ var map3d: String = ""
 ## The point the 3D map looks at and its zoom (x, z, zoom), or empty.
 var map_look: PackedFloat64Array = []
 var map_card: String = ""
+## The person whose card the map opens (0 the player), or -1.
+var map_person: int = -1
 
 
 ## Reads the command line. In a released game it reads nothing.
@@ -80,6 +83,8 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.skip_panels = true
 		elif argument == "--map3d":
 			parsed.map3d = "default"
+		elif argument.begins_with("--map-person="):
+			parsed.map_person = int(argument.trim_prefix("--map-person="))
 		elif argument.begins_with("--map-card="):
 			parsed.map_card = argument.trim_prefix("--map-card=")
 		elif argument.begins_with("--map-look="):

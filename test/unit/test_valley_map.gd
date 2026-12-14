@@ -62,9 +62,11 @@ func test_map3d_reads_its_folder_or_the_default() -> void:
 	assert_eq(DevArguments.parse(PackedStringArray(["--map3d=/a/b"])).map3d, "/a/b")
 	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1.5,-20,0.8"])).map_look, PackedFloat64Array([1.5, -20.0, 0.8]))
 	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1,2"])).map_look.size(), 0, "three numbers or nothing")
+	assert_eq(DevArguments.parse(PackedStringArray(["--map-person=3"])).map_person, 3)
+	assert_eq(DevArguments.parse(PackedStringArray()).map_person, -1, "no card")
 
 
-func test_without_map3d_the_map_has_no_models() -> void:
+func test_without_map3d_the_map_reads_the_models_on_this_machine() -> void:
 	remove_child(app)
 	app.free()
 	_clear()
@@ -82,7 +84,7 @@ func test_without_map3d_the_map_has_no_models() -> void:
 	app.story.skip()
 	app.finish_chapter_card()
 	app.panel.press()
-	assert_eq(app.shell.valley_models, "", "the map shows the ground alone")
+	assert_eq(app.shell.valley_models, ValleyMap.models_dir(), "art_bases/ when here, else the ground alone")
 
 
 # --- opening the map ------------------------------------------------------------
@@ -261,3 +263,111 @@ func test_a_building_that_cannot_be_raised_says_why() -> void:
 	# The storehouse and the home are not raised.
 	map.show_card("storehouse")
 	assert_false(map.improve_button().visible)
+
+
+# --- the force on the map ----------------------------------------------------------
+
+func _relative(task: FamilyMember.Task, cultivates := true) -> FamilyMember:
+	var m := FamilyMember.new()
+	m.task = task
+	m.cultivates = cultivates
+	return m
+
+
+func test_each_task_sends_a_relative_to_its_place() -> void:
+	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.CULTIVATE)), "meditation")
+	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.VEIN)), "vein")
+	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.FIELDS)), "fields")
+	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.MOUNTAINS)), "gate", "out by the gate")
+	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.GUARD)), "guard")
+	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.TEACH)), "house")
+	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.HALL)), "hall")
+	for work: String in ["meditation", "vein", "fields", "gate", "guard", "house", "hall"]:
+		assert_true(ValleyWalkers.DOORS.has(work), "%s is a door the walkers know" % work)
+
+
+func test_who_does_not_cultivate_or_is_injured_stays_home() -> void:
+	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.VEIN, false)), "house")
+	var hurt := _relative(FamilyMember.Task.FIELDS)
+	hurt.character.injury_seconds_left = 30.0
+	assert_eq(ValleyMap.work_of(hurt), "house", "the injured rest at home")
+
+
+func test_the_force_is_the_player_and_each_relative_with_a_look() -> void:
+	var game := app.game
+	assert_true(game.state.family.size() > 0, "a new game has a family")
+	for m in game.state.family:
+		m.character.look = {}
+	game.state.character.look = {}
+	assert_eq(ValleyMap.force(game).size(), 0, "nobody without a look walks")
+	game.state.character.look = {"body": "hombre"}
+	var first: FamilyMember = game.state.family[0]
+	first.character.look = {"body": "mujer"}
+	first.task = FamilyMember.Task.FIELDS
+	var force := ValleyMap.force(game)
+	assert_eq(force.size(), 2)
+	assert_eq(force[0].id, ForceLooks.PLAYER)
+	assert_eq(force[0].work, "meditation", "the player cultivates")
+	assert_eq(force[1].id, first.id)
+	assert_eq(force[1].work, ValleyMap.work_of(first))
+
+
+func test_the_family_key_changes_when_someone_joins_or_leaves() -> void:
+	var state := app.game.state
+	var before := ValleyMap.family_key(state)
+	var gone: FamilyMember = state.family.pop_back()
+	assert_ne(ValleyMap.family_key(state), before)
+	state.family.append(gone)
+	assert_eq(ValleyMap.family_key(state), before)
+
+
+func test_a_persons_card_says_who_they_are() -> void:
+	var game := app.game
+	assert_eq(ValleyMap.person_name(game, ForceLooks.PLAYER), "Zhao Mei")
+	var player := ValleyMap.person_lines(game, shell._table, ForceLooks.PLAYER)
+	assert_eq(player[0], "Cabeza de familia")
+	assert_true(player[1].contains("Etapa"), player[1])
+	assert_true(player[2].begins_with("Raíz espiritual: "))
+	var m: FamilyMember = game.state.family[0]
+	m.talent_known = false
+	m.task = FamilyMember.Task.VEIN
+	var lines := ValleyMap.person_lines(game, shell._table, m.id)
+	assert_eq(ValleyMap.person_name(game, m.id), m.character.name)
+	assert_true(lines[0].contains(Words.role(m)))
+	assert_eq(lines[lines.size() - 2], "Raíz espiritual: sin revelar")
+	assert_eq(lines[lines.size() - 1], "Ahora: " + Words.task_doing(FamilyMember.Task.VEIN).to_lower())
+	assert_eq(ValleyMap.person_lines(game, shell._table, 9999).size(), 0, "nobody by that id")
+	assert_eq(ValleyMap.person_name(game, 9999), "")
+
+
+func test_a_persons_card_opens_closes_and_leads_to_their_sheet() -> void:
+	_open_valley()
+	var map := shell.map
+	map.show_card("hall")
+	var m: FamilyMember = app.game.state.family[0]
+	map.show_person(m.id)
+	assert_true(map.person_card_visible())
+	assert_true(map.person_text().begins_with(m.character.name))
+	map.show_card("hall")
+	assert_false(map.person_card_visible(), "a building's card takes its place")
+	map.show_person(m.id)
+	map.person_sheet_button().pressed.emit()
+	assert_false(map.person_card_visible())
+	assert_eq(shell.nav.current(), GameShell.PLACE_FAMILY, "a relative's sheet is in the family")
+
+
+func test_the_players_card_leads_to_cultivation() -> void:
+	_open_valley()
+	shell.map.show_person(ForceLooks.PLAYER)
+	shell.map.person_sheet_button().pressed.emit()
+	assert_eq(shell.nav.current(), GameShell.PLACE_CULTIVATION)
+
+
+func test_touching_open_ground_closes_a_persons_card() -> void:
+	_open_valley()
+	var map := shell.map
+	map.show_person(ForceLooks.PLAYER)
+	map.camera.focus = Vector2(-2, -28)
+	map.camera.place()
+	map.camera.tapped.emit(map.camera.unproject_position(Vector3(-2, 0, -28)))
+	assert_false(map.person_card_visible())

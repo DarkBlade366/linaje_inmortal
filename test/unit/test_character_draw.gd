@@ -367,3 +367,46 @@ func test_zones_and_dyed_from_the_cards() -> void:
 	var top := "h851100__N00_007_01_Tops_01"
 	if FileAccess.file_exists(lib.path_join("hombre/%s.json" % top)):
 		assert_eq(D.zones_of(lib, "hombre", top), [0.485, 0.515], "the card's order, its main texture")
+
+
+func test_a_trim_texture_adds_a_zone_of_no_share() -> void:
+	if _no_lib():
+		return
+	# h299121's top has its belt as a material of its own, a trim painted in
+	# the zone after the cloth's one
+	for body: String in ["mujer", "nina"]:
+		if FileAccess.file_exists(lib.path_join("%s/h299121__N00_007_01_Tops_01.json" % body)):
+			assert_eq(D.zones_of(lib, body, "h299121__N00_007_01_Tops_01"), [1.0, 0.0], body)
+
+
+func test_an_accessory_may_say_its_own_chance() -> void:
+	assert_eq(D.accessory_chance({}), D.ACCESSORY_CHANCE, "none said: a quarter")
+	assert_eq(D.accessory_chance({"chance": 0.075}), 0.075)
+	assert_eq(D.accessory_chance({"chance": 1}), 1.0, "at most 1, an int too")
+	for bad: Variant in [0, 0.0, -0.2, 1.5, "0.5", true, null]:
+		assert_eq(D.accessory_chance({"chance": bad}), -1.0, "refused: %s" % [bad])
+
+
+func test_a_bad_chance_in_curation_refuses_the_draw() -> void:
+	if _no_lib():
+		return
+	var bad := cur.duplicate(true)
+	for n: String in bad["pieces"]:
+		if bad["pieces"][n].get("slot", "") == "accessory":
+			bad["pieces"][n]["chance"] = 2.0
+	var refused := 0
+	for i in 40:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = i
+		var person := D.draw(lib, bad, pal, rng)
+		if person.has("error"):
+			assert_true(String(person.error).contains("chance"), person.error)
+			refused += 1
+	assert_gt(refused, 0, "a draw that reaches an accessory is refused")
+
+
+func test_a_hat_is_never_put_on_hair_it_does_not_go_over() -> void:
+	var hat := {"slot": "accessory", "hat": true}
+	assert_false(D.accessory_fits(hat, "common", {"no_hat": true}, []))
+	assert_true(D.accessory_fits(hat, "common", {}, []))
+	assert_true(D.accessory_fits({"slot": "accessory"}, "common", {"no_hat": true}, []), "only hats care")

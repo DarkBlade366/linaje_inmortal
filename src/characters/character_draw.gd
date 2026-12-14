@@ -132,7 +132,8 @@ static func _dyed_paints(card: Dictionary) -> Array:
 
 
 ## The colour zones of a piece's main texture: the share of the cloth each
-## covers, biggest first.
+## covers, biggest first; a trim texture's zone (a belt made as its own
+## material) is one more, of share 0.
 static func zones_of(lib: String, body: String, piece: String) -> Array:
 	var card: Variant = _card(lib, body, piece)
 	if card == null:
@@ -140,14 +141,37 @@ static func zones_of(lib: String, body: String, piece: String) -> Array:
 	var imgs := _dyed_paints(card)
 	if imgs.is_empty():
 		return [1.0]
-	var main: Dictionary = imgs[0]
-	for v: Dictionary in imgs:
+	# the main texture is the one of most zones that is not a trim, or of all
+	# if every one is
+	var mains := imgs.filter(func(v: Dictionary) -> bool: return not _is_trim(v))
+	if mains.is_empty():
+		mains = imgs
+	var main: Dictionary = mains[0]
+	for v: Dictionary in mains:
 		if (v.get("zones", []) as Array).size() > (main.get("zones", []) as Array).size():
 			main = v
 	var shares: Array = []
 	for z: Dictionary in main.get("zones", []):
 		shares.append(float(z["share"]))
-	return shares if not shares.is_empty() else [1.0]
+	if shares.is_empty():
+		shares = [1.0]
+	# a texture that is all trim paints in the zone it names: just past the
+	# main texture's zones it adds one, a trim of no share of the cloth
+	var trims := {}
+	for v: Dictionary in imgs:
+		if _is_trim(v):
+			trims[int(v["trim"])] = true
+	for t: int in trims:
+		if t == shares.size():
+			shares.append(0.0)
+	return shares
+
+
+# Whether a paint is a trim's (it names its zone; false or 0 is none, as in
+# generate.py's v.get('trim')).
+static func _is_trim(v: Dictionary) -> bool:
+	var t: Variant = v.get("trim", null)
+	return (t is int or t is float) and int(t) != 0
 
 
 ## Whether the piece has a texture the game dyes: the bamboo hat, the crown and
@@ -337,7 +361,8 @@ static func hair_choices(pieces: Dictionary, names: Array, age: int) -> Array:
 ## one of a class far from the clothes' (a martial ornament on a fine robe); not
 ## arm wraps under long sleeves, where they would not show (clothes are
 ## long-sleeved unless curation says 'sleeves': 'short' or 'none'); not an
-## ornament made to sit on a bun ('needs': 'bun') on a hairstyle with none.
+## ornament made to sit on a bun ('needs': 'bun') on a hairstyle with none;
+## not a hat ('hat') on a hairstyle it does not go over ('no_hat').
 static func accessory_fits(m: Dictionary, cls: String, hair: Dictionary, clothes: Array) -> bool:
 	if m.has("class") and not (NEAR[cls] as Array).has(m["class"]):
 		return false
@@ -347,7 +372,19 @@ static func accessory_fits(m: Dictionary, cls: String, hair: Dictionary, clothes
 				return false
 	if m.get("needs", "") == "bun" and not hair.get("bun", false):
 		return false
+	if m.get("hat", false) and hair.get("no_hat", false):
+		return false
 	return true
+
+
+## How often an accessory (its curation entry m) is put on when it fits and
+## its place is free: its own 'chance', or ACCESSORY_CHANCE. -1 when its
+## chance is not a number over 0 and at most 1 (generate.py raises there).
+static func accessory_chance(m: Dictionary) -> float:
+	var c: Variant = m.get("chance", ACCESSORY_CHANCE)
+	if not (c is int or c is float) or float(c) <= 0.0 or float(c) > 1.0:
+		return -1.0
+	return float(c)
 
 
 ## Refuses a body or an age draw() cannot give, before anything is drawn: "" when
@@ -467,7 +504,10 @@ static func draw(lib: String, cur: Dictionary, pal: Dictionary, rng: RandomNumbe
 		var place: String = m.get("place", "head")
 		if taken.has(place) or not accessory_fits(m, cls, pieces[worn[0]], clothes):
 			continue
-		if rng.randf() < ACCESSORY_CHANCE:
+		var chance := accessory_chance(m)
+		if chance < 0.0:
+			return {"error": "an accessory chance is a number over 0 and at most 1: %s (%s)" % [m.get("chance"), a]}
+		if rng.randf() < chance:
 			worn.append(a)
 			taken[place] = true
 

@@ -1058,6 +1058,15 @@ func test_each_slot_remembers_its_own_place() -> void:
 	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION, "slot 2 was never left anywhere")
 
 
+func test_the_valleys_map_reads_its_models_with_no_flag_given() -> void:
+	_begin_game()
+	app.panel.press()
+	assert_eq(app.shell.valley_models, ValleyMap.models_dir(), "art_bases/ when on this machine, else none")
+	_close_app()
+	app = _open_app(DevArguments.parse(PackedStringArray(["--map3d=/some/where"])))
+	assert_eq(app.shell.valley_models, "/some/where", "--map3d=dir reads another folder")
+
+
 ## The store of slot 1, where a game begun in a test is saved.
 func _slot_1() -> SaveStore:
 	return SaveSlots.new(FOLDER).store(1)

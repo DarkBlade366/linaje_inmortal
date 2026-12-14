@@ -520,3 +520,45 @@ func _assert_same(actual: GameState, expected: GameState) -> void:
 		for field: String in ["id", "role", "sex", "age", "comprehension", "fortune", "loyalty", "traits", "element", "cultivates", "talent_known"]:
 			assert_eq(actual.family[index].get(field), expected.family[index].get(field), "%s: %s" % [who, field])
 		_assert_same_character(actual.family[index].character, expected.family[index].character, who)
+
+
+# --- version 15: how each person looks ---------------------------------------
+
+func test_each_persons_look_is_saved_and_read_back() -> void:
+	var state := GameState.new()
+	state.character.look = {"body": "mujer", "age": 0, "pieces": ["a", "b"], "colours": {"a": [[1, 2, 3]]}}
+	var member := FamilyMember.new()
+	member.id = 4
+	member.traits = [FamilyMember.Trait.DISCIPLINED, FamilyMember.Trait.PATIENT]
+	member.character.name = "Lan"
+	member.character.look = {"body": "nino", "age": 0}
+	state.family.append(member)
+	var decoded := codec.decode(JSON.parse_string(JSON.stringify(codec.encode(state))))
+	assert_eq(decoded.errors, PackedStringArray())
+	assert_eq(decoded.state.character.look["body"], "mujer")
+	assert_eq(decoded.state.character.look["pieces"], ["a", "b"])
+	assert_eq(decoded.state.family[0].character.look["body"], "nino")
+
+
+func test_a_version_14_save_gets_empty_looks() -> void:
+	var state := GameState.new()
+	var member := FamilyMember.new()
+	member.id = 2
+	member.traits = [FamilyMember.Trait.DISCIPLINED, FamilyMember.Trait.PATIENT]
+	state.family.append(member)
+	var data: Dictionary = codec.encode(state)
+	data["version"] = 14
+	data["character"].erase("look")
+	data["family"][0]["character"].erase("look")
+	var decoded := codec.decode(data)
+	assert_eq(decoded.errors, PackedStringArray())
+	assert_eq(decoded.state.character.look, {})
+	assert_eq(decoded.state.family[0].character.look, {})
+
+
+func test_a_look_that_is_not_an_object_is_rejected() -> void:
+	var data: Dictionary = codec.encode(GameState.new())
+	data["character"]["look"] = "pretty"
+	var decoded := codec.decode(data)
+	assert_eq(decoded.errors.size(), 1)
+	assert_string_contains(decoded.errors[0], "'look' must be an object")

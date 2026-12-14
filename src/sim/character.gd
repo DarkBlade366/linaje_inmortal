@@ -34,6 +34,10 @@ var injury_streak: int = 0
 ## The last breakthrough was forced with pills: the new realm stands on a
 ## weak foundation. Nothing reads it until that realm has content.
 var weak_foundation: bool = false
+## How the person looks in 3D: what the character generator drew for them
+## (body, age, pieces, colours...), kept so they look the same every time,
+## even after new clothes join the generator. Empty until it is drawn.
+var look: Dictionary = {}
 ## How many times its weight solid qi counts for the foundation. 1 for the
 ## relatives; more for the player, whose qi mostly comes with the game
 ## closed. Not saved: the session sets it from the rules.
