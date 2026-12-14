@@ -45,7 +45,8 @@
   "h386108__hair": {
    "sex": "m",
    "slot": "hair",
-   "name": "Corto en punta con coletilla"
+   "name": "Corto en punta con coletilla",
+   "no_hat": true
   },
   "h398677__hair": {
    "sex": "f",
@@ -138,12 +139,14 @@
   "o10__hair": {
    "sex": "m",
    "slot": "hair",
-   "name": "Rapado"
+   "name": "Rapado",
+   "no_hat": true
   },
   "u_hombrelargo__hair": {
    "sex": "m",
    "slot": "hair",
-   "name": "Largo con coleta"
+   "name": "Largo con coleta",
+   "no_hat": true
   },
   "u_mujerlargo2__hair": {
    "sex": "f",
@@ -171,7 +174,8 @@
   "u_ninolargo__hair": {
    "sex": "m",
    "slot": "hair",
-   "name": "Raya al medio con coleta"
+   "name": "Raya al medio con coleta",
+   "no_hat": true
   },
   "h303920__N00_007_01_Tops_01": {
    "sex": "m",
@@ -453,7 +457,8 @@
    "sex": "m",
    "slot": "hair",
    "name": "Moño alto",
-   "bun": true
+   "bun": true,
+   "no_hat": true
   },
   "h435323__hair_noflower": {
    "sex": "f",
@@ -517,6 +522,14 @@
    "slot": "bottom",
    "name": "Pantalón de kung fu",
    "class": "martial"
+  },
+  "h505443__Accessory_Hat": {
+   "sex": "m",
+   "slot": "accessory",
+   "name": "Gorro redondo de funcionario",
+   "place": "head",
+   "hat": true,
+   "chance": 0.075
   }
  },
  "dropped": {

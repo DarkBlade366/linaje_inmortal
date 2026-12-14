@@ -223,10 +223,13 @@ def accessory_fits(m, cls, hair, clothes):
     entries of the robe or top worn), whatever its place: not one of a class far from the clothes' (a
     martial ornament on a fine robe); not arm wraps under long sleeves, where they would not show
     (clothes are long-sleeved unless curation says 'sleeves': 'short' or 'none'); not an ornament made to
-    sit on a bun ('needs': 'bun', the topknot crown) on a hairstyle with none ('bun')."""
+    sit on a bun ('needs': 'bun', the topknot crown) on a hairstyle with none ('bun'); not a hat ('hat') on a
+    hairstyle it does not go over ('no_hat': a ponytail born under its crown comes out through it, a shaved
+    head leaves the crown's inside showing at the temples)."""
     if 'class' in m and m['class'] not in NEAR[cls]: return False
     if m.get('place') == 'arms' and any(c.get('sleeves', 'long') == 'long' for c in clothes): return False
     if m.get('needs') == 'bun' and not hair.get('bun'): return False
+    if m.get('hat') and hair.get('no_hat'): return False
     return True
 
 

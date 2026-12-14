@@ -147,6 +147,22 @@ class Rules(unittest.TestCase):
         for n, m in CUR['pieces'].items():
             if m['slot'] == 'accessory': g.accessory_chance(m)
 
+    def test_a_hat_never_on_a_hairstyle_it_does_not_go_over(self):
+        self.assertFalse(g.accessory_fits({'hat': True}, 'common', {'no_hat': True}, []))
+        self.assertTrue(g.accessory_fits({'hat': True}, 'common', {}, []))
+        self.assertTrue(g.accessory_fits({}, 'common', {'no_hat': True}, []))
+        hats = {n for n, m in CUR['pieces'].items() if m.get('hat')}
+        for c in PEOPLE:
+            if CUR['pieces'][c['pieces'][0]].get('no_hat'): self.assertFalse(hats & set(c['pieces']), c['pieces'])
+
+    def test_the_officials_hat_on_about_one_man_in_twenty_six(self):
+        # the author's choice: about one man in 26 (many men cannot wear it: a hairstyle with its own ornaments
+        # or one it does not go over, another head accessory drawn first)
+        rng = random.Random(5)
+        n = sum('h505443__Accessory_Hat' in g.draw(LIB, CUR, PAL, rng, body='hombre')['pieces'] for _ in range(6000))
+        self.assertGreater(n / 6000, 1 / 32)
+        self.assertLess(n / 6000, 1 / 21)
+
     def test_arm_wraps_never_under_long_sleeves(self):
         wraps = 0
         for c in PEOPLE:
