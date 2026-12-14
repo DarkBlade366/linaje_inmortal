@@ -565,3 +565,80 @@ func test_meditating_sits_cross_legged_on_the_ground() -> void:
 		for p: Vector3 in [lk, rk, la, ra]:
 			assert_gt(p.y, -0.03, "%s legs above the ground" % body)
 			assert_lt(p.y, hips.y + 0.12, "%s legs no higher than the hips" % body)
+
+
+## The lowest point of a skinned mesh as the skeleton poses it now.
+func _skinned_low(mi: MeshInstance3D) -> float:
+	var skel := mi.get_node(mi.skeleton) as Skeleton3D
+	var mats := []
+	for b in mi.skin.get_bind_count():
+		var bi := mi.skin.get_bind_bone(b)
+		if bi < 0:
+			bi = skel.find_bone(mi.skin.get_bind_name(b))
+		mats.append(skel.global_transform * skel.get_bone_global_pose(bi) * mi.skin.get_bind_pose(b))
+	var low := INF
+	for s in mi.mesh.get_surface_count():
+		var a := mi.mesh.surface_get_arrays(s)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bs: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		if bs.is_empty():
+			continue
+		var k := bs.size() / vs.size()
+		for i in vs.size():
+			var p := Vector3.ZERO
+			for j in k:
+				var w := ws[i * k + j]
+				if w > 0.0:
+					p += (mats[bs[i * k + j]] as Transform3D) * vs[i] * w
+			low = minf(low, p.y)
+	return low
+
+
+func test_meditating_sits_on_the_ground_not_in_it() -> void:
+	if _no_art():
+		return
+	for body: String in ["hombre", "mujer", "nino", "nina"]:
+		for seed_ in [3, 11]:
+			var n := _dressed(_person(body, seed_))
+			if n == null:
+				continue
+			var ap := n.get_node(DRESSER.PLAYER) as AnimationPlayer
+			ap.play("meditate")
+			ap.seek(0.5, true)
+			var own := _own_mesh(n, "Body")
+			assert_not_null(own, "%s has its body" % body)
+			if own == null:
+				continue
+			var low := _skinned_low(own)
+			assert_gt(low, -0.015, "%s %d sinks no deeper than a blade of grass: %.3f" % [body, seed_, low])
+			assert_lt(low, 0.03, "%s %d sits on the ground, not over it: %.3f" % [body, seed_, low])
+
+
+func test_every_swinging_cloth_meets_the_floor() -> void:
+	# A robe's flaps hang from the hips: sitting, they would go through the ground.
+	if _no_art():
+		return
+	var swung := 0
+	for body: String in ["hombre", "mujer", "nino", "nina"]:
+		for seed_ in range(1, 9):
+			var n := _dressed(_person(body, seed_))
+			if n == null:
+				continue
+			var sim := n.find_child("Springs", true, false) as SpringBoneSimulator3D
+			if sim == null:
+				continue
+			for i in sim.get_setting_count():
+				swung += 1
+				var meets := false
+				if sim.are_all_child_collisions_enabled(i):
+					meets = true
+					for e in sim.get_exclude_collision_count(i):
+						if String(sim.get_exclude_collision_path(i, e)) == "Floor":
+							meets = false
+				else:
+					for c in sim.get_collision_count(i):
+						if String(sim.get_collision_path(i, c)) == "Floor":
+							meets = true
+				assert_true(meets, "%s %d: chain %d meets the floor" % [body, seed_, i])
+	assert_gt(swung, 0, "some drawn people wear swinging cloth")

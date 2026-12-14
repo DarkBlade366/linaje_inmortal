@@ -147,3 +147,28 @@ func test_a_missing_model_or_node_is_reported_and_skipped() -> void:
 func test_the_glb_loader_gives_null_for_a_file_that_is_not_there() -> void:
 	var load := ValleyWorld.glb_loader("user://nowhere")
 	assert_null(load.call("hall_repaired"))
+
+
+func test_a_building_is_copied_as_it_stands_for_its_card() -> void:
+	var s := GameState.new()
+	s.vein_level = 2
+	var w := _world(s, _fake)
+	var copy := w.building_copy("vein", s)
+	assert_not_null(copy)
+	if copy == null:
+		return
+	assert_eq(String(copy.name), "vein_2", "the model of the level it has reached")
+	assert_eq(copy.transform, Transform3D.IDENTITY, "at no place and no turn, to float alone")
+	assert_null(copy.get_parent(), "a copy, not the one standing in the valley")
+	assert_not_null(copy.get_node_or_null("vein_2_walls"), "with all its parts")
+	assert_not_null(w.get_node("Buildings").get_node_or_null("vein_2"), "the valley keeps its own")
+	copy.free()
+
+
+func test_no_copy_of_a_site_that_is_not_a_building_or_not_up() -> void:
+	var s := GameState.new()
+	var w := _world(s, _fake)
+	assert_null(w.building_copy("nowhere", s))
+	var bare := ValleyWorld.new()
+	add_child_autofree(bare)
+	assert_null(bare.building_copy("vein", s), "nothing built yet")

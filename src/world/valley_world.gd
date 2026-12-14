@@ -102,6 +102,20 @@ func rebuild_buildings(state: GameState) -> void:
 		LOOK.paint(buildings, _tex_dir)
 
 
+## A copy of the building on a site as it stands now (its level's model,
+## painted), at no place and no turn, or null if it is not up.
+func building_copy(site: String, state: GameState) -> Node3D:
+	var buildings := get_node_or_null("Buildings")
+	if buildings == null:
+		return null
+	var standing := buildings.get_node_or_null(ValleyPieces.building_model(site, state)) as Node3D
+	if standing == null:
+		return null
+	var copy := standing.duplicate() as Node3D
+	copy.transform = Transform3D.IDENTITY
+	return copy
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		for m in _models.values():

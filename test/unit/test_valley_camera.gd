@@ -147,3 +147,75 @@ func test_close_in_a_drag_moves_less_ground() -> void:
 	var far := cam.metres_per_pixel()
 	cam.zoom = 1.0
 	assert_lt(cam.metres_per_pixel(), far)
+
+
+func test_turned_it_looks_at_the_focus_from_the_side() -> void:
+	cam.focus = Vector2(4, -10)
+	cam.zoom = 0.5
+	cam.yaw = PI / 2.0
+	cam.place()
+	assert_almost_eq(cam.position.z, -10.0, 0.001, "turned a quarter, it stands at the focus's side")
+	assert_gt(cam.position.x, 4.0, "on the +x side")
+	assert_almost_eq(cam.position.distance_to(Vector3(4, 0, -10)), cam.distance(), 0.01, "as far as ever")
+	assert_almost_eq(-rad_to_deg(cam.rotation.x), cam.pitch(), 0.1, "as steep as ever")
+	var hit: Variant = cam.ground_point(cam.get_viewport().get_visible_rect().size / 2.0)
+	assert_not_null(hit)
+	assert_almost_eq((hit as Vector2).distance_to(Vector2(4, -10)), 0.0, 0.5, "the screen's middle is still the focus")
+
+
+func test_turned_a_drag_still_moves_the_ground_with_the_finger() -> void:
+	for turned: float in [0.0, PI / 2.0, PI, -2.3]:
+		cam.yaw = turned
+		cam.focus = Vector2(0, -6)
+		cam.zoom = 0.5
+		cam.place()
+		var middle := cam.get_viewport().get_visible_rect().size / 2.0
+		var under: Vector2 = cam.ground_point(middle + Vector2(40, 0))
+		cam.drag(Vector2(-40, 0))
+		var now: Vector2 = cam.ground_point(middle)
+		assert_almost_eq(now.distance_to(under), 0.0, 0.6,
+			"turned %.1f: dragging the point right of the middle to it brings it there" % turned)
+
+
+func test_turning_keeps_its_angle_between_minus_and_plus_half_a_turn() -> void:
+	cam.yaw = 0.0
+	for i in 9:
+		cam.turn_by(1.0)
+		assert_between(cam.yaw, -PI, PI)
+	assert_almost_eq(cam.yaw, wrapf(9.0, -PI, PI), 0.0001)
+
+
+func test_the_right_mouse_button_turns_and_is_never_a_click() -> void:
+	watch_signals(cam)
+	var focus := cam.focus
+	cam.handle(_button(MOUSE_BUTTON_RIGHT, Vector2(100, 100), true))
+	var m := InputEventMouseMotion.new()
+	m.position = Vector2(200, 100)
+	m.relative = Vector2(100, 0)
+	assert_true(cam.handle(m))
+	cam.handle(_button(MOUSE_BUTTON_RIGHT, Vector2(200, 100), false))
+	assert_almost_eq(cam.yaw, 100 * ValleyCamera.MOUSE_TURN, 0.0001, "dragged right, it turns")
+	assert_eq(cam.focus, focus, "turning does not move what it looks at")
+	assert_signal_not_emitted(cam, "tapped")
+	m.relative = Vector2(80, 0)
+	assert_false(cam.handle(m), "let go, moving the mouse no longer turns")
+
+
+func test_two_fingers_twisting_turn_the_valley() -> void:
+	watch_signals(cam)
+	cam.handle(_touch(0, Vector2(300, 600), true))
+	cam.handle(_touch(1, Vector2(400, 600), true))
+	# The second finger goes round the first a quarter turn, as far apart.
+	cam.handle(_drag(1, Vector2(300, 700), Vector2(-100, 100)))
+	assert_almost_eq(absf(cam.yaw), PI / 2.0, 0.001, "a quarter twist turns a quarter")
+	assert_almost_eq(cam.zoom, 0.0, 0.001, "as far apart: no zoom")
+	cam.handle(_touch(1, Vector2(300, 700), false))
+	cam.handle(_touch(0, Vector2(300, 600), false))
+	assert_signal_not_emitted(cam, "tapped", "a twist is not a tap")
+
+
+func test_two_fingers_apart_in_a_line_do_not_turn() -> void:
+	cam.handle(_touch(0, Vector2(300, 600), true))
+	cam.handle(_touch(1, Vector2(400, 600), true))
+	cam.handle(_drag(1, Vector2(600, 600), Vector2(200, 0)))
+	assert_almost_eq(cam.yaw, 0.0, 0.0001)

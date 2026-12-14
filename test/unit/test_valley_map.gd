@@ -61,7 +61,9 @@ func test_map3d_reads_its_folder_or_the_default() -> void:
 	assert_eq(DevArguments.parse(PackedStringArray(["--map3d"])).map3d, "default")
 	assert_eq(DevArguments.parse(PackedStringArray(["--map3d=/a/b"])).map3d, "/a/b")
 	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1.5,-20,0.8"])).map_look, PackedFloat64Array([1.5, -20.0, 0.8]))
-	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1,2"])).map_look.size(), 0, "three numbers or nothing")
+	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1.5,-20,0.8,90"])).map_look, PackedFloat64Array([1.5, -20.0, 0.8, 90.0]), "a fourth number turns it")
+	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1,2"])).map_look.size(), 0, "three or four numbers or nothing")
+	assert_eq(DevArguments.parse(PackedStringArray(["--map-look=1,2,3,4,5"])).map_look.size(), 0, "three or four numbers or nothing")
 	assert_eq(DevArguments.parse(PackedStringArray(["--map-person=3"])).map_person, 3)
 	assert_eq(DevArguments.parse(PackedStringArray()).map_person, -1, "no card")
 
@@ -372,3 +374,42 @@ func test_touching_open_ground_closes_a_persons_card() -> void:
 	map.camera.place()
 	map.camera.tapped.emit(map.camera.unproject_position(Vector3(-2, 0, -28)))
 	assert_false(map.person_card_visible())
+
+
+func test_a_buildings_card_covers_the_map_and_its_cross_closes_it() -> void:
+	_open_valley()
+	var map := shell.map
+	map.show_card("storehouse")
+	var card := map.get_node("BuildingCard") as ValleyCard
+	assert_true(card.visible)
+	assert_eq(card.anchor_right, 1.0, "over the whole map")
+	assert_eq(card.anchor_bottom, 1.0)
+	assert_null(map.card_model(), "no models in this folder: only its words")
+	card.close_button.pressed.emit()
+	assert_false(map.card_visible())
+	assert_eq(map.shown, "", "nothing is left shown")
+
+
+func test_a_persons_card_covers_the_map_and_its_cross_closes_it() -> void:
+	_open_valley()
+	var map := shell.map
+	map.show_person(ForceLooks.PLAYER)
+	var card := map.get_node("PersonCard") as ValleyCard
+	assert_true(card.visible)
+	assert_eq(card.title.text, ValleyMap.person_name(app.game, ForceLooks.PLAYER), "their name on top")
+	assert_false(card.improve.visible, "nothing to improve on a person")
+	card.close_button.pressed.emit()
+	assert_false(map.person_card_visible())
+	assert_eq(map.shown_person, -1)
+
+
+func test_the_list_buttons_hide_under_a_card_and_come_back() -> void:
+	_open_valley()
+	var map := shell.map
+	assert_true(map.list_buttons_visible())
+	map.show_card("hall")
+	assert_false(map.list_buttons_visible(), "a building's card is alone over the map")
+	map.show_person(ForceLooks.PLAYER)
+	assert_false(map.list_buttons_visible(), "so is a person's")
+	map.close_person()
+	assert_true(map.list_buttons_visible(), "closed, they come back")

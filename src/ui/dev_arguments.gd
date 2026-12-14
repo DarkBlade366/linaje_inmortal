@@ -17,7 +17,8 @@ extends RefCounted
 ##   --start-pulse                     start guided cultivation right away
 ##   --map3d=/models/dir               the valley's 3D map with the models of that folder
 ##                                     (without it, those of art_bases/map/built, if there)
-##   --map-look=x,z,zoom               where the map's camera looks (zoom 0-1)
+##   --map-look=x,z,zoom[,turn]        where the map's camera looks (zoom 0-1,
+##                                     turn in degrees round the point)
 ##   --map-card=storehouse             with --place=map, open that building's card
 ##   --map-person=0                    with --place=map, open that person's card (0 you)
 
@@ -89,8 +90,8 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.map_card = argument.trim_prefix("--map-card=")
 		elif argument.begins_with("--map-look="):
 			var parts := argument.trim_prefix("--map-look=").split(",")
-			if parts.size() == 3:
-				parsed.map_look = PackedFloat64Array([parts[0].to_float(), parts[1].to_float(), parts[2].to_float()])
+			if parts.size() == 3 or parts.size() == 4:
+				parsed.map_look = PackedFloat64Array(Array(parts).map(func(p: String) -> float: return p.to_float()))
 		elif argument.begins_with("--map3d="):
 			parsed.map3d = argument.trim_prefix("--map3d=")
 		elif argument == "--start-pulse":

@@ -423,8 +423,8 @@ static func build_springs(bs: Skeleton3D, metas: Array, k: float) -> SpringBoneS
 			for c in ch:
 				settings.append([c, s])
 	sim.set_setting_count(settings.size())
-	# a skirt's part hung from the knee meets only the floor; a wide sleeve's bag hung from the forearm
-	# meets the body and the floor; nothing else meets the floor
+	# a skirt's part hung from the knee meets only the floor; everything else meets the body and the
+	# floor: a robe's flaps hang from the hips and, sitting, would go through the ground
 	var ground := SpringBoneCollisionPlane3D.new()
 	ground.name = "Floor"
 	sim.add_child(ground)
@@ -435,11 +435,6 @@ static func build_springs(bs: Skeleton3D, metas: Array, k: float) -> SpringBoneS
 			sim.set_enable_all_child_collisions(i, false)
 			sim.set_collision_count(i, 1)
 			sim.set_collision_path(i, 0, NodePath("Floor"))
-		elif "SleeveBag" in String(s.root):
-			pass  # every collision under the simulator: the body's capsules and the floor
-		else:
-			sim.set_exclude_collision_count(i, 1)
-			sim.set_exclude_collision_path(i, 0, NodePath("Floor"))
 		sim.set_root_bone(i, c[0])
 		sim.set_end_bone(i, c[1])
 		sim.set_extend_end_bone(i, true)

@@ -510,9 +510,11 @@ func _open_first_screen() -> void:
 	if shell != null and arguments.place != "":
 		shell.nav.choose(arguments.place)
 		var map := shell.map
-		if map != null and map.camera != null and arguments.map_look.size() == 3:
+		if map != null and map.camera != null and arguments.map_look.size() >= 3:
 			map.camera.focus = Vector2(arguments.map_look[0], arguments.map_look[1])
 			map.camera.zoom = clampf(arguments.map_look[2], 0.0, 1.0)
+			if arguments.map_look.size() == 4:
+				map.camera.yaw = deg_to_rad(arguments.map_look[3])
 			map.camera.place()
 		if map != null and ValleyMap.SITES.has(arguments.map_card):
 			map.show_card(arguments.map_card)

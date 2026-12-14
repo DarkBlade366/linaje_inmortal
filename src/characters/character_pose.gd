@@ -158,7 +158,7 @@ static func hips_position(bs: Skeleton3D, shift: Vector3, of_height: float) -> V
 const POSES := {
 	# Sitting cross-legged on the ground, back straight, hands on the knees.
 	"meditate": {
-		"hips": 0.16,
+		"hips": 0.21,
 		"dirs": {
 			"J_Bip_L_UpperLeg": Vector3(0.62, -0.12, 0.78), "J_Bip_R_UpperLeg": Vector3(-0.62, -0.12, 0.78),
 			"J_Bip_L_LowerLeg": Vector3(-0.86, -0.02, -0.5), "J_Bip_R_LowerLeg": Vector3(0.86, 0.06, -0.5),

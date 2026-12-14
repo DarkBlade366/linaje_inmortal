@@ -1,8 +1,9 @@
 class_name ValleyMap
 extends Control
 ## The valley seen in 3D, to move around and touch. Touching a building
-## shows a card with its name and what can be done there: going to the place
-## it belongs to, or to the list where buildings are improved.
+## shows its card over the whole map (ValleyCard): the building floating in
+## 3D, where it stands, what it gives or holds, its improvement and where it
+## leads. Touching a person shows theirs: them large in 3D and who they are.
 ##
 ## The world is built the first time the map is shown, not before: it takes
 ## a few seconds.
@@ -60,24 +61,15 @@ var _lit := false
 var _dresser: CharacterDresser
 var _people_for := ""
 var _models_dir: String
-var _card: PanelContainer
-var _card_title: Label
-var _card_line: Label
-var _card_go: Button
-var _card_text: Label
-var _card_improve: Button
-var _card_why: Label
+var _card: ValleyCard
 var _rules: GameRules
 var _table: RealmTable
 ## The person whose card is shown (their id), or -1.
 var shown_person := -1
-var _person_card: PanelContainer
-var _person_name: Label
-var _person_lines: Label
-var _portrait_box: SubViewportContainer
-var _portrait_view: SubViewport
-var _portrait_figure: Node3D
+var _person_card: ValleyCard
 var _events: Button
+# The list's buttons over the map, hidden while a card is up.
+var _buttons: Control
 var _holder: Node3D
 
 
@@ -114,9 +106,10 @@ func _ready() -> void:
 	camera = ValleyCamera.new()
 	_holder.add_child(camera)
 	camera.tapped.connect(_on_tapped)
+	# The list's buttons first: the cards, over the whole map, cover them.
+	_build_list_button()
 	_build_card()
 	_build_person_card()
-	_build_list_button()
 
 
 ## Builds the valley if it is not built yet.
@@ -281,47 +274,47 @@ func _on_tapped(at: Vector2) -> void:
 		show_card(site)
 
 
-## Shows the card of a building.
+## Shows the card of a building, with a copy of it floating above.
 func show_card(site: String) -> void:
 	close_person()
 	var info: Array = SITES[site]
 	shown = site
-	_card_title.text = info[0]
-	_card_go.text = info[1]
+	_card.title.text = info[0]
+	_card.go.text = info[1]
 	_fill_card()
-	_card.visible = true
+	_card.open(world.building_copy(site, _game.state) if world != null else null)
 
 
 # What the card of the building shown says now.
 func _fill_card() -> void:
 	if shown.is_empty():
 		return
-	_card_line.text = level_line(shown, _game)
-	_card_line.visible = not _card_line.text.is_empty()
-	_card_text.text = card_text(shown, _game)
-	_card_text.visible = not _card_text.text.is_empty()
+	_card.line.text = level_line(shown, _game)
+	_card.line.visible = not _card.line.text.is_empty()
+	_card.text.text = card_text(shown, _game)
+	_card.text.visible = not _card.text.text.is_empty()
 	var raised := BUILDINGS.has(shown) and not BuildingInfo.finished(_game, BUILDINGS[shown])
-	_card_improve.visible = raised
-	_card_why.visible = false
+	_card.improve.visible = raised
+	_card.why.visible = false
 	if raised:
 		var which: BuildingRules.Building = BUILDINGS[shown]
-		_card_improve.text = BuildingInfo.improve_text(_game, which)
+		_card.improve.text = BuildingInfo.improve_text(_game, which)
 		var why := BuildingInfo.refusal_text(_game, _rules, which)
-		_card_improve.disabled = not why.is_empty()
-		_card_why.text = why
-		_card_why.visible = not why.is_empty()
+		_card.improve.disabled = not why.is_empty()
+		_card.why.text = why
+		_card.why.visible = not why.is_empty()
 
 
 func improve_button() -> Button:
-	return _card_improve
+	return _card.improve
 
 
 func card_text_shown() -> String:
-	return _card_text.text
+	return _card.text.text
 
 
 func card_why() -> String:
-	return _card_why.text if _card_why.visible else ""
+	return _card.why.text if _card.why.visible else ""
 
 
 func _improve() -> void:
@@ -330,28 +323,36 @@ func _improve() -> void:
 	if _game.improve(BUILDINGS[shown]) == BuildingRules.Refusal.NONE:
 		SoundBoard.cue("coins")
 		refresh()
+		# The building may have risen a level: show the new one.
+		if _card.visible and world != null:
+			_card.open(world.building_copy(shown, _game.state))
 	_fill_card()
 
 
 func close_card() -> void:
 	shown = ""
-	_card.visible = false
+	_card.close()
 
 
 func card_visible() -> bool:
 	return _card.visible
 
 
+## The 3D building the card shows, or null.
+func card_model() -> Node3D:
+	return _card.model
+
+
 func card_title() -> String:
-	return _card_title.text
+	return _card.title.text
 
 
 func card_line_text() -> String:
-	return _card_line.text
+	return _card.line.text
 
 
 func card_button() -> Button:
-	return _card_go
+	return _card.go
 
 
 ## What the card says of a building's state, or "" for one without levels.
@@ -391,53 +392,13 @@ func _go() -> void:
 
 
 func _build_card() -> void:
-	_card = PanelContainer.new()
-	_card.add_theme_stylebox_override("panel", Style.sheet())
-	_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_card.offset_left = -260
-	_card.offset_right = 260
-	_card.offset_top = -40
-	_card.offset_bottom = -40
-	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_card.visible = false
+	_card = ValleyCard.new()
+	_card.name = "BuildingCard"
 	add_child(_card)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
-	_card.add_child(column)
-	_card_title = Label.new()
-	_card_title.add_theme_font_size_override("font_size", Style.SIZE_HEADING)
-	_card_title.add_theme_color_override("font_color", Style.GOLD)
-	column.add_child(_card_title)
-	_card_line = Label.new()
-	_card_line.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-	_card_line.add_theme_color_override("font_color", Style.INK_DIM)
-	column.add_child(_card_line)
-	_card_text = Label.new()
-	_card_text.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-	_card_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_card_text.custom_minimum_size = Vector2(480, 0)
-	column.add_child(_card_text)
-	_card_improve = Button.new()
-	_card_improve.add_theme_font_size_override("font_size", Style.SIZE_BODY)
-	_card_improve.pressed.connect(_improve)
-	column.add_child(_card_improve)
-	_card_why = Label.new()
-	_card_why.add_theme_font_size_override("font_size", Style.SIZE_TINY)
-	_card_why.add_theme_color_override("font_color", Style.EMBER)
-	_card_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_card_why)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	column.add_child(row)
-	_card_go = Button.new()
-	_card_go.add_theme_font_size_override("font_size", Style.SIZE_BODY)
-	_card_go.pressed.connect(_go)
-	row.add_child(_card_go)
-	var close := Button.new()
-	close.text = "Cerrar"
-	close.add_theme_font_size_override("font_size", Style.SIZE_BODY)
-	close.pressed.connect(close_card)
-	row.add_child(close)
+	_card.improve.pressed.connect(_improve)
+	_card.go.pressed.connect(_go)
+	_card.closed.connect(func() -> void: shown = "")
+	_card.visibility_changed.connect(_show_buttons)
 
 
 ## The person of the force under a point of the screen (their id), or -1:
@@ -458,33 +419,28 @@ func person_at(screen_point: Vector2) -> int:
 	return best
 
 
-## Shows the card of a person: their portrait in large and who they are.
+## Shows the card of a person: them in large in 3D and who they are.
 func show_person(id: int) -> void:
+	close_card()
 	var look := _look_of(id)
 	shown_person = id
-	_person_name.text = person_name(_game, id)
-	_person_lines.text = "\n".join(person_lines(_game, _table, id))
-	if _portrait_figure != null:
-		_portrait_figure.queue_free()
-		_portrait_figure = null
-	_portrait_box.visible = false
+	_person_card.title.text = person_name(_game, id)
+	# The first line, who they are, goes under the name; the rest below.
+	var lines := person_lines(_game, _table, id)
+	_person_card.line.text = lines[0] if not lines.is_empty() else ""
+	_person_card.text.text = "\n".join(lines.slice(1))
+	var figure: Node3D = null
 	if _dresser != null and not look.is_empty():
-		_portrait_figure = _dresser.dress(look)
-		if _portrait_figure != null:
-			_portrait_view.add_child(_portrait_figure)
-			CharacterDresser.play(_portrait_figure, "idle")
-			_frame_portrait(look)
-			_portrait_box.visible = true
-	_person_card.visible = true
+		figure = _dresser.dress(look)
+	_person_card.open(figure, true)
+	if figure != null:
+		CharacterDresser.play(figure, "idle")
 
 
 func close_person() -> void:
 	shown_person = -1
 	if _person_card != null:
-		_person_card.visible = false
-	if _portrait_figure != null:
-		_portrait_figure.queue_free()
-		_portrait_figure = null
+		_person_card.close()
 
 
 func person_card_visible() -> bool:
@@ -492,7 +448,12 @@ func person_card_visible() -> bool:
 
 
 func person_text() -> String:
-	return _person_name.text + "\n" + _person_lines.text
+	return "\n".join([_person_card.title.text, _person_card.line.text, _person_card.text.text])
+
+
+## The 3D person the card shows, or null.
+func person_model() -> Node3D:
+	return _person_card.model
 
 
 func _look_of(id: int) -> Dictionary:
@@ -534,81 +495,33 @@ static func person_lines(game: Game, table: RealmTable, id: int) -> PackedString
 	return lines
 
 
-# The portrait's camera on the chest and head, wherever this body has them:
-# a child's head is lower.
-func _frame_portrait(look: Dictionary) -> void:
-	var tall := 1.0 if look.get("body", "") in ["nino", "nina"] else 1.55
-	var cam := _portrait_view.get_node("Camera") as Camera3D
-	cam.look_at_from_position(Vector3(0, tall * 0.88, 1.5 * tall / 1.55 + 0.3), Vector3(0, tall * 0.82, 0))
-
-
 func _build_person_card() -> void:
-	_person_card = PanelContainer.new()
-	_person_card.add_theme_stylebox_override("panel", Style.sheet())
-	_person_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_person_card.offset_left = -280
-	_person_card.offset_right = 280
-	_person_card.offset_top = -40
-	_person_card.offset_bottom = -40
-	_person_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_person_card.visible = false
+	_person_card = ValleyCard.new()
+	_person_card.name = "PersonCard"
+	_person_card.improve.visible = false
+	_person_card.why.visible = false
+	_person_card.go.name = "SheetButton"
+	_person_card.go.text = "Ver ficha"
 	add_child(_person_card)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	_person_card.add_child(column)
-	_portrait_box = SubViewportContainer.new()
-	_portrait_box.stretch = true
-	_portrait_box.custom_minimum_size = Vector2(520, 460)
-	column.add_child(_portrait_box)
-	_portrait_view = SubViewport.new()
-	_portrait_view.own_world_3d = true
-	_portrait_view.transparent_bg = true
-	_portrait_view.msaa_3d = Viewport.MSAA_4X
-	_portrait_box.add_child(_portrait_view)
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_CLEAR_COLOR
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(1, 1, 1)
-	e.ambient_light_energy = 0.6
-	env.environment = e
-	_portrait_view.add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-30, 25, 0)
-	_portrait_view.add_child(sun)
-	var cam := Camera3D.new()
-	cam.name = "Camera"
-	cam.fov = 30.0
-	_portrait_view.add_child(cam)
-	_person_name = Label.new()
-	_person_name.add_theme_font_size_override("font_size", Style.SIZE_HEADING)
-	_person_name.add_theme_color_override("font_color", Style.GOLD)
-	column.add_child(_person_name)
-	_person_lines = Label.new()
-	_person_lines.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-	_person_lines.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_person_lines)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	column.add_child(row)
-	var sheet := Button.new()
-	sheet.name = "SheetButton"
-	sheet.text = "Ver ficha"
-	sheet.add_theme_font_size_override("font_size", Style.SIZE_BODY)
-	sheet.pressed.connect(func() -> void:
+	_person_card.go.pressed.connect(func() -> void:
 		var id := shown_person
 		close_person()
 		member_asked.emit(id))
-	row.add_child(sheet)
-	var close := Button.new()
-	close.text = "Cerrar"
-	close.add_theme_font_size_override("font_size", Style.SIZE_BODY)
-	close.pressed.connect(close_person)
-	row.add_child(close)
+	_person_card.closed.connect(func() -> void: shown_person = -1)
+	_person_card.visibility_changed.connect(_show_buttons)
+
+
+# The list's buttons show only with no card up.
+func _show_buttons() -> void:
+	_buttons.visible = not (_card.visible or _person_card.visible)
+
+
+func list_buttons_visible() -> bool:
+	return _buttons.visible
 
 
 func person_sheet_button() -> Button:
-	return _person_card.find_child("SheetButton", true, false) as Button
+	return _person_card.go
 
 
 ## Shows how many events wait in the valley: a banner that opens them, or
@@ -635,7 +548,12 @@ func _build_list_button() -> void:
 	_events.visible = false
 	_on_paper(_events)
 	_events.pressed.connect(func() -> void: list_asked.emit())
-	add_child(_events)
+	_buttons = Control.new()
+	_buttons.name = "Buttons"
+	_buttons.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_buttons)
+	_buttons.add_child(_events)
 	var b := Button.new()
 	b.name = "ListButton"
 	b.text = "Sucesos y edificios"
@@ -647,7 +565,7 @@ func _build_list_button() -> void:
 	b.offset_bottom = 70
 	b.pressed.connect(func() -> void: list_asked.emit())
 	_on_paper(b)
-	add_child(b)
+	_buttons.add_child(b)
 
 
 # A button over the map stands on the game's dark paper, to read over clouds
