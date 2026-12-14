@@ -72,6 +72,47 @@ static func open_ground(p: Vector2) -> bool:
 	return true
 
 
+## How far a walker's middle keeps from a piece of decor's middle, from a
+## building's walls and from the bridge's railings.
+const DECOR_BODY := 0.55
+const WALL_BODY := 0.15
+const RAIL_BODY := 0.3
+# Whether each quarter-metre cell can be walked, worked out when first asked.
+static var _walkable := {}
+
+
+## Whether someone may take a step onto p: the valley's floor (the gate's way
+## out a little past it), off the water but on the bridge's deck between its
+## railings, out of the buildings and clear of the decor.
+static func walkable(p: Vector2) -> bool:
+	var cell := Vector2i(floori(p.x * 4.0), floori(p.y * 4.0))
+	if not _walkable.has(cell):
+		_walkable[cell] = _walkable_at((Vector2(cell) + Vector2(0.5, 0.5)) / 4.0)
+	return _walkable[cell]
+
+
+static func _walkable_at(p: Vector2) -> bool:
+	if L.outside(p) > 0.12:
+		return false
+	var b := p - L.BRIDGE
+	if absf(b.y) < L.BRIDGE_HALF and absf(b.x) < L.BRIDGE_WIDE + 0.6:
+		# On the deck between its railings; over the railings, where the
+		# water is under them, nobody (beside the approaches is plain land).
+		if absf(b.x) < L.BRIDGE_WIDE - RAIL_BODY:
+			return true
+		if L.water_dist(p) < 1.5:
+			return false
+	if L.water_dist(p) < 0.2:
+		return false
+	for s: String in SOLID:
+		if L.site(s).rect().grow(WALL_BODY).has_point(p):
+			return false
+	for d: Vector2 in _decor_points():
+		if d.distance_to(p) < DECOR_BODY:
+			return false
+	return true
+
+
 ## Whether the straight line from a to b crosses nothing (its first metre,
 ## at a door on a building's edge, aside).
 static func clear_line(a: Vector2, b: Vector2) -> bool:

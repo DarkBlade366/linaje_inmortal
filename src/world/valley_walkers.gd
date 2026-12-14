@@ -73,9 +73,21 @@ const JOIN := 4.0
 ## Two path points this close are one.
 const SAME := 0.3
 const SPEED := 1.1
-## How far apart the lanes are, and how many there are each way.
+## How far apart the lanes are, and how many there are each way. Everyone
+## keeps to the right of their way, so two going opposite ways never share a
+## lane; on the bridge's narrow deck, one lane each way, by its middle.
 const LANE := 0.45
 const LANES := 2
+const BRIDGE_LANE := 0.4
+## How far ahead someone looks for others in their way, how quickly they
+## step aside (a share of their pace), and how close they follow someone
+## slower going their way.
+const LOOK := 2.2
+const DODGE := 0.8
+const FOLLOW := 1.2
+## After this long held up, someone goes on for a moment regardless.
+const HELD_UP := 2.0
+const PUSH_ON := 1.0
 
 
 class Walker:
@@ -104,6 +116,10 @@ class Walker:
 	var _then: Array = []
 	# Back from the mountains: to the storehouse next, carrying.
 	var _bringing := false
+	# How long they have been held up without moving on, and how long they
+	# go on regardless after being held up too long.
+	var _held_up := 0.0
+	var _pushing_on := 0.0
 
 	func moving() -> bool:
 		return next < route.size()
@@ -128,7 +144,7 @@ func add(work: String = "", player := false) -> Walker:
 	w.work = work if JOBS.has(work) else ""
 	w.player = player
 	w.speed = SPEED * _rng.randf_range(0.85, 1.15)
-	w.lane = LANE * (1 + _rng.randi_range(0, LANES - 1)) * (1.0 if _rng.randf() < 0.5 else -1.0)
+	w.lane = LANE * (1 + _rng.randi_range(0, LANES - 1))
 	walkers.append(w)
 	var act := _next_activity(w)
 	var spot := _take_spot(w, act.place)
@@ -182,8 +198,13 @@ func _keep_apart() -> void:
 				var share_a := 0.5
 				if a.moving() != b.moving():
 					share_a = 1.0 if a.moving() else 0.0
-				a.at -= dir * gap * share_a
-				b.at += dir * gap * (1.0 - share_a)
+				# Never pushed onto something they may not stand on.
+				var to_a := a.at - dir * gap * share_a
+				var to_b := b.at + dir * gap * (1.0 - share_a)
+				if ValleyPlaces.walkable(to_a) or not ValleyPlaces.walkable(a.at):
+					a.at = to_a
+				if ValleyPlaces.walkable(to_b) or not ValleyPlaces.walkable(b.at):
+					b.at = to_b
 
 
 func _step(w: Walker, delta: float) -> void:
@@ -203,11 +224,59 @@ func _step(w: Walker, delta: float) -> void:
 			w.at = target
 			left -= d
 			w.next += 1
-		else:
-			w.at += to / d * left
-			left = 0.0
+			continue
+		var dir := to / d
+		var pace := left / delta
+		var aside := _way_clear(w, dir) if w._pushing_on <= 0.0 else Vector2(0.0, w.speed)
+		pace = minf(pace, aside.y)
+		# Two waiting for each other would wait for ever: whoever is held up
+		# too long goes on a moment regardless.
+		w._pushing_on = maxf(0.0, w._pushing_on - delta)
+		w._held_up = w._held_up + delta if pace < 0.05 else 0.0
+		if w._held_up > HELD_UP:
+			w._held_up = 0.0
+			w._pushing_on = PUSH_ON
+		var move := dir * pace * delta
+		if aside.x != 0.0:
+			move += Vector2(-dir.y, dir.x) * aside.x * DODGE * w.speed * delta
+		# The way itself is always free to walk (paths, and clear lines to
+		# the spots); a step aside off it only onto free ground: never into
+		# a building, the water, the decor or the bridge's railings.
+		w.at += move if ValleyPlaces.walkable(w.at + move) else dir * pace * delta
+		left = 0.0
 	if not w.moving():
 		_arrive(w)
+
+
+# Who is in w's way going along dir, and what w does about it: Vector2(the
+# side to step to, +1 right of the way, -1 left, 0 none; the pace to keep).
+# Someone coming the other way, or standing, within LOOK ahead and about as
+# wide as two people sideways: step aside, away from them (both to their
+# right when head on). Someone slower going the same way: follow at their
+# pace, and stop short of them.
+func _way_clear(w: Walker, dir: Vector2) -> Vector2:
+	var right := Vector2(-dir.y, dir.x)
+	var side := 0.0
+	var pace := w.speed
+	var nearest := LOOK
+	for o in walkers:
+		if o == w or o.inside:
+			continue
+		var rel := o.at - w.at
+		var ahead := rel.dot(dir)
+		if ahead <= 0.0 or ahead > LOOK:
+			continue
+		var across := rel.dot(right)
+		if absf(across) > GAP + 0.15:
+			continue
+		if o.moving() and o.facing.dot(dir) > 0.85:
+			if ahead < FOLLOW:
+				pace = minf(pace, 0.0 if ahead < GAP + 0.1 else o.speed * 0.95)
+			continue
+		if ahead < nearest:
+			nearest = ahead
+			side = -signf(across) if absf(across) > 0.05 else 1.0
+	return Vector2(side, pace)
 
 
 # Got there: does what they came for.
@@ -349,7 +418,27 @@ func _lane_point(w: Walker, i: int) -> Vector2:
 	var side := Vector2(-a.y, a.x) + Vector2(-b.y, b.x)
 	if side.length() < 0.001:
 		side = Vector2(-a.y, a.x)
-	return r[i] + side.normalized() * w.lane
+	var lane := w.lane if deck_height(r[i]) == null else minf(w.lane, BRIDGE_LANE)
+	# Where the lane would brush something (a wall's corner by the path, a
+	# lantern beside it), it narrows, down to the path's middle: the way
+	# there from the last point and on to the next stays clear.
+	var out := side.normalized()
+	while lane > 0.01:
+		var p := r[i] + out * lane
+		var off := p - r[i]
+		if _walkable_line(r[i - 1] + off, p) and _walkable_line(p, r[i + 1] + off):
+			return p
+		lane -= LANE * 0.5
+	return r[i]
+
+
+# Whether every point of the line from a to b, every half metre, can be walked.
+static func _walkable_line(a: Vector2, b: Vector2) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 0.5))
+	for k in n + 1:
+		if not ValleyPlaces.walkable(a.lerp(b, float(k) / n)):
+			return false
+	return true
 
 
 ## How high the ground a walker stands on is: the terrain's, or the bridge's

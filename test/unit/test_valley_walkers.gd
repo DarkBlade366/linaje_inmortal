@@ -309,3 +309,119 @@ func test_who_meditates_sits_together_from_the_middle_out() -> void:
 	var a := walkers._take_spot(walkers.add(), "meditation")
 	var b := walkers._take_spot(walkers.add(), "meditation")
 	assert_true(a in [0, 1] and b in [0, 1] and a != b, "the two nearest the middle: %d, %d" % [a, b])
+
+
+# --- getting out of each other's way ----------------------------------------------
+
+# Someone set walking along these points (their lane given), to stand at the
+# end a long while.
+func _walking(points: Array, lane: float, speed := ValleyWalkers.SPEED) -> ValleyWalkers.Walker:
+	var w := walkers.add()
+	w.route = PackedVector2Array(points)
+	w.at = w.route[0]
+	w.next = 1
+	w.lane = lane
+	w.speed = speed
+	w.inside = false
+	w._then = ["idle", false, 1000.0]
+	return w
+
+
+# Runs until both have stopped (or a minute), giving the closest they came.
+func _closest_until_still(a: ValleyWalkers.Walker, b: ValleyWalkers.Walker) -> float:
+	var closest := INF
+	for i in 600:
+		walkers.step(0.1)
+		closest = minf(closest, a.at.distance_to(b.at))
+		if not a.moving() and not b.moving():
+			break
+	return closest
+
+
+func test_two_coming_head_on_step_aside_and_pass() -> void:
+	# The same middle of the path, no lanes: they would walk into each other.
+	var a := _walking([Vector2(20, -12.5), Vector2(30, -12.5)], 0.0)
+	var b := _walking([Vector2(30, -12.5), Vector2(20, -12.5)], 0.0)
+	var closest := _closest_until_still(a, b)
+	assert_false(a.moving() or b.moving(), "both got through")
+	assert_gt(closest, ValleyWalkers.GAP * 0.9, "they passed, not through each other: %s" % closest)
+	assert_lt(a.at.distance_to(Vector2(30, -12.5)), 0.6)
+	assert_lt(b.at.distance_to(Vector2(20, -12.5)), 0.6)
+
+
+func test_someone_standing_in_the_way_is_walked_round_not_shoved() -> void:
+	var still := walkers.add()
+	still.route = PackedVector2Array()
+	still.next = 0
+	still.inside = false
+	still.wait = 1000.0
+	still.at = Vector2(25, -12.5)
+	var w := _walking([Vector2(20, -12.5), Vector2(30, -12.5)], 0.0)
+	var closest := _closest_until_still(w, still)
+	assert_false(w.moving(), "got past")
+	assert_eq(still.at, Vector2(25, -12.5), "the one standing did not move")
+	assert_gt(closest, ValleyWalkers.GAP * 0.9, "went round them: %s" % closest)
+
+
+func test_behind_someone_slower_they_follow() -> void:
+	var slow := _walking([Vector2(20, -12.5), Vector2(32, -12.5)], 0.0, 0.5)
+	var fast := _walking([Vector2(18.5, -12.5), Vector2(32, -12.5)], 0.0, 1.2)
+	var closest := INF
+	for i in 300:
+		walkers.step(0.1)
+		if fast.moving() and slow.moving():
+			closest = minf(closest, fast.at.distance_to(slow.at))
+	assert_gt(closest, ValleyWalkers.GAP * 0.9, "never into the back of them: %s" % closest)
+
+
+func test_on_the_bridge_each_keeps_to_its_side() -> void:
+	var north := L.BRIDGE - Vector2(0, L.BRIDGE_HALF + 1.0)
+	var south := L.BRIDGE + Vector2(0, L.BRIDGE_HALF + 1.0)
+	var a := _walking([north, L.BRIDGE - Vector2(0, L.BRIDGE_HALF), L.BRIDGE + Vector2(0, L.BRIDGE_HALF), south], 0.9)
+	var b := _walking([south, L.BRIDGE + Vector2(0, L.BRIDGE_HALF), L.BRIDGE - Vector2(0, L.BRIDGE_HALF), north], 0.9)
+	var closest := INF
+	for i in 400:
+		walkers.step(0.1)
+		closest = minf(closest, a.at.distance_to(b.at))
+		for w: ValleyWalkers.Walker in [a, b]:
+			if ValleyWalkers.deck_height(w.at) != null and absf(w.at.y - L.BRIDGE.y) < L.BRIDGE_HALF - 0.5:
+				assert_lt(absf(w.at.x - L.BRIDGE.x), L.BRIDGE_WIDE - ValleyPlaces.RAIL_BODY + 0.01, "off the railings")
+		var on_a := ValleyWalkers.deck_height(a.at) != null
+		var on_b := ValleyWalkers.deck_height(b.at) != null
+		if on_a and on_b and absf(a.at.y - b.at.y) < 1.5:
+			assert_ne(signf(a.at.x - L.BRIDGE.x), signf(b.at.x - L.BRIDGE.x), "each on its own side of the deck")
+	assert_gt(closest, ValleyWalkers.GAP * 0.9, "they crossed without touching: %s" % closest)
+	assert_false(a.moving() or b.moving(), "both crossed")
+
+
+func test_nobody_steps_aside_onto_something_or_gets_stuck() -> void:
+	for i in 14:
+		walkers.add(["", "vein", "fields", "guard", "hall", "house", "gate"][i % 7])
+	var still_for := {}
+	var last := {}
+	_run(1200.0, func() -> void:
+		for k in walkers.walkers.size():
+			var w := walkers.walkers[k]
+			if w.inside or not w.moving():
+				still_for[k] = 0.0
+				continue
+			# Off free ground only on its own way (a path may brush a wall's corner).
+			if not ValleyPlaces.walkable(w.at):
+				var on_way := L.dist_to(w.route, w.at) < 0.5
+				if not on_way:
+					still_for["off %d" % k] = w.at
+			still_for[k] = still_for.get(k, 0.0) + 0.1 if last.get(k, Vector2.INF).distance_to(w.at) < 0.001 else 0.0
+			if still_for[k] > 5.0:
+				still_for["stuck %d" % k] = w.at
+			last[k] = w.at)
+	var bad := still_for.keys().filter(func(k: Variant) -> bool: return k is String)
+	assert_eq(bad, [], "%s" % [bad.map(func(k: String) -> String: return "%s %s" % [k, still_for[k]])])
+
+
+func test_walkable_ground() -> void:
+	assert_true(ValleyPlaces.walkable(L.BRIDGE), "the bridge's deck")
+	assert_false(ValleyPlaces.walkable(L.BRIDGE + Vector2(L.BRIDGE_WIDE - 0.1, 0)), "its railing")
+	assert_false(ValleyPlaces.walkable(L.LAKE), "the lake")
+	assert_false(ValleyPlaces.walkable(L.site("hall").rect().get_center()), "the hall")
+	assert_false(ValleyPlaces.walkable(ValleyPieces.decor()[0].at), "a %s" % ValleyPieces.decor()[0].node)
+	assert_true(ValleyPlaces.walkable(ValleyWalkers.DOORS["gate"]), "the way out by the gate")
