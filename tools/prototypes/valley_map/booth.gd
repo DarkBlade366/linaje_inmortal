@@ -4,7 +4,7 @@ extends SceneTree
 ## map's angle (as the phone shows it) and from around.
 ## Run:  godot --path . -s tools/prototypes/valley_map/booth.gd -- <out_dir> <a.glb> [<b.glb> ...]
 
-const LOOK := preload("res://tools/prototypes/valley_map/look.gd")
+const LOOK := preload("res://src/world/look.gd")
 const GRASS := "res://art_bases/map/tex_grass.jpeg"
 const MAP_PITCH := 50.0
 ## name, size, yaw (0 = in front), pitch, distance, height looked at,

@@ -78,7 +78,7 @@ func test_no_building_is_in_the_water_or_on_its_banks() -> void:
 func test_the_lake_and_its_banks_lie_on_the_floor() -> void:
 	for k in 32:
 		var a := TAU * k / 32
-		var p := L.LAKE + Vector2(cos(a), sin(a)) * (L.LAKE_R + L.RIVER_BANK)
+		var p := L.LAKE + Vector2(cos(a), sin(a)) * (L.lake_radius(Vector2(cos(a), sin(a))) + L.RIVER_BANK)
 		assert_eq(L.outside(p), 0.0, "lake bank at %s off the floor" % p)
 
 
@@ -162,3 +162,16 @@ func test_distance_helpers_at_their_edges() -> void:
 	assert_lt(L.water_dist(L.LAKE), 0.0)
 	assert_eq(L.outside(L.FLOOR_CENTRE), 0.0)
 	assert_gt(L.outside(Vector2(200, 0)), 1.0)
+
+
+func test_the_lake_shore_wanders_but_stays_near_its_radius() -> void:
+	var lo := INF
+	var hi := 0.0
+	for k in 64:
+		var a := TAU * k / 64
+		var r := L.lake_radius(Vector2(cos(a), sin(a)))
+		lo = minf(lo, r)
+		hi = maxf(hi, r)
+	assert_gt(hi - lo, L.LAKE_R * 0.2, "the shore is still a circle")
+	assert_gt(lo, L.LAKE_R * 0.7)
+	assert_lt(hi, L.LAKE_R * 1.3)

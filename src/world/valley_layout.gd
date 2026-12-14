@@ -150,7 +150,14 @@ static func river_tangent(p: Vector2) -> Vector2:
 ## How far a point is from the water's bed edge: negative over the flat bed,
 ## between 0 and RIVER_BANK on the banks, more on dry ground.
 static func water_dist(p: Vector2) -> float:
-	return minf(river_dist(p) - RIVER_HALF, p.distance_to(LAKE) - LAKE_R)
+	return minf(river_dist(p) - RIVER_HALF, p.distance_to(LAKE) - lake_radius(p - LAKE))
+
+
+## The lake's radius towards a direction: LAKE_R give or take a quarter, so
+## its shore wanders instead of drawing a circle.
+static func lake_radius(dir: Vector2) -> float:
+	var a := dir.angle()
+	return LAKE_R * (1.0 + 0.16 * sin(3.0 * a + 0.7) + 0.08 * sin(5.0 * a + 2.1))
 
 
 static func path_dist(p: Vector2) -> float:

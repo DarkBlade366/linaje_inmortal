@@ -65,7 +65,7 @@ func test_the_river_and_lake_lie_under_water_and_their_banks_above() -> void:
 	assert_lt(terrain.height(L.LAKE), L.WATER_Y)
 	for k in 16:
 		var a := TAU * k / 16
-		var rim := L.LAKE + Vector2(cos(a), sin(a)) * (L.LAKE_R + L.RIVER_BANK + 0.5)
+		var rim := L.LAKE + Vector2(cos(a), sin(a)) * (L.lake_radius(Vector2(cos(a), sin(a))) + L.RIVER_BANK + 0.5)
 		if L.water_dist(rim) < L.RIVER_BANK:
 			continue  # where the river flows in or out
 		assert_gt(terrain.height(rim), L.WATER_Y + 0.5, "lake rim too low at %s" % rim)

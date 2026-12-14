@@ -1,5 +1,6 @@
 extends RefCounted
-## The valley's light and sky, shared by the map prototype and the photo booth.
+## The valley's light and sky and its painted look, shared by the game, the map
+## prototype and the photo booth.
 
 
 static func environment(world: Node3D) -> void:
@@ -42,8 +43,8 @@ static func environment(world: Node3D) -> void:
 	world.add_child(sun)
 
 
-const PAINTED := "res://tools/prototypes/valley_map/painted.gdshader"
-const OUTLINE := "res://tools/prototypes/valley_map/outline.gdshader"
+const PAINTED := "res://src/world/painted.gdshader"
+const OUTLINE := "res://src/world/outline.gdshader"
 static var _shaders := {}
 
 

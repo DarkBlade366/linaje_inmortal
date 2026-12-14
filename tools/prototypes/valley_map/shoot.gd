@@ -6,7 +6,7 @@ extends SceneTree
 const T := preload("res://tools/prototypes/valley_map/terrain.gd")
 const D := preload("res://tools/prototypes/valley_map/dressing.gd")
 const L := preload("res://tools/prototypes/valley_map/layout.gd")
-const LOOK := preload("res://tools/prototypes/valley_map/look.gd")
+const LOOK := preload("res://src/world/look.gd")
 
 const SIZE := Vector2i(720, 1280)
 ## Camera tilt (degrees below the horizon) and horizontal field of view.
