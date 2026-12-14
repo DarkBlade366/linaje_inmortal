@@ -84,7 +84,8 @@ static func unread(state: GameState, section: int = -1) -> int:
 	return count
 
 
-## The notices of a section, newest first, those that wait before the rest.
+## The notices of a section: what waits first, then the unread, then the
+## read; each part newest first.
 static func of_section(state: GameState, section: Notice.Section) -> Array[Notice]:
 	var found: Array[Notice] = []
 	for notice in state.notices:
@@ -93,6 +94,8 @@ static func of_section(state: GameState, section: Notice.Section) -> Array[Notic
 	found.sort_custom(func(a: Notice, b: Notice) -> bool:
 		if a.pending != b.pending:
 			return a.pending
+		if a.read != b.read:
+			return not a.read
 		return a.id > b.id)
 	return found
 
@@ -106,6 +109,24 @@ static func sections(state: GameState) -> Array[Notice.Section]:
 				shown.append(section)
 				break
 	return shown
+
+
+## Marks one notice as read, once it was opened. What waits stays unread:
+## it is done by doing what it asks.
+static func mark_read(notice: Notice) -> void:
+	if not notice.pending:
+		notice.read = true
+
+
+## Where the event a notice waits for stands among the pending events, or -1
+## once it is decided.
+static func event_index(state: GameState, notice: Notice) -> int:
+	if notice.kind != Notice.EVENT:
+		return -1
+	for i in state.events.size():
+		if event_key(state.events[i]) == notice.key:
+			return i
+	return -1
 
 
 ## Marks a section's notices as read. Those that wait stay unread: they are

@@ -46,6 +46,12 @@ var map_card: String = ""
 ## The person whose card the map opens (0 the player), or -1.
 var map_person: int = -1
 var map_menu: bool = false
+## Hours the game behaves as if it had been closed, before showing it.
+var away_hours: float = 0.0
+## Opens the list of notices.
+var notices: bool = false
+## Opens the first notice of the list whole.
+var notice_open: bool = false
 
 
 ## Reads the command line. In a released game it reads nothing.
@@ -88,6 +94,13 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.map3d = "default"
 		elif argument == "--map-menu":
 			parsed.map_menu = true
+		elif argument == "--notices":
+			parsed.notices = true
+		elif argument == "--notice-open":
+			parsed.notices = true
+			parsed.notice_open = true
+		elif argument.begins_with("--away="):
+			parsed.away_hours = maxf(float(argument.trim_prefix("--away=")), 0.0)
 
 		elif argument.begins_with("--map-person="):
 			parsed.map_person = int(argument.trim_prefix("--map-person="))

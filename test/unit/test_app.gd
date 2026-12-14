@@ -1162,7 +1162,8 @@ func test_the_resources_float_over_the_top_with_no_band() -> void:
 		assert_eq(place.offset_top, float(ResourceBar.HEIGHT), "%s starts below the resources" % place.name)
 	assert_eq(shell.resources.mouse_filter, Control.MOUSE_FILTER_IGNORE, "touches go through to the map")
 	shell.nav.choose(GameShell.PLACE_FAMILY)
-	assert_eq(shell.resources.get_index(), shell.nav.get_index() - 1, "the resources over the place shown")
+	assert_gt(shell.resources.get_index(), shell.family.get_index(), "the resources over the place shown")
+	assert_lt(shell.resources.get_index(), shell.nav.get_index(), "under the round buttons")
 
 
 func test_the_round_buttons_show_over_the_map_alone() -> void:

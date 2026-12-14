@@ -51,6 +51,10 @@ var _panel: ModalPanel
 var _places: Dictionary[String, Control] = {}
 var _stage: Control
 var resources: ResourceBar
+var message_button: MessageButton
+var notice_board: NoticeBoard
+# The notices the list was last drawn with, to draw it again when more come.
+var _notices_seen_id := 0
 # Who is in the family and as what: when it changes, its places are built again.
 var _family_mark: String = ""
 # Moments of the story on their way through the panel.
@@ -122,6 +126,20 @@ func _ready() -> void:
 	resources.offset_bottom = ResourceBar.HEIGHT
 	stage.add_child(resources)
 
+	# The notices: their round button left of the menu's, and their list.
+	message_button = MessageButton.new()
+	message_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	message_button.offset_left = -(12.0 + CornerIcon.SIZE + 10.0 + MessageButton.SIZE)
+	message_button.offset_right = -(12.0 + CornerIcon.SIZE + 10.0)
+	message_button.offset_top = 10
+	message_button.offset_bottom = 10 + MessageButton.SIZE
+	message_button.pressed.connect(open_notices)
+	stage.add_child(message_button)
+	notice_board = NoticeBoard.new(_game)
+	notice_board.go_asked.connect(_on_notice_go)
+	notice_board.closed.connect(_show_notice_count)
+	stage.add_child(notice_board)
+
 	nav = NavBar.new()
 	stage.add_child(nav)
 	nav.home = PLACE_MAP
@@ -192,6 +210,10 @@ func advance(delta: float) -> void:
 	var asking := _game.breakthrough_requests().size()
 	nav.set_badge(PLACE_FAMILY, asking)
 	resources.show_state(_game.state)
+	_show_notice_count()
+	if notice_board.visible and _notices_seen_id != _game.state.next_notice_id:
+		_notices_seen_id = _game.state.next_notice_id
+		notice_board.refresh()
 	if family.visible:
 		family.refresh()
 	if hall.visible:
@@ -279,7 +301,9 @@ func _on_place_chosen(id: String) -> void:
 	back_button.visible = id != PLACE_MAP
 	_stage.move_child(back_button, -1)
 	_stage.move_child(resources, -1)
+	_stage.move_child(message_button, -1)
 	_stage.move_child(nav, -1)
+	_stage.move_child(notice_board, -1)
 	_show_nav()
 	# The pulse does not go on by itself while the player looks elsewhere.
 	if id != PLACE_CULTIVATION and cultivation.runner != null:
@@ -298,6 +322,28 @@ func _on_place_chosen(id: String) -> void:
 			map.refresh()
 	elif id == PLACE_STORAGE:
 		storage.refresh()
+
+
+## Opens the list of notices over whatever is shown.
+func open_notices() -> void:
+	_notices_seen_id = _game.state.next_notice_id
+	notice_board.open()
+	_stage.move_child(notice_board, -1)
+
+
+func _show_notice_count() -> void:
+	message_button.set_count(Notices.unread(_game.state))
+
+
+# A notice's way there: a relative's sheet, or a place once it is open.
+func _on_notice_go(place: String, member: int) -> void:
+	_show_notice_count()
+	if place == "member":
+		show_member(member)
+	elif place == PLACE_MAP:
+		show_map()
+	elif not place.is_empty() and nav.is_open(place):
+		nav.choose(place)
 
 
 # A place other than the map starts below the resources, which float over

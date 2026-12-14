@@ -37,7 +37,7 @@ func _init() -> void:
 
 func _draw() -> void:
 	var c := size / 2.0
-	var bright := is_hovered() or has_focus()
+	var bright := (is_hovered() or has_focus()) and not disabled
 	if kind == Kind.MENU:
 		# Inside the game, a wooden disc like the round menu's flame.
 		NavBar.draw_disc(self, c, RADIUS + 4.0, bright)

@@ -282,6 +282,36 @@ func test_only_sections_with_something_show() -> void:
 	assert_eq(Notices.sections(state), [Notice.Section.CULTIVATION, Notice.Section.FAMILY] as Array[Notice.Section])
 
 
+func test_read_ones_go_below_the_unread() -> void:
+	for i in 3:
+		var family := FamilyAdvance.new()
+		family.flames_rose = 1
+		_note(Notices.marks(state, []), 0, false, family)
+	var oldest := state.notices[0]
+	var newest := state.notices[2]
+	Notices.mark_read(newest)
+	var order := Notices.of_section(state, Notice.Section.FAMILY)
+	assert_eq(order[0], state.notices[1], "the newest unread first")
+	assert_eq(order[1], oldest)
+	assert_eq(order[2], newest, "read, last")
+
+
+func test_opening_a_notice_reads_it_but_not_what_waits() -> void:
+	var before := Notices.marks(state, [])
+	var event := _event("lost_child", [3] as Array[int])
+	state.events.append(event)
+	_note(before, 0, true)
+	var waiting := state.notices[1]
+	Notices.mark_read(state.notices[0])
+	Notices.mark_read(waiting)
+	assert_true(state.notices[0].read)
+	assert_false(waiting.read, "done by deciding it")
+	assert_eq(Notices.event_index(state, waiting), 0)
+	assert_eq(Notices.event_index(state, state.notices[0]), -1, "not an event")
+	state.events.clear()
+	assert_eq(Notices.event_index(state, waiting), -1, "decided")
+
+
 func test_what_drops_down_does_so_once_oldest_first() -> void:
 	var family := FamilyAdvance.new()
 	family.flames_rose = 1

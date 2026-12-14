@@ -537,7 +537,10 @@ func choose_event(index: int, option: int) -> String:
 
 ## Development and tests: makes that event appear now, if it can.
 func force_event(kind: String) -> bool:
-	return _events.force(state, kind)
+	var before := notice_marks()
+	var forced := _events.force(state, kind)
+	Notices.note(state, _rules, before, notice_marks(), 0, false, null, now())
+	return forced
 
 
 ## Moments of the story that came and the screen has not told yet.
@@ -806,6 +809,11 @@ func _catch_up() -> ReturnSummary:
 	_after_absence(summary)
 	Notices.note(state, _rules, before, notice_marks(), summary.stages_gained, summary.injury_ended, summary.family, _clock.now())
 	return summary
+
+
+## The time now, as the notices count it.
+func now() -> float:
+	return _clock.now()
 
 
 ## What the notices compare from one moment to the next. Relatives asking to

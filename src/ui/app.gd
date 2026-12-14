@@ -392,6 +392,13 @@ func _show_shell() -> void:
 		shell.start_place = left_in
 	_show(shell)
 	var playing := slot
+	# The menu's button lies under the notices' veil like the rest: dimmed,
+	# not answering, until the notices are left.
+	shell.notice_board.visibility_changed.connect(func() -> void:
+		var covered := shell.notice_board.visible
+		corner_button.disabled = covered
+		corner_button.release_focus()
+		corner_button.modulate = Color(1, 1, 1, 0.35) if covered else Color.WHITE)
 	shell.nav.place_chosen.connect(func(id: String) -> void: slots.remember_place(playing, id))
 	# The pulse waits under the settings window as under any panel.
 	shell.cultivation.other_cover = sound_panel.is_open
@@ -491,6 +498,8 @@ func _open_first_screen() -> void:
 			if arguments.event != "":
 				game.force_event(arguments.event)
 			_apply_dev_storehouse()
+			if arguments.away_hours > 0.0:
+				game.simulate_absence(arguments.away_hours * 3600.0)
 			if arguments.skip_panels:
 				# The moments of the story that the stage brings are taken
 				# as read, so the screen asked for is seen.
@@ -523,6 +532,11 @@ func _open_first_screen() -> void:
 			map.show_person(arguments.map_person)
 		if arguments.map_menu:
 			shell.nav.set_unfolded(true)
+		if arguments.notices:
+			shell.open_notices()
+			var rows := shell.notice_board.row_buttons()
+			if arguments.notice_open and not rows.is_empty():
+				rows[0].pressed.emit()
 		if arguments.member > 0:
 			shell.family.open_member(arguments.member)
 	if arguments.start_pulse and shell != null:
