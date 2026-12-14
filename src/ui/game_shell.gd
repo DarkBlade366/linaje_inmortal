@@ -27,6 +27,9 @@ var nav: NavBar
 ## The place to show first: the one the player was in last time. If it is
 ## not open (or not known), the game starts in cultivation.
 var start_place: String = PLACE_CULTIVATION
+## The folder of the valley's 3D models: set, the valley is shown as the 3D
+## map, with its list a touch away.
+var valley_models: String = ""
 ## The written story. Set by whoever makes the shell; without it the
 ## moments of the story come without being told.
 var story: Story
@@ -78,6 +81,10 @@ func _ready() -> void:
 	valley.panel = _panel
 	valley.visible = false
 	stage.add_child(valley)
+	if not valley_models.is_empty():
+		var map := ValleyMap.new(_game, valley_models)
+		map.place_asked.connect(func(place: String) -> void: nav.choose(place))
+		valley.use_map(map)
 	storage = StorageScreen.new(_game)
 	storage.visible = false
 	stage.add_child(storage)
@@ -234,6 +241,7 @@ func _on_place_chosen(id: String) -> void:
 		hall.refresh()
 	elif id == PLACE_VALLEY:
 		valley.close_event()
+		valley.show_map()
 		valley.refresh()
 	elif id == PLACE_STORAGE:
 		storage.refresh()

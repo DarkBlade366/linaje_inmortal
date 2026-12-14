@@ -15,6 +15,8 @@ extends RefCounted
 ##   --stones=60 --roots=3 --pills=2   with --screen=play, what the storehouse holds
 ##   --skip-panels                     close the opening panels by themselves
 ##   --start-pulse                     start guided cultivation right away
+##   --map3d[=/models/dir]             show the valley as the 3D map, with the models of
+##                                     art_bases/map/built or of the folder given
 
 var save_folder: String = ""
 var shot_path: String = ""
@@ -31,6 +33,8 @@ var roots: int = -1
 var pills: int = -1
 var skip_panels: bool = false
 var start_pulse: bool = false
+## "" off, "default" the models of art_bases/map/built, else their folder.
+var map3d: String = ""
 
 
 ## Reads the command line. In a released game it reads nothing.
@@ -69,6 +73,10 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.pills = maxi(argument.trim_prefix("--pills=").to_int(), 0)
 		elif argument == "--skip-panels":
 			parsed.skip_panels = true
+		elif argument == "--map3d":
+			parsed.map3d = "default"
+		elif argument.begins_with("--map3d="):
+			parsed.map3d = argument.trim_prefix("--map3d=")
 		elif argument == "--start-pulse":
 			parsed.start_pulse = true
 	return parsed

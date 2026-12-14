@@ -35,6 +35,9 @@ var _duel_button: Button
 ## Set by whoever shows this screen, to ask before what cannot be undone
 ## and to tell how it went.
 var panel: ModalPanel
+## The 3D map, when the valley is shown as one.
+var map: ValleyMap
+var _map_button: Button
 
 
 func _init(game: Game, rules: GameRules) -> void:
@@ -362,6 +365,9 @@ func open_event(index: int) -> void:
 	_event_result.text = ""
 	_event_result.visible = false
 	_main.visible = false
+	if map != null:
+		map.visible = false
+		_map_button.visible = false
 	_event_view.visible = true
 	_event_view.scroll_vertical = 0
 	_show_event()
@@ -371,6 +377,47 @@ func open_event(index: int) -> void:
 func close_event() -> void:
 	_shown = null
 	_event_view.visible = false
+	_main.visible = true
+	refresh()
+
+
+## Shows the valley as the 3D map, with its list a touch away.
+func use_map(valley_map: ValleyMap) -> void:
+	map = valley_map
+	map.visible = false
+	add_child(map)
+	map.list_asked.connect(show_list)
+	_map_button = Button.new()
+	_map_button.text = "Ver el mapa"
+	_map_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_map_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_map_button.offset_left = -220
+	_map_button.offset_right = -16
+	_map_button.offset_top = 16
+	_map_button.offset_bottom = 70
+	_map_button.visible = false
+	_map_button.pressed.connect(show_map)
+	add_child(_map_button)
+
+
+## With a map, shows it in place of the list; without one, nothing changes.
+func show_map() -> void:
+	if map == null or _shown != null:
+		return
+	map.ensure_built()
+	map.refresh()
+	map.visible = true
+	_map_button.visible = false
+	_main.visible = false
+
+
+## Shows the list of events and buildings in place of the map.
+func show_list() -> void:
+	if map == null:
+		return
+	map.visible = false
+	map.close_card()
+	_map_button.visible = true
 	_main.visible = true
 	refresh()
 

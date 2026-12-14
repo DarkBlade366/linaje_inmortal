@@ -381,6 +381,8 @@ func _start_told() -> void:
 func _show_shell() -> void:
 	shell = GameShell.new(game, _table, _rules, _family_rules, panel)
 	shell.story = _story
+	if arguments != null and not arguments.map3d.is_empty():
+		shell.valley_models = ValleyMap.models_dir() if arguments.map3d == "default" else arguments.map3d
 	# The game opens in the place it was left in; the first time, in cultivation.
 	var left_in := slots.place(slot)
 	if left_in != "":
@@ -392,7 +394,8 @@ func _show_shell() -> void:
 	shell.cultivation.other_cover = sound_panel.is_open
 	# Provisional: the 3D map of the family opens over the game. It only
 	# draws, so it is left out where nothing is drawn (the tests).
-	if DisplayServer.get_name() != "headless":
+	# With the valley's 3D map (--map3d) the provisional one is not needed.
+	if DisplayServer.get_name() != "headless" and shell.valley_models.is_empty():
 		open_map()
 
 
