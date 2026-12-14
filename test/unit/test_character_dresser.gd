@@ -525,3 +525,43 @@ func test_a_kept_body_of_another_key_is_not_read() -> void:
 	assert_false(kept.any(func(f: String) -> bool: return f.contains("old")))
 	TestFolders.clear(dir)
 	DirAccess.remove_absolute(dir)
+
+
+func test_every_body_has_every_motion() -> void:
+	if _no_art():
+		return
+	for body: String in ["hombre", "mujer", "nino", "nina"]:
+		var n := _dressed(_person(body, 51))
+		if n == null:
+			continue
+		var ap := n.get_node(DRESSER.PLAYER) as AnimationPlayer
+		for m: String in DRESSER.MOTIONS:
+			assert_true(ap.has_animation(m), "%s can %s" % [body, m])
+			assert_eq(ap.get_animation(m).loop_mode, Animation.LOOP_LINEAR, "%s %s loops" % [body, m])
+
+
+func test_meditating_sits_cross_legged_on_the_ground() -> void:
+	if _no_art():
+		return
+	for body: String in ["hombre", "nina"]:
+		var n := _dressed(_person(body, 52))
+		if n == null:
+			continue
+		var skel := _skel(n)
+		var standing_hips := skel.get_bone_global_pose(skel.find_bone("J_Bip_C_Hips")).origin.y
+		var ap := n.get_node(DRESSER.PLAYER) as AnimationPlayer
+		ap.play("meditate")
+		ap.seek(0.5, true)
+		var g := func(bone: String) -> Vector3: return skel.get_bone_global_pose(skel.find_bone(bone)).origin
+		var hips: Vector3 = g.call("J_Bip_C_Hips")
+		assert_lt(hips.y, standing_hips * 0.35, "%s sits low: %s of %s" % [body, hips.y, standing_hips])
+		var lk: Vector3 = g.call("J_Bip_L_LowerLeg")
+		var rk: Vector3 = g.call("J_Bip_R_LowerLeg")
+		var la: Vector3 = g.call("J_Bip_L_Foot")
+		var ra: Vector3 = g.call("J_Bip_R_Foot")
+		var spread := absf(lk.x - rk.x)
+		assert_gt(spread, standing_hips * 0.45, "%s knees out to the sides" % body)
+		assert_lt(absf(la.x - ra.x), spread * 0.6, "%s ankles tucked in between them" % body)
+		for p: Vector3 in [lk, rk, la, ra]:
+			assert_gt(p.y, -0.03, "%s legs above the ground" % body)
+			assert_lt(p.y, hips.y + 0.12, "%s legs no higher than the hips" % body)

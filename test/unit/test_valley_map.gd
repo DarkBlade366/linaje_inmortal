@@ -275,19 +275,19 @@ func _relative(task: FamilyMember.Task, cultivates := true) -> FamilyMember:
 
 
 func test_each_task_sends_a_relative_to_its_place() -> void:
-	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.CULTIVATE)), "meditation")
+	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.CULTIVATE)), "", "only cultivating: free to do as they please")
 	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.VEIN)), "vein")
 	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.FIELDS)), "fields")
 	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.MOUNTAINS)), "gate", "out by the gate")
 	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.GUARD)), "guard")
 	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.TEACH)), "house")
 	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.HALL)), "hall")
-	for work: String in ["meditation", "vein", "fields", "gate", "guard", "house", "hall"]:
-		assert_true(ValleyWalkers.DOORS.has(work), "%s is a door the walkers know" % work)
+	for work: String in ["vein", "fields", "gate", "guard", "house", "hall"]:
+		assert_true(ValleyWalkers.JOBS.has(work), "%s is a job the walkers know" % work)
 
 
-func test_who_does_not_cultivate_or_is_injured_stays_home() -> void:
-	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.VEIN, false)), "house")
+func test_the_injured_rest_at_home_and_who_does_not_cultivate_is_free() -> void:
+	assert_eq(ValleyMap.work_of(_relative(FamilyMember.Task.VEIN, false)), "", "a child not cultivating yet plays")
 	var hurt := _relative(FamilyMember.Task.FIELDS)
 	hurt.character.injury_seconds_left = 30.0
 	assert_eq(ValleyMap.work_of(hurt), "house", "the injured rest at home")
@@ -307,7 +307,8 @@ func test_the_force_is_the_player_and_each_relative_with_a_look() -> void:
 	var force := ValleyMap.force(game)
 	assert_eq(force.size(), 2)
 	assert_eq(force[0].id, ForceLooks.PLAYER)
-	assert_eq(force[0].work, "meditation", "the player cultivates")
+	assert_eq(force[0].work, "", "the player does as they please")
+	assert_true(force[0].player, "and meditates more")
 	assert_eq(force[1].id, first.id)
 	assert_eq(force[1].work, ValleyMap.work_of(first))
 

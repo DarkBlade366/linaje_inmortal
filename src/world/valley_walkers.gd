@@ -1,14 +1,17 @@
 class_name ValleyWalkers
 extends RefCounted
-## Where the valley's people go: from building to building along the paths,
-## over the bridge to cross the river, stopping a while at each. Only where
-## they are; how they look is someone else's.
+## What the valley's people do and where they walk: each one goes from one
+## thing to the next along the paths, over the bridge to cross the river,
+## and does it at a spot of its own (ValleyPlaces). Only where they are and
+## what they do; how they look is someone else's.
 ##
-## Someone with a work place (their task's building) goes there and stays,
-## now and then taking what they gather to the storehouse or going home a
-## while, and back. Someone without one wanders from door to door. Each
-## stands at their own spot by a door, and nobody ever walks inside another:
-## two who come too close are pushed apart.
+## Someone with a job (their task's place) works there most of the time,
+## moving from one spot of it to another, and now and then carries what they
+## gathered to the storehouse or rests at home. Who goes to the mountains
+## leaves the valley by the gate and comes back carrying. Someone without a
+## job does as they please: meditates, strolls, sits by the lake, visits the
+## hall, talks at home or sleeps in it. Nobody ever walks inside another: two
+## who come too close are pushed apart.
 ##
 ## The paths of ValleyLayout make one network: a branch that starts beside
 ## another path is joined to it, and LINKS join what the drawn paths leave
@@ -30,21 +33,36 @@ const DOORS := {
 	# The bridge's north end, where the guard stands.
 	"guard": Vector2(-2, -7.6),
 }
-## The building each door belongs to, to stand off its walls.
-const DOOR_SITES := {
-	"hall": "hall", "meditation": "meditation", "vein": "vein",
-	"storehouse": "storehouse", "fields": "fields", "house": "house",
-}
 ## Nobody comes closer to anyone than this (metres between their middles).
 const GAP := 0.7
-## How long someone stays at their work before thinking of going somewhere,
-## and the chances then of taking their harvest to the storehouse (for
-## those who gather) or of going home a while.
-const WORK_WAIT := Vector2(25.0, 70.0)
-const TO_STORE := 0.3
-const TO_HOME := 0.15
-## Who gathers something to carry to the storehouse.
-const GATHERERS := ["vein", "fields", "gate"]
+## The jobs: the place each works at and the poses of the work there.
+const JOBS := {
+	"vein": {"place": "vein", "poses": ["kneel"], "time": Vector2(30, 60), "gathers": true},
+	"fields": {"place": "fields", "poses": ["harvest", "water", "plant"], "time": Vector2(20, 45), "gathers": true},
+	"gate": {"place": "gate", "poses": [], "time": Vector2(40, 90), "gathers": true},
+	"guard": {"place": "guard", "poses": ["arms"], "time": Vector2(30, 60), "gathers": false},
+	"hall": {"place": "hall", "poses": ["idle", "talk"], "time": Vector2(20, 40), "gathers": false},
+	"house": {"place": "house", "poses": ["talk", "idle"], "time": Vector2(20, 40), "gathers": false},
+}
+## What someone without a job may do next, and how likely each is.
+const PASTIMES := [
+	{"place": "meditation", "poses": ["meditate"], "time": Vector2(40, 90), "chance": 0.35},
+	{"place": "stroll", "poses": ["idle"], "time": Vector2(4, 10), "chance": 0.18},
+	{"place": "lake", "poses": ["crouch", "idle"], "time": Vector2(20, 45), "chance": 0.12},
+	{"place": "hall", "poses": ["idle", "talk"], "time": Vector2(10, 25), "chance": 0.1},
+	{"place": "house", "poses": ["talk"], "time": Vector2(15, 30), "chance": 0.1},
+	{"place": "house", "inside": true, "time": Vector2(40, 90), "chance": 0.1},
+	{"place": "storehouse", "poses": ["idle"], "time": Vector2(5, 10), "chance": 0.05},
+]
+## For someone with a job, once done with a bout of work: how likely they
+## carry their gatherings to the storehouse (if they gather), rest at home,
+## and how long they stay at either.
+const TO_STORE := 0.15
+const TO_REST := 0.06
+const STORE_TIME := Vector2(4, 8)
+const REST_TIME := Vector2(15, 30)
+## How much more likely the player is to meditate than anyone else.
+const PLAYER_MEDITATES := 2.5
 ## Ways walked that are not drawn as paths: round the home's east side, from
 ## its gate to where the fields' path starts.
 const LINKS := [
@@ -58,7 +76,6 @@ const SPEED := 1.1
 ## How far apart the lanes are, and how many there are each way.
 const LANE := 0.45
 const LANES := 2
-const WAIT := Vector2(4.0, 12.0)
 
 
 class Walker:
@@ -66,17 +83,27 @@ class Walker:
 	## The way being walked, and the next point of it.
 	var route := PackedVector2Array()
 	var next := 0
-	var going_to := ""
-	var stands_at := ""
 	var wait := 0.0
 	var speed := SPEED
 	## Sideways from the path's middle, metres (right of the way walked).
 	var lane := 0.0
 	var facing := Vector2(0, 1)
-	## The door of their work, or "" to wander.
+	## Their job (a key of JOBS), or "" to do as they please.
 	var work := ""
-	## Where they stand at a door, from its point: their own spot.
-	var spot := Vector2.ZERO
+	## Whether this is the player, who meditates more.
+	var player := false
+	## The place they are at or going to, the spot there (an index of its
+	## spots) and what they do there: a pose, or inside a building.
+	var place := ""
+	var spot := -1
+	var pose := "idle"
+	var inside := false
+	## Whether they carry something as they walk.
+	var carrying := false
+	# What they do on getting there: [pose, inside, wait].
+	var _then: Array = []
+	# Back from the mountains: to the storehouse next, carrying.
+	var _bringing := false
 
 	func moving() -> bool:
 		return next < route.size()
@@ -85,6 +112,8 @@ class Walker:
 var walkers: Array[Walker] = []
 var _graph := AStar2D.new()
 var _rng: RandomNumberGenerator
+# Which walker holds each spot: {place: {spot: walker}}.
+var _held := {}
 
 
 func _init(rng: RandomNumberGenerator) -> void:
@@ -92,19 +121,31 @@ func _init(rng: RandomNumberGenerator) -> void:
 	_build_graph()
 
 
-## Someone standing at a building's door, who will set off after a while.
-## With a work door they keep to it (see the class); without, they wander.
-func add(at_door: String, work: String = "") -> Walker:
+## Someone already at what they do: their job's work, or their own pastime.
+## They go on from there after a while.
+func add(work: String = "", player := false) -> Walker:
 	var w := Walker.new()
-	w.work = work if DOORS.has(work) else ""
-	w.spot = _spot_for(walkers.size())
-	w.at = DOORS[at_door] + _spot_offset(at_door, w.spot)
-	w.stands_at = at_door
-	w.wait = _rng.randf_range(0.0, WAIT.y)
+	w.work = work if JOBS.has(work) else ""
+	w.player = player
 	w.speed = SPEED * _rng.randf_range(0.85, 1.15)
 	w.lane = LANE * (1 + _rng.randi_range(0, LANES - 1)) * (1.0 if _rng.randf() < 0.5 else -1.0)
 	walkers.append(w)
+	var act := _next_activity(w)
+	var spot := _take_spot(w, act.place)
+	var s: ValleyPlaces.Spot = spots(act.place)[spot]
+	w.place = act.place
+	w.spot = spot
+	w.at = s.entry if act.inside else s.at
+	w.facing = s.facing
+	w.pose = act.pose
+	w.inside = act.inside
+	w.wait = _rng.randf_range(0.0, act.wait)
 	return w
+
+
+## The spots of a place.
+func spots(place: String) -> Array:
+	return ValleyPlaces.spots(place, func(p: Vector2) -> Vector2: return _graph.get_point_position(_graph.get_closest_point(p)))
 
 
 ## The points of the way from one point of the network to another.
@@ -119,42 +160,30 @@ func step(delta: float) -> void:
 	_keep_apart()
 
 
-# Two who come closer than GAP are pushed apart, each half the way, along
-# the line between them (sideways if they stand on the very same point).
-# A few rounds, so that a crowd at a door settles too.
+# Two who come closer than GAP are pushed apart along the line between them
+# (sideways if they stand on the very same point): two walking, or two
+# standing, each half the way; one walking past one standing, only the one
+# walking, so nobody is shoved off what they are doing. A few rounds, so
+# that a crowd settles too. Who is inside is not there.
 func _keep_apart() -> void:
 	for round in 3:
 		for i in walkers.size():
 			for j in range(i + 1, walkers.size()):
 				var a := walkers[i]
 				var b := walkers[j]
+				if a.inside or b.inside:
+					continue
 				var d := b.at - a.at
 				var n := d.length()
 				if n >= GAP:
 					continue
 				var dir := d / n if n > 0.0001 else Vector2(1, 0).rotated(i * 2.4)
-				var push := (GAP - n) * 0.5
-				a.at -= dir * push
-				b.at += dir * push
-
-
-## A spot of its own for the k-th person at a door: on rings round it, so up
-## to six stand on the first ring, twelve on the second...
-static func _spot_for(k: int) -> Vector2:
-	var ring := 1 + k / 6
-	var angle := TAU * float(k % 6) / 6.0 + ring * 0.5
-	return Vector2(cos(angle), sin(angle)) * (0.4 + 0.9 * ring)
-
-
-## The spot moved off the building's wall: a door on a building's edge has
-## its people stand in front of it, not inside.
-static func _spot_offset(door: String, spot: Vector2) -> Vector2:
-	if not DOOR_SITES.has(door):
-		return spot
-	var site := L.site(DOOR_SITES[door])
-	var out: Vector2 = ((DOORS[door] as Vector2) - site.rect().get_center()).normalized()
-	# Half the ring turned to face out of the building.
-	return out * (spot.length() + 0.6) + out.orthogonal() * spot.dot(out.orthogonal())
+				var gap := GAP - n
+				var share_a := 0.5
+				if a.moving() != b.moving():
+					share_a = 1.0 if a.moving() else 0.0
+				a.at -= dir * gap * share_a
+				b.at += dir * gap * (1.0 - share_a)
 
 
 func _step(w: Walker, delta: float) -> void:
@@ -178,49 +207,135 @@ func _step(w: Walker, delta: float) -> void:
 			w.at += to / d * left
 			left = 0.0
 	if not w.moving():
-		w.stands_at = w.going_to
-		w.going_to = ""
-		var at_work := not w.work.is_empty() and w.stands_at == w.work
-		w.wait = _rng.randf_range(WORK_WAIT.x, WORK_WAIT.y) if at_work else _rng.randf_range(WAIT.x, WAIT.y)
+		_arrive(w)
+
+
+# Got there: does what they came for.
+func _arrive(w: Walker) -> void:
+	var s: ValleyPlaces.Spot = spots(w.place)[w.spot]
+	w.carrying = false
+	w.pose = w._then[0]
+	w.inside = w._then[1]
+	w.wait = w._then[2]
+	w.facing = s.facing
+	if w.inside:
+		w.at = s.entry
+
+
+## What someone does next: a Dictionary {place, pose, inside, wait, carry}.
+func _next_activity(w: Walker) -> Dictionary:
+	if w._bringing:
+		w._bringing = false
+		return _act("storehouse", "idle", false, STORE_TIME, true)
+	if not w.work.is_empty():
+		var job: Dictionary = JOBS[w.work]
+		var at_work: bool = w.place == job.place
+		var roll := _rng.randf()
+		if at_work and job.gathers and w.work != "gate" and roll < TO_STORE:
+			return _act("storehouse", "idle", false, STORE_TIME, true)
+		if at_work and roll > 1.0 - TO_REST and w.work != "house":
+			return _act("house", "talk", false, REST_TIME, false)
+		if w.work == "gate":
+			# Out to the mountains, and back with what they found.
+			w._bringing = true
+			return _act("gate", "idle", true, job.time, false)
+		var poses: Array = job.poses
+		return _act(job.place, poses[_rng.randi_range(0, poses.size() - 1)], false, job.time, false)
+	var total := 0.0
+	for p: Dictionary in PASTIMES:
+		total += _weight(w, p)
+	var roll := _rng.randf() * total
+	var pick: Dictionary = PASTIMES[-1]
+	for p: Dictionary in PASTIMES:
+		roll -= _weight(w, p)
+		if roll <= 0.0:
+			pick = p
+			break
+	var inside: bool = pick.get("inside", false)
+	var poses: Array = pick.get("poses", ["idle"])
+	return _act(pick.place, poses[_rng.randi_range(0, poses.size() - 1)], inside, pick.time, false)
+
+
+func _weight(w: Walker, pastime: Dictionary) -> float:
+	var c: float = pastime.chance
+	return c * PLAYER_MEDITATES if w.player and pastime.place == "meditation" else c
+
+
+func _act(place: String, pose: String, inside: bool, time: Vector2, carry: bool) -> Dictionary:
+	return {"place": place, "pose": pose, "inside": inside, "wait": _rng.randf_range(time.x, time.y), "carry": carry}
+
+
+# A free spot of the place for w (the one they hold, if at the place and it
+# stays theirs), held from now; if all are held, any.
+func _take_spot(w: Walker, place: String) -> int:
+	_let_go(w)
+	var all := spots(place)
+	if all.is_empty():
+		push_error("no spot at %s" % place)
+		return -1
+	var held: Dictionary = _held.get(place, {})
+	var open: Array[int] = []
+	for i in all.size():
+		if not held.has(i):
+			open.append(i)
+	var i: int
+	if open.is_empty():
+		i = _rng.randi_range(0, all.size() - 1)
+	elif ValleyPlaces.fills_from_middle(place):
+		i = open[0]
+	else:
+		i = open[_rng.randi_range(0, open.size() - 1)]
+	held[i] = w
+	_held[place] = held
+	return i
+
+
+func _let_go(w: Walker) -> void:
+	if w.spot != -1 and _held.has(w.place) and _held[w.place].get(w.spot) == w:
+		(_held[w.place] as Dictionary).erase(w.spot)
+
+
+## Who holds a spot of a place, or null.
+func holder(place: String, spot: int) -> Walker:
+	return _held.get(place, {}).get(spot)
 
 
 func _set_off(w: Walker) -> void:
-	w.going_to = _next_door(w)
-	if w.going_to == w.stands_at:
-		# Staying a while longer at work.
-		w.going_to = ""
-		w.wait = _rng.randf_range(WORK_WAIT.x, WORK_WAIT.y)
+	var act := _next_activity(w)
+	var from: ValleyPlaces.Spot = spots(w.place)[w.spot] if w.spot != -1 else null
+	var spot := _take_spot(w, act.place)
+	if spot == -1:
+		w.wait = 5.0
 		return
-	var route := way(DOORS[w.stands_at], DOORS[w.going_to])
-	if route.size() < 2:
-		# No way there: it stays and tries again later.
-		push_error("no way from %s to %s" % [w.stands_at, w.going_to])
-		w.going_to = ""
-		w.wait = WAIT.x
-		return
-	# From where they stand to the way, and at the end to their own spot.
-	route[0] = w.at
-	route.append(DOORS[w.going_to] + _spot_offset(w.going_to, w.spot))
-	w.route = route
+	var to: ValleyPlaces.Spot = spots(act.place)[spot]
+	var route := PackedVector2Array([w.at])
+	if act.place == w.place and ValleyPlaces.clear_line(w.at, to.at):
+		# Within one place: straight over to the other spot.
+		pass
+	else:
+		if from != null and w.at.distance_to(from.entry) > 0.01:
+			route.append(from.entry)
+		var start := from.entry if from != null else w.at
+		route.append_array(way(start, to.entry))
+		route.append(to.entry)
+	route.append(to.at)
+	w.route = _without_repeats(route)
 	w.next = 1
-	w.stands_at = ""
+	w.place = act.place
+	w.spot = spot
+	w.inside = false
+	w.carrying = act.carry
+	w._then = [act.pose, act.inside, act.wait]
+	if not w.moving():
+		_arrive(w)
 
 
-## Where someone goes next: to their work if away from it; from their work,
-## now and then to the storehouse with what they gathered or home a while,
-## else they stay; wandering, any other door.
-func _next_door(w: Walker) -> String:
-	if not w.work.is_empty():
-		if w.stands_at != w.work:
-			return w.work
-		var roll := _rng.randf()
-		if w.work in GATHERERS and roll < TO_STORE:
-			return "storehouse"
-		if roll > 1.0 - TO_HOME and w.work != "house":
-			return "house"
-		return w.work
-	var choices: Array = DOORS.keys().filter(func(d: String) -> bool: return d != w.stands_at)
-	return choices[_rng.randi_range(0, choices.size() - 1)]
+static func _without_repeats(r: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in r:
+		if out.is_empty() or out[-1].distance_to(p) > 0.01:
+			out.append(p)
+	return out
 
 
 ## Point i of a walker's way, moved sideways onto its lane: right of the way

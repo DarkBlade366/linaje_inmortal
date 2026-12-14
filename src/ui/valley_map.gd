@@ -165,19 +165,22 @@ func _add_people() -> void:
 ## Everyone in the force, as the map walks them: the player (id 0) and each
 ## relative, with their look and the door of their work.
 static func force(game: Game) -> Array:
-	var out := [{"id": ForceLooks.PLAYER, "look": game.state.character.look, "work": "meditation"}]
+	var out := [{"id": ForceLooks.PLAYER, "look": game.state.character.look, "work": "", "player": true}]
 	for member in game.state.family:
 		out.append({"id": member.id, "look": member.character.look, "work": work_of(member)})
 	return out.filter(func(p: Dictionary) -> bool: return not (p.look as Dictionary).is_empty())
 
 
-## Where a relative spends the day, by their task: cultivating in the
-## meditation place, working at the vein or the fields, in the mountains (out
-## by the gate), guarding the bridge, teaching at home, keeping the hall. The
-## injured and the children who do not cultivate yet stay at home.
+## A relative's job on the map, by their task: working at the vein or the
+## fields, in the mountains (out by the gate), guarding the bridge, teaching
+## at home, keeping the hall. The injured rest at home. Who only cultivates,
+## or does not cultivate yet, has none: they do as they please (meditate,
+## stroll, sit by the lake, visit the hall, sleep at home).
 static func work_of(member: FamilyMember) -> String:
-	if member.character.is_injured() or not member.cultivates:
+	if member.character.is_injured():
 		return "house"
+	if not member.cultivates:
+		return ""
 	match member.task:
 		FamilyMember.Task.VEIN:
 			return "vein"
@@ -191,7 +194,7 @@ static func work_of(member: FamilyMember) -> String:
 			return "house"
 		FamilyMember.Task.HALL:
 			return "hall"
-	return "meditation"
+	return ""
 
 
 ## Who is in the force: when it changes, the people are put out again.

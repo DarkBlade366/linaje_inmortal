@@ -33,19 +33,18 @@ func _people(n: int) -> ValleyPeople:
 	return p
 
 
-func test_each_person_gets_a_figure_by_a_door_standing_idle() -> void:
+func test_each_person_gets_a_figure_at_what_they_do_in_its_pose() -> void:
 	var p := _people(8)
 	assert_eq(p.figures.size(), 8)
 	assert_eq(p.get_child_count(), 8)
+	assert_eq(played.size(), 8)
 	for i in 8:
 		var w: ValleyWalkers.Walker = p.walkers.walkers[i]
-		var door: String = ValleyPeople.START[i % ValleyPeople.START.size()]
-		var spot: Vector2 = ValleyWalkers.DOORS[door] + ValleyWalkers._spot_offset(door, w.spot)
-		assert_lt(w.at.distance_to(spot), ValleyWalkers.GAP, "at its spot by the door, give or take the push apart")
+		var s: ValleyPlaces.Spot = p.walkers.spots(w.place)[w.spot]
+		assert_lt(w.at.distance_to(s.entry if w.inside else s.at), 0.01, "at its spot")
 		assert_almost_eq(p.figures[i].position.y, terrain.height(w.at), 0.001, "on the ground")
-	assert_eq(played.size(), 8)
-	for e: Array in played:
-		assert_eq(e[1], "idle")
+		assert_eq(p.figures[i].visible, not w.inside, "seen unless inside")
+		assert_eq(played[i][1], w.pose, "in the pose of what they do")
 
 
 func test_a_person_given_no_figure_is_left_out() -> void:
@@ -58,14 +57,19 @@ func test_a_person_given_no_figure_is_left_out() -> void:
 	assert_eq(p.walkers.walkers.size(), 2)
 
 
-func test_walking_plays_walk_faces_the_way_and_stops_with_idle() -> void:
+func test_walking_plays_walk_faces_the_way_and_stops_in_the_next_pose() -> void:
 	var p := _people(1)
 	var w: ValleyWalkers.Walker = p.walkers.walkers[0]
-	w.wait = 0.0
-	played.clear()
-	p.advance(0.05)
+	for k in 50:
+		w.wait = 0.0
+		p.advance(0.0001)
+		if w.moving() and w.route.size() > 3:
+			break
 	assert_true(w.moving())
-	assert_eq(played, [[p.figures[0], "walk"]])
+	played.clear()
+	p._playing[0] = ""
+	p.advance(0.05)
+	assert_eq(played, [[p.figures[0], "carry" if w.carrying else "walk"]])
 	for i in 40:
 		p.advance(0.05)
 	var f := p.figures[0]
@@ -76,17 +80,20 @@ func test_walking_plays_walk_faces_the_way_and_stops_with_idle() -> void:
 		p.advance(0.1)
 		if not w.moving():
 			break
-	assert_eq(played[-1], [f, "idle"])
+	assert_eq(played[-1], [f, w.pose])
+	assert_eq(f.visible, not w.inside)
 
 
 func test_on_the_bridge_they_walk_on_its_deck() -> void:
 	var p := _people(1)
+	p.walkers.walkers[0].inside = false
 	var w: ValleyWalkers.Walker = p.walkers.walkers[0]
 	# From the home to the hall: over the river.
 	w.route = p.walkers.way(ValleyWalkers.DOORS["house"], ValleyWalkers.DOORS["hall"])
 	w.next = 1
-	w.going_to = "hall"
-	w.stands_at = ""
+	w.place = "hall"
+	w.spot = 0
+	w._then = ["idle", false, 30.0]
 	var highest := -INF
 	for i in 6000:
 		p.advance(0.1)
@@ -94,7 +101,7 @@ func test_on_the_bridge_they_walk_on_its_deck() -> void:
 			highest = maxf(highest, p.figures[0].position.y)
 		if not w.moving():
 			break
-	assert_eq(w.stands_at, "hall")
+	assert_false(w.moving(), "got there")
 	assert_gt(highest, 1.0, "up on the arch, not in the water under it")
 
 
@@ -190,3 +197,17 @@ func test_nobody_steps_out_until_ready_says_so() -> void:
 	assert_eq(p.figures.size(), 1)
 	p.finish_loading()
 	assert_eq(p.figures.size(), 2)
+
+
+func test_who_goes_inside_is_not_seen_until_they_come_out() -> void:
+	var p := _people(1)
+	var w: ValleyWalkers.Walker = p.walkers.walkers[0]
+	var seen := {}
+	for i in 36000:
+		p.advance(0.1)
+		if not w.moving():
+			seen[w.inside] = true
+			assert_eq(p.figures[0].visible, not w.inside)
+		if seen.size() == 2:
+			break
+	assert_eq(seen.size(), 2, "both inside and out within an hour")

@@ -151,6 +151,66 @@ static func hips_position(bs: Skeleton3D, shift: Vector3, of_height: float) -> V
 	return bs.get_bone_rest(h).origin + shift * (own / of_height)
 
 
+## Still poses made here, for what the libraries have none of: for each, the
+## way each bone points (from its joint to its child's, in the skeleton's
+## space: +y up, +z the body's front, +x its left) and how high the hips
+## are, as a share of their standing height.
+const POSES := {
+	# Sitting cross-legged on the ground, back straight, hands on the knees.
+	"meditate": {
+		"hips": 0.16,
+		"dirs": {
+			"J_Bip_L_UpperLeg": Vector3(0.62, -0.12, 0.78), "J_Bip_R_UpperLeg": Vector3(-0.62, -0.12, 0.78),
+			"J_Bip_L_LowerLeg": Vector3(-0.86, -0.02, -0.5), "J_Bip_R_LowerLeg": Vector3(0.86, 0.06, -0.5),
+			"J_Bip_L_Foot": Vector3(-0.7, 0.1, 0.7), "J_Bip_R_Foot": Vector3(0.7, 0.1, 0.7),
+			"J_Bip_L_UpperArm": Vector3(0.28, -0.88, 0.38), "J_Bip_R_UpperArm": Vector3(-0.28, -0.88, 0.38),
+			"J_Bip_L_LowerArm": Vector3(0.22, -0.45, 0.86), "J_Bip_R_LowerArm": Vector3(-0.22, -0.45, 0.86),
+			"J_Bip_L_Hand": Vector3(0.1, -0.5, 0.86), "J_Bip_R_Hand": Vector3(-0.1, -0.5, 0.86),
+		},
+	},
+}
+## The bone each posed bone points to.
+const POSE_CHILD := {
+	"UpperLeg": "LowerLeg", "LowerLeg": "Foot", "Foot": "ToeBase",
+	"UpperArm": "LowerArm", "LowerArm": "Hand", "Hand": "Middle1",
+}
+
+
+## A still pose of POSES as a one-second loop for the body skeleton bs, or
+## null if there is no such pose. Bones it does not name keep their rest.
+static func still(bs: Skeleton3D, skel_path: String, pose: String) -> Animation:
+	if not POSES.has(pose):
+		push_error("no pose %s" % pose)
+		return null
+	var dirs: Dictionary = POSES[pose].dirs
+	var turns := {}
+	for bone: String in dirs:
+		var bi := bs.find_bone(bone)
+		var part := bone.get_slice("_", 3)
+		var child := bs.find_bone(bone.replace(part, POSE_CHILD.get(part, "")))
+		if bi == -1 or child == -1:
+			continue
+		var rest_dir := (bs.get_bone_global_rest(child).origin - bs.get_bone_global_rest(bi).origin).normalized()
+		turns[bone] = Basis(Quaternion(rest_dir, (dirs[bone] as Vector3).normalized()))
+	var rots := local_rotations(bs, turns)
+	var out := Animation.new()
+	out.length = 1.0
+	out.loop_mode = Animation.LOOP_LINEAR
+	for bi: int in rots:
+		var tr := out.add_track(Animation.TYPE_ROTATION_3D)
+		out.track_set_path(tr, NodePath("%s:%s" % [skel_path, bs.get_bone_name(bi)]))
+		out.rotation_track_insert_key(tr, 0.0, rots[bi])
+		out.rotation_track_insert_key(tr, 1.0, rots[bi])
+	var h := bs.find_bone(HIPS)
+	var own := bs.get_bone_global_rest(h).origin.y
+	var hips_tr := out.add_track(Animation.TYPE_POSITION_3D)
+	out.track_set_path(hips_tr, NodePath("%s:%s" % [skel_path, HIPS]))
+	var at := hips_position(bs, Vector3(0, (float(POSES[pose].hips) - 1.0) * own, 0), own)
+	out.position_track_insert_key(hips_tr, 0.0, at)
+	out.position_track_insert_key(hips_tr, 1.0, at)
+	return out
+
+
 ## The source animation `anim` of library `lib` baked for the body skeleton bs,
 ## looping, sampled fps times a second. skel_path: the skeleton's path from the
 ## AnimationPlayer's root node. Null if the library or animation is missing.

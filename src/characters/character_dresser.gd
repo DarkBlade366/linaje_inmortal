@@ -32,7 +32,15 @@ const POSE := preload("res://src/characters/character_pose.gd")
 ## the skin colour the base bodies are painted in; a character's skin is drawn as a share of it
 const BASE_SKIN := Color8(250, 224, 204)
 ## The animations each dressed body can play: name -> [library, source animation].
-const MOTIONS := {"walk": ["ual1", "Walk_Formal_Loop"], "idle": ["ual1", "Idle_Loop"]}
+## Every motion a body can play: [library, animation] from Quaternius's
+## (CC0), or ["pose", name] for a still pose made here (CharacterPose.POSES).
+const MOTIONS := {
+	"walk": ["ual1", "Walk_Formal_Loop"], "idle": ["ual1", "Idle_Loop"],
+	"carry": ["ual2", "Walk_Carry_Loop"], "talk": ["ual1", "Idle_Talking_Loop"],
+	"crouch": ["ual1", "Crouch_Idle_Loop"], "kneel": ["ual1", "Fixing_Kneeling"],
+	"harvest": ["ual2", "Farm_Harvest"], "water": ["ual2", "Farm_Watering"], "plant": ["ual2", "Farm_PlantSeed"],
+	"arms": ["ual2", "Idle_FoldArms_Loop"], "meditate": ["pose", "meditate"],
+}
 const ANIM_FPS := 30.0
 ## The AnimationPlayer's name under the dressed node.
 const PLAYER := "Motion"
@@ -230,7 +238,11 @@ func _body(body: String) -> Dictionary:
 	var lib := AnimationLibrary.new()
 	var speed := 0.0
 	for m: String in MOTIONS:
-		var anim := POSE.bake(skel, skel_path, MOTIONS[m][0], MOTIONS[m][1], ANIM_FPS)
+		var anim: Animation
+		if MOTIONS[m][0] == "pose":
+			anim = POSE.still(skel, skel_path, MOTIONS[m][1])
+		else:
+			anim = POSE.bake(skel, skel_path, MOTIONS[m][0], MOTIONS[m][1], ANIM_FPS)
 		if anim == null:
 			continue
 		lib.add_animation(m, anim)
@@ -251,7 +263,8 @@ func body_key(path: String) -> String:
 	# whole to fingerprint them would cost about what baking does.
 	var files := PackedStringArray([path])
 	for m: String in MOTIONS:
-		files.append(POSE.library_file(MOTIONS[m][0]))
+		if MOTIONS[m][0] != "pose" and not files.has(POSE.library_file(MOTIONS[m][0])):
+			files.append(POSE.library_file(MOTIONS[m][0]))
 	var pose_code: Script = POSE
 	files.append(pose_code.resource_path)
 	files.append((get_script() as Script).resource_path)
