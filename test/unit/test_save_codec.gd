@@ -562,3 +562,80 @@ func test_a_look_that_is_not_an_object_is_rejected() -> void:
 	var decoded := codec.decode(data)
 	assert_eq(decoded.errors.size(), 1)
 	assert_string_contains(decoded.errors[0], "'look' must be an object")
+
+
+# --- notices (version 16) -------------------------------------------------------
+
+func _notice(id: int, kind: String) -> Notice:
+	var notice := Notice.new()
+	notice.id = id
+	notice.kind = kind
+	notice.at = 1796515200.5
+	return notice
+
+
+func test_the_notices_are_saved_and_read_back() -> void:
+	var state := GameState.new()
+	var event := _notice(3, Notice.EVENT)
+	event.key = "event:lost_child:4"
+	event.pending = true
+	event.popped = true
+	var risen := _notice(4, Notice.MEMBER_ROSE)
+	risen.member = 4
+	risen.count = 2
+	risen.number = 5
+	risen.read = true
+	state.notices = [event, risen]
+	state.next_notice_id = 5
+	var decoded := codec.decode(JSON.parse_string(JSON.stringify(codec.encode(state))))
+	assert_eq(decoded.errors, PackedStringArray())
+	assert_eq(decoded.state.next_notice_id, 5)
+	assert_eq(decoded.state.notices.size(), 2)
+	var back := decoded.state.notices[0]
+	assert_eq([back.id, back.kind, back.key, back.pending, back.popped, back.read], [3, Notice.EVENT, "event:lost_child:4", true, true, false])
+	assert_almost_eq(back.at, 1796515200.5, 0.001)
+	back = decoded.state.notices[1]
+	assert_eq([back.id, back.kind, back.member, back.count, back.number, back.read], [4, Notice.MEMBER_ROSE, 4, 2, 5, true])
+
+
+func test_a_version_15_save_gets_no_notices() -> void:
+	var data: Dictionary = codec.encode(GameState.new())
+	data["version"] = 15
+	data.erase("notices")
+	data.erase("next_notice_id")
+	var decoded := codec.decode(data)
+	assert_eq(decoded.errors, PackedStringArray())
+	assert_eq(decoded.state.notices.size(), 0)
+	assert_eq(decoded.state.next_notice_id, 1)
+
+
+func test_a_broken_notice_drops_the_list_and_is_reported() -> void:
+	for broken: Dictionary in [
+		{"kind": "gossip"},
+		{"count": 0},
+		{"member": -1},
+		{"read": "yes"},
+		{"at": -5.0},
+		{"key": 7},
+	]:
+		var state := GameState.new()
+		state.notices = [_notice(1, Notice.HEALED)]
+		state.next_notice_id = 2
+		var data: Dictionary = codec.encode(state)
+		data["notices"][0].merge(broken, true)
+		var decoded := codec.decode(data)
+		assert_eq(decoded.errors.size(), 1, str(broken))
+		assert_string_contains(decoded.errors[0], "'notices'")
+
+
+func test_two_notices_cannot_share_an_id_and_the_next_is_above_them() -> void:
+	var state := GameState.new()
+	state.notices = [_notice(2, Notice.HEALED), _notice(2, Notice.HEALED)]
+	state.next_notice_id = 3
+	var decoded := codec.decode(codec.encode(state))
+	assert_eq(decoded.errors.size(), 1)
+	state.notices = [_notice(2, Notice.HEALED)]
+	state.next_notice_id = 2
+	decoded = codec.decode(codec.encode(state))
+	assert_eq(decoded.errors.size(), 1)
+	assert_string_contains(decoded.errors[0], "next_notice_id")

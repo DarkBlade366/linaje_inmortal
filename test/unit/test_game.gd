@@ -291,6 +291,49 @@ func test_the_peak_is_reported() -> void:
 	assert_eq(game.stage_cost(), 2600)
 
 
+# --- notices ---------------------------------------------------------------
+
+func _notice_kinds(state: GameState) -> Array[String]:
+	var kinds: Array[String] = []
+	for notice in state.notices:
+		kinds.append(notice.kind)
+	return kinds
+
+
+func test_a_new_game_has_no_notices() -> void:
+	game.start()
+	assert_eq(game.state.notices.size(), 0)
+
+
+func test_rising_a_stage_while_playing_is_noted_and_saved() -> void:
+	game.start()
+	game.state.character.qi = 99.99
+	game.tick(1.0)
+	assert_eq(_notice_kinds(game.state).slice(0, 1), [Notice.STAGE_UP] as Array[String])
+	assert_eq(game.state.notices[0].number, 2)
+	assert_eq(game.state.notices[0].at, clock.now())
+	assert_eq(_notice_kinds(store.load().state), _notice_kinds(game.state), "saved with it")
+
+
+func test_what_happened_while_away_is_noted_on_coming_back() -> void:
+	game.start()
+	game.save_now()
+	clock.pass_seconds(2.0 * HOUR)
+	var later := _new_game()
+	later.start()
+	var kinds := _notice_kinds(later.state)
+	assert_true(kinds.has(Notice.STAGE_UP), "rose while away: %s" % [kinds])
+	assert_true(kinds.has(Notice.OPENED), "stage 2 opens the hall: %s" % [kinds])
+	assert_eq(_notice_kinds(store.load().state), kinds, "saved with the caught-up game")
+
+
+func test_coming_back_from_the_background_notes_it_too() -> void:
+	game.start()
+	clock.pass_seconds(2.0 * HOUR)
+	game.resume()
+	assert_true(_notice_kinds(game.state).has(Notice.STAGE_UP))
+
+
 # --- development tools ------------------------------------------------------
 
 func test_simulating_an_absence_behaves_like_closing_the_game() -> void:

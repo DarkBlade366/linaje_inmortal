@@ -111,9 +111,7 @@ func start() -> StartReport:
 		if state.begun:
 			# Games begun before relatives existed get theirs now.
 			_ensure_family()
-			report.summary = _offline.apply(state, _clock.now(), _clock.today(), _player_stage_roller())
-			_turn_tide()
-			_after_absence(report.summary)
+			report.summary = _catch_up()
 		else:
 			report.status = StartReport.Status.NEW_GAME
 	else:
@@ -180,6 +178,7 @@ func tick(real_seconds: float) -> TickReport:
 	if _blocked or real_seconds <= 0.0:
 		return report
 	var game_seconds := real_seconds * maxf(time_scale, 0.0)
+	var before := notice_marks()
 	var tide_turned := _turn_tide()
 	report.advance = session.advance(game_seconds)
 	report.family = _family.advance_all(state, game_seconds, _clock.today())
@@ -189,6 +188,7 @@ func tick(real_seconds: float) -> TickReport:
 	_chapter.advance_dig(state, game_seconds)
 	appeared += _chapter.advance(state)
 	report.events_appeared = appeared
+	Notices.note(state, _rules, before, notice_marks(), report.advance.stages_gained, report.advance.injury_ended, report.family, _clock.now())
 	_seconds_since_save += real_seconds
 	# A new tide is saved at once: closing the game must not roll it again.
 	var something_happened := tide_turned or report.advance.stages_gained > 0 or report.advance.injury_ended or report.family.anything_happened() or appeared > 0
@@ -766,9 +766,7 @@ func save_now() -> bool:
 func resume() -> ReturnSummary:
 	if _blocked:
 		return ReturnSummary.new()
-	var summary := _offline.apply(state, _clock.now(), _clock.today(), _player_stage_roller())
-	_turn_tide()
-	_after_absence(summary)
+	var summary := _catch_up()
 	session.stop_circulating()
 	save_now()
 	return summary
@@ -797,6 +795,27 @@ func _use(game_state: GameState) -> void:
 	session = Session.new(state, _table, _rules, _clock, _buildings)
 	session.on_stage_risen = _player_stage_roller()
 	_seconds_since_save = 0.0
+
+
+# The time the game was closed or in the background: the same rules as while
+# playing, then what it brought is noted for the player.
+func _catch_up() -> ReturnSummary:
+	var before := notice_marks()
+	var summary := _offline.apply(state, _clock.now(), _clock.today(), _player_stage_roller())
+	_turn_tide()
+	_after_absence(summary)
+	Notices.note(state, _rules, before, notice_marks(), summary.stages_gained, summary.injury_ended, summary.family, _clock.now())
+	return summary
+
+
+## What the notices compare from one moment to the next. Relatives asking to
+## break through count only once breaking through is open.
+func notice_marks() -> Dictionary:
+	var asking: Array[int] = []
+	if is_open(Unlocks.Feature.BREAKTHROUGH):
+		for member in breakthrough_requests():
+			asking.append(member.id)
+	return Notices.marks(state, asking)
 
 
 # What the time away brought besides qi: the young saw the player rise, and

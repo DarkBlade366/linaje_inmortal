@@ -23,7 +23,7 @@ extends RefCounted
 ## Version 13 (review of realm 1): the failed breakthroughs of each relative
 ## and the bath they are taking.
 ## Version 14 (variety): the tide of qi in the valley.
-const VERSION := 15
+const VERSION := 16
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -54,6 +54,7 @@ var migrations: Dictionary[int, Callable] = {
 	12: _upgrade_12_to_13,
 	13: _upgrade_13_to_14,
 	14: _upgrade_14_to_15,
+	15: _upgrade_15_to_16,
 }
 
 
@@ -64,8 +65,17 @@ func encode(state: GameState) -> Dictionary:
 	var events: Array[Dictionary] = []
 	for event in state.events:
 		events.append({"kind": event.kind, "subjects": event.subjects, "marks": event.marks})
+	var notices: Array[Dictionary] = []
+	for notice in state.notices:
+		notices.append({
+			"id": notice.id, "kind": notice.kind, "member": notice.member, "count": notice.count,
+			"number": notice.number, "key": notice.key, "pending": notice.pending,
+			"read": notice.read, "popped": notice.popped, "at": notice.at,
+		})
 	return {
 		"version": current_version,
+		"notices": notices,
+		"next_notice_id": state.next_notice_id,
 		"saved_at": state.saved_at,
 		"family_name": state.family_name,
 		"begun": state.begun,
@@ -250,6 +260,12 @@ func decode(data: Dictionary) -> DecodeResult:
 	state.recent_events = _event_kinds(upgraded.get("recent_events"), "recent_events", result.errors)
 	state.done_events = _event_kinds(upgraded.get("done_events"), "done_events", result.errors)
 	_decode_events(upgraded.get("events"), state, result.errors)
+	_decode_notices(upgraded.get("notices"), state, result.errors)
+	state.next_notice_id = _whole_in(upgraded.get("next_notice_id"), "next_notice_id", 1, 1_000_000_000, result.errors)
+	for notice in state.notices:
+		if notice.id >= state.next_notice_id:
+			result.errors.append("'next_notice_id' must be above every notice's id")
+			break
 	if typeof(upgraded.get("recognized_day")) != TYPE_STRING:
 		result.errors.append("'recognized_day' must be a text")
 	else:
@@ -422,6 +438,42 @@ func _decode_events(raw: Variant, state: GameState, errors: PackedStringArray) -
 			errors.append(message)
 			return
 		state.events.append(event)
+
+
+# What the game told the player. A broken list is dropped whole and reported.
+func _decode_notices(raw: Variant, state: GameState, errors: PackedStringArray) -> void:
+	var message := "'notices' must hold entries with a known 'kind', whole 'id', 'member', 'count' and 'number', a text 'key', flags 'pending', 'read' and 'popped', and a time 'at'"
+	if typeof(raw) != TYPE_ARRAY:
+		errors.append("'notices' must be a list")
+		return
+	var seen := {}
+	for entry: Variant in raw:
+		var good := typeof(entry) == TYPE_DICTIONARY and typeof(entry.get("kind")) == TYPE_STRING and Notice.KINDS.has(entry.get("kind"))
+		if good:
+			good = typeof(entry.get("key")) == TYPE_STRING and _whole(entry.get("id")) >= 1 and _whole(entry.get("member")) >= 0
+			good = good and _whole(entry.get("count")) >= 1 and _whole(entry.get("number")) >= 0
+			for flag: String in ["pending", "read", "popped"]:
+				good = good and typeof(entry.get(flag)) == TYPE_BOOL
+			var at: Variant = entry.get("at")
+			good = good and (typeof(at) == TYPE_FLOAT or typeof(at) == TYPE_INT) and float(at) >= 0.0
+			good = good and not seen.has(_whole(entry.get("id")))
+		if not good:
+			state.notices.clear()
+			errors.append(message)
+			return
+		var notice := Notice.new()
+		notice.id = _whole(entry.get("id"))
+		notice.kind = entry.get("kind")
+		notice.member = _whole(entry.get("member"))
+		notice.count = _whole(entry.get("count"))
+		notice.number = _whole(entry.get("number"))
+		notice.key = entry.get("key")
+		notice.pending = entry.get("pending")
+		notice.read = entry.get("read")
+		notice.popped = entry.get("popped")
+		notice.at = float(entry.get("at"))
+		seen[notice.id] = true
+		state.notices.append(notice)
 
 
 func _decode_history(raw: Variant, member: FamilyMember, where: String, errors: PackedStringArray) -> void:
@@ -686,6 +738,13 @@ func _upgrade_14_to_15(data: Dictionary) -> Dictionary:
 		for member: Variant in family:
 			if typeof(member) == TYPE_DICTIONARY and typeof(member.get("character")) == TYPE_DICTIONARY:
 				member["character"]["look"] = {}
+	return data
+
+
+# Version 16 keeps the notices. Older games have none yet.
+func _upgrade_15_to_16(data: Dictionary) -> Dictionary:
+	data["notices"] = []
+	data["next_notice_id"] = 1
 	return data
 
 

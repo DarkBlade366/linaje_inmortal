@@ -77,6 +77,9 @@ var begun: bool = true
 var progress_peak: int = 1
 ## Moment of the last save, in seconds since 1970 (UTC). 0 for a new game.
 var saved_at: float = 0.0
+## What the game has told the player, oldest first (Notices keeps them).
+var notices: Array[Notice] = []
+var next_notice_id: int = 1
 
 
 ## The relative with that id, or null.
