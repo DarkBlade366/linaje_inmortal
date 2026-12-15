@@ -43,11 +43,43 @@ const AUTHORITY_FILE := "res://data/authority.json"
 const EVENTS_FILE := "res://data/events.json"
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
+## What the guide spark can point at here, by its name in data/guide.json
+## ("qi_bar", "speed", "circuit", "impulse", "details", "path", "bath",
+## "prep", "pills", "breakthrough"), or null.
+func guide_part(part: String) -> Control:
+	match part:
+		"qi_bar":
+			return _qi_bar
+		"speed":
+			return _speed_button
+		"circuit":
+			return _circuit_view
+		"impulse":
+			return _impulse_bar
+		"details":
+			return _details_button
+		"path":
+			return path_button
+		"bath":
+			return _bath_button
+		"prep":
+			return _prep_label
+		"pills":
+			return _pill_row
+		"breakthrough":
+			return _breakthrough_button
+	return null
+
+
 ## Development only: the game was erased and another one began.
 signal restarted
 
 ## The path of cultivation was asked for (its round disc).
 signal path_asked
+## Something the guide spark may speak of happened here ("circuit:touch",
+## "circuit:lap", "stage_up", "insight", "bottleneck", "return",
+## "breakthrough_won", "breakthrough_lost", "realm").
+signal guide_happened(what: String)
 
 ## How wide the round disc of the path of cultivation is.
 const PATH_DISC := 58.0
@@ -177,6 +209,7 @@ func show_tick(report: TickReport, delta: float) -> void:
 	if report.advance.stages_gained > 0:
 		SoundBoard.cue("stage_up")
 		announce_stage()
+		guide_happened.emit("stage_up")
 	# The pulse waits while a panel is open: the player cannot touch then, so
 	# the points going by must not count as misses.
 	if not is_covered():
@@ -217,6 +250,7 @@ func tap_point(index: int) -> void:
 			qi_since_touch = 0.0
 			burst_qi = 0.0
 			burst_extra = 0.0
+			guide_happened.emit("circuit:touch")
 		return
 	var beat := runner.tap(index)
 	if beat != null:
@@ -225,6 +259,8 @@ func tap_point(index: int) -> void:
 		SoundBoard.cue(TOUCH_CUES.get(beat.touch.judgment, ""))
 		if beat.touch.lap_finished and beat.touch.lap_was_good:
 			SoundBoard.cue("lap_good")
+		if beat.touch.lap_finished:
+			guide_happened.emit("circuit:lap")
 
 
 # Adds the qi of a tick to what the touches and the burst show. The part
@@ -359,6 +395,9 @@ func _attempt_breakthrough() -> void:
 	pills_chosen = 0
 	runner.stop()
 	SoundBoard.cue("breakthrough_won" if result.success else "breakthrough_lost")
+	guide_happened.emit("breakthrough_won" if result.success else "breakthrough_lost")
+	if result.success:
+		guide_happened.emit("realm")
 	var spent := "Se gastaron %s piedras y %s." % [Format.whole(result.stones_spent), _roots(result.roots_spent)]
 	if result.success:
 		var text := "Tu cuerpo retiene el qi. Has roto el límite del reino."
@@ -481,6 +520,7 @@ func _announce_return(summary: ReturnSummary) -> void:
 	if summary.events_appeared > 0:
 		lines.append("Algo pide tu atención en el valle.")
 	panel.notice("Mientras no estabas", "\n".join(lines))
+	guide_happened.emit("return")
 
 
 func announce_stage() -> void:
@@ -489,6 +529,11 @@ func announce_stage() -> void:
 		return
 	var body := "%s\n\n%s" % [stage.tempers, Words.stage_unlocks(stage, _table.realm(game.state.character.realm_order))]
 	var streak: String = STREAK_NEWS[game.player_mood()]
+	match game.player_mood():
+		FamilyRules.Mood.INSIGHT:
+			guide_happened.emit("insight")
+		FamilyRules.Mood.BOTTLENECK:
+			guide_happened.emit("bottleneck")
 	if streak != "":
 		body += "\n\n" + streak % Format.decimal(game.state.character.pace)
 	panel.notice("Etapa %d: %s" % [stage.number, stage.name], body)

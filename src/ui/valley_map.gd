@@ -233,6 +233,34 @@ func _gui_input(event: InputEvent) -> void:
 
 
 ## The building under a point of the screen, or "".
+## Where a building stands on the screen, in this control's space: the box
+## round its footprint at touch height. Empty when the map is not drawn, the
+## building is behind the camera or wholly out of view.
+func site_rect(site: String) -> Rect2:
+	var s := ValleyLayout.site(site)
+	if s == null or camera == null or not camera.is_inside_tree() or not is_visible_in_tree():
+		return Rect2()
+	var footprint := s.rect()
+	var corners: Array[Vector2] = [footprint.position, Vector2(footprint.end.x, footprint.position.y),
+		footprint.end, Vector2(footprint.position.x, footprint.end.y)]
+	var box := Rect2()
+	for index in corners.size():
+		var point := Vector3(corners[index].x, s.rise + TOUCH_HEIGHT, corners[index].y)
+		if camera.is_position_behind(point):
+			return Rect2()
+		var on_screen := camera.unproject_position(point)
+		box = Rect2(on_screen, Vector2.ZERO) if index == 0 else box.expand(on_screen)
+	var seen := box.intersection(Rect2(Vector2.ZERO, size))
+	return seen if seen.get_area() > box.get_area() * 0.5 else Rect2()
+
+
+## Glides the camera over a building, so the guide can speak of it.
+func look_at_site(site: String) -> void:
+	var s := ValleyLayout.site(site)
+	if s != null and camera != null:
+		camera.glide_to(s.centre)
+
+
 func building_at(screen_point: Vector2) -> String:
 	return site_hit(camera.project_ray_origin(screen_point), camera.project_ray_normal(screen_point))
 

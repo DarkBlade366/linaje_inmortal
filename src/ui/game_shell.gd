@@ -225,6 +225,37 @@ func _add_guide(stage: Control) -> void:
 	else:
 		guide_book.happen("start")
 	guide_book.catch_up(_rules, Unlocks.peak_of(_game.state))
+	cultivation.guide_happened.connect(_on_guide_happened)
+
+
+# Something a lesson may wait for, or come with, happened.
+func _on_guide_happened(what: String) -> void:
+	guide.done(what)
+	if not what.begins_with("circuit:"):
+		guide_book.happen(what)
+
+
+# Looks each moment for what a lesson comes with but nothing announces: an
+# injury, the tide of the day. Each is looked at only until its lesson is heard.
+func _guide_watch() -> void:
+	if guide_book == null:
+		return
+	if not guide_book.was_heard("familia.curar") and _anyone_injured():
+		guide_book.happen("injury")
+	var tide := TideRules.kind_of(_game.session.tide_multiplier())
+	if tide == TideRules.Kind.FAVORABLE and not guide_book.was_heard("cultivo.marea_buena"):
+		guide_book.happen("tide_good")
+	elif tide == TideRules.Kind.ADVERSE and not guide_book.was_heard("cultivo.marea_mala"):
+		guide_book.happen("tide_bad")
+
+
+func _anyone_injured() -> bool:
+	if _game.state.character.is_injured():
+		return true
+	for member in _game.state.family:
+		if member.character.is_injured():
+			return true
+	return false
 
 
 ## Where what a line of the guide points at is, in the guide's space, or an
@@ -237,6 +268,20 @@ func guide_target(target: String) -> Rect2:
 			control = message_button if parts[1] == "notices" else resources.chip(parts[1])
 		"nav":
 			control = nav.menu if parts[1] == "menu" else back_button
+		"cultivation":
+			control = cultivation.guide_part(parts[1]) if cultivation.visible else null
+		"map":
+			if parts.size() < 2 or not map.is_visible_in_tree():
+				return Rect2()
+			var site := map.site_rect(parts[1])
+			if not site.has_area():
+				# Out of view: the camera glides over it, and the spark
+				# follows once it shows.
+				if not map.camera.is_gliding():
+					map.look_at_site(parts[1])
+				return Rect2()
+			site.position += map.get_global_rect().position - guide.get_global_rect().position
+			return site
 	if control == null or not control.is_visible_in_tree():
 		return Rect2()
 	var rect := control.get_global_rect()
@@ -348,6 +393,7 @@ func advance(delta: float) -> void:
 	_open_places()
 	if guide_book != null:
 		guide_book.catch_up(_rules, Unlocks.peak_of(_game.state))
+		_guide_watch()
 	_keep_up_with_family()
 	var waiting := _game.events().size()
 	if _events_waiting >= 0 and (waiting > _events_waiting or report.events_appeared > 0):

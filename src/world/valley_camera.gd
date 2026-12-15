@@ -17,6 +17,8 @@ const PITCH_NEAR := 35.0
 const BOUNDS := Rect2(Vector2(-38, -40), Vector2(76, 66))
 ## Metres moved by a key in a second, at the zoom of the whole valley.
 const KEY_SPEED := 40.0
+## How quickly a glide closes in on its point (share per second).
+const GLIDE_SPEED := 4.0
 ## How much one wheel step zooms.
 const WHEEL_STEP := 0.08
 ## Screen pixels a press may move and still be a tap.
@@ -37,6 +39,8 @@ var yaw := 0.0
 signal tapped(screen_point: Vector2)
 
 var _touches := {}
+var _glide := Vector2.ZERO
+var _gliding := false
 var _pinch_from := 0.0
 var _press_at := Vector2.ZERO
 var _moved := false
@@ -115,7 +119,25 @@ func zoom_by(amount: float) -> void:
 	place()
 
 
+## Glides the point looked at to [param where] (on the ground) in a short,
+## soft move; a drag of the player's stops it.
+func glide_to(where: Vector2) -> void:
+	_glide = clamp_focus(where)
+	_gliding = true
+
+
+## Whether the camera is gliding somewhere.
+func is_gliding() -> bool:
+	return _gliding
+
+
 func _process(delta: float) -> void:
+	if _gliding:
+		focus = focus.lerp(_glide, minf(delta * GLIDE_SPEED, 1.0))
+		if focus.distance_to(_glide) < 0.05:
+			focus = _glide
+			_gliding = false
+		place()
 	var dir := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 		dir.x -= 1
@@ -138,6 +160,8 @@ func _process(delta: float) -> void:
 
 ## Takes the input meant for the valley. Returns true when it used it.
 func handle(event: InputEvent) -> bool:
+	if event is InputEventScreenDrag or (event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask != 0):
+		_gliding = false
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed:

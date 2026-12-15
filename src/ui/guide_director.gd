@@ -271,15 +271,21 @@ func _aim(target: String) -> void:
 		spark.fly_to(_corner(), FLIGHT)
 
 
-# Keeps the ring on what it points at while it moves (the map's camera).
+# Keeps the ring on what it points at while it moves (the map's camera), and
+# finds it once it comes into view.
 func _follow() -> void:
-	if _line < 0 or not mark.visible:
+	if _line < 0:
 		return
 	var rect := _find(_lesson.targets[_line])
-	if rect.has_area() and rect != mark.target:
-		mark.show_around(rect)
-		if not spark.flying:
-			spark.place_at(_beside(rect))
+	if not rect.has_area() or rect == mark.target and mark.visible:
+		return
+	# What it speaks of came into view (the map's camera reached it).
+	var arrived := not mark.visible
+	mark.show_around(rect)
+	if arrived:
+		spark.fly_to(_beside(rect), FLIGHT)
+	elif not spark.flying:
+		spark.place_at(_beside(rect))
 
 
 func _find(target: String) -> Rect2:
