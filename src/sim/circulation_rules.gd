@@ -32,10 +32,14 @@ var good_lap_ratio: float
 ## The pulse stops after this many points in a row go by untouched. They do
 ## not cost impulse: stopping is not a mistake, only a wrong touch is.
 var untouched_to_stop: int
-## With the bar full, the impulse a touch cannot add overflows into qi: a
-## whole perfect touch's worth is this many seconds of the current speed.
-## Halved with the bonus once the full-bonus stretch of the day is used up.
-var overflow_seconds_per_perfect: float
+## Touches can push the impulse past the full bar up to this: the overpower.
+## It fades on its own and gives its share more (at 150, half as much again
+## as at 100).
+var over_impulse: float
+## While a full impulse is held without overpower, this share of the qi it
+## brings counts for the foundation (reaching it took play; holding it takes
+## none). With overpower it all counts.
+var held_solid_share: float
 ## Impulse per second gained by holding the finger in calm mode.
 var calm_fill_per_second: float
 ## Calm mode cannot push the impulse above this.

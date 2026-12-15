@@ -270,3 +270,11 @@ func test_a_clock_that_went_back_moves_no_relative() -> void:
 	state.family = [relative]
 	offline.apply(state, SAVED_AT - 3600.0)
 	assert_eq(relative.character.qi, 5.0)
+
+
+func test_a_held_full_bar_waits_full_while_away() -> void:
+	state.circulation.impulse = 110.0
+	state.circulation.held = true
+	offline.apply(state, SAVED_AT + 2.0 * HOUR)
+	assert_eq(state.circulation.impulse, 100.0, "the overpower faded, the full bar waits: its hour runs only playing")
+	assert_true(state.circulation.held)

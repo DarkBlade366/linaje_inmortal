@@ -637,17 +637,6 @@ func test_dropping_a_stage_after_failed_breakthroughs_rolls_a_new_streak() -> vo
 	assert_almost_eq(game.state.character.pace, 0.725, 0.000001, "the lowest of stage 8, not the pace of stage 9")
 
 
-func test_an_overflow_that_rises_a_stage_rolls_the_streak() -> void:
-	game.pace_dice = FixedDice.new([0.0, 0.0])
-	game.start()
-	game.state.character.qi = 99.999
-	game.state.circulation.impulse = 100.0
-	game.session.touch(0.0)
-	game.tick(0.001)
-	assert_eq(game.state.character.stage, 2)
-	assert_almost_eq(game.state.character.pace, 0.875, 0.000001)
-
-
 func _new_game() -> Game:
 	return Game.new(table, rules, family_rules, names, task_rules, building_rules, FlameRules.load_from_file("res://data/flame.json"), PowerRules.load_from_file("res://data/power.json"), AuthorityRules.load_from_file("res://data/authority.json"), EventRules.load_from_file("res://data/events.json"), ChapterRules.load_from_file("res://data/chapter.json"), store, clock, dice, SeededDice.new(1))
 

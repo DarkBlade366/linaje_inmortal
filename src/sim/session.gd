@@ -4,8 +4,12 @@ extends RefCounted
 ##
 ## Guided cultivation changes the qi speed continuously (the impulse fades),
 ## so [method advance] cuts time at every moment the speed rule changes (the
-## impulse runs out or stops being strong, the full bonus of the day is used
-## up, an injury heals) and treats each piece exactly. One step of an hour and 3,600 steps of a second
+## impulse runs out, stops being strong or its overpower fades, the full bonus
+## of the day is used up, an injury heals) and treats each piece exactly.
+##
+## Filling the bar to full holds it: it stays full, without fading, while the
+## full-bonus stretch of the day lasts. Touches push it on past full, up to
+## the overpower ceiling; the overpower fades on its own. One step of an hour and 3,600 steps of a second
 ## give the same result.
 
 # Differences below this are rounding noise.
@@ -24,9 +28,6 @@ var _buildings: BuildingRules
 # Touches of the lap in progress. Not saved: a lap does not survive a restart.
 var _lap_touches: int = 0
 var _lap_hits: int = 0
-# Qi overflowed by touches, waiting for the next moment of time. Not saved:
-# the next frame takes it.
-var _overflow_waiting: float = 0.0
 
 
 func _init(game_state: GameState, table: RealmTable, rules: GameRules, clock: Clock, buildings: BuildingRules = null) -> void:
@@ -63,9 +64,6 @@ func qi_per_hour() -> float:
 ## Lets [param seconds] pass with the game open.
 func advance(seconds: float) -> AdvanceResult:
 	var total := AdvanceResult.new()
-	if _overflow_waiting > 0.0:
-		total.overflow_qi = _cultivation.add_qi(state.character, _overflow_waiting, true, total, on_stage_risen)
-		_overflow_waiting = 0.0
 	if seconds <= 0.0:
 		return total
 	_start_new_day_if_needed()
@@ -81,23 +79,32 @@ func advance(seconds: float) -> AdvanceResult:
 		if bathing:
 			piece = minf(piece, state.bath_seconds_left)
 		var has_impulse := circulation.impulse > 0.0
-		var is_solid := circulation.impulse > rules.solid_impulse
+		# Held, the bar never fades below full: only the overpower does.
+		var floor_at := rules.max_impulse if circulation.held else 0.0
+		var over := circulation.impulse > rules.max_impulse
 		if has_impulse:
-			piece = minf(piece, circulation.impulse * rules.decay_seconds_per_point)
-			if is_solid:
+			if circulation.impulse > floor_at:
+				piece = minf(piece, (circulation.impulse - floor_at) * rules.decay_seconds_per_point)
+			if over:
+				piece = minf(piece, (circulation.impulse - rules.max_impulse) * rules.decay_seconds_per_point)
+			elif circulation.impulse > rules.solid_impulse and not circulation.held:
 				piece = minf(piece, (circulation.impulse - rules.solid_impulse) * rules.decay_seconds_per_point)
 			if circulation.active_seconds_today < rules.full_bonus_seconds_per_day:
 				piece = minf(piece, rules.full_bonus_seconds_per_day - circulation.active_seconds_today)
-		var faded := piece / rules.decay_seconds_per_point if has_impulse else 0.0
+		var faded := minf(piece / rules.decay_seconds_per_point, circulation.impulse - floor_at) if has_impulse else 0.0
+		faded = maxf(faded, 0.0)
 		var average_impulse := circulation.impulse - faded / 2.0
 		var bonus := _bonus_cap() * average_impulse / rules.max_impulse
-		var piece_result := _cultivation.advance(state.character, piece, bonus, is_solid, _multiplier(), on_stage_risen)
+		var piece_result := _cultivation.advance(state.character, piece, bonus, _solid_share(), _multiplier(), on_stage_risen)
 		total.qi_gained += piece_result.qi_gained
 		total.stages_gained += piece_result.stages_gained
 		total.injury_ended = total.injury_ended or piece_result.injury_ended
 		if has_impulse:
 			circulation.impulse = maxf(circulation.impulse - faded, 0.0)
 			circulation.active_seconds_today += piece
+			# The hour of the day used up, a held bar fades like any other.
+			if circulation.held and circulation.active_seconds_today >= rules.full_bonus_seconds_per_day - EPSILON:
+				circulation.held = false
 		if bathing:
 			state.bath_seconds_left = maxf(state.bath_seconds_left - piece, 0.0)
 			if state.bath_seconds_left < EPSILON:
@@ -158,11 +165,11 @@ func _count_touch(judgment: TouchResult.Judgment, impulse_change: float) -> Touc
 	result.judgment = judgment
 	var circulation := state.circulation
 	var rules := _rules.circulation
-	var excess := circulation.impulse + impulse_change - rules.max_impulse
-	circulation.impulse = clampf(circulation.impulse + impulse_change, 0.0, rules.max_impulse)
-	if excess > EPSILON:
-		result.overflow_qi = _overflow(excess)
-		_overflow_waiting += result.overflow_qi
+	# A held bar never drops below full: a miss only costs overpower.
+	var lowest := rules.max_impulse if circulation.held else 0.0
+	circulation.impulse = clampf(circulation.impulse + impulse_change, minf(lowest, circulation.impulse), rules.over_impulse)
+	if circulation.impulse >= rules.max_impulse - EPSILON and circulation.active_seconds_today < rules.full_bonus_seconds_per_day:
+		circulation.held = true
 	_lap_touches += 1
 	if judgment == TouchResult.Judgment.PERFECT or judgment == TouchResult.Judgment.GOOD:
 		_lap_hits += 1
@@ -175,18 +182,25 @@ func _count_touch(judgment: TouchResult.Judgment, impulse_change: float) -> Touc
 	return result
 
 
-# Qi overflowed by [param excess] impulse that did not fit in the full bar:
-# a share of a whole perfect touch, at the speed of the full bar, halved with
-# the bonus after the full-bonus stretch of the day.
-func _overflow(excess: float) -> float:
+## Whether the full bar is held, and how long it still holds (seconds of the
+## game open), 0 when not held.
+func held_seconds_left() -> float:
+	if not state.circulation.held:
+		return 0.0
+	return maxf(_rules.circulation.full_bonus_seconds_per_day - state.circulation.active_seconds_today, 0.0)
+
+
+# How much of the qi gathered right now counts for the foundation: all of it
+# with the impulse strong and not held, or with overpower; a share of it
+# while a full bar is just held; none below the strong impulse.
+func _solid_share() -> float:
 	var rules := _rules.circulation
-	var share := excess / rules.impulse_perfect * _bonus_cap() / rules.bonus_first_hour
-	var amount := share * rules.overflow_seconds_per_perfect * qi_per_hour() / Cultivation.SECONDS_PER_HOUR
-	# At the last stage of the realm only what still fits can overflow.
-	var character := state.character
-	if character.stage == RealmDef.STAGES_PER_REALM:
-		amount = minf(amount, maxf(_cultivation.stage_cost(character) - character.qi - _overflow_waiting, 0.0))
-	return amount
+	var circulation := state.circulation
+	if circulation.impulse > rules.max_impulse + EPSILON:
+		return 1.0
+	if circulation.held:
+		return rules.held_solid_share
+	return 1.0 if circulation.impulse > rules.solid_impulse else 0.0
 
 
 # Counts a good lap and returns the flame it gave: the first of the day gives
@@ -243,6 +257,7 @@ func _start_new_day_if_needed() -> void:
 		return
 	circulation.day = today
 	circulation.active_seconds_today = 0.0
+	circulation.held = false
 	circulation.good_laps_today = 0
 	circulation.flame_gained_today = 0.0
 
@@ -254,5 +269,7 @@ func _snap(circulation: CirculationState, rules: CirculationRules) -> void:
 		circulation.impulse = 0.0
 	elif absf(circulation.impulse - rules.solid_impulse) < EPSILON:
 		circulation.impulse = rules.solid_impulse
+	elif absf(circulation.impulse - rules.max_impulse) < EPSILON:
+		circulation.impulse = rules.max_impulse
 	if absf(circulation.active_seconds_today - rules.full_bonus_seconds_per_day) < EPSILON:
 		circulation.active_seconds_today = rules.full_bonus_seconds_per_day

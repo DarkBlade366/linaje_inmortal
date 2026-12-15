@@ -141,32 +141,27 @@ func test_more_impulse_brings_more_qi_per_touch() -> void:
 	assert_eq(screen._circuit_view.flash_text(), "Perfecto\n+0,06 qi", "almost double, and the bar does not overflow yet")
 
 
-func test_a_touch_with_the_bar_full_overflows_and_says_so() -> void:
+func test_the_impulse_tells_how_long_its_full_bar_still_holds() -> void:
 	screen.panel.press()
-	screen.game.state.circulation.impulse = 100.0
-	screen.tap_point(0)
-	screen._process(1.2)
-	screen.tap_point(0)
-	# 0.066 since the touch before, and 0.9 of a whole overflow (0.033): the
-	# bar had faded to 99.6.
-	assert_eq(screen._circuit_view.flash_text(), "Perfecto · desborde\n+0,10 qi")
-	assert_eq(screen._circuit_view.flash_color(), Style.GOLD)
-	screen._process(0.1)
-	assert_almost_eq(screen.qi_since_touch, 0.1 * 200.0 / HOUR, 0.0001, "the overflow was already shown with its touch")
+	screen.game.state.circulation.day = screen.clock.today()
+	screen.game.state.circulation.impulse = 96.0
+	screen.game.session.touch(0.0)
+	screen._process(10.0 * 60.0)
+	assert_eq(screen.game.state.circulation.impulse, 100.0)
+	assert_eq(screen.impulse_words(), "Impulso 100 · pleno, queda %s · qi extra + 100 %%" % Format.duration(50.0 * 60.0))
+	assert_eq(_node("_impulse_bar").over, 0.0)
 
 
-func test_the_overflow_counts_whole_for_guided_cultivation_in_the_burst() -> void:
+func test_overpower_shows_on_the_ring_and_in_words() -> void:
 	screen.panel.press()
-	screen.game.state.circulation.impulse = 100.0
-	screen.tap_point(0)
-	screen._process(1.2)
-	var before_qi := screen.burst_qi
-	var before_extra := screen.burst_extra
-	var touch := screen.runner.tap(0).touch
-	assert_gt(touch.overflow_qi, 0.0)
-	screen.show_tick(screen.game.tick(0.0001), 0.0001)
-	assert_almost_eq(screen.burst_qi - before_qi, touch.overflow_qi, 0.0001)
-	assert_almost_eq(screen.burst_extra - before_extra, touch.overflow_qi, 0.0001)
+	screen.game.state.circulation.day = screen.clock.today()
+	screen.game.state.circulation.impulse = 96.0
+	for i in 7:
+		screen.game.session.touch(0.0)
+	screen._process(0.001)
+	assert_string_contains(screen.impulse_words(), "Sobrepotencia 124")
+	assert_almost_eq(_node("_impulse_bar").over, 24.0 / 50.0, 0.01)
+	assert_eq(_node("_impulse_bar").value, 1.0)
 
 
 func test_an_untouched_point_shows_no_qi() -> void:

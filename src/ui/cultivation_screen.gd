@@ -165,7 +165,7 @@ func _process(delta: float) -> void:
 
 ## Shows what one frame of play did, and moves the pulse.
 func show_tick(report: TickReport, delta: float) -> void:
-	_count_burst(report.advance.qi_gained, report.advance.overflow_qi)
+	_count_burst(report.advance.qi_gained)
 	if report.advance.stages_gained > 0:
 		SoundBoard.cue("stage_up")
 		announce_stage()
@@ -212,8 +212,7 @@ func tap_point(index: int) -> void:
 		return
 	var beat := runner.tap(index)
 	if beat != null:
-		var overflow := beat.touch.overflow_qi
-		_circuit_view.flash(beat.point_index, beat.touch.judgment, qi_since_touch + overflow, overflow > 0.0)
+		_circuit_view.flash(beat.point_index, beat.touch.judgment, qi_since_touch)
 		qi_since_touch = 0.0
 		SoundBoard.cue(TOUCH_CUES.get(beat.touch.judgment, ""))
 		if beat.touch.lap_finished and beat.touch.lap_was_good:
@@ -221,18 +220,16 @@ func tap_point(index: int) -> void:
 
 
 # Adds the qi of a tick to what the touches and the burst show. The part
-# guided cultivation added is worked out from the bonus of the moment; the
-# overflow of a full bar is all of it, and its touch already showed it.
-func _count_burst(qi: float, overflow: float = 0.0) -> void:
+# guided cultivation added is worked out from the bonus of the moment.
+func _count_burst(qi: float) -> void:
 	if qi <= 0.0:
 		return
-	var flowing := qi - overflow
 	if runner.is_running():
-		qi_since_touch += flowing
+		qi_since_touch += qi
 	var bonus := game.session.bonus_now()
-	if runner.is_running() or bonus > 0.0 or overflow > 0.0:
+	if runner.is_running() or bonus > 0.0:
 		burst_qi += qi
-		burst_extra += flowing * bonus / (1.0 + bonus) + overflow
+		burst_extra += qi * bonus / (1.0 + bonus)
 
 
 func hold_centre(seconds: float) -> void:
@@ -529,11 +526,13 @@ func _refresh() -> void:
 	_stage.warmth = _circuit_view.warmth
 
 	var circulation := game.state.circulation
-	_impulse_bar.value = circulation.impulse / _rules.circulation.max_impulse
+	var full := _rules.circulation.max_impulse
+	_impulse_bar.value = circulation.impulse / full
+	_impulse_bar.over = (circulation.impulse - full) / (_rules.circulation.over_impulse - full)
 	_impulse_bar.words = str(roundi(circulation.impulse))
 	_burst_label.visible = guided_open and burst_qi > 0.0
 	_burst_label.text = burst_text()
-	_impulse_label.text = "Impulso %d · qi extra + %s" % [roundi(circulation.impulse), Format.percent(game.session.bonus_now())]
+	_impulse_label.text = impulse_words()
 	_seat_figure()
 
 	_status_label.text = _status_text(character)
@@ -611,6 +610,20 @@ func details_rows() -> Array:
 
 func open_details() -> void:
 	info.open("Tu cultivo", details_rows())
+
+
+## What the impulse says beside its ring: held full with the time it still
+## holds, with overpower when there is, and the extra qi it gives.
+func impulse_words() -> String:
+	var circulation := game.state.circulation
+	var extra := "qi extra + %s" % Format.percent(game.session.bonus_now())
+	var head := "Impulso %d" % roundi(circulation.impulse)
+	if circulation.impulse > _rules.circulation.max_impulse:
+		head = "Sobrepotencia %d" % roundi(circulation.impulse)
+	var held := game.session.held_seconds_left()
+	if held > 0.0:
+		return "%s · pleno, queda %s · %s" % [head, Format.duration(held), extra]
+	return "%s · %s" % [head, extra]
 
 
 ## The player's figure seated in the middle, dressed again when their look

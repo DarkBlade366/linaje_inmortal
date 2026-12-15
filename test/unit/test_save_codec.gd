@@ -639,3 +639,22 @@ func test_two_notices_cannot_share_an_id_and_the_next_is_above_them() -> void:
 	decoded = codec.decode(codec.encode(state))
 	assert_eq(decoded.errors.size(), 1)
 	assert_string_contains(decoded.errors[0], "next_notice_id")
+
+
+func test_a_held_full_bar_is_kept() -> void:
+	var state := GameState.new()
+	state.circulation.impulse = 120.0
+	state.circulation.held = true
+	var decoded := codec.decode(codec.encode(state))
+	assert_true(decoded.errors.is_empty(), str(decoded.errors))
+	assert_true(decoded.state.circulation.held)
+	assert_eq(decoded.state.circulation.impulse, 120.0)
+
+
+func test_a_version_16_save_holds_nothing() -> void:
+	var data := codec.encode(GameState.new())
+	data["version"] = 16
+	(data["circulation"] as Dictionary).erase("held")
+	var decoded := codec.decode(data)
+	assert_true(decoded.errors.is_empty(), str(decoded.errors))
+	assert_false(decoded.state.circulation.held)

@@ -23,7 +23,7 @@ extends RefCounted
 ## Version 13 (review of realm 1): the failed breakthroughs of each relative
 ## and the bath they are taking.
 ## Version 14 (variety): the tide of qi in the valley.
-const VERSION := 16
+const VERSION := 17
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -55,6 +55,7 @@ var migrations: Dictionary[int, Callable] = {
 	13: _upgrade_13_to_14,
 	14: _upgrade_14_to_15,
 	15: _upgrade_15_to_16,
+	16: _upgrade_16_to_17,
 }
 
 
@@ -116,6 +117,7 @@ func encode(state: GameState) -> Dictionary:
 		"character": _encode_character(state.character),
 		"circulation": {
 			"impulse": state.circulation.impulse,
+			"held": state.circulation.held,
 			"day": state.circulation.day,
 			"active_seconds_today": state.circulation.active_seconds_today,
 			"good_laps_today": state.circulation.good_laps_today,
@@ -526,6 +528,7 @@ func _flag(value: Variant, label: String, errors: PackedStringArray) -> bool:
 
 func _decode_circulation(data: Dictionary, circulation: CirculationState, errors: PackedStringArray) -> void:
 	circulation.impulse = _number(data.get("impulse"), "circulation: impulse", 0.0, INF, errors)
+	circulation.held = _flag(data.get("held"), "circulation: held", errors)
 	var raw_day: Variant = data.get("day")
 	if typeof(raw_day) != TYPE_STRING:
 		errors.append("circulation: 'day' must be a text")
@@ -745,6 +748,14 @@ func _upgrade_14_to_15(data: Dictionary) -> Dictionary:
 func _upgrade_15_to_16(data: Dictionary) -> Dictionary:
 	data["notices"] = []
 	data["next_notice_id"] = 1
+	return data
+
+
+# Version 17 holds a full impulse through the full-bonus stretch of the day.
+func _upgrade_16_to_17(data: Dictionary) -> Dictionary:
+	var circulation: Variant = data.get("circulation")
+	if typeof(circulation) == TYPE_DICTIONARY:
+		circulation["held"] = false
 	return data
 
 

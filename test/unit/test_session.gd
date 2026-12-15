@@ -54,12 +54,15 @@ func test_each_judgment_moves_the_impulse() -> void:
 	assert_eq(state.circulation.impulse, 48.0)
 
 
-func test_the_impulse_stays_between_zero_and_a_hundred() -> void:
+func test_the_impulse_stays_between_zero_and_the_overpower_ceiling() -> void:
 	session.miss()
 	assert_eq(state.circulation.impulse, 0.0)
 	state.circulation.impulse = 99.0
 	session.touch(PERFECT)
-	assert_eq(state.circulation.impulse, 100.0)
+	assert_eq(state.circulation.impulse, 103.0, "past the full bar it goes on as overpower")
+	state.circulation.impulse = 149.0
+	session.touch(PERFECT)
+	assert_eq(state.circulation.impulse, 150.0)
 
 
 # --- the circuit ------------------------------------------------------------
@@ -438,119 +441,130 @@ func test_guided_cultivation_is_closed_until_its_stage() -> void:
 	assert_not_null(session.circuit(), "and stays open after dropping back")
 
 
-# --- overflow: touching on with a full bar ----------------------------------
+# --- a full impulse held, and overpower --------------------------------------
 
-# Qi of one whole overflow at stage 1 with the first-hour bonus: 0.6 s of the
-# speed with a full bar (200 qi per hour).
-const WHOLE_OVERFLOW := 0.6 * 200.0 / 3600.0
-
-
-func test_a_perfect_touch_with_the_bar_full_overflows_into_qi() -> void:
-	assert_eq(rules.circulation.overflow_seconds_per_perfect, 0.6)
-	state.circulation.impulse = 100.0
-	var touch := session.touch(PERFECT)
-	assert_almost_eq(touch.overflow_qi, WHOLE_OVERFLOW, 0.0000001)
-	assert_eq(state.circulation.impulse, 100.0, "the bar stays full")
-	assert_eq(state.character.qi, 0.0, "the qi lands with the next moment of time")
-	var result := session.advance(0.0)
-	assert_almost_eq(state.character.qi, WHOLE_OVERFLOW, 0.0000001)
-	assert_almost_eq(result.qi_gained, WHOLE_OVERFLOW, 0.0000001)
-	assert_almost_eq(result.overflow_qi, WHOLE_OVERFLOW, 0.0000001)
-
-
-func test_only_the_impulse_that_does_not_fit_overflows() -> void:
-	state.circulation.impulse = 98.0
-	assert_almost_eq(session.touch(PERFECT).overflow_qi, WHOLE_OVERFLOW / 2.0, 0.0000001)
+func _fill() -> void:
+	state.circulation.day = clock.today()
 	state.circulation.impulse = 96.0
-	assert_eq(session.touch(PERFECT).overflow_qi, 0.0, "it just fits")
+	session.touch(PERFECT)
 
 
-func test_a_good_touch_overflows_half_as_much() -> void:
-	state.circulation.impulse = 100.0
-	assert_almost_eq(session.touch(GOOD).overflow_qi, WHOLE_OVERFLOW / 2.0, 0.0000001)
+func test_filling_the_bar_holds_it_full() -> void:
+	_fill()
+	assert_eq(state.circulation.impulse, 100.0)
+	assert_true(state.circulation.held)
+	session.advance(10.0 * 60.0)
+	assert_eq(state.circulation.impulse, 100.0, "ten minutes later it has not faded")
+	assert_almost_eq(session.held_seconds_left(), HOUR - 600.0, 0.0001)
 
 
-func test_nothing_overflows_below_a_full_bar_or_with_a_miss() -> void:
-	state.circulation.impulse = 50.0
-	assert_eq(session.touch(PERFECT).overflow_qi, 0.0)
-	state.circulation.impulse = 100.0
-	assert_eq(session.miss().overflow_qi, 0.0)
-	assert_eq(session.touch(LATE).overflow_qi, 0.0)
-	assert_eq(session.pass_by().overflow_qi, 0.0)
-	session.advance(0.0)
-	assert_eq(state.character.qi, 0.0)
+func test_the_held_bar_lasts_the_hour_of_the_day_then_fades() -> void:
+	_fill()
+	var result := session.advance(HOUR + 300.0)
+	assert_false(state.circulation.held, "the hour is used up")
+	assert_eq(state.circulation.impulse, 0.0, "then it faded from full in 5 minutes")
+	assert_eq(session.held_seconds_left(), 0.0)
+	# An hour at the full bar (200 qi per hour), then 5 minutes fading from
+	# 100 to 0 at the bonus after the hour (+50 % at full, +25 % on average).
+	assert_almost_eq(result.qi_gained, 200.0 + 125.0 * 300.0 / HOUR, 0.0001)
 
 
-func test_after_the_first_active_hour_the_overflow_is_halved_twice() -> void:
+func test_one_long_step_gives_the_same_as_many_short_ones() -> void:
+	_fill()
+	session.touch(PERFECT)
+	session.touch(PERFECT)
+	var long_result := session.advance(HOUR + 400.0)
+	var other_state := GameState.new()
+	var other := Session.new(other_state, table, rules, clock)
+	other_state.circulation.day = clock.today()
+	other_state.circulation.impulse = 96.0
+	other.touch(PERFECT)
+	other.touch(PERFECT)
+	other.touch(PERFECT)
+	var gathered := 0.0
+	for i in 4000:
+		gathered += other.advance(1.0).qi_gained
+	assert_almost_eq(gathered, long_result.qi_gained, 0.0001)
+	assert_almost_eq(other_state.character.realm_qi_solid, state.character.realm_qi_solid, 0.0001)
+	assert_eq(other_state.circulation.impulse, state.circulation.impulse)
+
+
+func test_touches_past_full_build_overpower_that_fades_back_to_full() -> void:
+	_fill()
+	session.touch(PERFECT)
+	session.touch(GOOD)
+	assert_eq(state.circulation.impulse, 106.0)
+	assert_almost_eq(session.bonus_now(), 1.06, 0.0001, "the overpower gives its share more")
+	session.advance(6.0 * 3.0)
+	assert_eq(state.circulation.impulse, 100.0, "the overpower faded, the bar held")
+	session.advance(60.0)
+	assert_eq(state.circulation.impulse, 100.0)
+
+
+func test_overpower_stops_at_its_ceiling() -> void:
+	_fill()
+	for i in 30:
+		session.touch(PERFECT)
+	assert_eq(state.circulation.impulse, rules.circulation.over_impulse)
+	assert_almost_eq(session.bonus_now(), 1.5, 0.0001, "at 150, half as much again as full")
+
+
+func test_a_miss_on_a_held_bar_costs_only_overpower() -> void:
+	_fill()
+	session.touch(PERFECT)
+	session.miss()
+	assert_eq(state.circulation.impulse, 100.0)
+	session.miss()
+	assert_eq(state.circulation.impulse, 100.0, "never below full while held")
+
+
+func test_after_the_hour_a_full_bar_is_not_held() -> void:
 	state.circulation.day = clock.today()
 	state.circulation.active_seconds_today = HOUR
-	state.circulation.impulse = 100.0
-	# The speed drops to 150 and the overflow to half of its share.
-	assert_almost_eq(session.touch(PERFECT).overflow_qi, 0.6 * 150.0 / 3600.0 * 0.5, 0.0000001)
-
-
-func test_the_overflow_lands_once() -> void:
-	state.circulation.impulse = 100.0
+	state.circulation.impulse = 96.0
 	session.touch(PERFECT)
-	session.touch(PERFECT)
-	var first := session.advance(0.0)
-	assert_almost_eq(first.overflow_qi, WHOLE_OVERFLOW * 2.0, 0.0000001, "two touches add up")
-	var second := session.advance(0.0)
-	assert_eq(second.overflow_qi, 0.0)
-	assert_almost_eq(state.character.qi, WHOLE_OVERFLOW * 2.0, 0.0000001)
+	assert_eq(state.circulation.impulse, 100.0)
+	assert_false(state.circulation.held)
+	session.advance(3.0)
+	assert_eq(state.circulation.impulse, 99.0, "it fades as before")
 
 
-func test_the_overflow_counts_for_the_foundation() -> void:
-	state.circulation.impulse = 100.0
-	session.touch(PERFECT)
-	session.advance(0.0)
-	assert_almost_eq(state.character.realm_qi_solid, WHOLE_OVERFLOW, 0.0000001)
-	assert_almost_eq(state.character.realm_qi_total, WHOLE_OVERFLOW, 0.0000001)
+func test_the_calm_mode_never_fills_the_bar_to_hold_it() -> void:
+	state.circulation.day = clock.today()
+	session.hold(1000.0)
+	assert_eq(state.circulation.impulse, rules.circulation.calm_max_impulse)
+	assert_false(state.circulation.held)
 
 
-func test_an_overflow_that_completes_a_stage_raises_it() -> void:
-	state.character.qi = 99.99
-	state.circulation.impulse = 100.0
-	session.touch(PERFECT)
-	var result := session.advance(0.0)
-	assert_eq(result.stages_gained, 1)
-	assert_eq(state.character.stage, 2)
-	assert_almost_eq(state.character.qi, 99.99 + WHOLE_OVERFLOW - 100.0, 0.0000001)
+func test_a_new_day_lets_go_of_the_held_bar() -> void:
+	_fill()
+	clock.date = "2026-12-06"
+	session.advance(3.0)
+	assert_false(state.circulation.held)
+	assert_eq(state.circulation.impulse, 99.0)
 
 
-func test_the_overflow_has_nowhere_to_go_at_the_peak_of_the_realm() -> void:
-	state.character.stage = RealmDef.STAGES_PER_REALM
-	var peak := Cultivation.new(table, rules).stage_cost(state.character)
-	state.character.qi = peak
-	state.circulation.impulse = 100.0
-	session.touch(PERFECT)
-	var result := session.advance(0.0)
-	assert_eq(state.character.qi, float(peak))
-	assert_eq(result.qi_gained, 0.0)
-	assert_eq(result.overflow_qi, 0.0)
+func test_a_held_bar_counts_a_share_for_the_foundation() -> void:
+	_fill()
+	var result := session.advance(10.0 * 60.0)
+	assert_almost_eq(state.character.realm_qi_solid, result.qi_gained * rules.circulation.held_solid_share, 0.0000001)
 
 
-func test_at_the_peak_of_the_realm_nothing_overflows() -> void:
-	state.character.stage = RealmDef.STAGES_PER_REALM
-	state.character.qi = Cultivation.new(table, rules).stage_cost(state.character)
-	state.circulation.impulse = 100.0
-	assert_eq(session.touch(PERFECT).overflow_qi, 0.0, "there is nowhere for it to go")
+func test_overpower_counts_whole_for_the_foundation() -> void:
+	_fill()
+	for i in 5:
+		session.touch(PERFECT)
+	var result := session.advance(20.0 * 3.0)
+	assert_eq(state.circulation.impulse, 100.0, "it faded back to full in exactly that time")
+	assert_almost_eq(state.character.realm_qi_solid, result.qi_gained, 0.0000001)
 
 
-func test_close_to_the_peak_only_what_fits_overflows() -> void:
-	state.character.stage = RealmDef.STAGES_PER_REALM
-	var cost := Cultivation.new(table, rules).stage_cost(state.character)
-	state.character.qi = cost - 0.01
-	state.circulation.impulse = 100.0
-	assert_almost_eq(session.touch(PERFECT).overflow_qi, 0.01, 0.0000001)
-	assert_eq(session.touch(PERFECT).overflow_qi, 0.0, "the first touch already filled it")
-	session.advance(0.0)
-	assert_eq(state.character.qi, float(cost))
-
-
-func test_stopping_drops_no_overflow_already_earned() -> void:
-	state.circulation.impulse = 100.0
-	session.touch(PERFECT)
-	session.stop_circulating()
-	session.advance(0.0)
-	assert_almost_eq(state.character.qi, WHOLE_OVERFLOW, 0.0000001)
+func test_without_holding_a_strong_impulse_counts_whole_and_a_weak_one_nothing() -> void:
+	state.circulation.day = clock.today()
+	state.circulation.impulse = 80.0
+	var strong := session.advance(30.0)
+	assert_almost_eq(state.character.realm_qi_solid, strong.qi_gained, 0.0000001)
+	state.circulation.impulse = 40.0
+	var solid_before := state.character.realm_qi_solid
+	session.advance(30.0)
+	assert_eq(state.character.realm_qi_solid, solid_before)

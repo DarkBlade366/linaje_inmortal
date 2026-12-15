@@ -37,8 +37,8 @@ func apply(state: GameState, now: float, today: String = "", on_stage_risen: Cal
 	multiplier *= state.tide_multiplier
 	# A bath taken before leaving keeps working for as long as it lasts.
 	var bathed := minf(state.bath_seconds_left, summary.seconds_counted)
-	var in_bath := _cultivation.advance(state.character, bathed, 0.0, false, multiplier * (1.0 + state.bath_bonus), on_stage_risen)
-	var advanced := _cultivation.advance(state.character, summary.seconds_counted - bathed, 0.0, false, multiplier, on_stage_risen)
+	var in_bath := _cultivation.advance(state.character, bathed, 0.0, 0.0, multiplier * (1.0 + state.bath_bonus), on_stage_risen)
+	var advanced := _cultivation.advance(state.character, summary.seconds_counted - bathed, 0.0, 0.0, multiplier, on_stage_risen)
 	advanced.injury_ended = advanced.injury_ended or in_bath.injury_ended
 	state.bath_seconds_left = maxf(state.bath_seconds_left - elapsed, 0.0)
 	summary.qi_gained = advanced.qi_gained + in_bath.qi_gained
@@ -50,6 +50,8 @@ func apply(state: GameState, now: float, today: String = "", on_stage_risen: Cal
 	summary.family = _family.advance_all(state, summary.seconds_counted, today)
 	summary.family.injuries_ended += _family.rest_all(state.family, summary.seconds_lost)
 	# The impulse of guided cultivation fades while away and gives no bonus.
+	# A held full bar stays full: its hour runs only with the game open.
 	var faded := elapsed / _rules.circulation.decay_seconds_per_point
-	state.circulation.impulse = maxf(state.circulation.impulse - faded, 0.0)
+	var floor_left := _rules.circulation.max_impulse if state.circulation.held else 0.0
+	state.circulation.impulse = maxf(state.circulation.impulse - faded, minf(floor_left, state.circulation.impulse))
 	return summary

@@ -126,7 +126,7 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		if dry and _chapter != null and member.task == FamilyMember.Task.FIELDS:
 			share *= _chapter.stream_fields_share
 		# Only qi gathered without another task builds foundation.
-		var gathered := _cultivation.advance(character, piece, 0.0, not working, multiplier)
+		var gathered := _cultivation.advance(character, piece, 0.0, 0.0 if working else 1.0, multiplier)
 		result.qi_gained += gathered.qi_gained
 		result.stages_gained += gathered.stages_gained
 		result.injury_ended = result.injury_ended or gathered.injury_ended

@@ -120,11 +120,14 @@ func _read_circulation(data: Dictionary) -> void:
 	c.full_foundation_share = _read_fraction(data, "full_foundation_share", where, false)
 	c.good_lap_ratio = _read_fraction(data, "good_lap_ratio", where, false)
 	c.untouched_to_stop = _read_whole(data, "untouched_to_stop", where)
-	c.overflow_seconds_per_perfect = _read_positive(data, "overflow_seconds_per_perfect", where)
+	c.over_impulse = _read_positive(data, "over_impulse", where)
+	c.held_solid_share = _read_fraction(data, "held_solid_share", where, false)
 	c.calm_fill_per_second = _read_positive(data, "calm_fill_per_second", where)
 	c.calm_max_impulse = _read_positive(data, "calm_max_impulse", where)
 	if c.max_impulse > 0.0 and (c.solid_impulse > c.max_impulse or c.calm_max_impulse > c.max_impulse):
 		errors.append("circulation: 'solid_impulse' and 'calm_max_impulse' cannot be above 'max_impulse'")
+	if c.max_impulse > 0.0 and c.over_impulse > 0.0 and c.over_impulse < c.max_impulse:
+		errors.append("circulation: 'over_impulse' cannot be below 'max_impulse'")
 	c.flame_first_good_lap = _read_positive(data, "flame_first_good_lap", where)
 	c.flame_per_extra_laps = _read_positive(data, "flame_per_extra_laps", where)
 	c.extra_laps_per_flame = _read_whole(data, "extra_laps_per_flame", where)

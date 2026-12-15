@@ -4,6 +4,10 @@ extends RefCounted
 
 ## Momentum built by touching the circuit in time, 0 to the maximum.
 var impulse: float = 0.0
+## Whether a full impulse is being held: filled to the full bar, it stays
+## full while the full-bonus stretch of the day lasts (only what is above it,
+## the overpower, fades).
+var held: bool = false
 ## Local date the daily counters belong to, as "YYYY-MM-DD". Empty at first.
 var day: String = ""
 ## Seconds spent with some impulse today.
