@@ -490,7 +490,7 @@
           "stake": "No cuesta nada, pero la roca puede ceder otra vez.",
           "results": {
             "ok": "Cavan hasta la noche y la roca aguanta. {a} sale por su propio pie.",
-            "hurt": "La galería cede otra vez antes de llegar. Sacan a {a} herido."
+            "hurt": "La galería cede otra vez antes de llegar. Sacan a {a} con una lesión."
           }
         }
       }

@@ -420,7 +420,7 @@ func test_the_brightness_pills_wait_for_the_hall_to_be_repaired() -> void:
 	hall.set_brightness(FamilyRules.Lamp.BRIGHT)
 	assert_eq(hall.brightness, -1, "nothing to keep while it is run-down")
 	_touch(bright)
-	assert_eq(shell.why_not.words(), "El humo no deja distinguir cómo arden: repara el Salón en Sucesos.")
+	assert_eq(shell.why_not.words(), "El humo no deja distinguir cómo arden: repara el Salón en Sucesos, en la pestaña Edificios.")
 	shell.nav.choose(GameShell.PLACE_VALLEY)
 	valley.improve_button(Building.HALL).pressed.emit()
 	shell.nav.choose(GameShell.PLACE_HALL)
@@ -434,3 +434,12 @@ func test_the_brightness_pills_wait_for_the_hall_to_be_repaired() -> void:
 	bright.pressed.emit()
 	assert_eq(hall.brightness, -1, "the same pill again shows all")
 	assert_true(hall.is_shown(family[0].id))
+
+
+func test_before_the_buildings_open_the_smoke_does_not_send_you_to_repair_it() -> void:
+	_reach(2)
+	assert_false(app.game.is_open(Unlocks.Feature.BUILDINGS), "the buildings open later")
+	shell.nav.choose(GameShell.PLACE_HALL)
+	assert_eq(shell.hall.brightness_refusal(), "El humo no deja distinguir cómo arden: podrás reparar el Salón cuando se abran los edificios.")
+	app.game.state.hall_repaired = true
+	assert_eq(shell.hall.brightness_refusal(), "")

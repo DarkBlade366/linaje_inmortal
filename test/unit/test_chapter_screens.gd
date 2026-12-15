@@ -381,7 +381,7 @@ func test_an_uncle_who_obeys_shows_in_the_duel() -> void:
 	lower.demonstrated = true
 	_go_to_valley()
 	valley.duel_button().pressed.emit()
-	assert_string_contains(app.panel.body_text(), "Alguien de tus tíos te obedece y te acompaña: + 10 %")
+	assert_string_contains(app.panel.body_text(), "Alguien de tus mayores te obedece y te acompaña: + 10 %")
 
 
 func test_an_injury_shows_in_the_duel() -> void:

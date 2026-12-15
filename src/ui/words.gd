@@ -209,7 +209,7 @@ static func contest(chance: DuelChance, rival: String) -> PackedStringArray:
 	if chance.bath_bonus > 0.0:
 		lines.append("Baño medicinal en curso: + %s" % Format.percent(chance.bath_bonus))
 	if chance.sponsor_bonus > 0.0:
-		lines.append("Alguien de tus tíos te obedece y te acompaña: + %s" % Format.percent(chance.sponsor_bonus))
+		lines.append("Alguien de tus mayores te obedece y te acompaña: + %s" % Format.percent(chance.sponsor_bonus))
 	lines.append("%s: %s" % [rival, marks(roundi(chance.rival_power))])
 	return lines
 

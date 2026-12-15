@@ -219,7 +219,7 @@
       "kind": "explain", "when": "task_grid", "priority": 4,
       "lines": [
         {"say": "La vena da piedras. Los campos, hierbas. Cada edificio tiene puestos limitados.", "at": "sheet:tasks"},
-        {"say": "Las montañas dan hierbas y, a veces, raíces de niebla. Pero se puede volver herido.", "at": "sheet:tasks"},
+        {"say": "Las montañas dan hierbas y, a veces, raíces de niebla. Pero se puede volver con una lesión.", "at": "sheet:tasks"},
         {"say": "La guardia te acompaña ante los Shen. Enseñar acelera a quien va detrás. Cuidar el Salón, la lealtad.", "at": "sheet:tasks"},
         {"say": "Quien trabaja cultiva a la mitad. Esa es la balanza que tendrás que llevar siempre.", "at": "sheet:tasks"}
       ]
@@ -299,7 +299,7 @@
       "kind": "explain", "when": "open:breakthrough_prep", "priority": 3,
       "lines": [
         {"say": "Se acerca tu primer límite. En Cultivo verás lo que pide la ruptura y lo que tienes.", "at": "cultivation:prep"},
-        {"say": "Faltan raíces de niebla: manda a alguien a las montañas desde ya.", "at": "map:mountains"},
+        {"say": "Faltan raíces de niebla: manda a alguien a las montañas desde ya.", "at": "map:vein"},
         {"say": "Las píldoras suben tu suerte. Con {forzado} o más, el paso es forzado y tu base queda débil.", "at": "cultivation:pills"}
       ]
     },
@@ -309,7 +309,7 @@
       "lines": [
         {"say": "Tu cuerpo está completo. El qi ya no crecerá más en este reino.", "at": "cultivation:breakthrough"},
         {"say": "Tu llama, tu fundamento y tu raíz deciden la suerte. El baño y las píldoras la empujan.", "at": "cultivation:breakthrough"},
-        {"say": "Si fallas, quedarás herido y perderás parte de las raíces, no el camino. Se puede volver a intentar.", "at": "cultivation:breakthrough"},
+        {"say": "Si fallas, pierdes las piedras y parte de las raíces, y sufres una lesión. Se puede volver a intentar.", "at": "cultivation:breakthrough"},
         {"say": "Cuando estés listo, rompe. Del otro lado te espera algo que no ves desde aquí.", "at": "cultivation:breakthrough"}
       ]
     },

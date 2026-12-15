@@ -284,3 +284,14 @@ func test_each_way_is_a_card_with_its_seal() -> void:
 	var done := screen.page(FamilyScreen.Tab.DEALING).find_children("Seal", "TextureRect", true, false).filter(
 		func(seal: TextureRect) -> bool: return seal.texture == GameIcons.texture("seal_done"))
 	assert_eq(done.size(), 1, "three talks win the first step of the bond")
+
+
+func test_before_dealing_opens_an_elder_who_refuses_does_not_point_at_a_missing_tab() -> void:
+	_reach(3)
+	assert_false(app.game.is_open(Unlocks.Feature.ELDERS), "dealing with the elders opens later")
+	shell.show_member(higher.id)
+	if app.game.task_refusal(higher.id, FamilyMember.Task.FIELDS) != TaskRules.Refusal.ELDER_REFUSES:
+		fail_test("the higher elder should refuse orders before dealing opens")
+		return
+	assert_false(screen.task_note().contains("Trato"), screen.task_note())
+	assert_string_starts_with(screen.task_note(), "No acepta tus órdenes")

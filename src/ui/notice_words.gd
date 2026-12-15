@@ -96,7 +96,7 @@ static func detail(notice: Notice, state: GameState, game: Game = null) -> Strin
 		Notice.MEMBER_ROSE:
 			return "Míralo en su ficha." if state.member(notice.member) != null else "Lo verás en la ficha de cada uno."
 		Notice.MEMBER_INJURED:
-			return "Mientras se cura no puede trabajar. Míralo en su ficha." if state.member(notice.member) != null else "Mientras se curan no pueden trabajar."
+			return "Mientras se cura trabaja y cultiva a la mitad. Míralo en su ficha." if state.member(notice.member) != null else "Mientras se curan trabajan y cultivan a la mitad."
 		Notice.MEMBERS_HEALED:
 			return "Ya pueden volver a su trabajo."
 		Notice.FLAMES_ROSE, Notice.FLAMES_FELL:

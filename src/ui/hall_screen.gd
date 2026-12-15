@@ -138,7 +138,11 @@ func is_shown(id: int) -> bool:
 
 ## Why the brightness pills cannot be pressed, or "".
 func brightness_refusal() -> String:
-	return "" if _game.state.hall_repaired else "El humo no deja distinguir cómo arden: repara el Salón en Sucesos."
+	if _game.state.hall_repaired:
+		return ""
+	if _game.is_open(Unlocks.Feature.BUILDINGS):
+		return "El humo no deja distinguir cómo arden: repara el Salón en Sucesos, en la pestaña Edificios."
+	return "El humo no deja distinguir cómo arden: podrás reparar el Salón cuando se abran los edificios."
 
 
 func refresh() -> void:

@@ -196,7 +196,7 @@ func show_tick(report: TickReport, delta: float) -> void:
 	if game.is_content_finished() and not _end_announced:
 		_end_announced = true
 		runner.stop()
-		var pending := "" if game.is_chapter_closed() else "\n\nEl asunto de los Shen sigue pendiente: el capítulo no se cierra hasta resolverlo, en el Valle."
+		var pending := "" if game.is_chapter_closed() else "\n\nEl asunto de los Shen sigue pendiente: el capítulo no se cierra hasta resolverlo, en Sucesos, en la pestaña Los Shen."
 		panel.notice("Condensación de Qi", "Has entrado en un reino nuevo.\n\nEl contenido de este reino todavía no está disponible. Tu progreso queda guardado.%s" % pending)
 	_refresh()
 
@@ -424,7 +424,7 @@ func _attempt_breakthrough() -> void:
 		# Out of the first realm with the Shen still pending: the chapter is
 		# not over, and the player must know where it goes on.
 		if game.state.character.realm_order == 2 and not game.is_chapter_closed():
-			panel.notice(_table.realm(2).name, "Has entrado en un reino nuevo.\n\nEl asunto de los Shen sigue pendiente: el capítulo no se cierra hasta resolverlo, en el Valle.")
+			panel.notice(_table.realm(2).name, "Has entrado en un reino nuevo.\n\nEl asunto de los Shen sigue pendiente: el capítulo no se cierra hasta resolverlo, en Sucesos, en la pestaña Los Shen.")
 		return
 	var text := "El qi se dispersa antes de asentarse.\n\nQuedas lesionado durante %s.\n\n%s" % [Format.duration(_rules.injury_duration_seconds), spent]
 	if result.injury.dropped_stage:

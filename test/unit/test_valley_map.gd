@@ -503,3 +503,13 @@ func test_the_lamp_is_known_once_the_hall_is_repaired() -> void:
 	app.game.state.hall_repaired = true
 	assert_eq(app.game.lamp_of(m.id), app.game._family_rules.lamp_of(m.character.flame))
 	assert_eq(app.game.lamp_of(9999), -1, "nobody by that id")
+
+
+func test_going_back_closes_a_card_on_the_map_before_anything_else() -> void:
+	_open_valley()
+	shell.map.show_card("meditation")
+	assert_true(shell.map.card_up(), "a building's card is up")
+	assert_true(shell.go_back(), "going back is taken by the card")
+	assert_false(shell.map.card_up(), "the card closed")
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP, "still on the map")
+	assert_false(shell.go_back(), "with no card, the map is where going back ends")

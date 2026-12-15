@@ -193,6 +193,7 @@ func _show_pages() -> void:
 
 func refresh() -> void:
 	_refresh_events()
+	_refresh_options()
 	# A face is photographed a moment after it is first asked for.
 	for place in range(_option_buttons.size()):
 		var face := _face_of(_option_members[place])
@@ -337,7 +338,7 @@ func duel() -> void:
 		lines.append("Si ganas, la deuda queda saldada. Si pierdes, quedarás con una lesión y la deuda subirá %s piedras. Podrás volver a retarlo." % Format.whole(_game.duel_loss_debt()))
 	else:
 		lines.append("Si ganas, recuperas las %s piedras que pagaste. Si pierdes, quedarás con una lesión. Podrás volver a retarlo." % Format.whole(_game.state.debt_paid))
-	lines.append("Un baño medicinal en curso y alguien de tus tíos que te obedezca te dan ventaja.")
+	lines.append("Un baño medicinal en curso y alguien de tus mayores que te obedezca te dan ventaja.")
 	panel.ask("Duelo con %s" % Words.HEIR, "\n".join(lines), "Retarlo", _duel, "Todavía no", true, "duel")
 
 
@@ -587,11 +588,38 @@ func _show_event() -> void:
 		button.face = _face_of(option.member_id)
 		button.disabled = not option.enabled
 		button.pressed.connect(answer.bind(place))
-		var why := option.why
-		WhyNot.attach(button, func() -> String: return why)
+		WhyNot.attach(button, _option_why.bind(place))
 		_options_box.add_child(button)
 		_option_buttons.append(button)
 		_option_members.append(option.member_id)
+
+
+# The answers of the event on screen follow the game: one that could not be
+# chosen (too few stones, nobody free) lights up once it can, and the other
+# way round. An event gone meanwhile leaves the way back.
+func _refresh_options() -> void:
+	if _shown == null or not _event_view.visible:
+		return
+	var index := _game.events().find(_shown)
+	if index == -1:
+		if not _option_buttons.is_empty():
+			_show_event()
+		return
+	var options := _game.event_options(index)
+	if options.size() != _option_buttons.size():
+		_show_event()
+		return
+	for place in range(options.size()):
+		_option_buttons[place].disabled = not options[place].enabled
+
+
+# Why the answer at [param place] of the event on screen cannot be chosen now.
+func _option_why(place: int) -> String:
+	var index := _game.events().find(_shown) if _shown != null else -1
+	if index == -1:
+		return ""
+	var options := _game.event_options(index)
+	return options[place].why if place < options.size() else ""
 
 
 func _refresh_events() -> void:

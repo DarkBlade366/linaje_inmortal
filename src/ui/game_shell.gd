@@ -117,7 +117,7 @@ func _ready() -> void:
 	cultivation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stage.add_child(cultivation)
 	_under_bar(cultivation)
-	cultivation.restarted.connect(_build_family_places)
+	cultivation.restarted.connect(_start_over)
 	_stage = stage
 	valley = ValleyScreen.new(_game, _rules)
 	valley.panel = _panel
@@ -427,6 +427,11 @@ func go_back() -> bool:
 		return false
 	var place := nav.current()
 	if place == PLACE_MAP:
+		# A card on the map (a building's, a person's) closes first.
+		if map.card_up():
+			map.close_card()
+			map.close_person()
+			return true
 		return false
 	if place == PLACE_FAMILY and family.shown_member() != FamilyScreen.SHEET_NONE:
 		family.close_member()
@@ -445,9 +450,10 @@ func _notification(what: int) -> void:
 		go_back()
 
 
-# The places that show the relatives are built for the family of the game.
-# When another game begins (development only) they are built again.
+# The places that show the relatives are built for the family of the game,
+# and again when someone joins or leaves it or another game begins.
 func _build_family_places() -> void:
+	var sheet := family.shown_member() if family != null else FamilyScreen.SHEET_NONE
 	for old: Control in [family, hall]:
 		if old != null:
 			old.visible = false
@@ -465,11 +471,22 @@ func _build_family_places() -> void:
 	_under_bar(hall)
 	_places = {PLACE_CULTIVATION: cultivation, PLACE_FAMILY: family, PLACE_HALL: hall, PLACE_VALLEY: valley, PLACE_STORAGE: storage, PLACE_MAP: map}
 	_family_mark = _mark_of_family()
-	if nav != null:
-		nav.choose(PLACE_CULTIVATION)
-	else:
-		family.visible = false
-		hall.visible = false
+	if guide != null:
+		family.guide_happened.connect(_on_guide_happened)
+	# Built again while playing: the place shown stays, and so does the
+	# sheet opened, without going through another place.
+	var place := nav.current() if nav != null else ""
+	family.visible = place == PLACE_FAMILY
+	hall.visible = place == PLACE_HALL
+	if nav == null:
+		return
+	_raise_overlays()
+	if family.visible:
+		family.refresh()
+		if sheet != FamilyScreen.SHEET_NONE and _game.state.member(sheet) != null:
+			family.open_member(sheet)
+	elif hall.visible:
+		hall.refresh()
 
 
 ## The longest a single frame may count. A phone coming back from the
@@ -617,11 +634,8 @@ func _keep_up_with_family() -> void:
 	var mark := _mark_of_family()
 	if mark == _family_mark:
 		return
-	var place := nav.current()
 	_draw_looks()
 	_build_family_places()
-	if place != PLACE_CULTIVATION:
-		nav.choose(place)
 
 
 # Everyone of the force without a look yet gets one drawn (and kept), so
@@ -655,18 +669,10 @@ func _on_place_chosen(id: String) -> void:
 	for place: String in _places:
 		_places[place].visible = place == id
 	back_button.visible = id != PLACE_MAP
-	_stage.move_child(back_button, -1)
-	_stage.move_child(resources, -1)
-	_stage.move_child(message_button, -1)
-	_stage.move_child(notice_toast, -1)
-	_stage.move_child(nav, -1)
-	_stage.move_child(why_not, -1)
+	_raise_overlays()
 	# What a button of the place left said does not follow into the next.
 	why_not.hush()
-	_stage.move_child(notice_board, -1)
-	_stage.move_child(path_sheet, -1)
 	if guide != null:
-		_stage.move_child(guide, -1)
 		guide.done("enter:" + id)
 		_guide_entered(id)
 	_show_nav()
@@ -687,6 +693,28 @@ func _on_place_chosen(id: String) -> void:
 			map.refresh()
 	elif id == PLACE_STORAGE:
 		storage.refresh()
+
+
+# Another game began (development only): its family is built and the game
+# starts again in Cultivo.
+func _start_over() -> void:
+	_build_family_places()
+	if nav != null:
+		nav.choose(PLACE_CULTIVATION)
+
+
+# What floats over every place stays over it, in this order.
+func _raise_overlays() -> void:
+	_stage.move_child(back_button, -1)
+	_stage.move_child(resources, -1)
+	_stage.move_child(message_button, -1)
+	_stage.move_child(notice_toast, -1)
+	_stage.move_child(nav, -1)
+	_stage.move_child(why_not, -1)
+	_stage.move_child(notice_board, -1)
+	_stage.move_child(path_sheet, -1)
+	if guide != null:
+		_stage.move_child(guide, -1)
 
 
 ## Opens the path of cultivation over whatever is shown: its realms, or the

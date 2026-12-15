@@ -57,7 +57,7 @@ enum Sort { FAMILY, POWER, NAME }
 const SORT_NAMES: Array[String] = ["Por familia", "Por poder", "Por nombre"]
 enum Filter { NONE, INJURED, ASKS, WORKING }
 const FILTERS: Array[Dictionary] = [
-	{"filter": Filter.INJURED, "icon": "injury", "name": "Lesionados"},
+	{"filter": Filter.INJURED, "icon": "injury", "name": "Con lesión"},
 	{"filter": Filter.ASKS, "icon": "breakthrough", "name": "Piden ruptura"},
 	{"filter": Filter.WORKING, "icon": "task_mountains", "name": "En tarea"},
 ]
@@ -1008,8 +1008,10 @@ func _refresh_tasks(member: FamilyMember) -> void:
 func _task_advice(member: FamilyMember) -> String:
 	for task in range(FamilyMember.Task.size()):
 		if task != member.task and _game.task_refusal(member.id, task as FamilyMember.Task) == TaskRules.Refusal.ELDER_REFUSES:
-			return "No acepta tus órdenes: no puedes cambiarle de tarea hasta que tu autoridad llegue a %d (tienes %d). Mira la pestaña Trato." % [
-				roundi(_game.elder_demand(member.id)), roundi(_game.authority().total())]
+			# The Trato tab shows only once dealing with the elders opens.
+			var where := " Mira la pestaña Trato." if _game.is_open(Unlocks.Feature.ELDERS) else ""
+			return "No acepta tus órdenes: no puedes cambiarle de tarea hasta que tu autoridad llegue a %d (tienes %d).%s" % [
+				roundi(_game.elder_demand(member.id)), roundi(_game.authority().total()), where]
 	if member.pact == FamilyMember.Pact.KEPT:
 		var rules := _game.authority_rules()
 		return "Tiene el pacto de la vena: si le das otra tarea, el pacto se rompe para siempre y exigirá %d más." % roundi(rules.pact_broken)

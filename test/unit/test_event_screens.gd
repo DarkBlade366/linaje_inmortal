@@ -336,3 +336,48 @@ func test_talking_to_an_elder_shows_what_they_say_each_day_something_new() -> vo
 func _storehouse() -> String:
 	shell.storage.refresh()
 	return shell.storage.store_text()
+
+
+func test_an_open_answer_lights_up_once_the_stones_are_there() -> void:
+	_reach(2)
+	state.stones = 0.0
+	_force("merchant")
+	valley.event_buttons()[0].pressed.emit()
+	var buy := -1
+	for place in range(valley.option_buttons().size()):
+		if valley.option_buttons()[place].title.contains("píldora"):
+			buy = place
+	assert_ne(buy, -1, "the merchant sells a pill")
+	if buy == -1:
+		return
+	assert_true(valley.option_buttons()[buy].disabled, "no stones to buy it")
+	var why_before := valley._option_why(buy)
+	assert_ne(why_before, "", "a dimmed answer says why")
+	state.stones = 100.0
+	shell.advance(0.001)
+	assert_true(valley.is_event_open(), "still open")
+	assert_false(valley.option_buttons()[buy].disabled, "the stones came: it can be bought")
+	assert_eq(valley._option_why(buy), "")
+	state.stones = 0.0
+	shell.advance(0.001)
+	assert_true(valley.option_buttons()[buy].disabled, "and dims again when they go")
+
+
+func test_when_someone_joins_the_family_screen_keeps_its_open_sheet_and_its_ties() -> void:
+	_reach(4)
+	var elder: FamilyMember
+	for member in state.family:
+		if member.role == Role.UNCLE:
+			elder = member
+	_force("child_seven")
+	shell.show_member(elder.id)
+	var before := shell.family
+	app.game.choose_event(0, 0)
+	shell.advance(0.001)
+	assert_ne(shell.family, before, "the family screen was built again for the new list")
+	assert_eq(shell.nav.current(), GameShell.PLACE_FAMILY, "the player stays where they were")
+	assert_true(shell.family.visible)
+	assert_eq(shell.family.shown_member(), elder.id, "the sheet opened stays open")
+	assert_gt(shell.family.guide_happened.get_connections().size(), 0, "the guide still hears the family")
+	assert_gt(shell.nav.get_index(), shell.family.get_index(), "the places' disc stays over it")
+	assert_gt(shell.resources.get_index(), shell.family.get_index(), "and so does the top bar")
