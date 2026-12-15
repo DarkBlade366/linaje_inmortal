@@ -1234,3 +1234,10 @@ func test_the_path_button_of_cultivo_opens_the_realms() -> void:
 	assert_true(app.shell.path_sheet.visible)
 	assert_eq(app.shell.path_sheet.tab, PathSheet.Tab.REALMS)
 	assert_eq(app.shell.path_sheet.get_index(), app.shell.path_sheet.get_parent().get_child_count() - 1, "over everything")
+
+
+# The screen fills any phone, taller or wider than 9:16: the drawing grows
+# with the window instead of leaving black bands at the sides.
+func test_the_screen_grows_to_fill_any_window_without_black_bands() -> void:
+	assert_eq(ProjectSettings.get_setting("display/window/stretch/aspect"), "expand")
+	assert_eq(ProjectSettings.get_setting("display/window/stretch/mode"), "canvas_items")
