@@ -76,7 +76,8 @@ func test_every_part_that_opens_after_the_start_has_its_lesson() -> void:
 func test_the_first_launch_is_one_chain() -> void:
 	assert_eq(guide.coming_with("start"), ["inicio.valle"] as Array[String])
 	assert_eq(guide.lesson("inicio.valle").then, "inicio.arriba")
-	assert_eq(guide.lesson("inicio.arriba").then, "inicio.camino")
+	assert_eq(guide.lesson("inicio.arriba").then, "inicio.poder")
+	assert_eq(guide.lesson("inicio.poder").then, "inicio.camino")
 	for id in guide.order:
 		if guide.lesson(id).when == "chain":
 			var told_after := false
@@ -98,6 +99,62 @@ func test_the_cultivation_is_learned_with_the_finger() -> void:
 	var told := guide.lesson("cultivo.guiado")
 	assert_eq(told.actions[0], "circuit:touch")
 	assert_eq(told.actions[1], "circuit:lap")
+
+
+# Words that invite the player to do something on screen.
+const INVITES: Array[String] = ["Toca", "Tócal", "Arrástralo", "Ciérr", "Pruébalo", "Abre", "Desliza"]
+
+
+func test_in_the_opening_what_can_be_tried_waits_until_it_is_tried() -> void:
+	for id in guide.opening():
+		var told := guide.lesson(id)
+		for index in told.lines.size():
+			var line := told.lines[index]
+			var invites := false
+			for word in INVITES:
+				invites = invites or line.contains(word)
+			assert_eq(not told.actions[index].is_empty(), invites,
+				"%s[%d]: a line that invites waits for it, and one that waits invites: %s" % [id, index, line])
+
+
+func test_the_opening_is_tried_line_by_line() -> void:
+	var asked := {}
+	for id in guide.opening():
+		var told := guide.lesson(id)
+		for index in told.lines.size():
+			if not told.actions[index].is_empty():
+				asked["%s.%d" % [id, index]] = told.actions[index]
+	assert_eq(asked, {
+		"inicio.valle.1": "map:move",
+		"inicio.poder.0": "path:open", "inicio.poder.1": "path:closed",
+		"inicio.camino.1": "card:building",
+		"mapa.edificio.2": "enter:cultivation",
+		"cultivo.pantalla.2": "info:speed", "cultivo.pantalla.3": "info:closed",
+		"cultivo.guiado.0": "circuit:touch", "cultivo.guiado.1": "circuit:lap", "cultivo.guiado.4": "circuit:breathe",
+		"cultivo.detalles.0": "info:details", "cultivo.detalles.3": "info:closed",
+		"cultivo.camino.0": "path:open", "cultivo.camino.1": "path:closed",
+		"mapa.lugares.1": "enter:map", "mapa.lugares.2": "enter:family",
+		"familia.lista.1": "group", "familia.lista.2": "sheet",
+		"familia.ficha.1": "medal", "familia.ficha.2": "tab:character", "familia.ficha.3": "tab:flame",
+		"familia.reconocer.2": "recognize",
+		"avisos.primera.0": "notices:open",
+	})
+
+
+func test_only_what_the_game_reports_can_be_asked() -> void:
+	for action: String in GuideLessons.ACTIONS:
+		assert_true(GuideLessons.is_known_action(action), action)
+	for action: String in ["", "enter:map", "enter:family", "enter:notices"]:
+		assert_true(GuideLessons.is_known_action(action), action)
+	for action: String in ["fly", "enter:moon", "tab:", "map"]:
+		assert_false(GuideLessons.is_known_action(action), action)
+	var broken := GuideLessons.from_dict({"lessons": {
+		"a": {"kind": "explain", "when": "start", "priority": 1, "lines": [{"say": "Vuela.", "do": "fly"}]},
+		"b": {"kind": "explain", "when": "start", "priority": 1, "lines": [{"say": "Toca.", "do": "medal"}]},
+	}})
+	assert_eq(broken.errors.size(), 1, "\n".join(broken.errors))
+	assert_string_contains(broken.errors[0], "fly")
+	assert_eq(broken.order, ["b"] as Array[String])
 
 
 func test_a_broken_file_says_what_is_wrong_and_does_not_crash() -> void:
@@ -130,20 +187,22 @@ func test_a_new_game_starts_with_the_first_launch_and_its_chain() -> void:
 	book.done("inicio.valle")
 	assert_eq(book.take(), "inicio.arriba", "its chain comes right after")
 	book.done("inicio.arriba")
+	assert_eq(book.take(), "inicio.poder")
+	book.done("inicio.poder")
 	assert_eq(book.take(), "inicio.camino")
 	book.done("inicio.camino")
 	# The opening goes on through everything open at the start, one after
 	# the other, and ends with the notices.
 	for id: String in ["mapa.edificio", "cultivo.pantalla", "cultivo.guiado", "cultivo.detalles",
-			"mapa.lugares", "familia.lista", "familia.ficha", "familia.reconocer", "avisos.primera"]:
+			"cultivo.camino", "mapa.lugares", "familia.lista", "familia.ficha", "familia.reconocer", "avisos.primera"]:
 		assert_eq(book.take(), id)
 		book.done(id)
 	assert_false(book.has_waiting())
 
 
 func test_the_opening_is_the_start_and_what_follows_on() -> void:
-	assert_eq(guide.opening(), ["inicio.valle", "inicio.arriba", "inicio.camino", "mapa.edificio",
-			"cultivo.pantalla", "cultivo.guiado", "cultivo.detalles", "mapa.lugares",
+	assert_eq(guide.opening(), ["inicio.valle", "inicio.arriba", "inicio.poder", "inicio.camino", "mapa.edificio",
+			"cultivo.pantalla", "cultivo.guiado", "cultivo.detalles", "cultivo.camino", "mapa.lugares",
 			"familia.lista", "familia.ficha", "familia.reconocer", "avisos.primera"] as Array[String])
 
 

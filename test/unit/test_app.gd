@@ -1251,7 +1251,9 @@ func test_the_path_button_of_cultivo_opens_the_realms() -> void:
 	app.shell.cultivation.path_button.pressed.emit()
 	assert_true(app.shell.path_sheet.visible)
 	assert_eq(app.shell.path_sheet.tab, PathSheet.Tab.REALMS)
-	assert_eq(app.shell.path_sheet.get_index(), app.shell.path_sheet.get_parent().get_child_count() - 1, "over everything")
+	# Over everything but the guide spark, which can speak of it.
+	assert_eq(app.shell.path_sheet.get_index(), app.shell.path_sheet.get_parent().get_child_count() - 2, "over everything")
+	assert_eq(app.shell.guide.get_index(), app.shell.path_sheet.get_index() + 1, "the spark over it")
 
 
 # The screen fills any phone, taller or wider than 9:16: the drawing grows

@@ -229,6 +229,12 @@ func _add_guide(stage: Control) -> void:
 		guide_book.happen("start")
 	guide_book.catch_up(_rules, Unlocks.peak_of(_game.state))
 	map.lead_site = guide.asked_site
+	# To move the valley the spark hands its touches to the map, and the map
+	# says when the player moved it.
+	guide.hand_on = func(event: InputEvent) -> void:
+		var offset := guide.get_global_rect().position - map.get_global_rect().position
+		map.take_input(event.xformed_by(Transform2D(0.0, offset)))
+	map.moved.connect(func() -> void: guide.done("map:move"))
 	cultivation.guide_happened.connect(_on_guide_happened)
 	family.guide_happened.connect(_on_guide_happened)
 	why_not.told.connect(func(_words: String) -> void: guide_book.happen("why_not"))
@@ -259,13 +265,15 @@ func replay_lesson(id: String) -> void:
 # Something a lesson may wait for, or come with, happened.
 func _on_guide_happened(what: String) -> void:
 	guide.done(what)
-	if not what.begins_with("circuit:"):
+	if GuideLessons.is_known_when(what):
 		guide_book.happen(what)
 
 
 # Looks each moment for what a lesson comes with but nothing announces (an
 # injury), only until its lesson is heard, and for what the opening asks the
-# player to do (a card opened, a sheet opened).
+# player to do (a card opened, a sheet opened, a sheet of figures or the path
+# closed). A relative who cannot be recognised today does not hold a line
+# that asks for it.
 func _guide_watch() -> void:
 	if guide_book == null:
 		return
@@ -275,6 +283,12 @@ func _guide_watch() -> void:
 		guide.done("card:building")
 	if family.visible and family.shown_member() != FamilyScreen.SHEET_NONE:
 		guide.done("sheet")
+		if _game.recognition_refusal(family.shown_member()) != Flames.Refusal.NONE:
+			guide.done("recognize")
+	if not path_sheet.visible:
+		guide.done("path:closed")
+	if not cultivation.info.is_visible_in_tree():
+		guide.done("info:closed")
 	_guide_watch_places()
 
 
@@ -354,20 +368,32 @@ func guide_target(target: String) -> Rect2:
 		"notices":
 			# Its tabs: the list itself is the whole screen.
 			control = notice_board.tabs if notice_board.visible else null
+		"path":
+			# The path opened: the whole sheet, its tabs or its cross.
+			if path_sheet.visible:
+				control = {"sheet": path_sheet, "tabs": path_sheet.tabs, "close": path_sheet.close_button}.get(parts[1])
+		"info":
+			# A sheet of figures of Cultivo (the speed, the "i"): its rows or its cross.
+			if cultivation.info.is_visible_in_tree():
+				control = {"sheet": cultivation.info.rows_box, "close": cultivation.info.close_button}.get(parts[1])
 		"heal":
 			control = cultivation.guide_part("heal") if cultivation.visible else (family.guide_part("heal") if family.visible else null)
 		"map":
-			if parts.size() < 2 or not map.is_visible_in_tree():
+			if not map.is_visible_in_tree():
 				return Rect2()
-			var site := map.site_rect(parts[1])
-			if not site.has_area():
-				# Out of view: the camera glides over it, and the spark
-				# follows once it shows.
-				if not map.camera.is_gliding():
-					map.look_at_site(parts[1])
-				return Rect2()
-			site.position += map.get_global_rect().position - guide.get_global_rect().position
-			return site
+			if parts.size() < 2:
+				# The whole valley.
+				control = map
+			else:
+				var site := map.site_rect(parts[1])
+				if not site.has_area():
+					# Out of view: the camera glides over it, and the spark
+					# follows once it shows.
+					if not map.camera.is_gliding():
+						map.look_at_site(parts[1])
+					return Rect2()
+				site.position += map.get_global_rect().position - guide.get_global_rect().position
+				return site
 	if control == null or not control.is_visible_in_tree():
 		return Rect2()
 	var rect := control.get_global_rect()
@@ -376,7 +402,7 @@ func guide_target(target: String) -> Rect2:
 
 
 func _guide_may_speak() -> bool:
-	if _panel.is_open() or not _telling.is_empty() or path_sheet.visible:
+	if _panel.is_open() or not _telling.is_empty() or path_sheet.visible or cultivation.info.is_visible_in_tree():
 		return false
 	if other_cover.is_valid() and bool(other_cover.call()):
 		return false
@@ -668,6 +694,9 @@ func _on_place_chosen(id: String) -> void:
 func open_path(tab: PathSheet.Tab) -> void:
 	path_sheet.open(tab)
 	_stage.move_child(path_sheet, -1)
+	if guide != null:
+		_stage.move_child(guide, -1)
+		guide.done("path:open")
 
 
 ## Opens the list of notices over whatever is shown.
@@ -677,6 +706,7 @@ func open_notices() -> void:
 	_stage.move_child(notice_board, -1)
 	if guide != null:
 		_stage.move_child(guide, -1)
+		guide.done("notices:open")
 
 
 # What drops down on its own: nothing while the list is open (it shows them

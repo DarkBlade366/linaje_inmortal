@@ -81,14 +81,46 @@ func _touches(count: int) -> void:
 		shell.guide.touch()
 
 
+# A finger dragged across the screen, as the spark catches it and hands it on.
+func _drag_valley() -> void:
+	var press := InputEventScreenTouch.new()
+	press.pressed = true
+	press.position = Vector2(360, 600)
+	shell.guide._gui_input(press)
+	var drag := InputEventScreenDrag.new()
+	drag.position = Vector2(260, 600)
+	drag.relative = Vector2(-100, 0)
+	shell.guide._gui_input(drag)
+	var lift := InputEventScreenTouch.new()
+	lift.pressed = false
+	lift.position = Vector2(260, 600)
+	shell.guide._gui_input(lift)
+
+
 func test_the_opening_walks_through_everything_open_at_the_start() -> void:
 	_close_panels()
 	shell.guide._process(GuideDirector.FIRST_WAIT + 0.1)
 	assert_eq(shell.guide.telling(), "inicio.valle")
+	_touches(1)
 	_touches(3)
+	assert_eq(shell.guide.line_index(), 1, "it waits for the valley to be moved")
+	var focus := shell.map.camera.focus
+	_drag_valley()
+	assert_ne(shell.map.camera.focus, focus, "the finger moved the valley")
+	assert_eq(shell.guide.line_index(), 2, "moved: it goes on")
+	_touches(1)
 	_next()
 	assert_eq(shell.guide.telling(), "inicio.arriba")
-	_touches(5)
+	_touches(4)
+	_next()
+	assert_eq(shell.guide.telling(), "inicio.poder")
+	shell.resources.power_chip.pressed.emit()
+	assert_true(shell.path_sheet.visible, "the fist opens who weighs most")
+	assert_eq(shell.guide.line_index(), 1)
+	_touches(3)
+	shell.advance(0.001)
+	assert_eq(shell.guide.line_index(), 1, "it waits for the path to be closed")
+	shell.path_sheet.close_button.pressed.emit()
 	_next()
 	assert_eq(shell.guide.telling(), "inicio.camino")
 	_touches(1)
@@ -100,38 +132,80 @@ func test_the_opening_walks_through_everything_open_at_the_start() -> void:
 	shell.nav.choose(GameShell.PLACE_CULTIVATION)
 	_next()
 	assert_eq(shell.guide.telling(), "cultivo.pantalla")
-	_touches(3)
+	_touches(2)
+	(shell.cultivation.guide_part("speed") as Button).pressed.emit()
+	assert_true(shell.cultivation.info.visible, "the speed's sheet")
+	assert_eq(shell.guide.line_index(), 3)
+	_touches(2)
+	shell.advance(0.001)
+	assert_eq(shell.guide.line_index(), 3, "it waits for the sheet to be closed")
+	shell.cultivation.info.close_button.pressed.emit()
 	_next()
 	assert_eq(shell.guide.telling(), "cultivo.guiado")
 	shell.cultivation.tap_point(0)
 	shell.cultivation.guide_happened.emit("circuit:lap")
-	_touches(3)
+	_touches(2)
+	assert_eq(shell.guide.line_index(), 4)
+	_touches(2)
+	shell.cultivation.hold_centre(CultivationScreen.BREATH_SECONDS + 0.1)
 	_next()
 	assert_eq(shell.guide.telling(), "cultivo.detalles")
-	_touches(4)
+	(shell.cultivation.guide_part("details") as Button).pressed.emit()
+	assert_true(shell.cultivation.info.visible, "the sheet of the i")
+	_touches(2)
+	shell.advance(0.001)
+	assert_eq(shell.guide.line_index(), 3)
+	shell.cultivation.info.close_button.pressed.emit()
+	_next()
+	assert_eq(shell.guide.telling(), "cultivo.camino")
+	shell.cultivation.path_button.pressed.emit()
+	assert_true(shell.path_sheet.visible, "the path opened")
+	assert_eq(shell.guide.line_index(), 1)
+	shell.path_sheet.close_button.pressed.emit()
 	_next()
 	assert_eq(shell.guide.telling(), "mapa.lugares")
-	_touches(2)
+	_touches(1)
+	shell.back_button.pressed.emit()
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP, "the way back, tried")
+	assert_eq(shell.guide.line_index(), 2)
 	shell.nav.choose(GameShell.PLACE_FAMILY)
 	_next()
 	assert_eq(shell.guide.telling(), "familia.lista")
-	_touches(2)
+	_touches(1)
+	shell.family.group_pick.choose("youths")
+	assert_eq(shell.family.group, "youths")
+	assert_eq(shell.guide.line_index(), 2)
 	shell.show_member(app.game.state.family[0].id)
 	_next()
 	assert_eq(shell.guide.telling(), "familia.ficha", "the sheet, once one is opened")
-	_touches(5)
+	_touches(3)
+	assert_eq(shell.guide.line_index(), 1, "it waits for a medallion")
+	(shell.family.guide_part("medals") as PersonMedals).medal(PersonMedals.ROOT).pressed.emit()
+	assert_eq(shell.guide.line_index(), 2)
+	(shell.family.guide_part("tab_character") as Button).pressed.emit()
+	assert_eq(shell.family.tab, FamilyScreen.Tab.CHARACTER)
+	(shell.family.guide_part("tab_flame") as Button).pressed.emit()
+	assert_eq(shell.family.tab, FamilyScreen.Tab.FLAME)
+	_touches(1)
 	_next()
 	assert_eq(shell.guide.telling(), "familia.reconocer")
-	_touches(3)
+	_touches(4)
+	assert_eq(shell.guide.line_index(), 2, "it waits for Reconocer")
+	shell.family.recognize_button().pressed.emit()
+	assert_eq(app.game.state.recognized_member, app.game.state.family[0].id, "recognised")
 	_next()
 	assert_eq(shell.guide.telling(), "avisos.primera")
 	assert_true(shell.guide.leading())
-	_touches(3)
+	shell.message_button.pressed.emit()
+	assert_true(shell.notice_board.visible)
+	assert_eq(shell.guide.line_index(), 1, "it speaks over the notices")
+	_touches(2)
 	_next()
 	assert_eq(shell.guide.telling(), "", "that is all")
 	assert_false(shell.guide.leading())
 	for id in shell.guide_book.lessons.opening():
 		assert_true(shell.guide_book.was_heard(id), id)
+	shell.notice_board.close()
 	shell.nav.choose(GameShell.PLACE_MAP)
 	shell.nav.choose(GameShell.PLACE_CULTIVATION)
 	shell.guide._process(30.0)
@@ -150,8 +224,8 @@ func test_while_it_leads_a_touch_on_the_map_opens_only_the_building_it_asks_for(
 
 func test_a_lesson_of_the_opening_waits_for_its_place_and_frees_the_game_meanwhile() -> void:
 	_close_panels()
-	for id: String in ["inicio.valle", "inicio.arriba", "inicio.camino", "mapa.edificio",
-			"cultivo.pantalla", "cultivo.guiado", "cultivo.detalles", "mapa.lugares"]:
+	for id: String in ["inicio.valle", "inicio.arriba", "inicio.poder", "inicio.camino", "mapa.edificio",
+			"cultivo.pantalla", "cultivo.guiado", "cultivo.detalles", "cultivo.camino", "mapa.lugares"]:
 		shell.guide_book.done(id)
 	assert_true(shell.guide_book.waiting().has("familia.lista"))
 	shell.guide._process(30.0)
@@ -441,3 +515,127 @@ func test_the_opening_goes_on_into_cultivo_before_anything_else() -> void:
 	assert_true(app.corner_button.disabled)
 	shell.guide._process(0.01)
 	assert_eq(shell.guide.telling(), "cultivo.pantalla", "before the repaired hall")
+
+
+# --- the opening is tried, not only heard -----------------------------------------
+
+func test_while_it_asks_to_move_the_valley_a_tap_opens_nothing() -> void:
+	_close_panels()
+	shell.guide._process(GuideDirector.FIRST_WAIT + 0.1)
+	_touches(1)
+	await get_tree().process_frame
+	assert_eq(shell.guide.line_index(), 1)
+	assert_eq(shell.guide.asked_site(), "-", "no building answers")
+	assert_true(shell.guide._has_point(Vector2(40, 30)), "the top bar is caught too")
+	var at: Rect2 = shell.map.site_rect("meditation")
+	var press := InputEventScreenTouch.new()
+	press.pressed = true
+	press.position = at.get_center() if at.has_area() else Vector2(360, 640)
+	var lift := InputEventScreenTouch.new()
+	lift.position = press.position
+	shell.guide._gui_input(press)
+	shell.guide._gui_input(lift)
+	assert_false(shell.map.card_up(), "a tap handed to the map opens no card")
+	assert_eq(shell.guide.line_index(), 1, "and a tap is not a move")
+
+
+func test_the_parts_the_opening_asks_for_are_found() -> void:
+	_hear_start()
+	shell.nav.choose(GameShell.PLACE_MAP)
+	await get_tree().process_frame
+	assert_true(shell.guide_target("map").has_area(), "the whole valley")
+	assert_eq(shell.guide_target("path:sheet"), Rect2(), "the path closed")
+	shell.open_path(PathSheet.Tab.RANKING)
+	await get_tree().process_frame
+	for part: String in ["sheet", "close", "tabs"]:
+		assert_true(shell.guide_target("path:" + part).has_area(), part)
+	assert_gt(shell.guide.get_index(), shell.path_sheet.get_index(), "the spark speaks over the path")
+	shell.path_sheet.close()
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	await get_tree().process_frame
+	assert_true(shell.guide_target("cultivation:centre").has_area())
+	assert_eq(shell.guide_target("info:close"), Rect2(), "no sheet open")
+	shell.cultivation.open_details()
+	await get_tree().process_frame
+	assert_true(shell.guide_target("info:close").has_area())
+	assert_true(shell.guide_target("info:sheet").has_area())
+	shell.nav.choose(GameShell.PLACE_MAP)
+	assert_eq(shell.guide_target("info:close"), Rect2(), "a sheet left open in Cultivo is not on the map")
+	shell.show_member(app.game.state.family[0].id)
+	await get_tree().process_frame
+	for part: String in ["tab_task", "tab_character", "tab_flame"]:
+		assert_true(shell.guide_target("sheet:" + part).has_area(), part)
+	assert_eq(shell.guide_target("sheet:tab_nothing"), Rect2())
+
+
+func test_no_lesson_begins_over_a_sheet_of_cultivo() -> void:
+	_hear_start()
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	assert_true(shell._guide_may_speak())
+	shell.cultivation.open_speed_breakdown()
+	assert_false(shell._guide_may_speak(), "the speed's sheet is up")
+	shell.nav.choose(GameShell.PLACE_MAP)
+	assert_true(shell._guide_may_speak(), "left behind in Cultivo, it covers nothing")
+
+
+func test_the_closing_lines_go_on_when_the_sheet_closes_and_never_hold_a_closed_one() -> void:
+	_hear_start()
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	shell.guide.tell("cultivo.detalles")
+	assert_false(shell.guide.leading(), "heard already: told again")
+	(shell.cultivation.guide_part("details") as Button).pressed.emit()
+	_touches(2)
+	shell.advance(0.001)
+	assert_eq(shell.guide.line_index(), 3, "the sheet still up")
+	shell.cultivation.info.close()
+	shell.advance(0.001)
+	assert_eq(shell.guide.telling(), "", "closed: the lesson ends")
+	shell.guide.tell("cultivo.camino")
+	shell.guide._process(GuideDirector.ACTION_WAIT + 0.1)
+	assert_eq(shell.guide.line_index(), 1, "the path was not opened: after a while it goes on")
+	shell.advance(0.001)
+	assert_eq(shell.guide.telling(), "", "and a path that is not open does not hold it")
+
+
+func test_breathing_needs_the_finger_to_rest_a_moment() -> void:
+	_hear_start()
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	var heard: Array[String] = []
+	shell.cultivation.guide_happened.connect(func(what: String) -> void: heard.append(what))
+	shell.cultivation.hold_centre(CultivationScreen.BREATH_SECONDS * 0.5)
+	assert_false(heard.has("circuit:breathe"), "a brush is not a breath")
+	shell.cultivation.hold_centre(CultivationScreen.BREATH_SECONDS * 0.6)
+	assert_true(heard.has("circuit:breathe"))
+
+
+func test_someone_who_cannot_be_recognised_today_does_not_hold_the_opening() -> void:
+	_close_panels()
+	var first := app.game.state.family[0].id
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	shell.show_member(first)
+	assert_eq(app.game.recognize(app.game.state.family[1].id), Flames.Refusal.NONE, "someone else, today")
+	for id in shell.guide_book.lessons.opening():
+		if id == "familia.reconocer":
+			break
+		shell.guide_book.done(id)
+	shell.guide.tell("familia.reconocer")
+	assert_true(shell.guide.leading())
+	_touches(2)
+	assert_eq(shell.guide.line_index(), 2)
+	shell.advance(0.001)
+	assert_eq(shell.guide.telling(), "", "Reconocer is dimmed today: the line does not wait for it")
+
+
+func test_the_family_reports_what_the_opening_asks_for() -> void:
+	_hear_start()
+	var heard: Array[String] = []
+	shell.family.guide_happened.connect(func(what: String) -> void: heard.append(what))
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	shell.family.group_pick.choose("elders")
+	shell.show_member(app.game.state.family[0].id)
+	(shell.family.guide_part("medals") as PersonMedals).medal(PersonMedals.LOYALTY).pressed.emit()
+	shell.family.show_tab(FamilyScreen.Tab.FLAME)
+	shell.family.recognize_shown()
+	assert_eq(heard, ["group", "medal", "tab:flame", "recognize"] as Array[String])
+	shell.family.recognize_shown()
+	assert_eq(heard.count("recognize"), 1, "refused the second time: not reported")

@@ -37,6 +37,10 @@ var zoom := 0.0
 var yaw := 0.0
 
 signal tapped(screen_point: Vector2)
+## The player moved, zoomed or turned the view: once a gesture that changed
+## it ends (a finger or the mouse lifted, the keys let go), at once for a
+## wheel step or a trackpad's pinch. A glide is not the player's.
+signal moved
 
 var _touches := {}
 var _glide := Vector2.ZERO
@@ -47,6 +51,9 @@ var _moved := false
 var _dragging := false
 var _turning := false
 var _twist_from := NAN
+# Whether the gesture under way, or the keys held, changed the view.
+var _changed := false
+var _keyed := false
 
 
 func _ready() -> void:
@@ -149,6 +156,7 @@ func _process(delta: float) -> void:
 		dir.y += 1
 	if dir != Vector2.ZERO:
 		pan(dir.normalized() * KEY_SPEED * delta * distance() / FAR)
+		_keyed = true
 	var spin := 0.0
 	if Input.is_physical_key_pressed(KEY_Q):
 		spin -= 1.0
@@ -156,6 +164,10 @@ func _process(delta: float) -> void:
 		spin += 1.0
 	if spin != 0.0:
 		turn_by(spin * KEY_TURN * delta)
+		_keyed = true
+	elif dir == Vector2.ZERO and _keyed:
+		_keyed = false
+		moved.emit()
 
 
 ## Takes the input meant for the valley. Returns true when it used it.
@@ -177,6 +189,8 @@ func handle(event: InputEvent) -> bool:
 			_touches.erase(t.index)
 			if _touches.is_empty() and not _moved:
 				tapped.emit(t.position)
+			if _touches.is_empty():
+				_end_gesture()
 			_pinch_from = _spread()
 			_twist_from = _twist()
 		return true
@@ -187,26 +201,33 @@ func handle(event: InputEvent) -> bool:
 			var now := _spread()
 			if _pinch_from > 0.0:
 				zoom_by((now - _pinch_from) / 600.0)
+				_changed = true
 			_pinch_from = now
 			var angle := _twist()
 			if not is_nan(_twist_from):
 				turn_by(angle_difference(_twist_from, angle))
+				_changed = true
 			_twist_from = angle
 		else:
 			_note_move(d.position)
 			if _moved:
 				drag(d.relative)
+				_changed = true
 		return true
 	if event is InputEventMouseButton:
 		var b := event as InputEventMouseButton
 		if b.button_index == MOUSE_BUTTON_WHEEL_UP and b.pressed:
 			zoom_by(WHEEL_STEP)
+			moved.emit()
 			return true
 		if b.button_index == MOUSE_BUTTON_WHEEL_DOWN and b.pressed:
 			zoom_by(-WHEEL_STEP)
+			moved.emit()
 			return true
 		if b.button_index == MOUSE_BUTTON_RIGHT:
 			_turning = b.pressed
+			if not b.pressed:
+				_end_gesture()
 			return true
 		if b.button_index == MOUSE_BUTTON_LEFT:
 			if b.pressed:
@@ -217,20 +238,31 @@ func handle(event: InputEvent) -> bool:
 				_dragging = false
 				if not _moved:
 					tapped.emit(b.position)
+				_end_gesture()
 			return true
 	if event is InputEventMouseMotion and _turning:
 		turn_by((event as InputEventMouseMotion).relative.x * MOUSE_TURN)
+		_changed = true
 		return true
 	if event is InputEventMouseMotion and _dragging:
 		var m := event as InputEventMouseMotion
 		_note_move(m.position)
 		if _moved:
 			drag(m.relative)
+			_changed = true
 		return true
 	if event is InputEventMagnifyGesture:
 		zoom_by(((event as InputEventMagnifyGesture).factor - 1.0) * 0.5)
+		moved.emit()
 		return true
 	return false
+
+
+# A gesture ended: if it changed the view, the player moved it.
+func _end_gesture() -> void:
+	if _changed:
+		_changed = false
+		moved.emit()
 
 
 func _note_move(at: Vector2) -> void:

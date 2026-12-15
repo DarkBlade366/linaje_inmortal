@@ -33,6 +33,8 @@ const TOUCH_CUES: Dictionary[TouchResult.Judgment, String] = {
 	TouchResult.Judgment.GOOD: "touch_good",
 	TouchResult.Judgment.MISS: "touch_miss",
 }
+## A finger resting on the centre this long breathes (the guide hears of it).
+const BREATH_SECONDS := 1.0
 const FAMILY_FILE := "res://data/family.json"
 const NAMES_FILE := "res://data/names.json"
 const TASKS_FILE := "res://data/tasks.json"
@@ -97,6 +99,10 @@ var look_pack := ""
 var _figure_look := {}
 var _speed_button: Button
 var _circuit_view: CircuitView
+## The centre of the figure, where a resting finger breathes (for the guide).
+var _centre: Control
+## Seconds the finger has rested on the centre since the guide last heard of it.
+var _breathed := 0.0
 var _impulse_bar: ImpulseRing
 var _impulse_label: Label
 var _burst_label: Label
@@ -252,6 +258,10 @@ func hold_centre(seconds: float) -> void:
 	if is_covered() or not _can_play():
 		return
 	game.session.hold(seconds)
+	_breathed += seconds
+	if _breathed >= BREATH_SECONDS:
+		_breathed = 0.0
+		guide_happened.emit("circuit:breathe")
 
 
 ## Heals the player's injury with herbs.
@@ -278,7 +288,7 @@ func burst_text() -> String:
 
 
 ## What the guide spark can point at here, by its name in data/guide.json
-## ("qi_bar", "speed", "circuit", "impulse", "details", "path", "bath",
+## ("qi_bar", "speed", "circuit", "centre", "impulse", "details", "path", "bath",
 ## "heal", "prep", "pills", "breakthrough"), or null.
 func guide_part(part: String) -> Control:
 	match part:
@@ -288,6 +298,8 @@ func guide_part(part: String) -> Control:
 			return _speed_button
 		"circuit":
 			return _circuit_view
+		"centre":
+			return _centre
 		"impulse":
 			return _impulse_bar
 		"details":
@@ -331,6 +343,7 @@ func open_speed_breakdown() -> void:
 	if character.is_injured():
 		rows.append({"icon": "injury", "name": "Lesión", "value": "× %s" % Format.decimal(_rules.injury_speed_multiplier), "note": "Hasta que te cures"})
 	info.open("Velocidad de cultivo", rows, {"name": "Total", "value": "%s qi/h" % Format.whole(ClosedNumbers.round_closed(game.session.qi_per_hour()))})
+	guide_happened.emit("info:speed")
 
 
 ## Sets aside one support pill more, or one less, for the next attempt.
@@ -671,6 +684,7 @@ func details_rows() -> Array:
 
 func open_details() -> void:
 	info.open("Tu cultivo", details_rows())
+	guide_happened.emit("info:details")
 
 
 ## What the impulse says beside its ring: held full with the time it still
@@ -797,6 +811,15 @@ func _build() -> void:
 	_circuit_view.point_tapped.connect(tap_point)
 	_circuit_view.centre_held.connect(hold_centre)
 	_stage.add_child(_circuit_view)
+	_centre = Control.new()
+	_centre.name = "Centre"
+	_centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_centre.set_anchors_preset(Control.PRESET_CENTER)
+	_centre.offset_left = -CircuitView.CENTRE_RADIUS
+	_centre.offset_right = CircuitView.CENTRE_RADIUS
+	_centre.offset_top = -CircuitView.CENTRE_RADIUS
+	_centre.offset_bottom = CircuitView.CENTRE_RADIUS
+	_circuit_view.add_child(_centre)
 	_details_button = _disc_button("i")
 	_details_button.name = "Details"
 	_details_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)

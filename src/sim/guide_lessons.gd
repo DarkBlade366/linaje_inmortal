@@ -19,6 +19,16 @@ const HAPPENINGS: Array[String] = [
 ]
 ## The places a lesson can wait for.
 const PLACES: Array[String] = ["cultivation", "family", "hall", "storage", "valley", "notices"]
+## What a line can ask the player to do before it goes on, besides
+## "enter:<place>" (a place of PLACES, or "map" for the valley): what the
+## game reports to GuideDirector.done.
+const ACTIONS: Array[String] = [
+	"map:move", "card:building", "path:open", "path:closed",
+	"info:speed", "info:details", "info:closed",
+	"circuit:touch", "circuit:lap", "circuit:breathe",
+	"group", "sheet", "medal", "tab:task", "tab:character", "tab:flame", "tab:dealing",
+	"recognize", "notices:open",
+]
 ## The urgency of a lesson: 1 first launch, 2 a decision, 3 something opens,
 ## 4 a first visit, 5 a whisper. Lower comes first.
 const PRIORITY_LOWEST := 1
@@ -110,6 +120,14 @@ static func fill(text: String, values: Dictionary) -> String:
 	return filled
 
 
+## Whether [param action] is something a line can wait for the player to do
+## ("" asks nothing).
+static func is_known_action(action: String) -> bool:
+	if action.is_empty() or action in ACTIONS:
+		return true
+	return action.begins_with("enter:") and (action.trim_prefix("enter:") in PLACES or action == "enter:map")
+
+
 ## Whether [param when] is a moment a lesson can come with.
 static func is_known_when(when: String) -> bool:
 	if when in ["start", "chain"] or when in HAPPENINGS:
@@ -165,9 +183,13 @@ func _read(id: String, raw: Variant) -> void:
 		if typeof(say) != TYPE_STRING or (say as String).strip_edges().is_empty():
 			errors.append("%s.lines[%d]: 'say' must be a non-empty text" % [where, index])
 			return
+		var action := str(line.get("do", ""))
+		if not is_known_action(action):
+			errors.append("%s.lines[%d]: 'do' is not something the game reports: %s" % [where, index, action])
+			return
 		read.lines.append(say)
 		read.targets.append(str(line.get("at", "")))
-		read.actions.append(str(line.get("do", "")))
+		read.actions.append(action)
 	if read.kind == Kind.WHISPER and read.lines.size() != 1:
 		errors.append("%s: a whisper says one line" % where)
 		return

@@ -63,8 +63,12 @@ const FILTERS: Array[Dictionary] = [
 ]
 
 enum Tab { TASK, CHARACTER, FLAME, DEALING }
+## How the guide spark names each tab ("tab:character", "sheet:tab_character").
+const TAB_KEYS: Dictionary[Tab, String] = {Tab.TASK: "task", Tab.CHARACTER: "character", Tab.FLAME: "flame", Tab.DEALING: "dealing"}
 
-## Something the guide spark may speak of happened here ("elder_refuses").
+## Something the guide spark may speak of happened here ("elder_refuses"),
+## or something a line of it asked for ("group", "medal", "tab:<tab>",
+## "recognize").
 signal guide_happened(what: String)
 const TABS: Array[Dictionary] = [
 	{"tab": Tab.TASK, "icon": "task_fields", "name": "Tarea"},
@@ -249,9 +253,22 @@ func close_member() -> void:
 
 
 ## What the guide spark can point at here, by its name in data/guide.json
-## ("list", "groups", "standing", "medals", "tabs", "recognize", "tasks",
-## "dealing", "talk", "pact", "heal"), or null.
+## ("list", "groups", "standing", "medals", "tabs", "tab_<tab>", "recognize",
+## "tasks", "dealing", "talk", "pact", "heal"), or null. A part of the sheet
+## out of its view is scrolled into it.
 func guide_part(part: String) -> Control:
+	var found := _guide_part(part)
+	if found != null and _sheet.visible and _sheet_scroll.is_ancestor_of(found) and found.is_visible_in_tree():
+		var view := _sheet_scroll.get_global_rect()
+		if not view.encloses(found.get_global_rect()):
+			_sheet_scroll.ensure_control_visible(found)
+	return found
+
+
+func _guide_part(part: String) -> Control:
+	for which: Tab in TAB_KEYS:
+		if part == "tab_" + TAB_KEYS[which]:
+			return _tab_buttons.get(which)
 	match part:
 		"list":
 			return _list
@@ -358,6 +375,7 @@ func _show_groups() -> void:
 func show_tab(which: Tab) -> void:
 	tab = which
 	_show_pages()
+	guide_happened.emit("tab:" + TAB_KEYS[which])
 
 
 ## Everything written on the open sheet, for whoever needs to read it whole.
@@ -1051,6 +1069,7 @@ func recognize_shown() -> void:
 		return
 	if _game.recognize(_shown_id) == Flames.Refusal.NONE:
 		SoundBoard.cue("recognize")
+		guide_happened.emit("recognize")
 	refresh()
 
 
@@ -1282,7 +1301,9 @@ func _build_list() -> void:
 	group_pick.name = "GroupPick"
 	group_pick.tooltip_text = "Elegir qué grupo ver"
 	group_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	group_pick.picked.connect(show_group)
+	group_pick.picked.connect(func(key: String) -> void:
+		show_group(key)
+		guide_happened.emit("group"))
 	tools.add_child(group_pick)
 	var pill := PanelContainer.new()
 	pill.add_theme_stylebox_override("panel", pill_box(false))
@@ -1594,7 +1615,8 @@ func _build_sheet() -> void:
 	_medals = PersonMedals.new()
 	_medals.explained.connect(func(words: String) -> void:
 		_hint.text = "" if _hint.text == words else words
-		_hint.visible = not _hint.text.is_empty())
+		_hint.visible = not _hint.text.is_empty()
+		guide_happened.emit("medal"))
 	column.add_child(_medals)
 	_hint = _label(column, Style.SIZE_SMALL, Color(Style.CREAM, 0.8))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

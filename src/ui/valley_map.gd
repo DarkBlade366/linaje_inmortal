@@ -16,6 +16,8 @@ signal list_asked
 signal member_asked(id: int)
 ## A card opened or closed.
 signal cards_changed
+## The player moved, zoomed or turned the view (ValleyCamera.moved).
+signal moved
 
 const LOOK := preload("res://src/world/look.gd")
 ## Where the built models are read from: as Godot imported them into
@@ -108,6 +110,7 @@ func _ready() -> void:
 	camera = ValleyCamera.new()
 	_holder.add_child(camera)
 	camera.tapped.connect(_on_tapped)
+	camera.moved.connect(func() -> void: moved.emit())
 	_build_card()
 	_build_person_card()
 
@@ -228,11 +231,18 @@ static func levels_key(state: GameState) -> String:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if take_input(event):
+		accept_event()
+
+
+## Moves the view as [param event] asks (in this control's space), as a touch
+## on the map would; the guide spark hands its touches here while it asks to
+## move the valley. Returns true when it used it.
+func take_input(event: InputEvent) -> bool:
 	# A touch also comes as a mouse event made from it: only one of them.
 	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
-		return
-	if camera.handle(event):
-		accept_event()
+		return false
+	return camera != null and camera.handle(event)
 
 
 ## The building under a point of the screen, or "".

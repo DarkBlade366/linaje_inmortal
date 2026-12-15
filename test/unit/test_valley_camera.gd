@@ -219,3 +219,75 @@ func test_two_fingers_apart_in_a_line_do_not_turn() -> void:
 	cam.handle(_touch(1, Vector2(400, 600), true))
 	cam.handle(_drag(1, Vector2(600, 600), Vector2(200, 0)))
 	assert_almost_eq(cam.yaw, 0.0, 0.0001)
+
+
+# --- the player moved it (the guide spark waits for it) ---------------------------
+
+func _count_moves() -> Array[int]:
+	var moves: Array[int] = [0]
+	cam.moved.connect(func() -> void: moves[0] += 1)
+	return moves
+
+
+func test_a_drag_says_it_moved_once_when_the_finger_lifts() -> void:
+	var moves := _count_moves()
+	cam.handle(_touch(0, Vector2(300, 300), true))
+	cam.handle(_drag(0, Vector2(340, 300), Vector2(40, 0)))
+	cam.handle(_drag(0, Vector2(380, 300), Vector2(40, 0)))
+	assert_eq(moves[0], 0, "not while the finger is down")
+	cam.handle(_touch(0, Vector2(380, 300), false))
+	assert_eq(moves[0], 1)
+
+
+func test_a_tap_or_a_wiggle_did_not_move_it() -> void:
+	var moves := _count_moves()
+	cam.handle(_touch(0, Vector2(300, 300), true))
+	cam.handle(_touch(0, Vector2(300, 300), false))
+	cam.handle(_touch(0, Vector2(300, 300), true))
+	cam.handle(_drag(0, Vector2(305, 300), Vector2(5, 0)))
+	cam.handle(_touch(0, Vector2(305, 300), false))
+	assert_eq(moves[0], 0)
+
+
+func test_a_pinch_or_a_twist_says_it_moved_when_both_fingers_lift() -> void:
+	var moves := _count_moves()
+	cam.handle(_touch(0, Vector2(300, 400), true))
+	cam.handle(_touch(1, Vector2(400, 400), true))
+	cam.handle(_drag(1, Vector2(500, 450), Vector2(100, 50)))
+	cam.handle(_touch(1, Vector2(500, 450), false))
+	assert_eq(moves[0], 0, "one finger still down")
+	cam.handle(_touch(0, Vector2(300, 400), false))
+	assert_eq(moves[0], 1)
+
+
+func test_the_mouse_says_it_moved_by_wheel_drag_and_turn() -> void:
+	var moves := _count_moves()
+	cam.handle(_button(MOUSE_BUTTON_WHEEL_UP, Vector2(300, 300), true))
+	assert_eq(moves[0], 1, "a wheel step at once")
+	cam.handle(_button(MOUSE_BUTTON_LEFT, Vector2(300, 300), true))
+	var motion := InputEventMouseMotion.new()
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	motion.position = Vector2(360, 300)
+	motion.relative = Vector2(60, 0)
+	cam.handle(motion)
+	cam.handle(_button(MOUSE_BUTTON_LEFT, Vector2(360, 300), false))
+	assert_eq(moves[0], 2, "a drag, once lifted")
+	cam.handle(_button(MOUSE_BUTTON_LEFT, Vector2(360, 300), true))
+	cam.handle(_button(MOUSE_BUTTON_LEFT, Vector2(360, 300), false))
+	assert_eq(moves[0], 2, "a click is no move")
+	cam.handle(_button(MOUSE_BUTTON_RIGHT, Vector2(300, 300), true))
+	var turn := InputEventMouseMotion.new()
+	turn.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	turn.relative = Vector2(50, 0)
+	cam.handle(turn)
+	cam.handle(_button(MOUSE_BUTTON_RIGHT, Vector2(300, 300), false))
+	assert_eq(moves[0], 3, "a turn, once let go")
+
+
+func test_a_glide_is_not_the_players_move() -> void:
+	var moves := _count_moves()
+	cam.glide_to(Vector2(10, 10))
+	for frame in 60:
+		cam._process(0.05)
+	assert_false(cam.is_gliding())
+	assert_eq(moves[0], 0)

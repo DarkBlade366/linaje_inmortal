@@ -1,24 +1,31 @@
 {
-  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. The opening (the start and what follows on) walks through everything open at the start and leads: the player can only do what it asks, or skip the rest. After it the spark speaks only of what is new (what opens, its places), what asks for a decision and the story. title: how the menu names it. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to; a|b points at the first of them on screen) and, for a few, do (what the player must do before it goes on).",
+  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. The opening (the start and what follows on) walks through everything open at the start and leads: the player can only do what it asks, or skip the rest. After it the spark speaks only of what is new (what opens, its places), what asks for a decision and the story. title: how the menu names it. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to; a|b points at the first of them on screen) and, where the line shows something the player can try, do (what the player must do before it goes on): map:move (drag, zoom or turn the valley), card:building, enter:<place or map>, path:open, path:closed, info:speed, info:details, info:closed, circuit:touch, circuit:lap, circuit:breathe, group, sheet, medal, tab:<task, character, flame or dealing>, recognize, notices:open. While the opening leads, a line that asks waits until it is done, and only what it asks answers.",
   "lessons": {
     "inicio.valle": {
       "title": "El valle",
       "kind": "explain", "when": "start", "priority": 1, "then": "inicio.arriba",
       "lines": [
         {"say": "Aquí estoy. Nadie más me ve, así que no hables en voz alta.", "at": "map:hall"},
-        {"say": "Este es tu valle. Arrástralo con un dedo; con dos, acércalo o gíralo.", "at": "map"},
-        {"say": "Todo lo que ves es de tu linaje. Lo que toques, lo puedes mirar de cerca.", "at": "map"}
+        {"say": "Este es tu valle. Arrástralo con un dedo para mirarlo; con dos, acércalo o gíralo.", "at": "map", "do": "map:move"},
+        {"say": "Todo lo que ves es de tu linaje. Cuando acabemos, podrás tocarlo y mirarlo de cerca.", "at": "map"}
       ]
     },
     "inicio.arriba": {
       "title": "Lo que tiene la familia",
-      "kind": "explain", "when": "chain", "priority": 1, "then": "inicio.camino",
+      "kind": "explain", "when": "chain", "priority": 1, "then": "inicio.poder",
       "lines": [
         {"say": "Arriba está lo que tiene la familia. Las piedras pagan mejoras, la deuda y las rupturas.", "at": "bar:stones"},
         {"say": "Las hierbas curan heridas y preparan baños. Sin ellas, una lesión cuesta horas.", "at": "bar:herbs"},
         {"say": "Las raíces de niebla solo crecen en las montañas. Ningún reino se rompe sin ellas.", "at": "bar:roots"},
-        {"say": "Las píldoras empujan una ruptura. Una ayuda; {forzado} la fuerzan, y eso se paga después.", "at": "bar:pills"},
-        {"say": "El puño es el poder de toda tu sangre. Tócalo cuando quieras saber quién pesa más.", "at": "bar:power"}
+        {"say": "Las píldoras empujan una ruptura. Una ayuda; {forzado} la fuerzan, y eso se paga después.", "at": "bar:pills"}
+      ]
+    },
+    "inicio.poder": {
+      "title": "El poder de tu sangre",
+      "kind": "explain", "when": "chain", "priority": 1, "then": "inicio.camino",
+      "lines": [
+        {"say": "El puño es el poder de toda tu sangre. Tócalo para ver quién pesa más.", "at": "bar:power", "do": "path:open"},
+        {"say": "Aquí se ve quién pesa más en el valle. Ciérralo con la ✕ de arriba y seguimos.", "at": "path:sheet", "do": "path:closed"}
       ]
     },
     "inicio.camino": {
@@ -44,7 +51,8 @@
       "lines": [
         {"say": "Esa barra es tu etapa. Cuando se llena, tu cuerpo se templa un poco más.", "at": "cultivation:qi_bar"},
         {"say": "El qi entra solo, aunque cierres el juego. Hasta {horas_fuera} horas te espera.", "at": "cultivation:qi_bar"},
-        {"say": "Toca la velocidad si quieres saber qué la sube y qué la frena.", "at": "cultivation:speed"}
+        {"say": "Toca la velocidad: verás qué la sube y qué la frena.", "at": "cultivation:speed", "do": "info:speed"},
+        {"say": "Cada fila es algo que la mueve. Ciérrala con la ✕ y seguimos.", "at": "info:close", "do": "info:closed"}
       ]
     },
     "cultivo.guiado": {
@@ -55,17 +63,25 @@
         {"say": "Toca cada punto justo cuando llegue la luz. A tiempo, el impulso crece.", "at": "cultivation:circuit", "do": "circuit:lap"},
         {"say": "Ese anillo es tu impulso. Mientras arde, el qi entra mucho más deprisa.", "at": "cultivation:impulse"},
         {"say": "Llénalo y se queda lleno durante tu primera hora del día. No hace falta tocar sin parar.", "at": "cultivation:impulse"},
-        {"say": "Si necesitas descanso, deja el dedo en el centro. Respira. Así también se avanza, más despacio.", "at": "cultivation:circuit"}
+        {"say": "Si necesitas descanso, deja el dedo en el centro y respira. Pruébalo: así también se avanza.", "at": "cultivation:centre", "do": "circuit:breathe"}
       ]
     },
     "cultivo.detalles": {
-      "title": "Llama, fundamento y camino",
+      "title": "Llama y fundamento",
+      "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.camino",
+      "lines": [
+        {"say": "Toca esa «i»: ahí están tu llama, tu fundamento y la marea del día.", "at": "cultivation:details", "do": "info:details"},
+        {"say": "Tu llama es tu voluntad. Cultivar bien la aviva, y con ella todo avanza más.", "at": "info:sheet"},
+        {"say": "El fundamento es lo sólido de tu cultivo. Crece con el impulso alto y ayuda a romper el reino.", "at": "info:sheet"},
+        {"say": "Aquí lo verás siempre que quieras. Ciérrala con la ✕ y seguimos.", "at": "info:close", "do": "info:closed"}
+      ]
+    },
+    "cultivo.camino": {
+      "title": "El camino",
       "kind": "explain", "when": "chain", "priority": 1, "then": "mapa.lugares",
       "lines": [
-        {"say": "En esa «i» están tu llama, tu fundamento y la marea del día.", "at": "cultivation:details"},
-        {"say": "Tu llama es tu voluntad. Cultivar bien la aviva, y con ella todo avanza más.", "at": "cultivation:details"},
-        {"say": "El fundamento es lo sólido de tu cultivo. Crece con el impulso alto y ayuda a romper el reino.", "at": "cultivation:details"},
-        {"say": "Y esa escalera es el camino entero. Mira hasta dónde llega. Yo ya lo recorrí una vez.", "at": "cultivation:path"}
+        {"say": "Y esa escalera es el camino entero. Tócala y mira hasta dónde llega.", "at": "cultivation:path", "do": "path:open"},
+        {"say": "Yo ya lo recorrí una vez. Desliza para verlo entero y ciérralo con la ✕ de arriba.", "at": "path:sheet", "do": "path:closed"}
       ]
     },
     "mapa.lugares": {
@@ -73,7 +89,7 @@
       "kind": "explain", "when": "chain", "priority": 1, "then": "familia.lista",
       "lines": [
         {"say": "Ese disco abre todos los lugares que ya conoces. Crecerá contigo.", "at": "nav:menu"},
-        {"say": "Y el de la izquierda siempre te devuelve al valle.", "at": "nav:back"},
+        {"say": "Y el de la izquierda siempre te devuelve al valle. Tócalo.", "at": "nav:back", "do": "enter:map"},
         {"say": "Ahora, tu familia. Abre el disco y toca «Familia».", "at": "nav:family|nav:menu", "do": "enter:family"}
       ]
     },
@@ -82,7 +98,7 @@
       "kind": "explain", "when": "chain", "priority": 1, "then": "familia.ficha",
       "lines": [
         {"say": "{parientes} parientes llevan tu apellido. Algunos te quieren; otros aún no saben qué pensar de ti.", "at": "family:list"},
-        {"say": "Los mayores son más fuertes que tú. Los jóvenes, quizá algún día lo sean.", "at": "family:groups"},
+        {"say": "Los mayores son más fuertes que tú; los jóvenes, quizá algún día. Toca aquí y cambia de grupo.", "at": "family:groups", "do": "group"},
         {"say": "Lo que les pasa se ve en sus dibujos: heridas, peticiones, rachas. Toca a alguien.", "at": "family:list", "do": "sheet"}
       ]
     },
@@ -91,9 +107,9 @@
       "kind": "explain", "when": "chain", "priority": 1, "then": "familia.reconocer",
       "lines": [
         {"say": "Su ficha. Arriba, lo que es; debajo, lo que le pasa.", "at": "sheet:medals"},
-        {"say": "La raíz no se elige: es cuánto qi aprovecha su cuerpo. Toca un medallón y te dice qué es.", "at": "sheet:medals"},
-        {"say": "En Tarea ves a qué se dedica. En Carácter, cómo es por dentro.", "at": "sheet:tabs"},
-        {"say": "En Llama, lo que la ha subido o bajado. Su fuerza de verdad no se escribe en ningún sitio.", "at": "sheet:tabs"},
+        {"say": "La raíz no se elige: es cuánto qi aprovecha su cuerpo. Toca un medallón y te dice qué es.", "at": "sheet:medals", "do": "medal"},
+        {"say": "En Tarea ves a qué se dedica. Toca «Carácter» y verás cómo es por dentro.", "at": "sheet:tab_character", "do": "tab:character"},
+        {"say": "Toca «Llama»: lo que la ha subido o bajado. Su fuerza de verdad no se escribe en ningún sitio.", "at": "sheet:tab_flame", "do": "tab:flame"},
         {"say": "Para verla tendrás que ir al Salón, o fijarte en cómo avanza.", "at": "sheet:tabs"}
       ]
     },
@@ -103,15 +119,15 @@
       "lines": [
         {"say": "Y esto es reconocer: alabar delante de todos lo que alguien hizo bien.", "at": "sheet:recognize"},
         {"say": "Aviva su llama y su lealtad. Pero una vez al día, y nunca a quien reconociste ayer.", "at": "sheet:recognize"},
-        {"say": "Elige bien. Una palabra tuya pesa más de lo que crees.", "at": "sheet:recognize"}
+        {"say": "Pruébalo: toca «Reconocer». Elige bien; una palabra tuya pesa más de lo que crees.", "at": "sheet:recognize", "do": "recognize"}
       ]
     },
     "avisos.primera": {
       "title": "Los avisos",
       "kind": "explain", "when": "chain", "priority": 1,
       "lines": [
-        {"say": "Este botón guarda todo lo que pasó, aunque no estuvieras mirando.", "at": "bar:notices"},
-        {"say": "Lo que espera una decisión va primero. La historia de tu familia también te espera ahí.", "at": "bar:notices"},
+        {"say": "Toca este botón: guarda todo lo que pasó, aunque no estuvieras mirando.", "at": "bar:notices", "do": "notices:open"},
+        {"say": "Lo que espera una decisión va primero. La historia de tu familia también te espera ahí.", "at": "notices:tabs"},
         {"say": "Eso es todo por ahora. Cuando algo nuevo se abra, volveré a contártelo.", "at": ""}
       ]
     },

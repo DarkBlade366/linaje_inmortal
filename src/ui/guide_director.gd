@@ -10,7 +10,10 @@ extends Control
 ##
 ## The opening (GuideLessons.opening) leads: while it is told the player can
 ## only touch what a line asks for, inside its ring; everything else waits
-## until it ends, and "Saltar ›" skips the whole of it.
+## until it ends, and "Saltar ›" skips the whole of it. A line of it that shows
+## something the player can try waits until it is tried. To move the valley
+## (HANDED) every touch is caught and handed to the map (hand_on), so the
+## valley moves from anywhere but nothing on it opens.
 
 signal lesson_started(id: String)
 signal lesson_ended(id: String)
@@ -38,6 +41,12 @@ const SHADE_ALPHA := 0.55
 const SHADE_RINGS := 8
 ## The rest of the screen is darkened this much during the very first lesson.
 const VEIL := Color(0.0, 0.0, 0.0, 0.35)
+## What a target may cover of the screen and still be ringed: anything bigger
+## (the map, the path opened) is not ringed, the spark floats high, and while
+## a line asks for something the whole of it answers.
+const WHOLE_SHARE := 0.6
+## What lines can ask for with every touch caught and handed on (hand_on).
+const HANDED: Array[String] = ["map:move"]
 
 var book: GuideBook
 ## Gives the numbers of the lines (Game.guide_values).
@@ -52,6 +61,9 @@ var may_speak: Callable = Callable()
 var fits: Callable = Callable()
 ## Off: only the lessons that ask for a decision are told (Ajustes).
 var enabled := true
+## Takes the touches of a line that asks for something of HANDED while the
+## opening leads (InputEvent, in this node's space): the map's camera.
+var hand_on: Callable = Callable()
 
 var spark: GuideSpark
 var mark: GuideMark
@@ -64,6 +76,10 @@ var _wait := FIRST_WAIT
 var _action_left := 0.0
 var _veil := false
 var _leading := false
+# Whether what the line speaks of is on screen, and where a touch may go
+# through to it while the line asks for something.
+var _shown := false
+var _hole := Rect2()
 
 
 func _init() -> void:
@@ -152,7 +168,10 @@ func tell(id: String) -> void:
 	_veil = id == "inicio.valle"
 	# Heard again from the menu, it does not lead: the player asked for it.
 	_lead(book.lessons.opening().has(id) and not book.was_heard(id))
+	# It waits until heard whole: a game closed halfway tells it again.
 	book.state.lessons_waiting.erase(id)
+	if not book.was_heard(id):
+		book.state.lessons_waiting.push_front(id)
 	lesson_started.emit(id)
 	SoundBoard.cue("spark_chime")
 	spark.visible = true
@@ -203,7 +222,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		# In the opening, a line that asks waits for the player as long as
 		# what it asks for is on screen.
-		if _asks_something() and not (_leading and mark.visible):
+		if _asks_something() and not (_leading and _shown):
 			_action_left -= delta
 			if _action_left <= 0.0:
 				_next_line()
@@ -227,6 +246,10 @@ func _gui_input(event: InputEvent) -> void:
 		lifted = click.button_index == MOUSE_BUTTON_LEFT and not click.pressed
 	elif event is InputEventScreenTouch:
 		lifted = not (event as InputEventScreenTouch).pressed
+	if _hands_on():
+		hand_on.call(event)
+		accept_event()
+		return
 	if event is InputEventMouseButton or event is InputEventScreenTouch:
 		accept_event()
 	if lifted:
@@ -236,9 +259,15 @@ func _gui_input(event: InputEvent) -> void:
 # While the opening leads, a line that asks for something lets through only
 # the touches inside its ring; every other touch is caught here.
 func _has_point(point: Vector2) -> bool:
-	if _leading and not _id.is_empty() and _asks_something() and mark.visible:
-		return not mark.target.grow(GuideMark.GROW).has_point(point)
+	if _leading and not _id.is_empty() and _asks_something() and _shown and not _hands_on():
+		return not _hole.has_point(point)
 	return Rect2(Vector2.ZERO, size).has_point(point)
+
+
+# Whether the line asks for something of HANDED while the opening leads: the
+# touches are caught and handed on.
+func _hands_on() -> bool:
+	return _leading and _asks_something() and hand_on.is_valid() and _lesson.actions[_line] in HANDED
 
 
 func _draw() -> void:
@@ -302,6 +331,8 @@ func _end(heard: bool) -> void:
 	spark.visible = false
 	spark.keep_clear = Rect2()
 	mark.visible = false
+	_shown = false
+	_hole = Rect2()
 	skip_button.visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wait = 0.0 if chained and heard else GAP_SECONDS
@@ -330,13 +361,29 @@ func _lead(on: bool) -> void:
 # spark floats high in the middle.
 func _aim(target: String) -> void:
 	var rect := _find(target)
-	spark.keep_clear = rect.grow(GuideMark.GROW) if rect.has_area() else Rect2()
-	if rect.has_area():
-		mark.show_around(rect)
+	_show(rect)
+	if rect.has_area() and not _whole(rect):
 		spark.fly_to(_beside(rect), FLIGHT)
 	else:
-		mark.visible = false
 		spark.fly_to(_corner(), FLIGHT)
+
+
+# What the line speaks of is at [param rect] (empty: not on screen): ringed
+# unless it covers most of the screen.
+func _show(rect: Rect2) -> void:
+	_shown = rect.has_area()
+	_hole = rect.grow(GuideMark.GROW) if _shown else Rect2()
+	if _shown and not _whole(rect):
+		mark.show_around(rect)
+		spark.keep_clear = _hole
+	else:
+		mark.visible = false
+		spark.keep_clear = Rect2()
+
+
+# Whether [param rect] covers most of the screen.
+func _whole(rect: Rect2) -> bool:
+	return rect.get_area() >= size.x * size.y * WHOLE_SHARE
 
 
 # Keeps the ring on what it points at while it moves (the map's camera), and
@@ -345,12 +392,18 @@ func _follow() -> void:
 	if _line < 0:
 		return
 	var rect := _find(_lesson.targets[_line])
-	if not rect.has_area() or rect == mark.target and mark.visible:
+	if not rect.has_area():
+		return
+	if _whole(rect):
+		if not _shown or mark.visible:
+			_show(rect)
+			spark.fly_to(_corner(), FLIGHT)
+		return
+	if rect == mark.target and mark.visible:
 		return
 	# What it speaks of came into view (the map's camera reached it).
 	var arrived := not mark.visible
-	mark.show_around(rect)
-	spark.keep_clear = rect.grow(GuideMark.GROW)
+	_show(rect)
 	if arrived:
 		spark.fly_to(_beside(rect), FLIGHT)
 	elif not spark.flying:

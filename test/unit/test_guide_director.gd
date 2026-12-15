@@ -55,8 +55,10 @@ func test_a_touch_moves_on_line_by_line_and_the_last_ends_the_lesson() -> void:
 	_lift()
 	assert_eq(director.line_index(), 1)
 	_lift()
+	assert_eq(director.line_index(), 1, "the second asks to move the valley: a touch does not move it on")
+	director.done("map:move")
 	_lift()
-	assert_eq(director.telling(), "", "three lines, three touches")
+	assert_eq(director.telling(), "", "three lines: two touches and the valley moved")
 	assert_true(book.was_heard("inicio.valle"))
 	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the game is the player's again")
 	assert_false(director.spark.visible)
@@ -72,8 +74,9 @@ func test_a_line_stays_until_touched() -> void:
 func test_its_chain_follows_right_away_and_the_numbers_are_filled() -> void:
 	book.happen("start")
 	_wait(GuideDirector.FIRST_WAIT + 0.1)
-	for line in 3:
-		_lift()
+	_lift()
+	director.done("map:move")
+	_lift()
 	_wait(0.01)
 	assert_eq(director.telling(), "inicio.arriba", "no gap inside a chain")
 	assert_eq(director.marked_rect(), Rect2(20, 14, 80, 40), "the stones' chip is ringed")
@@ -202,7 +205,7 @@ func test_a_target_of_two_points_at_the_first_on_screen() -> void:
 	boxes = {"nav:menu": Rect2(600, 1160, 100, 100)}
 	director.tell("mapa.lugares")
 	_lift()
-	_lift()
+	director.done("enter:map")
 	assert_eq(director.marked_rect(), boxes["nav:menu"], "folded: the disc")
 	boxes["nav:family"] = Rect2(560, 900, 140, 100)
 	director._process(0.01)
@@ -255,7 +258,7 @@ func test_the_opening_stops_leading_at_its_end() -> void:
 	director.tell("avisos.primera")
 	assert_true(director.leading())
 	assert_eq(director.asked_site(), "-", "reading: no building answers")
-	_lift()
+	director.done("notices:open")
 	_lift()
 	_lift()
 	assert_eq(director.telling(), "")
@@ -273,3 +276,112 @@ func test_between_two_lessons_of_the_opening_it_still_holds_the_game() -> void:
 	speak = false
 	director._process(0.01)
 	assert_false(director.leading(), "under a panel it lets the panel be")
+
+
+# --- the opening is tried, not only heard -----------------------------------------
+
+func _press(at: Vector2) -> InputEventScreenTouch:
+	var press := InputEventScreenTouch.new()
+	press.pressed = true
+	press.position = at
+	return press
+
+
+func test_to_move_the_valley_every_touch_is_caught_and_handed_to_the_map() -> void:
+	var handed: Array[InputEvent] = []
+	director.hand_on = func(event: InputEvent) -> void: handed.append(event)
+	boxes = {"map": Rect2(Vector2.ZERO, director.size)}
+	director.tell("inicio.valle")
+	_lift()
+	assert_true(director.leading())
+	assert_eq(director.marked_rect(), Rect2(), "the whole valley is not ringed")
+	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_STOP)
+	for point: Vector2 in [Vector2(360, 640), Vector2(40, 30), Vector2(680, 1240)]:
+		assert_true(director._has_point(point), "caught everywhere, the bar and the disc too: %s" % point)
+	var drag := InputEventScreenDrag.new()
+	drag.position = Vector2(300, 600)
+	drag.relative = Vector2(-80, 0)
+	director._gui_input(_press(Vector2(380, 600)))
+	director._gui_input(drag)
+	_lift()
+	assert_eq(handed.size(), 3, "the press, the drag and the lift go to the map")
+	assert_eq(director.line_index(), 1, "a touch alone does not move it on")
+	director._process(GuideDirector.ACTION_WAIT * 3.0)
+	assert_eq(director.line_index(), 1, "it waits as long as it takes")
+	director.done("map:move")
+	assert_eq(director.line_index(), 2, "the valley moved: it goes on")
+	_lift()
+	assert_eq(handed.size(), 3, "a line read at ease keeps its touches")
+
+
+func test_heard_again_moving_the_valley_leaves_the_map_to_the_player() -> void:
+	var handed: Array[InputEvent] = []
+	director.hand_on = func(event: InputEvent) -> void: handed.append(event)
+	boxes = {"map": Rect2(Vector2.ZERO, director.size)}
+	book.done("inicio.valle")
+	director.tell("inicio.valle")
+	_lift()
+	assert_false(director.leading())
+	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the map takes its own touches")
+	director._gui_input(_press(Vector2(300, 600)))
+	assert_eq(handed.size(), 0)
+	director._process(GuideDirector.ACTION_WAIT + 0.1)
+	assert_eq(director.line_index(), 2, "not leading, it goes on alone after a while")
+
+
+func test_what_covers_the_screen_is_not_ringed_and_all_of_it_answers() -> void:
+	boxes = {"bar:power": Rect2(500, 14, 120, 40), "path:sheet": Rect2(Vector2.ZERO, director.size)}
+	director.tell("inicio.poder")
+	assert_eq(director.marked_rect(), boxes["bar:power"])
+	assert_false(director._has_point(Vector2(560, 34)), "the fist answers")
+	assert_true(director._has_point(Vector2(360, 640)))
+	director.done("path:open")
+	assert_eq(director.line_index(), 1)
+	assert_eq(director.marked_rect(), Rect2(), "the path opened is not ringed")
+	for point: Vector2 in [Vector2(360, 640), Vector2(690, 110), Vector2(20, 1200)]:
+		assert_false(director._has_point(point), "the whole path answers (to slide it and close it): %s" % point)
+	director._process(GuideDirector.ACTION_WAIT * 3.0)
+	assert_eq(director.line_index(), 1, "it waits until the path is closed")
+	director.done("path:closed")
+	assert_eq(director.telling(), "")
+	assert_true(book.was_heard("inicio.poder"))
+
+
+func test_a_line_that_asks_for_what_is_not_on_screen_does_not_hold_forever() -> void:
+	boxes = {}
+	director.tell("inicio.poder")
+	assert_true(director.leading())
+	assert_true(director._has_point(Vector2(560, 34)), "nothing to let through: every touch is caught")
+	director._process(GuideDirector.ACTION_WAIT + 0.1)
+	assert_eq(director.line_index(), 1, "with nothing on screen it goes on after a while")
+
+
+func test_a_lesson_is_kept_waiting_until_heard_whole() -> void:
+	book.happen("start")
+	_wait(GuideDirector.FIRST_WAIT + 0.1)
+	assert_eq(director.telling(), "inicio.valle")
+	assert_true(state.lessons_waiting.has("inicio.valle"), "a game closed now tells it again")
+	_lift()
+	director.done("map:move")
+	_lift()
+	assert_false(state.lessons_waiting.has("inicio.valle"), "heard: no longer")
+	assert_true(state.lessons_waiting.has("inicio.arriba"))
+	# The game closes halfway through the next one, and opens again.
+	_wait(0.01)
+	assert_eq(director.telling(), "inicio.arriba")
+	var reopened := GuideDirector.new()
+	var kept := GameState.new()
+	kept.lessons_seen = state.lessons_seen.duplicate()
+	kept.lessons_waiting = state.lessons_waiting.duplicate()
+	reopened.book = GuideBook.new(guide, kept)
+	add_child_autofree(reopened)
+	reopened._process(GuideDirector.FIRST_WAIT + 0.1)
+	assert_eq(reopened.telling(), "inicio.arriba", "it starts again where it was left")
+	assert_eq(reopened.line_index(), 0)
+	assert_true(reopened.leading())
+
+
+func test_heard_again_from_the_menu_it_is_not_put_back_to_wait() -> void:
+	book.done("salon.primera")
+	director.tell("salon.primera")
+	assert_false(state.lessons_waiting.has("salon.primera"))
