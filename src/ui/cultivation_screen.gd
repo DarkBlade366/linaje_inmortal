@@ -781,10 +781,12 @@ func _build() -> void:
 	_heal_button = Button.new()
 	_heal_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
 	_heal_button.pressed.connect(heal)
+	WhyNot.attach(_heal_button, func() -> String: return WhyNot.task(game, game.heal_refusal(Game.PLAYER), game.heal_cost()))
 	column.add_child(_heal_button)
 	_bath_button = Button.new()
 	_bath_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
 	_bath_button.pressed.connect(take_bath)
+	WhyNot.attach(_bath_button, func() -> String: return WhyNot.task(game, game.bath_refusal(), game.bath_cost()))
 	column.add_child(_bath_button)
 
 	_prep_label = _label(column, Style.SIZE_TINY, Style.INK_DIM)
@@ -799,6 +801,8 @@ func _build() -> void:
 	_pill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pill_row.add_child(_pill_label)
 	_pill_more = _pill_button("+", 1)
+	WhyNot.attach(_pill_less, func() -> String: return "No has puesto ninguna píldora.")
+	WhyNot.attach(_pill_more, func() -> String: return "No te quedan más píldoras de apoyo.")
 
 	_breakthrough_button = Button.new()
 	_breakthrough_button.text = "Intentar la ruptura de reino"

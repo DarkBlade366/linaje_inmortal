@@ -848,7 +848,8 @@ func talk_shown() -> void:
 		return
 	var member := _game.state.member(_shown_id)
 	if _game.talk(_shown_id) == Elders.Refusal.NONE and panel != null:
-		panel.notice(_full_name(member), talks.line(member.elder, member.talks), "Cerrar")
+		var photo := faces.photo(member.character.look) if faces != null else null
+		panel.say(_full_name(member), talks.line(member.elder, member.talks), photo if photo != null else AVATARS[member.role])
 	refresh()
 
 
@@ -858,6 +859,32 @@ func pact_shown() -> void:
 		return
 	_game.make_pact(_shown_id)
 	refresh()
+
+
+## Why the open relative cannot be given that task now, or "".
+func task_refusal_words(task: int) -> String:
+	var member := _game.state.member(_shown_id)
+	if member == null:
+		return ""
+	if member.task == task:
+		return "Ya está en esa tarea."
+	var why := _game.task_refusal(member.id, task as FamilyMember.Task)
+	if why == TaskRules.Refusal.ELDER_REFUSES:
+		return _task_advice(member)
+	if why == TaskRules.Refusal.NO_SLOT:
+		return "No quedan puestos en esa tarea: mejora su edificio en Sucesos para tener más."
+	return Words.refusal(why)
+
+
+## Why the materials of a breakthrough cannot be given now, or "".
+func grant_refusal_words() -> String:
+	var why := _game.breakthrough_refusal(_shown_id)
+	match why:
+		BreakthroughResult.Refusal.NOT_ENOUGH_STONES:
+			return WhyNot.short_of("piedras", _game.state.stones, _game.breakthrough_cost_stones(_shown_id))
+		BreakthroughResult.Refusal.NOT_ENOUGH_ROOTS:
+			return WhyNot.short_of("raíces de niebla", _game.state.roots, _game.breakthrough_cost_roots(_shown_id))
+	return Words.breakthrough_refusal(why)
 
 
 func talk_button() -> Button:
@@ -1100,8 +1127,8 @@ func _in_group(member: FamilyMember, key: String) -> bool:
 func _passes(member: FamilyMember) -> bool:
 	if not _in_group(member, group):
 		return false
-	var wanted := _fold(search.strip_edges())
-	if not wanted.is_empty() and not _fold(_full_name(member)).contains(wanted):
+	var wanted := fold(search.strip_edges())
+	if not wanted.is_empty() and not fold(_full_name(member)).contains(wanted):
 		return false
 	match filter:
 		Filter.INJURED:
@@ -1113,8 +1140,8 @@ func _passes(member: FamilyMember) -> bool:
 	return true
 
 
-# Lower case with no accents, so "zhao lin" finds "Zhao Lín".
-static func _fold(words: String) -> String:
+## Lower case with no accents, so "zhao lin" finds "Zhao Lín".
+static func fold(words: String) -> String:
 	var out := words.to_lower()
 	for pair: Array in [["á", "a"], ["é", "e"], ["í", "i"], ["ó", "o"], ["ú", "u"], ["ü", "u"], ["ñ", "n"]]:
 		out = out.replace(pair[0], pair[1])
@@ -1134,8 +1161,8 @@ func _sorted_ids() -> Array[int]:
 				return pa > pb if pa != pb else a.id < b.id)
 		Sort.NAME:
 			members.sort_custom(func(a: FamilyMember, b: FamilyMember) -> bool:
-				var na := _fold(a.character.name)
-				var nb := _fold(b.character.name)
+				var na := fold(a.character.name)
+				var nb := fold(b.character.name)
 				return na < nb if na != nb else a.id < b.id)
 	var ids: Array[int] = []
 	for member in members:
@@ -1222,7 +1249,7 @@ func _build_list() -> void:
 	group_pick.picked.connect(show_group)
 	tools.add_child(group_pick)
 	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", _pill_box(false))
+	pill.add_theme_stylebox_override("panel", pill_box(false))
 	main.add_child(pill)
 	var inside := HBoxContainer.new()
 	inside.add_theme_constant_override("separation", 8)
@@ -1246,7 +1273,7 @@ func _build_list() -> void:
 		_search_field.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_search_field.text_changed.connect(set_search)
 	inside.add_child(_search_field)
-	_sort_button = _pill_button("", SORT_NAMES[sort])
+	_sort_button = pill_button("", SORT_NAMES[sort])
 	_sort_button.name = "Sort"
 	_sort_button.tooltip_text = "Cambiar el orden"
 	_sort_button.pressed.connect(next_sort)
@@ -1259,7 +1286,7 @@ func _build_list() -> void:
 	main.add_child(filters)
 	for each in FILTERS:
 		var which: Filter = each["filter"]
-		var button := _pill_button(String(each["icon"]), String(each["name"]))
+		var button := pill_button(String(each["icon"]), String(each["name"]))
 		button.toggle_mode = true
 		button.name = "Filter%d" % which
 		button.pressed.connect(func() -> void: set_filter(which))
@@ -1421,9 +1448,9 @@ static func _row_box(fill: Color) -> StyleBoxFlat:
 	return box
 
 
-# A pill of glass: the search, the order, the filters. Lit, it has a gold
-# rim and a warmer fill.
-static func _pill_box(lit: bool) -> StyleBoxFlat:
+## A pill of glass: the search, the order, the filters. Lit, it has a gold
+## rim and a warmer fill. The Hall uses the same.
+static func pill_box(lit: bool) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(Color("3a2414"), 0.9) if lit else ROW_FILL
 	box.border_color = Style.GOLD if lit else ROW_RIM
@@ -1436,7 +1463,8 @@ static func _pill_box(lit: bool) -> StyleBoxFlat:
 	return box
 
 
-static func _pill_button(icon_name: String, words: String) -> Button:
+## A pill that can be pressed, with a picture and words.
+static func pill_button(icon_name: String, words: String) -> Button:
 	var button := Button.new()
 	button.text = words
 	button.focus_mode = Control.FOCUS_NONE
@@ -1448,9 +1476,9 @@ static func _pill_button(icon_name: String, words: String) -> Button:
 		button.add_theme_constant_override("h_separation", 8)
 	button.add_theme_font_size_override("font_size", Style.SIZE_TINY)
 	for state: String in ["normal", "hover", "disabled", "focus"]:
-		button.add_theme_stylebox_override(state, _pill_box(false))
+		button.add_theme_stylebox_override(state, pill_box(false))
 	for state: String in ["pressed", "hover_pressed"]:
-		button.add_theme_stylebox_override(state, _pill_box(true))
+		button.add_theme_stylebox_override(state, pill_box(true))
 	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
 		button.add_theme_color_override(state, Style.CREAM)
 	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
@@ -1545,7 +1573,7 @@ func _build_sheet() -> void:
 	for key in STATES:
 		var chip := PanelContainer.new()
 		chip.name = "Chip_" + key
-		chip.add_theme_stylebox_override("panel", _pill_box(false))
+		chip.add_theme_stylebox_override("panel", pill_box(false))
 		_chips.add_child(chip)
 		var inside := HBoxContainer.new()
 		inside.add_theme_constant_override("separation", 8)
@@ -1570,15 +1598,18 @@ func _build_sheet() -> void:
 	_heal_button = RoundButton.new("heal", "Curar")
 	_heal_button.name = "Heal"
 	_heal_button.pressed.connect(heal_shown)
+	WhyNot.attach(_heal_button, func() -> String: return WhyNot.task(_game, _game.heal_refusal(_shown_id), _game.heal_cost()))
 	actions.add_child(_heal_button)
 	_bath_button = RoundButton.new("bath", "Baño")
 	_bath_button.name = "Bath"
 	_bath_button.pressed.connect(bathe_shown)
+	WhyNot.attach(_bath_button, func() -> String: return WhyNot.task(_game, _game.bath_refusal(_shown_id), _game.bath_cost()))
 	actions.add_child(_bath_button)
 	_recognize_button = RoundButton.new("salute", "Reconocer")
 	_recognize_button.name = "Recognize"
 	_recognize_button.tooltip_text = "Reconocer ante la familia"
 	_recognize_button.pressed.connect(recognize_shown)
+	WhyNot.attach(_recognize_button, func() -> String: return Words.recognition_refusal(_game.recognition_refusal(_shown_id)))
 	actions.add_child(_recognize_button)
 	_bath_note = _label(column, Style.SIZE_TINY, Color(Style.CREAM, 0.6))
 	_bath_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1660,12 +1691,13 @@ func _show_pages() -> void:
 		var button := _tab_buttons[which]
 		var on := which == tab
 		for state: String in ["normal", "hover", "pressed", "focus"]:
-			button.add_theme_stylebox_override(state, _tab_box(on))
+			button.add_theme_stylebox_override(state, tab_box(on))
 		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			button.add_theme_color_override(state, Style.CREAM_GOLD if on else Color(Style.CREAM, 0.65))
 
 
-static func _tab_box(on: bool) -> StyleBoxFlat:
+## A wooden tab: lit when it is the one shown. The valley's tabs use it too.
+static func tab_box(on: bool) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(Style.WOOD, 0.85) if on else Color(Style.WOOD_DARK, 0.55)
 	box.border_color = Style.WOOD_EDGE if on else Color(Style.WOOD_EDGE, 0.25)
@@ -1720,6 +1752,7 @@ func _build_request(column: VBoxContainer) -> void:
 	_grant_button.text = "Darle los materiales"
 	Style.wood_button(_grant_button, Style.SIZE_SMALL)
 	_grant_button.pressed.connect(grant_shown)
+	WhyNot.attach(_grant_button, func() -> String: return grant_refusal_words())
 	inside.add_child(_grant_button)
 	_request_note = _label(inside, Style.SIZE_TINY, Color(Style.CREAM, 0.7))
 	_request_more = Style.word_button("¿Qué pasa si se los doy?", Style.SIZE_TINY, Color(Style.CREAM, 0.75))
@@ -1798,6 +1831,7 @@ func _build_task_page(column: VBoxContainer) -> Control:
 		var slots := _label(inside, Style.SIZE_TINY, Color(Style.CREAM, 0.55))
 		slots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_task_buttons[task] = tile
+		WhyNot.attach(tile, task_refusal_words.bind(task))
 		_task_names[task] = title
 		_task_slots[task] = slots
 	return task_page
@@ -1899,10 +1933,12 @@ func _build_elder_page(column: VBoxContainer) -> Control:
 	_talk_button = _deal_button("talk", "Conversar")
 	_talk_button.name = "Talk"
 	_talk_button.pressed.connect(talk_shown)
+	WhyNot.attach(_talk_button, func() -> String: return Words.elder_refusal(_game.talk_refusal(_shown_id)))
 	_elder_box.add_child(_talk_button)
 	_pact_button = _deal_button("pact", "Pacto de la vena")
 	_pact_button.name = "Pact"
 	_pact_button.pressed.connect(pact_shown)
+	WhyNot.attach(_pact_button, func() -> String: return Words.elder_refusal(_game.pact_refusal(_shown_id)))
 	_elder_box.add_child(_pact_button)
 	_elder_note = _label(_elder_box, Style.SIZE_TINY, Color(Style.CREAM, 0.7))
 	_elder_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

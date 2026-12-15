@@ -108,13 +108,17 @@ func options(event: PendingEvent, state: GameState) -> Array[EventOption]:
 			for key in order:
 				list.append(_option(event.kind, key, names))
 			var split := _option(event.kind, "split", names)
-			split.enabled = state.herbs >= rules.number(event.kind, "split_herbs")
+			_needs(split, "hierbas", state.herbs, rules.number(event.kind, "split_herbs"))
 			list.append(split)
 		"merchant":
 			var sell := _option(event.kind, "sell", names)
-			sell.enabled = not event.marks.has("sell") and state.herbs >= rules.number(event.kind, "herbs_per_stone")
+			_needs(sell, "hierbas", state.herbs, rules.number(event.kind, "herbs_per_stone"))
+			if event.marks.has("sell"):
+				_refuse(sell, "Ya le vendiste hierbas.")
 			var buy := _option(event.kind, "buy", names)
-			buy.enabled = not event.marks.has("buy") and state.stones >= rules.number(event.kind, "pill_cost")
+			_needs(buy, "piedras", state.stones, rules.number(event.kind, "pill_cost"))
+			if event.marks.has("buy"):
+				_refuse(buy, "Ya le compraste su píldora.")
 			list.append(sell)
 			list.append(buy)
 			list.append(_option(event.kind, "leave", names))
@@ -123,23 +127,25 @@ func options(event: PendingEvent, state: GameState) -> Array[EventOption]:
 				list.append(_option(event.kind, key, names))
 	match event.kind:
 		"vein_crack":
-			list[0].enabled = state.stones >= rules.number(event.kind, "repair_stones")
+			_needs(list[0], "piedras", state.stones, rules.number(event.kind, "repair_stones"))
 		"wanderer":
-			list[0].enabled = state.herbs >= rules.number(event.kind, "herbs")
+			_needs(list[0], "hierbas", state.herbs, rules.number(event.kind, "herbs"))
 		"sick_child":
-			list[0].enabled = state.herbs >= rules.number(event.kind, "herbs")
-			list[1].enabled = state.herbs >= rules.number(event.kind, "herbs")
+			_needs(list[0], "hierbas", state.herbs, rules.number(event.kind, "herbs"))
+			_needs(list[1], "hierbas", state.herbs, rules.number(event.kind, "herbs"))
 		"hidden_cave":
-			list[0].enabled = _can_complete(state.character)
+			if not _can_complete(state.character):
+				_refuse(list[0], "Tu etapa ya está completa: solo una ruptura te lleva más allá.")
 			var relative := _subject(event, 0, state)
-			list[1].enabled = relative != null and _can_complete(relative.character)
+			if relative == null or not _can_complete(relative.character):
+				_refuse(list[1], "Su etapa ya está completa: solo una ruptura le lleva más allá.")
 		"awakening":
-			list[0].enabled = state.herbs >= rules.number(event.kind, "herbs")
+			_needs(list[0], "hierbas", state.herbs, rules.number(event.kind, "herbs"))
 		"master":
-			list[0].enabled = state.stones >= rules.number(event.kind, "stones")
-			list[1].enabled = state.stones >= rules.number(event.kind, "stones")
+			_needs(list[0], "piedras", state.stones, rules.number(event.kind, "stones"))
+			_needs(list[1], "piedras", state.stones, rules.number(event.kind, "stones"))
 		"collapse":
-			list[0].enabled = state.stones >= rules.number(event.kind, "stones")
+			_needs(list[0], "piedras", state.stones, rules.number(event.kind, "stones"))
 	# Every option left to chance says how likely it is to turn out well.
 	for option in list:
 		var chance := _good_chance(event.kind, option.key)
@@ -478,6 +484,18 @@ func _beast_chance(member: FamilyMember, state: GameState) -> float:
 	var chance := rules.number(kind, "chance_strong") if strong else rules.number(kind, "chance_weak")
 	chance += rules.number(kind, "per_guard") * state.count_on(FamilyMember.Task.GUARD)
 	return minf(chance, rules.number(kind, "max_chance"))
+
+
+# The option asks for that much of something: short of it, it is switched
+# off and says how much is missing.
+func _needs(option: EventOption, what: String, have: float, need: float) -> void:
+	if have < need:
+		_refuse(option, "Faltan %s: tienes %d de %d." % [what, floori(have), ceili(need)])
+
+
+func _refuse(option: EventOption, why: String) -> void:
+	option.enabled = false
+	option.why = why
 
 
 func _option(kind: String, key: String, names: Array[String]) -> EventOption:

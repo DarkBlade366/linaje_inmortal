@@ -2,12 +2,22 @@ class_name ModalPanel
 extends Control
 ## A message over the whole screen, with one or two buttons. Panels asked for
 ## while another is open wait their turn.
+##
+## It is a card of dark wood with a gold rim: a picture on top when it has
+## one (a painted icon, or a face), the title in the display letters, a thin
+## line, the words, and wooden buttons. What a person says (see [method
+## say]) is written in italics.
 
 signal closed
 
 var _queue: Array[Dictionary] = []
+## The side of the round picture on top.
+const PICTURE := 112.0
+const WIDTH := 620.0
+
 var _title: Label
 var _body: Label
+var _picture: IconDisc
 var _buttons: HBoxContainer
 # Choices of a menu, one under the other.
 var _choices: VBoxContainer
@@ -31,8 +41,9 @@ func _ready() -> void:
 	add_child(center)
 
 	var box := PanelContainer.new()
-	box.custom_minimum_size = Vector2(600, 0)
-	box.add_theme_stylebox_override("panel", Style.sheet())
+	box.name = "Card"
+	box.custom_minimum_size = Vector2(WIDTH, 0)
+	box.add_theme_stylebox_override("panel", card_box())
 	center.add_child(box)
 
 	var margin := MarginContainer.new()
@@ -41,24 +52,44 @@ func _ready() -> void:
 	box.add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 20)
+	column.add_theme_constant_override("separation", 18)
 	margin.add_child(column)
 
+	_picture = IconDisc.new("", "", PICTURE)
+	_picture.name = "Picture"
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_picture.custom_minimum_size = Vector2(PICTURE, PICTURE)
+	_picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_picture.visible = false
+	column.add_child(_picture)
+
 	_title = Label.new()
+	_title.name = "Title"
+	_title.add_theme_font_override("font", Style.display())
 	_title.add_theme_font_size_override("font_size", Style.SIZE_HEADING)
-	_title.add_theme_color_override("font_color", Style.GOLD)
+	_title.add_theme_color_override("font_color", Style.CREAM_GOLD)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_title)
 
+	var rule := HSeparator.new()
+	var rule_line := StyleBoxLine.new()
+	rule_line.color = Color(Style.GOLD, 0.35)
+	rule_line.thickness = 2
+	rule.add_theme_stylebox_override("separator", rule_line)
+	column.add_child(rule)
+
 	_body = Label.new()
+	_body.name = "Body"
 	_body.add_theme_font_size_override("font_size", Style.SIZE_BODY)
+	_body.add_theme_color_override("font_color", Style.CREAM)
 	_body.add_theme_constant_override("line_spacing", 8)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_body)
 
 	_buttons = HBoxContainer.new()
 	_buttons.add_theme_constant_override("separation", 16)
-	_buttons.alignment = BoxContainer.ALIGNMENT_END
+	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(_buttons)
 
 	_choices = VBoxContainer.new()
@@ -78,17 +109,41 @@ func body_text() -> String:
 	return _body.text
 
 
-## Shows a message with a single button that closes it.
-func notice(title: String, body: String, button: String = "Continuar") -> void:
-	ask(title, body, button, Callable())
+## Whether a picture is shown on top, and which: an icon's name or a face.
+func picture_shown() -> Variant:
+	if not _picture.visible:
+		return null
+	return _picture.face if _picture.face != null else _picture.picture
+
+
+## Whether the words are what someone says (in italics).
+func is_speech() -> bool:
+	return _body.get_theme_font("font") == Style.italic()
+
+
+## Shows a message with a single button that closes it. [param picture] is a
+## painted icon's name or a face, shown on top.
+func notice(title: String, body: String, button: String = "Continuar", picture: Variant = null) -> void:
+	ask(title, body, button, Callable(), "", true, picture)
+
+
+## Shows what someone says: their picture on top, their name, and their
+## words in italics.
+func say(who: String, words: String, picture: Variant = null, button: String = "Cerrar") -> void:
+	_queue.append({
+		"title": who, "body": words, "accept": button, "on_accept": Callable(),
+		"decline": "", "accept_enabled": true, "picture": picture, "speech": true,
+	})
+	if not visible:
+		_show_next()
 
 
 ## Shows a message with a main button that runs [param on_accept], and an
 ## optional second button that only closes it.
-func ask(title: String, body: String, accept: String, on_accept: Callable, decline: String = "", accept_enabled: bool = true) -> void:
+func ask(title: String, body: String, accept: String, on_accept: Callable, decline: String = "", accept_enabled: bool = true, picture: Variant = null) -> void:
 	_queue.append({
 		"title": title, "body": body, "accept": accept, "on_accept": on_accept,
-		"decline": decline, "accept_enabled": accept_enabled,
+		"decline": decline, "accept_enabled": accept_enabled, "picture": picture,
 	})
 	if not visible:
 		_show_next()
@@ -150,6 +205,14 @@ func _show_next() -> void:
 	_title.text = panel["title"]
 	_body.text = panel["body"]
 	_body.visible = panel["body"] != ""
+	_show_picture(panel.get("picture"))
+	var speech: bool = panel.get("speech", false)
+	if speech:
+		_body.add_theme_font_override("font", Style.italic())
+		_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	else:
+		_body.remove_theme_font_override("font")
+		_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if panel.has("choices"):
 		for choice: Dictionary in panel["choices"]:
 			var choice_button := _button(choice["text"], choice.get("action", Callable()), true)
@@ -168,12 +231,30 @@ func _show_next() -> void:
 	SoundBoard.cue("panel")
 
 
+func _show_picture(picture: Variant) -> void:
+	_picture.visible = picture != null and (picture is Texture2D or (picture is String and GameIcons.has(picture)))
+	_picture.face = picture as Texture2D if picture is Texture2D else null
+	_picture.picture = picture if picture is String else ""
+
+
+## The card: dark wood with a gold rim and a deep shadow.
+static func card_box() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(Color("1a0f08"), 0.97)
+	box.border_color = Color(Style.GOLD, 0.65)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(22)
+	box.shadow_color = Color(0, 0, 0, 0.6)
+	box.shadow_size = 28
+	return box
+
+
 func _button(text: String, action: Callable, enabled: bool) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.disabled = not enabled
 	button.custom_minimum_size = Vector2(200, 72)
-	button.add_theme_font_size_override("font_size", Style.SIZE_BODY)
+	Style.wood_button(button, Style.SIZE_BODY)
 	button.pressed.connect(func() -> void:
 		if action.is_valid():
 			action.call()

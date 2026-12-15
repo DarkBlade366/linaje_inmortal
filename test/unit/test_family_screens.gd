@@ -404,8 +404,8 @@ func test_the_search_finds_by_name_minding_neither_case_nor_accents() -> void:
 	screen._search_field.text_changed.emit(one.character.name.to_upper())
 	assert_true(screen.shown_rows().has(one.id))
 	for id in screen.shown_rows():
-		assert_string_contains(FamilyScreen._fold("Zhao " + app.game.state.member(id).character.name), FamilyScreen._fold(one.character.name))
-	assert_eq(FamilyScreen._fold("Zhao Lín Ñú"), "zhao lin nu")
+		assert_string_contains(FamilyScreen.fold("Zhao " + app.game.state.member(id).character.name), FamilyScreen.fold(one.character.name))
+	assert_eq(FamilyScreen.fold("Zhao Lín Ñú"), "zhao lin nu")
 	screen.set_search("")
 	assert_eq(screen.shown_rows().size(), family.size())
 
@@ -446,7 +446,7 @@ func test_the_order_by_name_and_back_to_the_family() -> void:
 	screen.set_sort(FamilyScreen.Sort.NAME)
 	var ids := screen.shown_rows()
 	for i in range(ids.size() - 1):
-		assert_true(FamilyScreen._fold(app.game.state.member(ids[i]).character.name) <= FamilyScreen._fold(app.game.state.member(ids[i + 1]).character.name))
+		assert_true(FamilyScreen.fold(app.game.state.member(ids[i]).character.name) <= FamilyScreen.fold(app.game.state.member(ids[i + 1]).character.name))
 	screen.next_sort()
 	assert_eq(screen.sort, FamilyScreen.Sort.FAMILY, "the order goes round")
 	var family_ids: Array[int] = []

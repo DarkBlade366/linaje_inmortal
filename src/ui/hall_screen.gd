@@ -9,6 +9,10 @@ extends Control
 ##
 ## The Hall begins run-down: only the player's own lamp can be told clearly,
 ## the others drift in smoke. Once it is repaired, every lamp can.
+##
+## As in the family's list, the lamps can be narrowed: by group with a
+## drop-down, by name with a search, and (once the Hall is repaired) by how
+## they burn with three pills. A dimmed pill says why when touched.
 
 signal member_chosen(id: int)
 
@@ -36,6 +40,15 @@ var _note: Label
 var _cells: Dictionary[int, LampCell] = {}
 var _groups: Dictionary[String, Control] = {}
 var _legend_smoke: Control
+## The group shown ("all" for everyone), the words searched for and the
+## brightness kept (-1 for any).
+var group := FamilyScreen.GROUP_ALL
+var search := ""
+var brightness := -1
+var group_pick: PickList
+var _search_field: LineEdit
+var _bright_buttons: Dictionary[int, Button] = {}
+var _nobody: Label
 
 
 func _init(game: Game, family_rules: FamilyRules) -> void:
@@ -81,6 +94,42 @@ func player_lamp() -> FamilyRules.Lamp:
 	return _family_rules.lamp_of(_game.state.character.flame)
 
 
+## Shows only one group ("all" for everyone).
+func show_group(key: String) -> void:
+	group = key
+	_arrange()
+
+
+## Keeps only the lamps whose owner's name has these words.
+func set_search(words: String) -> void:
+	search = words
+	if _search_field.text != words:
+		_search_field.text = words
+	_arrange()
+
+
+## Keeps only the lamps that burn so; the same again, or -1, shows all. Only
+## once the Hall is repaired: before, the smoke hides how they burn.
+func set_brightness(which: int) -> void:
+	if not _game.state.hall_repaired:
+		which = -1
+	brightness = -1 if which == brightness else which
+	for each: int in _bright_buttons:
+		_bright_buttons[each].set_pressed_no_signal(each == brightness)
+	_arrange()
+
+
+## Whether a relative's lamp is shown with the choices made.
+func is_shown(id: int) -> bool:
+	var lamp := _cells.get(id) as LampCell
+	return lamp != null and lamp.visible and lamp.get_parent().get_parent().visible
+
+
+## Why the brightness pills cannot be pressed, or "".
+func brightness_refusal() -> String:
+	return "" if _game.state.hall_repaired else "El humo no deja distinguir cómo arden: repara el Salón en Sucesos."
+
+
 func refresh() -> void:
 	_title.text = "Salón de las Lámparas"
 	var brightness := player_lamp()
@@ -95,6 +144,11 @@ func refresh() -> void:
 		lamp.burning = BURNING[_family_rules.lamp_of(member.character.flame)] if repaired else UNCLEAR_BURNING
 		_show_face(lamp, member.character.look)
 	_legend_smoke.visible = not repaired
+	for each: int in _bright_buttons:
+		_bright_buttons[each].disabled = not repaired
+	if not repaired and brightness != -1:
+		set_brightness(-1)
+	_arrange()
 	var mine := "Tu lámpara arde %s." % Words.lamp(brightness).to_lower()
 	if repaired:
 		_note.text = "%s\n\nEl Salón está reparado: se distingue cómo arde la lámpara de cada uno. Toca una para ver de quién es." % mine
@@ -148,6 +202,7 @@ func _build() -> void:
 	column.add_child(_note)
 
 	column.add_child(_build_legend())
+	_build_tools(column)
 
 	for each: Dictionary in FamilyScreen.GROUPS:
 		var roles: Array = each["roles"]
@@ -173,6 +228,106 @@ func _build() -> void:
 		for member in members:
 			_add_cell(grid, member.id, member.character.name, false)
 		_groups[each["key"]] = box
+
+
+# The group drop-down, the search and the brightness pills, as in the
+# family's list.
+func _build_tools(column: VBoxContainer) -> void:
+	group_pick = PickList.new()
+	group_pick.name = "GroupPick"
+	group_pick.tooltip_text = "Elegir qué grupo ver"
+	group_pick.picked.connect(show_group)
+	column.add_child(group_pick)
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", FamilyScreen.pill_box(false))
+	column.add_child(pill)
+	var inside := HBoxContainer.new()
+	inside.add_theme_constant_override("separation", 8)
+	pill.add_child(inside)
+	var lens := GameIcons.view("search")
+	lens.name = "Lens"
+	lens.custom_minimum_size = Vector2(34, 34)
+	lens.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	inside.add_child(lens)
+	_search_field = LineEdit.new()
+	_search_field.name = "Search"
+	_search_field.placeholder_text = "Buscar por nombre"
+	_search_field.clear_button_enabled = true
+	_search_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search_field.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_search_field.add_theme_color_override("font_color", Style.CREAM)
+	_search_field.add_theme_color_override("font_placeholder_color", Color(Style.CREAM, 0.45))
+	_search_field.add_theme_color_override("caret_color", Style.CREAM_GOLD)
+	for state: String in ["normal", "focus", "read_only"]:
+		_search_field.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_search_field.text_changed.connect(set_search)
+	inside.add_child(_search_field)
+	var pills := HFlowContainer.new()
+	pills.add_theme_constant_override("h_separation", 8)
+	pills.add_theme_constant_override("v_separation", 8)
+	column.add_child(pills)
+	for each in range(LEGEND_ICONS.size()):
+		var button := FamilyScreen.pill_button(LEGEND_ICONS[each], Words.lamp(each as FamilyRules.Lamp))
+		button.toggle_mode = true
+		button.name = "Bright%d" % each
+		button.pressed.connect(set_brightness.bind(each))
+		WhyNot.attach(button, brightness_refusal)
+		pills.add_child(button)
+		_bright_buttons[each] = button
+	_nobody = Label.new()
+	_nobody.name = "Nobody"
+	_nobody.text = "Ninguna lámpara así."
+	_nobody.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_nobody.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_nobody.add_theme_color_override("font_color", Style.INK_DIM)
+	_nobody.visible = false
+	column.add_child(_nobody)
+
+
+# Shows the lamps that pass the group, the search and the brightness; a
+# group with none left is hidden whole.
+func _arrange() -> void:
+	if group_pick == null:
+		return
+	var wanted := FamilyScreen.fold(search.strip_edges())
+	var any := false
+	for key: String in _groups:
+		var box := _groups[key]
+		var shown_here := 0
+		var in_group := group == FamilyScreen.GROUP_ALL or group == key
+		for member in _game.state.family:
+			var lamp := _cells.get(member.id) as LampCell
+			if lamp == null or lamp.get_parent().get_parent() != box:
+				continue
+			var keep := in_group
+			if keep and not wanted.is_empty():
+				keep = FamilyScreen.fold(member.character.name).contains(wanted)
+			if keep and brightness >= 0:
+				keep = _family_rules.lamp_of(member.character.flame) == brightness
+			if lamp.visible != keep:
+				lamp.visible = keep
+			if keep:
+				shown_here += 1
+		box.visible = shown_here > 0
+		any = any or shown_here > 0
+	_nobody.visible = not any
+	_show_groups()
+
+
+# The groups in the drop-down: everyone, and each group with someone, with
+# how many lamps it has.
+func _show_groups() -> void:
+	var choices: Array = []
+	for each in FamilyScreen.GROUPS:
+		var key := String(each["key"])
+		var count := 0
+		for member in _game.state.family:
+			var roles: Array = each["roles"]
+			if roles.is_empty() or roles.has(member.role):
+				count += 1
+		if key == FamilyScreen.GROUP_ALL or count > 0:
+			choices.append({"key": key, "words": String(each["name"]), "icon": String(each["icon"]), "count": count})
+	group_pick.set_choices(choices, group)
 
 
 func _heading(icon_name: String, words: String) -> HBoxContainer:

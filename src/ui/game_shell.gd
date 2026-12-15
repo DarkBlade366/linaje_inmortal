@@ -64,6 +64,8 @@ var notice_board: NoticeBoard
 ## The path of cultivation and the rankings of power, over everything.
 var path_sheet: PathSheet
 var notice_toast: NoticeToast
+## The line that says why a dimmed button cannot be pressed.
+var why_not: WhyNot
 # The notices the list was last drawn with, to draw it again when more come.
 var _notices_seen_id := 0
 # Who is in the family and as what: when it changes, its places are built again.
@@ -166,6 +168,8 @@ func _ready() -> void:
 	notice_toast = NoticeToast.new(_game)
 	notice_toast.opened.connect(_on_toast_opened)
 	stage.add_child(notice_toast)
+	why_not = WhyNot.new()
+	stage.add_child(why_not)
 	notice_board = NoticeBoard.new(_game)
 	notice_board.go_asked.connect(_on_notice_go)
 	notice_board.closed.connect(_show_notice_count)
@@ -385,6 +389,9 @@ func _on_place_chosen(id: String) -> void:
 	_stage.move_child(message_button, -1)
 	_stage.move_child(notice_toast, -1)
 	_stage.move_child(nav, -1)
+	_stage.move_child(why_not, -1)
+	# What a button of the place left said does not follow into the next.
+	why_not.hush()
 	_stage.move_child(notice_board, -1)
 	_stage.move_child(path_sheet, -1)
 	_show_nav()

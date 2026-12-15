@@ -293,16 +293,35 @@ func test_each_building_has_its_card_with_its_picture() -> void:
 		assert_true(card.is_ancestor_of(valley.improve_button(building as Building)), "the improvement on its card")
 
 
-func test_the_shen_card_shows_only_with_something_to_say() -> void:
+func test_the_shen_tab_shows_only_with_something_to_say() -> void:
 	_reach(2)
-	var card := valley.find_child("Shen", true, false) as Control
-	assert_true(card.visible, "the debt from the start")
+	var tab := valley.page_button(ValleyScreen.Page.SHEN)
+	assert_true(tab.visible, "the debt from the start")
+	valley.show_page(ValleyScreen.Page.SHEN)
+	assert_true((valley.find_child("Shen", true, false) as Control).visible)
 	app.game.state.debt = 0.0
+	app.game.state.stream = ChapterRules.Stream.RESOLVED
 	valley.refresh()
-	if valley.shen_text().is_empty():
-		assert_false(card.visible, "nothing owed, nothing to say")
-	else:
-		assert_true(card.visible)
+	assert_eq(valley.shen_text(), "")
+	assert_false(tab.visible, "nothing owed, nothing to say")
+	assert_eq(valley.page, ValleyScreen.Page.EVENTS, "back to the events")
+
+
+func test_the_valley_is_in_three_tabs_and_shows_one_at_a_time() -> void:
+	_reach(4, 20.0)
+	assert_eq(valley.page, ValleyScreen.Page.EVENTS, "the events first")
+	var events := valley.find_child("EventsPage", true, false) as Control
+	var buildings := valley.find_child("BuildingsPage", true, false) as Control
+	assert_true(events.visible)
+	assert_false(buildings.visible)
+	valley.page_button(ValleyScreen.Page.BUILDINGS).pressed.emit()
+	assert_true(buildings.visible)
+	assert_false(events.visible)
+	assert_false((valley.find_child("Shen", true, false) as Control).visible)
+	assert_eq(valley.page_button(ValleyScreen.Page.EVENTS).text, "Sucesos")
+	assert_true(app.game.force_event("merchant"))
+	shell.advance(0.001)
+	assert_eq(valley.page_button(ValleyScreen.Page.EVENTS).text, "Sucesos · 1", "says how many wait")
 
 
 func test_each_brightness_has_its_painted_lamp_matching_the_legend() -> void:
@@ -315,3 +334,90 @@ func test_each_brightness_has_its_painted_lamp_matching_the_legend() -> void:
 	valley.improve_button(Building.HALL).pressed.emit()
 	shell.nav.choose(GameShell.PLACE_HALL)
 	assert_eq(shell.hall.cell(family[2].id).lamp_view.texture, GameIcons.texture("lamp_bright"), "the lamp follows how it burns")
+
+
+# --- a dimmed button says why ------------------------------------------------------
+
+func _touch(button: BaseButton) -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = false
+	button.gui_input.emit(click)
+
+
+func test_a_building_that_cannot_be_improved_says_why() -> void:
+	_reach(4, 5.0)
+	var button := valley.improve_button(Building.VEIN)
+	assert_true(button.disabled)
+	_touch(button)
+	assert_eq(shell.why_not.words(), "Faltan piedras: tienes 5 de %s." % Format.whole(app.game.building_cost(Building.VEIN)))
+	shell.nav.choose(GameShell.PLACE_HALL)
+	assert_eq(shell.why_not.words(), "", "it does not follow into another place")
+
+
+func test_the_debt_buttons_say_how_many_stones_are_missing() -> void:
+	_reach(4, 3.0)
+	var parts := valley.debt_buttons()
+	assert_true(parts[1].disabled)
+	_touch(parts[1])
+	assert_eq(shell.why_not.words(), "Faltan piedras: tienes 3 de %s." % Format.whole(app.game.state.debt))
+
+
+# --- the Hall's filters, as in the family's list -------------------------------------
+
+func test_the_hall_shows_one_group_from_its_drop_down() -> void:
+	shell.nav.choose(GameShell.PLACE_HALL)
+	var hall := shell.hall
+	var family := app.game.state.family
+	assert_eq(hall.group_pick.row_words(FamilyScreen.GROUP_ALL), "Todos %d" % family.size())
+	hall.group_pick.choose("adults")
+	for member in family:
+		assert_eq(hall.is_shown(member.id), member.role == FamilyMember.Role.ADULT, member.character.name)
+	assert_eq(hall.group_names(), PackedStringArray(["Adultos"]))
+	assert_true(hall.cell(HallScreen.PLAYER).visible, "your own lamp stays")
+	hall.group_pick.choose(FamilyScreen.GROUP_ALL)
+	for member in family:
+		assert_true(hall.is_shown(member.id))
+
+
+func test_the_hall_finds_a_lamp_by_name_without_minding_accents() -> void:
+	shell.nav.choose(GameShell.PLACE_HALL)
+	var hall := shell.hall
+	var one := app.game.state.family[3]
+	hall.set_search(one.character.name.to_upper())
+	assert_true(hall.is_shown(one.id))
+	for member in app.game.state.family:
+		if not FamilyScreen.fold(member.character.name).contains(FamilyScreen.fold(one.character.name)):
+			assert_false(hall.is_shown(member.id), member.character.name)
+	hall.set_search("nadie se llama así")
+	assert_true((hall.find_child("Nobody", true, false) as Label).visible, "says when nothing is left")
+	hall.set_search("")
+	assert_false((hall.find_child("Nobody", true, false) as Label).visible)
+
+
+func test_the_brightness_pills_wait_for_the_hall_to_be_repaired() -> void:
+	var family := app.game.state.family
+	family[0].character.flame = 0.7
+	family[1].character.flame = 1.3
+	_reach(4, 20.0)
+	shell.nav.choose(GameShell.PLACE_HALL)
+	var hall := shell.hall
+	var bright := hall.find_child("Bright%d" % FamilyRules.Lamp.BRIGHT, true, false) as Button
+	assert_true(bright.disabled, "the smoke hides how they burn")
+	hall.set_brightness(FamilyRules.Lamp.BRIGHT)
+	assert_eq(hall.brightness, -1, "nothing to keep while it is run-down")
+	_touch(bright)
+	assert_eq(shell.why_not.words(), "El humo no deja distinguir cómo arden: repara el Salón en Sucesos.")
+	shell.nav.choose(GameShell.PLACE_VALLEY)
+	valley.improve_button(Building.HALL).pressed.emit()
+	shell.nav.choose(GameShell.PLACE_HALL)
+	assert_false(bright.disabled)
+	bright.pressed.emit()
+	for member in family:
+		if hall.is_shown(member.id):
+			assert_eq(LampCell.lamp_icon(hall.cell(member.id).burning), "lamp_bright", "only bright lamps stay: %s" % member.character.name)
+	assert_true(hall.is_shown(family[1].id))
+	assert_false(hall.is_shown(family[0].id))
+	bright.pressed.emit()
+	assert_eq(hall.brightness, -1, "the same pill again shows all")
+	assert_true(hall.is_shown(family[0].id))

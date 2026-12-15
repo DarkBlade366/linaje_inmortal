@@ -8,6 +8,10 @@ extends Control
 ## button saying what is at stake. The Shen have a card of their own with
 ## their banner, the stream and the debt, and a wide button for each thing
 ## that can be done; each building a card with its picture.
+##
+## So the place stays easy to go through as it grows, its three parts are
+## wooden tabs: the events (with how many wait), the Shen (only while there
+## is something to say about them) and the buildings.
 
 const Building := BuildingRules.Building
 
@@ -27,6 +31,13 @@ const EVENT_ICONS: Dictionary[String, String] = {
 const EVENT_ICON_ANY := "valley"
 ## The picture of each building, in the order of BuildingRules.Building.
 const BUILDING_ICONS: Array[String] = ["vein", "task_fields", "meditation", "hall"]
+enum Page { EVENTS, SHEN, BUILDINGS }
+## Each tab: its page, its picture and its words.
+const PAGES: Array[Dictionary] = [
+	{"page": Page.EVENTS, "icon": "valley", "name": "Sucesos"},
+	{"page": Page.SHEN, "icon": "shen", "name": "Los Shen"},
+	{"page": Page.BUILDINGS, "icon": "meditation", "name": "Edificios"},
+]
 const EVENT_PICTURE := 168.0
 const CARD_ICON := 64.0
 const MARGIN := 24
@@ -60,6 +71,11 @@ var _stream_dig: WideButton
 var _debt_part: WideButton
 var _debt_all: WideButton
 var _duel_button: WideButton
+## The tab shown.
+var page := Page.EVENTS
+var _pages: Dictionary[int, Control] = {}
+var _page_buttons: Dictionary[int, Button] = {}
+var _pages_drawn := ""
 ## Set by whoever shows this screen, to ask before what cannot be undone
 ## and to tell how it went.
 var panel: ModalPanel
@@ -98,6 +114,43 @@ func improve(building: BuildingRules.Building) -> void:
 	if _game.improve(building) == BuildingRules.Refusal.NONE:
 		SoundBoard.cue("coins")
 	refresh()
+
+
+## Shows the page of that tab.
+func show_page(which: Page) -> void:
+	page = which
+	_show_pages()
+
+
+## The tab button of a page (for tests).
+func page_button(which: Page) -> Button:
+	return _page_buttons[which]
+
+
+# Only the page chosen shows; the Shen's tab only while there is something
+# to say about them. The tabs say how many events wait.
+func _show_pages() -> void:
+	var shen := _shen_box.visible
+	_page_buttons[Page.SHEN].visible = shen
+	if page == Page.SHEN and not shen:
+		page = Page.EVENTS
+	for which: int in _pages:
+		_pages[which].visible = which == page
+	var waiting := _game.events().size()
+	var events_words := "Sucesos · %d" % waiting if waiting > 0 else "Sucesos"
+	if _page_buttons[Page.EVENTS].text != events_words:
+		_page_buttons[Page.EVENTS].text = events_words
+	var mark := "%d" % page
+	if _pages_drawn == mark:
+		return
+	_pages_drawn = mark
+	for which: int in _page_buttons:
+		var button := _page_buttons[which]
+		var on := which == page
+		for state: String in ["normal", "hover", "pressed", "focus"]:
+			button.add_theme_stylebox_override(state, FamilyScreen.tab_box(on))
+		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			button.add_theme_color_override(state, Style.CREAM_GOLD if on else Color(Style.CREAM, 0.65))
 
 
 func refresh() -> void:
@@ -149,8 +202,7 @@ func _refresh_shen() -> void:
 	elif duel == Chapter.Duel.REVENGE:
 		lines.append("La deuda está saldada: les pagaste %s piedras. Puedes retar a %s para recuperarlas." % [Format.whole(state.debt_paid), Words.HEIR])
 	_shen_box.visible = not lines.is_empty()
-	# The card shows only when there is something to say about them.
-	_shen_card.visible = _shen_box.visible
+	_show_pages()
 	_shen_text.text = "\n".join(lines)
 	var diverted := stream == ChapterRules.Stream.DIVERTED
 	for button in stream_buttons():
@@ -179,13 +231,13 @@ func _refresh_shen() -> void:
 func pay_stream() -> void:
 	if _game.pay_stream() == Chapter.Refusal.NONE:
 		SoundBoard.cue("coins")
-		_tell("El arroyo vuelve", "Los Shen cuentan las piedras dos veces y abren el dique. El agua llega a los campos esa misma tarde.")
+		_tell("El arroyo vuelve", "Los Shen cuentan las piedras dos veces y abren el dique. El agua llega a los campos esa misma tarde.", "stream")
 	refresh()
 
 
 func dig_stream() -> void:
 	if _game.dig_stream() == Chapter.Refusal.NONE:
-		_tell("Otro cauce", "La familia sube al manantial alto con palas y cuerdas. El agua nueva tardará en llegar, pero no le deberá nada a nadie.")
+		_tell("Otro cauce", "La familia sube al manantial alto con palas y cuerdas. El agua nueva tardará en llegar, pero no le deberá nada a nadie.", "dig")
 	refresh()
 
 
@@ -201,7 +253,7 @@ func face_shen() -> void:
 	lines.append_array(Words.contest(chance, "Los hombres de los Shen"))
 	lines.append("")
 	lines.append("Cada pariente con la tarea de guardar el valle te suma fuerza. Si sale mal, quedarás con una lesión y el dique seguirá ahí.")
-	panel.ask("Plantarte ante el dique", "\n".join(lines), "Ir", _face_shen, "Todavía no")
+	panel.ask("Plantarte ante el dique", "\n".join(lines), "Ir", _face_shen, "Todavía no", true, "face_shen")
 
 
 func _face_shen() -> void:
@@ -211,9 +263,9 @@ func _face_shen() -> void:
 		return
 	SoundBoard.cue("duel_won" if result.won else "duel_lost")
 	if result.won:
-		_tell("El arroyo vuelve", "Te plantas ante el dique y no te mueves. El capataz mira a los tuyos, mira a los suyos, y manda quitar las piedras.\n\nLa familia lo recordará: tu trato sube.")
+		_tell("El arroyo vuelve", "Te plantas ante el dique y no te mueves. El capataz mira a los tuyos, mira a los suyos, y manda quitar las piedras.\n\nLa familia lo recordará: tu trato sube.", "stream")
 	else:
-		_tell("El dique sigue ahí", "No ceden, y la cosa acaba a golpes. Vuelves con una lesión y el arroyo sigue desviado.\n\nPuedes volver a intentarlo.")
+		_tell("El dique sigue ahí", "No ceden, y la cosa acaba a golpes. Vuelves con una lesión y el arroyo sigue desviado.\n\nPuedes volver a intentarlo.", "face_shen")
 
 
 func pay_debt(all: bool) -> void:
@@ -222,7 +274,7 @@ func pay_debt(all: bool) -> void:
 	if paid:
 		SoundBoard.cue("coins")
 	if paid and _game.state.debt <= 0.0:
-		_tell("Deuda saldada", "Los Shen reciben la última piedra sin dar las gracias. La familia ya no les debe nada.")
+		_tell("Deuda saldada", "Los Shen reciben la última piedra sin dar las gracias. La familia ya no les debe nada.", "seal_done")
 	refresh()
 
 
@@ -243,7 +295,7 @@ func duel() -> void:
 	else:
 		lines.append("Si ganas, recuperas las %s piedras que pagaste. Si pierdes, quedarás con una lesión. Podrás volver a retarlo." % Format.whole(_game.state.debt_paid))
 	lines.append("Un baño medicinal en curso y alguien de tus tíos que te obedezca te dan ventaja.")
-	panel.ask("Duelo con %s" % Words.HEIR, "\n".join(lines), "Retarlo", _duel, "Todavía no")
+	panel.ask("Duelo con %s" % Words.HEIR, "\n".join(lines), "Retarlo", _duel, "Todavía no", true, "duel")
 
 
 func _duel() -> void:
@@ -258,50 +310,84 @@ func _duel() -> void:
 			lost += "\n\nLa deuda sube %s piedras." % Format.whole(result.debt_added)
 		if result.injury.dropped_stage:
 			lost += "\n\nEs tu tercera lesión seguida: has bajado una etapa."
-		_tell("Duelo perdido", lost)
+		_tell("Duelo perdido", lost, "duel")
 	elif result.kind == Chapter.Duel.FOR_THE_DEBT:
-		_tell("Duelo ganado", "%s cae de rodillas delante de todo el valle. Se levanta, se sacude el polvo y dice lo que tiene que decir: los %s ya no deben nada." % [Words.HEIR, _game.state.family_name])
+		_tell("Duelo ganado", "%s cae de rodillas delante de todo el valle. Se levanta, se sacude el polvo y dice lo que tiene que decir: los %s ya no deben nada." % [Words.HEIR, _game.state.family_name], "duel")
 	else:
-		_tell("Duelo ganado", "%s cae de rodillas delante de todo el valle. Esa tarde un criado de los Shen deja en tu puerta %s piedras, sin una palabra." % [Words.HEIR, Format.whole(result.stones_back)])
+		_tell("Duelo ganado", "%s cae de rodillas delante de todo el valle. Esa tarde un criado de los Shen deja en tu puerta %s piedras, sin una palabra." % [Words.HEIR, Format.whole(result.stones_back)], "duel")
 
 
-func _tell(title: String, body: String) -> void:
+func _tell(title: String, body: String, picture := "") -> void:
 	if panel != null:
-		panel.notice(title, body)
+		panel.notice(title, body, "Continuar", picture if not picture.is_empty() else null)
 
 
 func _build() -> void:
 	_main = _scroll()
 	var column := _column(_main)
 	_title(column, "Sucesos del valle")
-	_heading(column, "valley", "Sucesos")
-	_no_events = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+	var tabs := HBoxContainer.new()
+	tabs.name = "Tabs"
+	tabs.add_theme_constant_override("separation", 4)
+	column.add_child(tabs)
+	for each in PAGES:
+		var which: Page = each["page"]
+		var button := Button.new()
+		button.name = "Page%d" % which
+		button.text = String(each["name"])
+		button.icon = GameIcons.texture(String(each["icon"]))
+		button.focus_mode = Control.FOCUS_NONE
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_constant_override("icon_max_width", 30)
+		button.add_theme_constant_override("h_separation", 6)
+		button.add_theme_font_override("font", Style.display())
+		button.add_theme_font_size_override("font_size", Style.SIZE_TINY)
+		button.pressed.connect(show_page.bind(which))
+		tabs.add_child(button)
+		_page_buttons[which] = button
+
+	var events_page := VBoxContainer.new()
+	events_page.name = "EventsPage"
+	events_page.add_theme_constant_override("separation", 12)
+	column.add_child(events_page)
+	_pages[Page.EVENTS] = events_page
+	_no_events = _label(events_page, Style.SIZE_SMALL, Style.INK_DIM)
 	_no_events.text = "Nada pide tu atención ahora."
 	_events_box = VBoxContainer.new()
 	_events_box.add_theme_constant_override("separation", 10)
-	column.add_child(_events_box)
+	events_page.add_child(_events_box)
 
 	_shen_card = _card(Color(Style.EMBER, 0.55))
 	_shen_card.name = "Shen"
 	column.add_child(_shen_card)
+	_pages[Page.SHEN] = _shen_card
 	_shen_box = VBoxContainer.new()
 	_shen_box.add_theme_constant_override("separation", 10)
 	_shen_card.add_child(_shen_box)
 	_heading(_shen_box, "shen", "Los Shen")
 	_shen_text = _label(_shen_box, Style.SIZE_SMALL, Style.CREAM)
 	_stream_pay = _shen_button("pay", pay_stream)
+	WhyNot.attach(_stream_pay, func() -> String: return WhyNot.short_of("piedras", _game.state.stones, _game.stream_pay_cost()))
 	_stream_face = _shen_button("face_shen", face_shen)
 	_stream_dig = _shen_button("dig", dig_stream)
 	_debt_part = _shen_button("pay", pay_debt.bind(false))
 	_debt_all = _shen_button("debt", pay_debt.bind(true))
+	WhyNot.attach(_debt_part, func() -> String:
+		var installment := minf(_game.debt_installment(), _game.state.debt)
+		return WhyNot.chapter(_game, _game.debt_refusal(installment), installment))
+	WhyNot.attach(_debt_all, func() -> String: return WhyNot.chapter(_game, _game.debt_refusal(), _game.state.debt))
 	_duel_button = _shen_button("duel", duel)
 
-	_heading(column, "storage", "Edificios")
-	_closed_note = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+	var buildings_page := VBoxContainer.new()
+	buildings_page.name = "BuildingsPage"
+	buildings_page.add_theme_constant_override("separation", 12)
+	column.add_child(buildings_page)
+	_pages[Page.BUILDINGS] = buildings_page
+	_closed_note = _label(buildings_page, Style.SIZE_SMALL, Style.INK_DIM)
 	for building: int in Building.values():
 		var card := _card(Color(Style.WOOD_EDGE, 0.35))
 		card.name = "Building_%d" % building
-		column.add_child(card)
+		buildings_page.add_child(card)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
 		card.add_child(row)
@@ -322,6 +408,7 @@ func _build() -> void:
 		Style.wood_button(button, Style.SIZE_SMALL)
 		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		button.pressed.connect(improve.bind(building))
+		WhyNot.attach(button, func() -> String: return BuildingInfo.refusal_text(_game, _rules, building as Building))
 		words.add_child(button)
 		_buttons[building] = button
 
@@ -455,6 +542,8 @@ func _show_event() -> void:
 		var button := WideButton.new("", option.label, " ".join(lines))
 		button.disabled = not option.enabled
 		button.pressed.connect(answer.bind(place))
+		var why := option.why
+		WhyNot.attach(button, func() -> String: return why)
 		_options_box.add_child(button)
 		_option_buttons.append(button)
 

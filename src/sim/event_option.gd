@@ -11,3 +11,5 @@ var stake: String = ""
 ## Chance that it goes well, from 0 to 1, or -1 when chance plays no part.
 var chance: float = -1.0
 var enabled: bool = true
+## Why it cannot be chosen, in words, when it is not enabled.
+var why: String = ""

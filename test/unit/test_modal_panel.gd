@@ -84,3 +84,39 @@ func _choices(texts: Array) -> Array[Dictionary]:
 	for text: String in texts:
 		list.append({"text": text, "action": func() -> void: chosen.append(text)})
 	return list
+
+
+# --- the card's picture and voice ------------------------------------------------
+
+func test_a_notice_can_carry_a_painted_picture_on_top() -> void:
+	panel.notice("El arroyo vuelve", "El agua llega.", "Continuar", "stream")
+	assert_eq(panel.picture_shown(), "stream")
+	assert_false(panel.is_speech())
+
+
+func test_without_a_picture_or_with_an_unknown_one_none_is_shown() -> void:
+	panel.notice("Aviso", "Algo")
+	assert_null(panel.picture_shown())
+	panel.press()
+	panel.notice("Aviso", "Algo", "Continuar", "not_an_icon")
+	assert_null(panel.picture_shown())
+
+
+func test_what_someone_says_comes_in_their_voice_with_their_face() -> void:
+	var face := ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8))
+	panel.say("Zhao Jinhai", "«No lo haces del todo mal.»", face)
+	assert_eq(panel.title_text(), "Zhao Jinhai")
+	assert_eq(panel.picture_shown(), face)
+	assert_true(panel.is_speech())
+	assert_eq(panel.button_texts(), PackedStringArray(["Cerrar"]))
+	panel.notice("Aviso", "Algo")
+	panel.press()
+	assert_false(panel.is_speech(), "the next card is plain words again")
+	assert_null(panel.picture_shown())
+
+
+func test_the_buttons_are_of_wood() -> void:
+	panel.ask("¿Seguro?", "Algo", "Sí", func() -> void: pass, "No")
+	for button: Button in panel.find_children("*", "Button", true, false):
+		if button.visible and button.text in ["Sí", "No"]:
+			assert_eq((button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, Style.WOOD)

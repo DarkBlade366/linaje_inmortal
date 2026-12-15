@@ -156,6 +156,11 @@ func test_what_cannot_be_paid_is_switched_off() -> void:
 	valley.open_event(0)
 	assert_true(valley.option_buttons()[0].disabled)
 	assert_false(valley.option_buttons()[1].disabled)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = false
+	valley.option_buttons()[0].gui_input.emit(click)
+	assert_eq(shell.why_not.words(), "Faltan piedras: tienes 3 de 8.", "touched, it says why")
 
 
 func test_the_merchant_stays_until_he_is_let_go() -> void:
@@ -169,6 +174,7 @@ func test_the_merchant_stays_until_he_is_let_go() -> void:
 	assert_string_contains(valley.result_text(), "paga sin regatear")
 	assert_eq(valley.option_buttons().size(), 3, "still here")
 	assert_true(valley.option_buttons()[0].disabled)
+	assert_eq(app.game.event_options(0)[0].why, "Ya le vendiste hierbas.")
 	valley.option_buttons()[1].pressed.emit()
 	assert_eq(state.support_pills, 1)
 	assert_string_contains(_storehouse(), "Píldoras de apoyo: 1")

@@ -397,6 +397,8 @@ func _build_card() -> void:
 	_card.name = "BuildingCard"
 	add_child(_card)
 	_card.improve.pressed.connect(_improve)
+	WhyNot.attach(_card.improve, func() -> String:
+		return BuildingInfo.refusal_text(_game, _rules, BUILDINGS[shown]) if BUILDINGS.has(shown) else "")
 	_card.go.pressed.connect(_go)
 	_card.closed.connect(func() -> void: shown = "")
 	_card.visibility_changed.connect(_show_buttons)

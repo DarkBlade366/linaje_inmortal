@@ -235,6 +235,8 @@ func _fill_detail() -> void:
 			var button := _action(option.label if option.chance < 0.0 else "%s  (sale bien el %s)" % [option.label, Format.percent(option.chance)])
 			button.disabled = not option.enabled
 			button.pressed.connect(answer.bind(place))
+			var why := option.why
+			WhyNot.attach(button, func() -> String: return why)
 			options_box.add_child(button)
 			if not option.stake.is_empty():
 				_label(options_box, Style.SIZE_TINY, Color(Style.CREAM, 0.7)).text = option.stake
