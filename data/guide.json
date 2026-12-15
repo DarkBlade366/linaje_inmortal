@@ -119,7 +119,7 @@
       "lines": [
         {"say": "Y esto es reconocer: alabar delante de todos lo que alguien hizo bien.", "at": "sheet:recognize"},
         {"say": "Aviva su llama y su lealtad. Pero una vez al día, y nunca a quien reconociste ayer.", "at": "sheet:recognize"},
-        {"say": "Pruébalo: toca «Reconocer». Elige bien; una palabra tuya pesa más de lo que crees.", "at": "sheet:recognize", "do": "recognize"}
+        {"say": "Pruébalo: toca «Reconocer». Una palabra tuya pesa más de lo que crees.", "at": "sheet:recognize", "do": "recognize"}
       ]
     },
     "avisos.primera": {
