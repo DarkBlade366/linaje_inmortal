@@ -127,7 +127,7 @@ func test_notes_of_no_length_or_none_at_all_make_an_empty_sound() -> void:
 
 func test_the_usual_settings_are_heard() -> void:
 	var settings := SoundSettings.new()
-	assert_eq(settings.music, 0.35, "the music is soft unless asked")
+	assert_eq(settings.music, 0.43, "the music is soft unless asked")
 	assert_eq(settings.effects, 0.8)
 	assert_false(settings.muted)
 	assert_false(settings.music_is_silent())

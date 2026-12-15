@@ -4,7 +4,7 @@ extends RefCounted
 ## game being played: starting over does not touch it.
 
 const FILE_NAME := "settings.json"
-const DEFAULT_MUSIC := 0.35
+const DEFAULT_MUSIC := 0.43
 const DEFAULT_EFFECTS := 0.8
 const DEFAULT_GENERAL := 1.0
 
