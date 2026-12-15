@@ -115,6 +115,9 @@ var pan := Vector2(0.5, 0.5)
 var zoom := Vector2(1.0, 1.0)
 ## The rain's sound, in res://assets/sounds/.
 const RAIN_SOUND := "story_rain"
+## How loud the rain is at its hardest, as a share of full: soft, far under
+## the words (Orlando found it far too loud).
+const RAIN_VOLUME := 0.12
 ## What the spark says on this page.
 var spark_lines: Array[String] = []
 ## Seconds since the page was shown.
@@ -371,7 +374,7 @@ func _move_spark() -> void:
 # lamp the moment the qi reaches it.
 func _sound() -> void:
 	var rain := rain_strength(picture, seconds) if is_visible_in_tree() else 0.0
-	SoundBoard.ambient(RAIN_SOUND, rain)
+	SoundBoard.ambient(RAIN_SOUND, rain * RAIN_VOLUME)
 	if picture == "qi_lamp" and not _crackled and lamp_wanted(picture, lamp, seconds):
 		_crackled = true
 		SoundBoard.cue("lamp_crackle")
