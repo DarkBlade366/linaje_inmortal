@@ -35,7 +35,8 @@ func test_the_header_shows_who_and_where() -> void:
 	assert_eq(_text("_stage_label"), "Temple del Cuerpo  ·  Etapa 1  ·  Piel")
 	assert_eq(_text("_qi_label"), "0 / 100 qi")
 	assert_eq(_text("_speed_button"), "100 de qi por hora  ›")
-	assert_eq(_text("_power_label"), "Poder  ·  10 marcas")
+	assert_eq(_text("_power_label"), "Poder  ·  10", "the fist of Power stands for the word 'marcas'")
+	assert_eq((_node("_power_label") as PowerTag).picture.texture, GameIcons.texture("power"))
 	assert_eq(_text("_percent_label"), "0 %")
 
 
@@ -634,8 +635,8 @@ func test_the_power_follows_the_stage() -> void:
 	screen.panel.press()
 	screen.game.state.character.stage = 4
 	screen._process(0.001)
-	assert_eq(_text("_power_label"), "Poder  ·  %s" % Words.marks(screen.game.power_of(Game.PLAYER)))
-	assert_eq(_text("_power_label"), "Poder  ·  20 marcas", "10 × 1,25³ rounds to 20")
+	assert_eq(_text("_power_label"), "Poder  ·  %s" % Format.whole(screen.game.power_of(Game.PLAYER)))
+	assert_eq(_text("_power_label"), "Poder  ·  20", "10 × 1,25³ rounds to 20")
 
 
 func test_the_testing_buttons_are_not_there_without_dev_tools() -> void:

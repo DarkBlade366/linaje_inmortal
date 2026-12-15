@@ -73,7 +73,7 @@ var _stage_label: Label
 var _qi_bar: StageBar
 var _qi_label: Label
 var _percent_label: Label
-var _power_label: Label
+var _power_label: PowerTag
 var _details_button: Button
 var path_button: Button
 ## The sheets of figures: "Tu cultivo" and the speed of cultivation.
@@ -489,7 +489,7 @@ func _refresh() -> void:
 	var realm := _table.realm(character.realm_order)
 	var stage := _current_stage()
 	_name_label.text = game.state.player_full_name()
-	_power_label.text = "Poder  ·  %s" % Words.marks(game.power_of(Game.PLAYER))
+	_power_label.show_power(game.power_of(Game.PLAYER), "Poder  ·  ")
 	if stage == null:
 		_stage_label.text = realm.name if realm != null else ""
 		_qi_bar.value = 0.0
@@ -690,8 +690,9 @@ func _build() -> void:
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stage_label = _label(column, Style.SIZE_BODY, Style.GOLD)
 	_stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_power_label = _label(column, Style.SIZE_SMALL, Style.INK)
-	_power_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_power_label = PowerTag.new(Style.SIZE_SMALL, Style.INK)
+	_power_label.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(_power_label)
 
 	# How far the stage has come: the bar and its share, the qi in small.
 	var bar_row := HBoxContainer.new()

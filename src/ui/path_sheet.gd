@@ -37,7 +37,7 @@ var ranking_view: Control
 var realms_view: Control
 var filters: HFlowContainer
 var ranking_box: VBoxContainer
-var force_line: Label
+var force_line: PowerTag
 var close_button: Button
 
 var _game: Game
@@ -118,7 +118,7 @@ func refresh() -> void:
 		_fill_realms(walkers)
 	else:
 		_fill_ranking(walkers)
-	force_line.text = "Poder de la fuerza: %s" % Words.marks(_game.family_power())
+	force_line.show_power(_game.family_power(), "Poder de la fuerza: ")
 
 
 ## The text of every row the sheet shows now, top to bottom (for tests).
@@ -223,9 +223,9 @@ func _stage_row(realm: RealmDef, stage: int, here: Array[CultivationPath.Walker]
 	name_words.text = "%d · %s" % [stage, realm.stage_name(stage)]
 	name_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_words.autowrap_mode = TextServer.AUTOWRAP_OFF
-	var power_words := _label(line, Style.SIZE_TINY, colour)
-	power_words.autowrap_mode = TextServer.AUTOWRAP_OFF
-	power_words.text = Words.marks(_power_at(realm.order, stage))
+	var power_words := PowerTag.new(Style.SIZE_TINY, colour)
+	line.add_child(power_words)
+	power_words.show_power(_power_at(realm.order, stage))
 	var count := _label(line, Style.SIZE_SMALL, Style.CREAM if not here.is_empty() else Color(Style.CREAM, 0.3))
 	count.autowrap_mode = TextServer.AUTOWRAP_OFF
 	count.text = "%d" % here.size()
@@ -301,11 +301,11 @@ func _ranked_line(place: int, who: CultivationPath.Walker, with_stage: bool) -> 
 		_cell(line, "Etapa %d" % who.stage, COLUMNS[3], Color(colour, 0.8))
 	else:
 		name_cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var power := _label(line, Style.SIZE_SMALL, Style.CREAM_GOLD)
-	power.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var power := PowerTag.new(Style.SIZE_SMALL, Style.CREAM_GOLD)
 	power.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	power.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	power.text = Words.marks(who.power)
+	power.alignment = BoxContainer.ALIGNMENT_END
+	line.add_child(power)
+	power.show_power(who.power)
 	return frame
 
 
@@ -395,7 +395,8 @@ func _build() -> void:
 	foot_rule.color = Color(Style.WOOD_EDGE, 0.4)
 	foot_rule.custom_minimum_size = Vector2(0, 1)
 	column.add_child(foot_rule)
-	force_line = _label(column, Style.SIZE_BODY, Style.CREAM_GOLD)
+	force_line = PowerTag.new(Style.SIZE_BODY, Style.CREAM_GOLD)
+	column.add_child(force_line)
 
 	close_button = Button.new()
 	close_button.name = "CloseButton"

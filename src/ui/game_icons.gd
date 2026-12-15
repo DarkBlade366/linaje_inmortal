@@ -14,6 +14,9 @@ const NAMES: Array[String] = [
 	# The lineage's flame, on the round button of the places (painted by
 	# Gemini, cut from its white by hand: art_bases/icons/flame_source.jpeg).
 	"flame",
+	# Power, a fist in a soft golden glow, in place of the word "marcas"
+	# (painted by Gemini; cut by tools/art/cut_power_icon.py).
+	"power",
 ]
 const FADE_SHADER := """
 shader_type canvas_item;

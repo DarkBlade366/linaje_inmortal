@@ -54,9 +54,17 @@ func test_the_realms_known_each_with_nine_stages() -> void:
 func test_each_stage_tells_its_power_and_how_many_stand_there() -> void:
 	sheet.open()
 	sheet.toggle_realm(2)
-	var text := "\n".join(sheet.rows_text())
-	assert_string_contains(text, "10 marcas")
-	assert_string_contains(text, "100 marcas", "the first stage of Qi Condensation")
+	var powers: Array[String] = []
+	for row in sheet.stage_rows():
+		var tags := row.find_children("*", "PowerTag", true, false)
+		assert_eq(tags.size(), 1, "every stage shows its power once")
+		var tag := tags[0] as PowerTag
+		assert_eq(tag.picture.texture, GameIcons.texture("power"), "with the fist, not the word")
+		powers.append(tag.text)
+	assert_eq(powers[0], "10", "the first stage of Body Tempering")
+	assert_eq(powers[8], "60")
+	assert_eq(powers[9], "100", "the first stage of Qi Condensation")
+	assert_false("\n".join(sheet.rows_text()).contains("marcas"))
 	var counted := 0
 	for row in sheet.stage_rows():
 		var labels := row.find_children("*", "Label", true, false)
@@ -143,6 +151,19 @@ func test_the_ranking_of_the_whole_force_the_strongest_first() -> void:
 		assert_true(w.name.begins_with(game.state.family_name + " "), "everyone with name and family name")
 
 
+func test_each_ranked_power_comes_with_the_fist() -> void:
+	sheet.open(PathSheet.Tab.RANKING)
+	var walkers := CultivationPath.walkers(game)
+	var frames := sheet.ranking_box.get_children()
+	for i in frames.size():
+		var tags := frames[i].find_children("*", "PowerTag", true, false)
+		assert_eq(tags.size(), 1)
+		var tag := tags[0] as PowerTag
+		assert_eq(tag.text, Format.whole(walkers[i].power))
+		assert_eq(tag.picture.texture, GameIcons.texture("power"))
+	assert_false("\n".join(sheet.rows_text()).contains("marcas"))
+
+
 func test_the_columns_line_up_from_row_to_row() -> void:
 	sheet.open(PathSheet.Tab.RANKING)
 	var lefts := {}
@@ -173,7 +194,8 @@ func test_opening_again_starts_clean() -> void:
 
 func test_the_foot_tells_the_power_of_the_force() -> void:
 	sheet.open()
-	assert_eq(sheet.force_line.text, "Poder de la fuerza: %s" % Words.marks(game.family_power()))
+	assert_eq(sheet.force_line.text, "Poder de la fuerza: %s" % Format.whole(game.family_power()))
+	assert_eq(sheet.force_line.picture.texture, GameIcons.texture("power"))
 
 
 func test_closing_tells_once() -> void:

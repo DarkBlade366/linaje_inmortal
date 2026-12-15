@@ -21,7 +21,8 @@ const KINDS: Array[String] = ["stones", "herbs", "roots", "pills"]
 signal power_pressed
 
 var _amounts: Dictionary[String, Label] = {}
-## The power of the whole force, last of the chips: a touch opens its ranking.
+## The power of the whole force, last of the chips, with the fist of Power:
+## a touch opens its ranking.
 var power_chip: Button
 
 
@@ -39,10 +40,13 @@ func _init() -> void:
 	power_chip.name = "Power"
 	power_chip.custom_minimum_size = Vector2(0, CHIP_HEIGHT)
 	power_chip.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	power_chip.icon = GameIcons.texture(PowerTag.ICON)
+	power_chip.add_theme_constant_override("icon_max_width", int(ICON_SIDE))
+	power_chip.add_theme_constant_override("h_separation", 6)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		power_chip.add_theme_color_override(state, Style.CREAM_GOLD)
 	var glass := _glass()
-	glass.content_margin_left = 16
+	glass.content_margin_left = 10
 	for state: String in ["normal", "hover", "pressed", "focus"]:
 		power_chip.add_theme_stylebox_override(state, glass)
 	power_chip.pressed.connect(func() -> void: power_pressed.emit())
@@ -63,9 +67,9 @@ static func amount(state: GameState, kind: String) -> String:
 	return ""
 
 
-## Writes the power of the whole force.
+## Writes the power of the whole force: the fist and the number.
 func show_power(marks: int) -> void:
-	var words := "Poder %s" % Format.whole(marks)
+	var words := Format.whole(marks)
 	if power_chip.text != words:
 		power_chip.text = words
 

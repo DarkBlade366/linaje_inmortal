@@ -1204,7 +1204,7 @@ func test_the_power_of_the_force_floats_by_the_resources() -> void:
 	_begin_game()
 	app.panel.press()
 	app.shell.advance(0.001)
-	assert_eq(app.shell.resources.power_chip.text, "Poder %s" % Format.whole(app.game.family_power()))
+	assert_eq(app.shell.resources.power_chip.text, Format.whole(app.game.family_power()))
 
 
 func test_touching_the_power_opens_the_ranking_of_the_force() -> void:
