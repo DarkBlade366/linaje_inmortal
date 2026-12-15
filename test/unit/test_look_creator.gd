@@ -393,3 +393,60 @@ func test_no_ornament_is_a_tile_too() -> void:
 	assert_eq(first.get_meta("value"), "")
 	assert_true(first.get_meta("chosen"))
 	assert_eq(first.tooltip_text, "Ninguno")
+
+
+## Puts on the robe of most colours, the clothes shown.
+func _many_coloured_robe() -> void:
+	var lib := CharacterMaker.pack_dir()
+	var body := creator.maker.body()
+	var best := ""
+	for p: String in creator.maker.offered("clothes"):
+		if CharacterDraw.dyed(lib, body, p) and (best == "" or CharacterDraw.zones_of(lib, body, p).size() > CharacterDraw.zones_of(lib, body, best).size()):
+			best = p
+	creator.choose("clothes", best)
+	creator.show_part("clothes")
+
+
+func test_a_piece_of_several_colours_has_a_tab_for_each() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	_many_coloured_robe()
+	var count := creator.maker.zone_count("clothes")
+	assert_eq(creator.zone_buttons.size(), count)
+	assert_eq(creator.zone_buttons[0].text, "Principal")
+	creator.zone_buttons[1].pressed.emit()
+	assert_eq(creator.zone, 1)
+	assert_string_starts_with(creator.colour_label.text, "Secundario: ")
+	creator.swatches["jade"].pressed.emit()
+	assert_eq(creator.maker.zone_name("clothes", 1), "jade", "the swatch paints the zone shown")
+	assert_eq(creator.zone, 1, "and the tab stays")
+	creator.show_part("hair")
+	assert_eq(creator.zone, 0, "another part starts at its main colour")
+	assert_eq(creator.zone_buttons.size(), 0, "hair has one colour: no tabs")
+
+
+func test_the_plus_opens_a_picker_that_paints_any_colour() -> void:
+	if not _ready_pack():
+		return
+	_open_creator()
+	_many_coloured_robe()
+	assert_not_null(creator.own_button)
+	assert_null(creator.picker)
+	creator.own_button.pressed.emit()
+	assert_true(creator.picking)
+	assert_not_null(creator.picker)
+	assert_false(creator.choice_buttons.has("clothes"), "the picker takes the place of the choices")
+	var picker := creator.picker
+	picker.color_changed.emit(Color8(10, 200, 30))
+	assert_eq(creator.maker.zone_rgb("clothes", 0), [10, 200, 30])
+	assert_eq(creator.colour_label.text, "Principal: propio")
+	assert_eq(creator.picker, picker, "the picker is not rebuilt under the finger")
+	for n: String in creator.swatches:
+		var box: StyleBoxFlat = creator.swatches[n].get_theme_stylebox("normal")
+		assert_ne(box.border_color, Style.CREAM, "%s no longer ringed" % n)
+	creator.own_button.pressed.emit()
+	assert_null(creator.picker, "closed again")
+	assert_true(creator.choice_buttons.has("clothes"), "the choices are back")
+	creator.show_part("body")
+	assert_null(creator.own_button, "the skin takes no colour but its own")

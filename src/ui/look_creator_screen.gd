@@ -31,6 +31,8 @@ const PART_PAINT := {
 	"shoes": "shoes", "accessory": "accessory",
 }
 const PAINT_NAMES := {"skin": "Piel", "eyes": "Ojos"}
+## How each colour of a piece is called: its main cloth, a second, details.
+const ZONE_NAMES := ["Principal", "Secundario", "Detalles"]
 ## Where the camera goes near for each part: [height of what it looks at,
 ## as a share of the figure's height, from the feet; how wide a view, metres].
 ## Only the face and hair: the figure's column is narrow, and near the
@@ -91,6 +93,15 @@ var page_labels := {}
 var swatches := {}
 ## The name of the colour chosen, over the swatches.
 var colour_label: Label
+## Which colour of the piece the swatches paint (0 its main cloth).
+var zone := 0
+## The tabs of the piece's colours, by zone, when it has more than one.
+var zone_buttons: Array[Button] = []
+## Whether any colour can be chosen now, with the picker open.
+var picking := false
+## The swatch that opens the picker, and the picker.
+var own_button: Button
+var picker: ColorPicker
 ## Whether the camera is near the part (when it has a zone) or on the whole.
 var zoomed := true
 ## The figure dressed now, under the pivot.
@@ -162,6 +173,8 @@ func show_part(new_part: String) -> void:
 		return
 	part = new_part
 	zoomed = true
+	zone = 0
+	picking = false
 	_refresh()
 	_aim()
 
@@ -201,10 +214,48 @@ func page_count(row: String) -> int:
 	return maxi(ceili(float(_choices(row).size()) / PAGE), 1)
 
 
-## Paints the part shown with a colour of its swatches.
+## Paints the part shown with a colour of its swatches, in the zone chosen.
 func pick_colour(name: String) -> void:
-	if maker.paint(PART_PAINT[part], name):
+	picking = false
+	if maker.paint_zone(PART_PAINT[part], zone, name):
 		_changed()
+
+
+## Which colour of the piece the swatches paint.
+func show_zone(new_zone: int) -> void:
+	if new_zone < 0 or new_zone >= maker.zone_count(PART_PAINT[part]):
+		return
+	zone = new_zone
+	picking = false
+	_refresh(false)
+
+
+## Opens or closes the picker of any colour.
+func toggle_picker() -> void:
+	if not maker.can_paint_free(PART_PAINT[part]):
+		return
+	picking = not picking
+	_refresh(false)
+
+
+## Paints the zone shown with any colour (the picker's). The figure is
+## dressed again on the next frame; the right side stays as it is, so the
+## picker is not rebuilt under the finger.
+func pick_free(colour: Color) -> void:
+	var paint: String = PART_PAINT[part]
+	if not maker.paint_free(paint, zone, colour):
+		return
+	_dirty = true
+	if colour_label != null:
+		colour_label.text = _colour_line(paint)
+	# the colour is no longer one of the swatches: none of them is ringed
+	for n: String in swatches:
+		var swatch: Button = swatches[n]
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			swatch.add_theme_stylebox_override(state, _swatch_box(swatch.get_meta("fill"), false))
+	if own_button != null:
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			own_button.add_theme_stylebox_override(state, _swatch_box(colour, true))
 
 
 ## Between the whole figure and near the part.
@@ -354,6 +405,10 @@ func _refresh(follow: bool = true) -> void:
 	page_labels.clear()
 	swatches.clear()
 	colour_label = null
+	zone_buttons.clear()
+	own_button = null
+	picker = null
+	zone = clampi(zone, 0, maxi(maker.zone_count(PART_PAINT[part]) - 1, 0))
 
 	var parts := HFlowContainer.new()
 	parts.add_theme_constant_override("h_separation", 14)
@@ -367,10 +422,18 @@ func _refresh(follow: bool = true) -> void:
 		part_buttons[p] = b
 
 	_add_swatches(PART_PAINT[part])
+	# the picker takes the place of the choices: both would not fit
+	if picker != null:
+		_rows_done()
+		return
 	for row in _rows_of(part):
 		if follow:
 			pages[row] = maxi(_choices(row).find(_chosen(row)), 0) / PAGE
 		_add_list(row)
+	_rows_done()
+
+
+func _rows_done() -> void:
 	if zoom_button != null:
 		zoom_button.visible = has_zone()
 		zoom_button.text = "−" if zoomed else "+"
@@ -472,13 +535,21 @@ func _on_picture(key: String, texture: Texture2D) -> void:
 func _add_swatches(paint: String) -> void:
 	if not maker.can_paint(paint):
 		return
-	var chosen := maker.colour_of(paint)
-	var title: String = PAINT_NAMES.get(paint, "Color")
-	colour_label = MenuFrame.text(_panel, "%s: %s" % [title, chosen], SIZE_SMALL, Style.INK_DIM)
+	var count := maker.zone_count(paint)
+	if count > 1:
+		var tabs := HBoxContainer.new()
+		tabs.add_theme_constant_override("separation", 14)
+		_panel.add_child(tabs)
+		for z in count:
+			var tab := MenuFrame.word(tabs, ZONE_NAMES[z], SIZE_SMALL, Style.GOLD if z == zone else Style.INK_DIM)
+			tab.pressed.connect(show_zone.bind(z))
+			zone_buttons.append(tab)
+	colour_label = MenuFrame.text(_panel, _colour_line(paint), SIZE_SMALL, Style.INK_DIM)
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 8)
 	flow.add_theme_constant_override("v_separation", 8)
 	_panel.add_child(flow)
+	var chosen := maker.zone_name(paint, zone)
 	var colours := maker.colours(paint)
 	for n: String in colours:
 		var rgb: Array = colours[n]
@@ -489,9 +560,56 @@ func _add_swatches(paint: String) -> void:
 		var fill := Color8(int(rgb[0]), int(rgb[1]), int(rgb[2]))
 		for state: String in ["normal", "hover", "pressed", "disabled"]:
 			swatch.add_theme_stylebox_override(state, _swatch_box(fill, n == chosen))
+		swatch.set_meta("fill", fill)
 		swatch.pressed.connect(pick_colour.bind(n))
 		flow.add_child(swatch)
 		swatches[n] = swatch
+	if not maker.can_paint_free(paint):
+		return
+	# the last swatch: any colour, showing the zone's own when it has one
+	own_button = Button.new()
+	own_button.custom_minimum_size = Vector2(SWATCH, SWATCH)
+	own_button.text = "+"
+	own_button.tooltip_text = "Cualquier color"
+	own_button.focus_mode = Control.FOCUS_NONE
+	own_button.add_theme_font_size_override("font_size", 20)
+	own_button.add_theme_color_override("font_color", Style.CREAM)
+	var own := chosen == CharacterMaker.OWN
+	var fill := _rgb_colour(maker.zone_rgb(paint, zone)) if own else Color(Style.NIGHT, 0.8)
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		own_button.add_theme_stylebox_override(state, _swatch_box(fill, own or picking))
+	own_button.pressed.connect(toggle_picker)
+	flow.add_child(own_button)
+	if picking:
+		picker = ColorPicker.new()
+		picker.edit_alpha = false
+		picker.picker_shape = ColorPicker.SHAPE_HSV_RECTANGLE
+		picker.sampler_visible = false
+		picker.color_modes_visible = false
+		picker.sliders_visible = false
+		picker.hex_visible = false
+		picker.presets_visible = false
+		picker.can_add_swatches = false
+		picker.color = _rgb_colour(maker.zone_rgb(paint, zone))
+		picker.color_changed.connect(pick_free)
+		_panel.add_child(picker)
+		var done := MenuFrame.word(_panel, "Listo", SIZE_SMALL, Style.GOLD)
+		done.pressed.connect(toggle_picker)
+
+
+## "Principal: jade", "Ojos: propio", "Detalles: a juego".
+func _colour_line(paint: String) -> String:
+	var title: String = PAINT_NAMES.get(paint, "Color")
+	if maker.zone_count(paint) > 1:
+		title = ZONE_NAMES[zone]
+	var name := maker.zone_name(paint, zone)
+	return "%s: %s" % [title, name if name != "" else "a juego"]
+
+
+static func _rgb_colour(rgb: Array) -> Color:
+	if rgb.size() < 3:
+		return Color.GRAY
+	return Color8(int(rgb[0]), int(rgb[1]), int(rgb[2]))
 
 
 static func _swatch_box(fill: Color, chosen: bool) -> StyleBoxFlat:

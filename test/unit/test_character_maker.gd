@@ -314,3 +314,131 @@ func test_a_game_look_is_taken_to_change() -> void:
 	assert_ne(made.skin, other.look.skin, "a copy: the game's is not changed until kept")
 	assert_false(other.take({}), "nothing to take")
 	assert_false(other.take({"body": "nino"}), "no child")
+
+
+# --- colours by zone, and any colour ------------------------------------------
+
+## A dyed robe of the body with the most zones.
+func _robe_of_most_zones(body: String) -> String:
+	var best := ""
+	for p: String in maker.offered("clothes"):
+		if not CharacterDraw.dyed(CharacterMaker.pack_dir(), body, p):
+			continue
+		if best == "" or CharacterDraw.zones_of(CharacterMaker.pack_dir(), body, p).size() > CharacterDraw.zones_of(CharacterMaker.pack_dir(), body, best).size():
+			best = p
+	return best
+
+
+func test_a_dyed_piece_has_up_to_three_colours_and_the_rest_one() -> void:
+	if not _ready_pack():
+		return
+	_make("mujer")
+	var robe := _robe_of_most_zones("mujer")
+	assert_true(maker.wear("clothes", robe))
+	var zones := CharacterDraw.zones_of(CharacterMaker.pack_dir(), "mujer", robe).size()
+	assert_eq(maker.zone_count("clothes"), clampi(zones, 1, CharacterMaker.ZONES))
+	assert_gt(maker.zone_count("clothes"), 1, "some robe has more than one colour")
+	for paint in ["skin", "eyes", "hair"]:
+		assert_eq(maker.zone_count(paint), 1, paint)
+	assert_eq(maker.zone_count("accessory") if maker.worn("accessory") == "" else 0, 0, "nothing worn, nothing to paint")
+
+
+func test_a_zone_chosen_stays_when_the_main_colour_changes() -> void:
+	if not _ready_pack():
+		return
+	_make("mujer")
+	assert_true(maker.wear("clothes", _robe_of_most_zones("mujer")))
+	assert_eq(maker.zone_name("clothes", 1), "", "goes with the main colour by itself")
+	assert_true(maker.paint_zone("clothes", 1, "jade"))
+	var jade := CharacterMaker._rgb(pal.cloth.common["jade"])
+	assert_eq(maker.zone_rgb("clothes", 1), jade)
+	assert_eq(maker.zone_name("clothes", 1), "jade")
+	var third_before := maker.zone_rgb("clothes", 2)
+	assert_true(maker.paint("clothes", "escarlata") or maker.paint("clothes", String(maker.colours("clothes").keys()[3])))
+	assert_eq(maker.zone_rgb("clothes", 1), jade, "kept")
+	if maker.zone_count("clothes") > 2:
+		assert_ne(maker.zone_rgb("clothes", 2), [], "the third still has one")
+		assert_eq(maker.zone_name("clothes", 2), "", "not chosen: still going with the main one")
+	assert_true(third_before.size() == 3 or maker.zone_count("clothes") < 3)
+
+
+func test_any_colour_can_be_chosen_and_stays_on_other_clothes() -> void:
+	if not _ready_pack():
+		return
+	_make("hombre")
+	var dyed: Array = maker.offered("clothes").filter(func(p: String) -> bool:
+		return CharacterDraw.dyed(CharacterMaker.pack_dir(), "hombre", p))
+	assert_true(maker.wear("clothes", dyed[0]))
+	var mine := Color8(12, 200, 90)
+	assert_true(maker.paint_free("clothes", 0, mine))
+	assert_eq(maker.colour_of("clothes"), CharacterMaker.OWN)
+	assert_eq(maker.zone_rgb("clothes", 0), [12, 200, 90])
+	assert_true(maker.wear("clothes", dyed[1]))
+	assert_eq(maker.zone_rgb("clothes", 0), [12, 200, 90], "the same colour on the other robe")
+	assert_eq(maker.colour_of("clothes"), CharacterMaker.OWN)
+	assert_true(maker.paint("clothes", "jade"))
+	assert_eq(maker.colour_of("clothes"), "jade", "a colour offered replaces it")
+
+
+func test_the_hair_and_eyes_take_any_colour_but_not_the_skin() -> void:
+	if not _ready_pack():
+		return
+	_make("hombre")
+	assert_true(maker.paint_free("hair", 0, Color8(200, 20, 180)))
+	assert_eq(maker.zone_rgb("hair", 0), [200, 20, 180])
+	assert_eq(maker.colour_of("hair"), CharacterMaker.OWN)
+	var other_hair: String = maker.offered("hair").filter(func(h: String) -> bool: return h != maker.worn("hair"))[0]
+	assert_true(maker.wear("hair", other_hair))
+	assert_eq(maker.zone_rgb("hair", 0), [200, 20, 180], "kept on another hairstyle")
+	assert_true(maker.paint_free("eyes", 0, Color8(250, 0, 0)))
+	assert_eq(maker.look.eyes, [250, 0, 0])
+	assert_false(maker.can_paint_free("skin"))
+	var skin: Array = maker.look.skin.duplicate()
+	assert_false(maker.paint_free("skin", 0, Color.GREEN))
+	assert_eq(maker.look.skin, skin, "no green skin")
+
+
+func test_a_zone_out_of_range_or_a_colour_not_offered_is_refused() -> void:
+	if not _ready_pack():
+		return
+	_make("mujer")
+	assert_false(maker.paint_zone("clothes", 5, "jade"))
+	assert_false(maker.paint_zone("clothes", -1, "jade"))
+	assert_false(maker.paint_free("hair", 1, Color.RED), "hair has one colour")
+	assert_false(maker.paint_zone("clothes", 1, "no existe"))
+	assert_eq(maker.zone_rgb("clothes", 9), [])
+
+
+func test_the_colours_chosen_come_back_with_a_saved_look() -> void:
+	if not _ready_pack():
+		return
+	_make("mujer")
+	assert_true(maker.wear("clothes", _robe_of_most_zones("mujer")))
+	assert_true(maker.paint_free("clothes", 0, Color8(10, 20, 30)))
+	assert_true(maker.paint_zone("clothes", 1, "jade"))
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(maker.look))
+	var again := CharacterMaker.new(CharacterMaker.pack_dir(), cur, pal, 1)
+	assert_true(again.take(saved))
+	assert_eq(again.colour_of("clothes"), CharacterMaker.OWN)
+	assert_eq(again.zone_name("clothes", 1), "jade")
+	var other: String = again.offered("clothes").filter(func(p: String) -> bool:
+		return p != again.worn("clothes") and CharacterDraw.dyed(CharacterMaker.pack_dir(), "mujer", p))[0]
+	assert_true(again.wear("clothes", other))
+	assert_eq(again.zone_rgb("clothes", 0), [10, 20, 30], "the own colour survives the save")
+
+
+func test_no_ornament_takes_off_every_ornament_drawn() -> void:
+	if not _ready_pack():
+		return
+	# the generator sometimes draws two ornaments (seed 11: a pendant and a buyao)
+	var two := 0
+	for seed in 40:
+		var m := CharacterMaker.new(CharacterMaker.pack_dir(), cur, pal, seed)
+		assert_true(m.draw_new("mujer" if seed % 2 else "hombre"))
+		var worn_two: bool = m._of_worn("accessory").size() > 1
+		if worn_two:
+			two += 1
+		assert_true(m.wear("accessory", ""))
+		assert_eq(m.worn("accessory"), "", "seed %d: nothing left" % seed)
+		assert_eq(m._of_worn("accessory").size(), 0)
+	assert_gt(two, 0, "some look had two, so this was really tried")

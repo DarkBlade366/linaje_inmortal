@@ -41,6 +41,11 @@ var look: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
 
+## The name of a colour chosen freely, not one offered.
+const OWN := "propio"
+## The most colours a piece is painted in: its main cloth, a second, details.
+const ZONES := 3
+
 ## The pack's folder on this machine, or "" when it is not here.
 static func pack_dir() -> String:
 	var path := ProjectSettings.globalize_path(PACK)
@@ -141,16 +146,18 @@ func wear(slot: String, piece: String) -> bool:
 	var colour_name := colour_of(slot)
 	var pieces: Array = look["pieces"]
 	var colours: Dictionary = look["colours"]
-	var old := worn(slot)
-	if old != "":
-		pieces.erase(old)
-		colours.erase(old)
+	# the generator may draw two ornaments; the player's list holds one, so
+	# whatever is chosen takes every ornament off first
+	for old: String in (_of_worn("accessory") if slot == "accessory" else [worn(slot)]):
+		if old != "":
+			pieces.erase(old)
+			colours.erase(old)
 	if piece == "":
 		return true
 	match slot:
 		"hair":
 			pieces.insert(0, piece)
-			colours[piece] = [_rgb(_choices("hair").get(colour_name, [40, 30, 25]))]
+			colours[piece] = [_main_rgb("hair", colour_name, [40, 30, 25])]
 			for b in pieces.filter(func(p: String) -> bool: return _slot_of(p) == "beard"):
 				colours[b] = (colours[piece][0] as Array).duplicate()
 		"clothes":
@@ -217,15 +224,125 @@ func paint(paint: String, name: String) -> bool:
 			look[paint] = rgb
 			look["names"][paint] = name
 		"hair":
-			var colours: Dictionary = look["colours"]
-			colours[worn("hair")] = [rgb]
-			for b: String in look["pieces"]:
-				if _slot_of(b) == "beard":
-					colours[b] = [rgb.duplicate()]
-			look["names"]["hair"] = name
+			_paint_hair(rgb, name)
 		_:
 			_paint_piece(paint, worn(paint), name)
+	_hand(paint).erase("0")
 	return true
+
+
+## How many colours a paint has: the skin, eyes and hair one; a dyed piece
+## up to three (its main cloth, a second and the details), 0 when it has none.
+func zone_count(paint: String) -> int:
+	if not can_paint(paint):
+		return 0
+	if paint in ["skin", "eyes", "hair"]:
+		return 1
+	return clampi(CharacterDraw.zones_of(lib, body(), worn(paint)).size(), 1, ZONES)
+
+
+## The colour a paint has in one of its zones, [r, g, b] (empty when none).
+func zone_rgb(paint: String, zone: int) -> Array:
+	if zone < 0 or zone >= zone_count(paint):
+		return []
+	match paint:
+		"skin", "eyes":
+			return _rgb(look[paint])
+	var cs: Array = (look["colours"] as Dictionary).get(worn(paint), [])
+	return _rgb(cs[zone]) if zone < cs.size() else []
+
+
+## The name of a zone's colour: the main one's as colour_of; another zone's,
+## the colour chosen for it, or "" when it goes with the main one by itself.
+## OWN for a colour chosen freely.
+func zone_name(paint: String, zone: int) -> String:
+	if zone == 0:
+		return colour_of(paint)
+	if zone >= zone_count(paint):
+		return ""
+	return String(_hand_names(paint).get(str(zone), ""))
+
+
+## Whether a paint can take any colour, not only those offered: all but the
+## skin, so no one turns green by a slip.
+func can_paint_free(paint: String) -> bool:
+	return paint != "skin" and can_paint(paint)
+
+
+## Paints one zone with one of colours(paint): the main zone as paint();
+## another stays that colour when the main one changes. True when it could.
+func paint_zone(paint: String, zone: int, name: String) -> bool:
+	if zone == 0:
+		return paint(paint, name)
+	if zone < 0 or zone >= zone_count(paint) or not _choices(paint).has(name):
+		return false
+	return _set_zone(paint, zone, _rgb(_choices(paint)[name]), name)
+
+
+## Paints one zone with any colour, named OWN. The main zone of a piece takes
+## the other zones that were not chosen by hand along with it.
+func paint_free(paint: String, zone: int, colour: Color) -> bool:
+	if not can_paint_free(paint) or zone < 0 or zone >= zone_count(paint):
+		return false
+	var rgb: Array = [colour.r8, colour.g8, colour.b8]
+	if zone > 0:
+		return _set_zone(paint, zone, rgb, OWN)
+	_hand(paint)["0"] = rgb
+	match paint:
+		"eyes":
+			look["eyes"] = rgb
+			look["names"]["eyes"] = OWN
+		"hair":
+			_paint_hair(rgb, OWN)
+		_:
+			_paint_piece(paint, worn(paint), OWN)
+	return true
+
+
+func _set_zone(paint: String, zone: int, rgb: Array, name: String) -> bool:
+	var cs: Array = (look["colours"] as Dictionary).get(worn(paint), [])
+	if zone >= cs.size():
+		return false
+	cs[zone] = rgb.duplicate()
+	_hand(paint)[str(zone)] = rgb.duplicate()
+	_hand_names(paint)[str(zone)] = name
+	return true
+
+
+## The colours chosen by hand for a paint, by zone ("0", "1", "2"): kept in the
+## look, so they stay when a piece is changed or the game is loaded.
+func _hand(paint: String) -> Dictionary:
+	return _kept("hand", paint)
+
+
+func _hand_names(paint: String) -> Dictionary:
+	return _kept("hand_names", paint)
+
+
+func _kept(key: String, paint: String) -> Dictionary:
+	if not look.has(key):
+		look[key] = {}
+	var all: Dictionary = look[key]
+	if not all.has(paint):
+		all[paint] = {}
+	return all[paint]
+
+
+## A main colour by its name: one offered, else (OWN) the one chosen freely,
+## else fallback.
+func _main_rgb(paint: String, colour_name: String, fallback: Array) -> Array:
+	if colour_name == OWN and _hand(paint).has("0"):
+		return _rgb(_hand(paint)["0"])
+	return _rgb(_choices(paint).get(colour_name, fallback))
+
+
+func _paint_hair(rgb: Array, name: String) -> void:
+	var colours: Dictionary = look["colours"]
+	colours[worn("hair")] = [rgb]
+	for b: String in look["pieces"]:
+		if _slot_of(b) == "beard":
+			colours[b] = [rgb.duplicate()]
+	look["names"]["hair"] = name
 
 
 # --- face --------------------------------------------------------------------
@@ -369,6 +486,10 @@ func _slot_of(piece: String) -> String:
 
 ## The pieces of a curated slot this body can wear, sorted (as the generator
 ## offers them).
+func _of_worn(slot: String) -> Array:
+	return (look["pieces"] as Array).filter(func(p: String) -> bool: return _slot_of(p) == slot)
+
+
 func _of(slot: String) -> Array[String]:
 	var out: Array[String] = []
 	var b := body()
@@ -443,15 +564,23 @@ func _paint_piece(slot: String, piece: String, colour_name: String) -> void:
 	var offered_colours := _choices(slot)
 	var m: Dictionary = _pieces()[piece]
 	var group := CharacterDraw.cloth_group(pal, m, String(look.get("class", "common")), String(look["sex"]))
-	if not offered_colours.has(colour_name):
-		colour_name = String(group.keys()[0])
-	var main := _rgb(offered_colours[colour_name])
+	var main: Array
+	if colour_name == OWN and _hand(slot).has("0"):
+		main = _rgb(_hand(slot)["0"])
+	else:
+		if not offered_colours.has(colour_name):
+			colour_name = String(group.keys()[0])
+		main = _rgb(offered_colours[colour_name])
 	var shares := CharacterDraw.zones_of(lib, body(), piece)
 	var zone_rng := RandomNumberGenerator.new()
 	zone_rng.seed = hash([piece, main])
 	var cs: Array = [main]
-	for i in range(1, mini(shares.size(), 3)):
-		cs.append(CharacterDraw.zone_colour(pal, group, main, i, shares[i], zone_rng))
+	var hand := _hand(slot)
+	for i in range(1, mini(shares.size(), ZONES)):
+		if hand.has(str(i)):
+			cs.append(_rgb(hand[str(i)]))
+		else:
+			cs.append(CharacterDraw.zone_colour(pal, group, main, i, shares[i], zone_rng))
 	colours[piece] = cs
 	look["names"][slot] = colour_name
 
@@ -497,7 +626,8 @@ func _name_colours() -> void:
 				break
 	# the hair is drawn a shade off its palette colour: it is named, and
 	# chosen again it takes the palette's own
-	if not _choices("hair").has(String(names.get("hair", ""))):
+	var hair_name := String(names.get("hair", ""))
+	if hair_name != OWN and not _choices("hair").has(hair_name):
 		names["hair"] = String(_choices("hair").keys()[0])
 
 
