@@ -419,3 +419,29 @@ func test_the_spark_chimes_as_it_comes_out() -> void:
 	picture.show_page(_page("night"))
 	picture._process(StoryPicture.NIGHT_SPARK_AT + 0.1)
 	assert_eq(board.heard.count("spark_chime"), 2, "and again when it comes out at night")
+
+
+func test_at_night_each_line_stays_until_a_touch_moves_it_on() -> void:
+	var page := _page("night", StoryPage.Lamp.LIT, StoryPage.OldLamp.STILL)
+	page.spark = ["Uno.", "Dos."] as Array[String]
+	picture.show_page(page)
+	assert_true(picture.take_touch(), "a touch before it comes out brings it out")
+	assert_true(picture.spark.visible)
+	assert_eq(picture.spark.line_label.text, "Uno.", "and it speaks right away")
+	picture.seconds += 0.01
+	await get_tree().process_frame
+	assert_eq(picture.spark.line_label.text, "Uno.", "still the first")
+	picture.seconds += 60.0
+	picture.spark._process(60.0)
+	assert_true(picture.spark.speaking, "a line does not go away on its own")
+	assert_true(picture.take_touch())
+	assert_eq(picture.spark.line_label.text, "Dos.")
+	assert_eq(picture.lines_said(), 2)
+	assert_false(picture.take_touch(), "the last one is out: the touch is for the page")
+
+
+func test_on_a_page_where_the_spark_says_nothing_a_touch_is_for_the_page() -> void:
+	picture.show_page(_page("funeral"))
+	assert_false(picture.take_touch())
+	picture.show_page(_page("old_lamp", StoryPage.Lamp.LIT, StoryPage.OldLamp.LEANING))
+	assert_false(picture.take_touch())

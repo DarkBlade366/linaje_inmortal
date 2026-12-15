@@ -23,7 +23,8 @@ extends RefCounted
 ## Version 13 (review of realm 1): the failed breakthroughs of each relative
 ## and the bath they are taking.
 ## Version 14 (variety): the tide of qi in the valley.
-const VERSION := 17
+## Version 18: the lessons of the guide spark heard and waiting.
+const VERSION := 18
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -56,6 +57,7 @@ var migrations: Dictionary[int, Callable] = {
 	14: _upgrade_14_to_15,
 	15: _upgrade_15_to_16,
 	16: _upgrade_16_to_17,
+	17: _upgrade_17_to_18,
 }
 
 
@@ -105,6 +107,10 @@ func encode(state: GameState) -> Dictionary:
 		"good_events": state.good_events,
 		"kin_breakthroughs": state.kin_breakthroughs,
 		"story_seen": state.story_seen,
+		"lessons_seen": state.lessons_seen,
+		"lessons_waiting": state.lessons_waiting,
+		"guide_peak": state.guide_peak,
+		"guide_begun": state.guide_begun,
 		"story_unread": state.story_unread,
 		"stream": ChapterRules.STREAM_KEYS[state.stream],
 		"stream_seconds_left": state.stream_seconds_left,
@@ -248,6 +254,10 @@ func decode(data: Dictionary) -> DecodeResult:
 	state.good_events = _whole_in(upgraded.get("good_events"), "good_events", 0, 1_000_000, result.errors)
 	state.kin_breakthroughs = _whole_in(upgraded.get("kin_breakthroughs"), "kin_breakthroughs", 0, 1_000_000, result.errors)
 	state.story_seen = _moments(upgraded.get("story_seen"), "story_seen", result.errors)
+	state.lessons_seen = _lesson_ids(upgraded.get("lessons_seen"), "lessons_seen", result.errors)
+	state.lessons_waiting = _lesson_ids(upgraded.get("lessons_waiting"), "lessons_waiting", result.errors)
+	state.guide_peak = _whole_in(upgraded.get("guide_peak"), "guide_peak", 1, 1_000_000, result.errors)
+	state.guide_begun = _flag(upgraded.get("guide_begun"), "'guide_begun'", result.errors)
 	state.story_unread = _moments(upgraded.get("story_unread"), "story_unread", result.errors)
 	for id in state.story_unread:
 		if not state.story_seen.has(id):
@@ -321,6 +331,21 @@ func _decode_character(data: Dictionary, character: Character, where: String, er
 
 
 # A list of moments of the story the game knows, none of them twice.
+# The ids of lessons of the guide, each once. An id the guide no longer has
+# is kept: it does no harm, and a later version may bring it back.
+func _lesson_ids(raw: Variant, key: String, errors: PackedStringArray) -> Array[String]:
+	var ids: Array[String] = []
+	if typeof(raw) != TYPE_ARRAY:
+		errors.append("'%s' must be a list" % key)
+		return ids
+	for entry: Variant in raw:
+		if typeof(entry) != TYPE_STRING or (entry as String).is_empty() or ids.has(entry):
+			errors.append("'%s' must hold the ids of lessons, each once" % key)
+			return []
+		ids.append(entry)
+	return ids
+
+
 func _moments(raw: Variant, key: String, errors: PackedStringArray) -> Array[String]:
 	var ids: Array[String] = []
 	if typeof(raw) != TYPE_ARRAY:
@@ -793,3 +818,14 @@ func _quoted(label: String) -> String:
 	if parts.size() == 2:
 		return "%s: '%s'" % [parts[0], parts[1]]
 	return "'%s'" % label
+
+
+# Version 18 keeps the lessons of the guide spark. An older game has heard
+# none; the guide greets it once and takes what it already knows as heard.
+func _upgrade_17_to_18(data: Dictionary) -> Dictionary:
+	data["lessons_seen"] = []
+	data["lessons_waiting"] = []
+	var peak: Variant = data.get("progress_peak")
+	data["guide_peak"] = peak if typeof(peak) in [TYPE_INT, TYPE_FLOAT] and float(peak) >= 1.0 else 1
+	data["guide_begun"] = false
+	return data

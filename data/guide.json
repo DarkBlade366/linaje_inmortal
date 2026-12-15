@@ -1,0 +1,347 @@
+{
+  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to) and, for a few, do (what the player must do before it goes on).",
+  "lessons": {
+    "inicio.valle": {
+      "kind": "explain", "when": "start", "priority": 1, "then": "inicio.arriba",
+      "lines": [
+        {"say": "Aquí estoy. Nadie más me ve, así que no hables en voz alta.", "at": "map:hall"},
+        {"say": "Este es tu valle. Arrástralo con un dedo; con dos, acércalo o gíralo.", "at": "map"},
+        {"say": "Todo lo que ves es de tu linaje. Lo que toques, lo puedes mirar de cerca.", "at": "map"}
+      ]
+    },
+    "inicio.arriba": {
+      "kind": "explain", "when": "chain", "priority": 1, "then": "inicio.camino",
+      "lines": [
+        {"say": "Arriba está lo que tiene la familia. Las piedras pagan mejoras, la deuda y las rupturas.", "at": "bar:stones"},
+        {"say": "Las hierbas curan heridas y preparan baños. Sin ellas, una lesión cuesta horas.", "at": "bar:herbs"},
+        {"say": "Las raíces de niebla solo crecen en las montañas. Ningún reino se rompe sin ellas.", "at": "bar:roots"},
+        {"say": "Las píldoras empujan una ruptura. Una ayuda; {forzado} la fuerzan, y eso se paga después.", "at": "bar:pills"},
+        {"say": "El puño es el poder de toda tu sangre. Tócalo cuando quieras saber quién pesa más.", "at": "bar:power"}
+      ]
+    },
+    "inicio.camino": {
+      "kind": "explain", "when": "chain", "priority": 1,
+      "lines": [
+        {"say": "Pero lo primero eres tú. Una llama débil no protege a nadie.", "at": "map:meditation"},
+        {"say": "Toca la sala de meditación. Ahí empieza el camino.", "at": "map:meditation", "do": "enter:cultivation"}
+      ]
+    },
+    "cultivo.pantalla": {
+      "kind": "explain", "when": "enter:cultivation", "priority": 4, "then": "cultivo.guiado",
+      "lines": [
+        {"say": "Esa barra es tu etapa. Cuando se llena, tu cuerpo se templa un poco más.", "at": "cultivation:qi_bar"},
+        {"say": "El qi entra solo, aunque cierres el juego. Hasta {horas_fuera} horas te espera.", "at": "cultivation:qi_bar"},
+        {"say": "Toca la velocidad si quieres saber qué la sube y qué la frena.", "at": "cultivation:speed"}
+      ]
+    },
+    "cultivo.guiado": {
+      "kind": "explain", "when": "chain", "priority": 4,
+      "lines": [
+        {"say": "Ahora, guíalo tú. Toca un punto del cuerpo para que el pulso empiece a correr.", "at": "cultivation:circuit", "do": "circuit:touch"},
+        {"say": "Toca cada punto justo cuando llegue la luz. A tiempo, el impulso crece.", "at": "cultivation:circuit", "do": "circuit:lap"},
+        {"say": "Ese anillo es tu impulso. Mientras arde, el qi entra mucho más deprisa.", "at": "cultivation:impulse"},
+        {"say": "Llénalo y se queda lleno durante tu primera hora del día. No hace falta tocar sin parar.", "at": "cultivation:impulse"},
+        {"say": "Si necesitas descanso, deja el dedo en el centro. Respira. Así también se avanza, más despacio.", "at": "cultivation:circuit"}
+      ]
+    },
+    "cultivo.detalles": {
+      "kind": "explain", "when": "again:cultivation", "priority": 4,
+      "lines": [
+        {"say": "En esa «i» están tu llama, tu fundamento y la marea del día.", "at": "cultivation:details"},
+        {"say": "Tu llama es tu voluntad. Cultivar bien la aviva, y con ella todo avanza más.", "at": "cultivation:details"},
+        {"say": "El fundamento es lo sólido de tu cultivo. Crece con el impulso alto y ayuda a romper el reino.", "at": "cultivation:details"},
+        {"say": "Y esa escalera es el camino entero. Mira hasta dónde llega. Yo ya lo recorrí una vez.", "at": "cultivation:path"}
+      ]
+    },
+    "cultivo.etapa": {
+      "kind": "whisper", "when": "stage_up", "priority": 5,
+      "lines": [{"say": "¿Lo sientes? Cada etapa abre algo. Te lo iré mostrando cuando llegue.", "at": ""}]
+    },
+    "cultivo.iluminacion": {
+      "kind": "whisper", "when": "insight", "priority": 5,
+      "lines": [{"say": "Una iluminación. Aprovéchala: no dura más que esta etapa.", "at": ""}]
+    },
+    "cultivo.cuello": {
+      "kind": "whisper", "when": "bottleneck", "priority": 5,
+      "lines": [{"say": "Un cuello de botella. A todos nos tocó alguno. Pasará con la etapa.", "at": ""}]
+    },
+    "cultivo.marea_buena": {
+      "kind": "whisper", "when": "tide_good", "priority": 5,
+      "lines": [{"say": "Hoy la marea del valle sube. Le llega a toda la familia, y mañana cambia.", "at": ""}]
+    },
+    "cultivo.marea_mala": {
+      "kind": "whisper", "when": "tide_bad", "priority": 5,
+      "lines": [{"say": "Hoy la marea del valle baja. Le pesa a toda la familia, y mañana cambia.", "at": ""}]
+    },
+    "mapa.edificio": {
+      "kind": "explain", "when": "card:building", "priority": 4,
+      "lines": [
+        {"say": "Cada edificio dice qué tiene y qué da.", "at": "card"},
+        {"say": "Este botón te lleva a donde se trabaja con él. Desde el mapa llegas a todo.", "at": "card:button"},
+        {"say": "Cierra la tarjeta tocando fuera, y el valle vuelve.", "at": "card"}
+      ]
+    },
+    "mapa.persona": {
+      "kind": "explain", "when": "card:person", "priority": 4,
+      "lines": [
+        {"say": "Esa es tu gente. Cada quien tiene su raíz, su lealtad, su fundamento y su lámpara.", "at": "card:medals"},
+        {"say": "La raíz no se elige: es cuánto qi aprovecha su cuerpo. Algunas aún no se han revelado.", "at": "card:medals"},
+        {"say": "Toca un medallón para saber qué significa. «Ver ficha» te lleva a todo lo demás.", "at": "card:button"}
+      ]
+    },
+    "mapa.lugares": {
+      "kind": "explain", "when": "places_menu", "priority": 4,
+      "lines": [
+        {"say": "Ese disco abre todos los lugares que ya conoces. Crecerá contigo.", "at": "nav:menu"},
+        {"say": "Y el de la izquierda siempre te devuelve al valle.", "at": "nav:back"}
+      ]
+    },
+    "familia.lista": {
+      "kind": "explain", "when": "enter:family", "priority": 4,
+      "lines": [
+        {"say": "{parientes} parientes llevan tu apellido. Algunos te quieren; otros aún no saben qué pensar de ti.", "at": "family:list"},
+        {"say": "Los mayores son más fuertes que tú. Los jóvenes, quizá algún día lo sean.", "at": "family:groups"},
+        {"say": "Lo que les pasa se ve en sus dibujos: heridas, peticiones, rachas. Toca a alguien.", "at": "family:list"}
+      ]
+    },
+    "familia.ficha": {
+      "kind": "explain", "when": "sheet", "priority": 4, "then": "familia.reconocer",
+      "lines": [
+        {"say": "Su ficha. Arriba, lo que es; debajo, lo que le pasa.", "at": "sheet:medals"},
+        {"say": "En Tarea ves a qué se dedica. En Carácter, cómo es por dentro.", "at": "sheet:tabs"},
+        {"say": "En Llama, lo que la ha subido o bajado. Su fuerza de verdad no se escribe en ningún sitio.", "at": "sheet:tabs"},
+        {"say": "Para verla tendrás que ir al Salón, o fijarte en cómo avanza.", "at": "sheet:tabs"}
+      ]
+    },
+    "familia.reconocer": {
+      "kind": "explain", "when": "chain", "priority": 4,
+      "lines": [
+        {"say": "Y esto es reconocer: alabar delante de todos lo que alguien hizo bien.", "at": "sheet:recognize"},
+        {"say": "Aviva su llama y su lealtad. Pero una vez al día, y nunca a quien reconociste ayer.", "at": "sheet:recognize"},
+        {"say": "Elige bien. Una palabra tuya pesa más de lo que crees.", "at": "sheet:recognize"}
+      ]
+    },
+    "familia.curar": {
+      "kind": "explain", "when": "injury", "priority": 2,
+      "lines": [
+        {"say": "Alguien se ha herido. Con una lesión se cultiva y se trabaja a la mitad durante {horas_lesion} horas.", "at": "heal"},
+        {"say": "Con {curar} hierbas se cura al momento. {lesiones} lesiones seguidas hacen caer una etapa.", "at": "heal"}
+      ]
+    },
+    "abre.salon": {
+      "kind": "explain", "when": "open:hall", "priority": 3,
+      "lines": [{"say": "Ya puedes entrar al Salón de las Lámparas. Ahí arde una lámpara por cada uno de los tuyos.", "at": "map:hall"}]
+    },
+    "salon.primera": {
+      "kind": "explain", "when": "enter:hall", "priority": 4,
+      "lines": [
+        {"say": "Ese fuego es el tuyo. Ahí nací yo de nuevo, aunque nadie más lo sepa.", "at": "hall:mine"},
+        {"say": "Una lámpara tenue, firme o viva dice cuánta llama tiene su dueño. Nada más exacto.", "at": "hall:legend"},
+        {"say": "Quien arde más de lo que aparenta llegará más lejos. Búscalo aquí.", "at": "hall:legend"},
+        {"say": "El Salón está tan dañado que el humo tapa las demás. Cuando puedas, repáralo.", "at": "hall:legend"}
+      ]
+    },
+    "salon.reparado": {
+      "kind": "explain", "when": "hall_repaired", "priority": 3,
+      "lines": [
+        {"say": "Mira: ya no hay humo. Ahora ves a toda tu sangre tal como arde.", "at": "map:hall"},
+        {"say": "Y tus mayores lo han visto. Quien cuida el Salón tiene más derecho a mandar.", "at": "map:hall"}
+      ]
+    },
+    "abre.valle": {
+      "kind": "explain", "when": "open:events", "priority": 3,
+      "lines": [
+        {"say": "El valle empieza a moverse. Pasarán cosas, y alguien tendrá que decidir: tú.", "at": "nav:menu"},
+        {"say": "En Sucesos las verás. En el Almacén, todo lo que guarda la familia.", "at": "nav:menu"}
+      ]
+    },
+    "valle.primera": {
+      "kind": "explain", "when": "enter:valley", "priority": 4,
+      "lines": [
+        {"say": "Tres pestañas: lo que pasa, los Shen y los edificios.", "at": "valley:tabs"},
+        {"say": "Los sucesos esperan. No hay prisa, pero si se juntan {sucesos}, no llega ninguno más.", "at": "valley:tabs"},
+        {"say": "Los Shen… tu familia les debe {deuda} piedras. Ellos no lo olvidan, y yo tampoco.", "at": "valley:shen"}
+      ]
+    },
+    "almacen.primera": {
+      "kind": "explain", "when": "enter:storage", "priority": 4,
+      "lines": [
+        {"say": "Aquí se guarda lo que la familia gana. Toca cada cosa y te dirá de dónde sale.", "at": "storage:tiles"},
+        {"say": "Esa es la deuda. Cada piedra que pagues es una cadena menos.", "at": "storage:debt"}
+      ]
+    },
+    "suceso.primero": {
+      "kind": "explain", "when": "event", "priority": 2,
+      "lines": [
+        {"say": "Algo ha pasado en el valle. Ese número dice cuántas cosas te esperan.", "at": "nav:menu"},
+        {"say": "Cada respuesta dice lo que arriesga. Ninguna es gratis; ninguna es del todo mala.", "at": "nav:menu"},
+        {"say": "Lo que decidas cambia la llama, la lealtad o tu trato con todos. Elige como cabeza de familia.", "at": "nav:menu"}
+      ]
+    },
+    "suceso.mercader": {
+      "kind": "whisper", "when": "merchant", "priority": 5,
+      "lines": [{"say": "Un mercader. Es la única forma de conseguir píldoras en este valle. Recuérdalo.", "at": ""}]
+    },
+    "avisos.primera": {
+      "kind": "explain", "when": "enter:notices", "priority": 4,
+      "lines": [
+        {"say": "Aquí queda todo lo que pasó, aunque no estuvieras mirando.", "at": "notices"},
+        {"say": "Lo que espera una decisión va primero. Las líneas con «›» te llevan a donde hay que actuar.", "at": "notices"}
+      ]
+    },
+    "historia.primera": {
+      "kind": "explain", "when": "story_moment", "priority": 3,
+      "lines": [
+        {"say": "Tu familia tiene algo que decirte. Está en Avisos, en Historia.", "at": "bar:notices"},
+        {"say": "Ábrelo cuando quieras. La historia no se va: te espera.", "at": "bar:notices"}
+      ]
+    },
+    "regreso.primero": {
+      "kind": "explain", "when": "return", "priority": 2,
+      "lines": [
+        {"say": "Volviste. Mientras no estabas, el valle siguió: tu gente cultivó y trabajó por ti.", "at": ""},
+        {"say": "Hasta {horas_fuera} horas cuentan. Más allá, el valle también descansa.", "at": ""}
+      ]
+    },
+    "porque.primero": {
+      "kind": "whisper", "when": "why_not", "priority": 5,
+      "lines": [{"say": "Cuando algo esté apagado, tócalo igual. Siempre te diré qué falta.", "at": ""}]
+    },
+    "abre.tareas": {
+      "kind": "explain", "when": "open:tasks", "priority": 3,
+      "lines": [
+        {"say": "Ya puedes mandar. Cada pariente puede trabajar en lugar de solo cultivar.", "at": "map:vein"},
+        {"say": "Toca la vena o los campos, o abre una ficha, y reparte el trabajo.", "at": "map:fields"}
+      ]
+    },
+    "familia.tareas": {
+      "kind": "explain", "when": "task_grid", "priority": 4,
+      "lines": [
+        {"say": "La vena da piedras. Los campos, hierbas. Cada edificio tiene puestos limitados.", "at": "sheet:tasks"},
+        {"say": "Las montañas dan hierbas y, a veces, raíces de niebla. Pero se puede volver herido.", "at": "sheet:tasks"},
+        {"say": "La guardia te acompaña ante los Shen. Enseñar acelera a quien va detrás. Cuidar el Salón, la lealtad.", "at": "sheet:tasks"},
+        {"say": "Quien trabaja cultiva a la mitad. Esa es la balanza que tendrás que llevar siempre.", "at": "sheet:tasks"}
+      ]
+    },
+    "familia.desobedece": {
+      "kind": "whisper", "when": "elder_refuses", "priority": 5,
+      "lines": [{"say": "No te obedece. Todavía. Hay maneras de ganárselo; pronto podrás verlas.", "at": ""}]
+    },
+    "abre.edificios": {
+      "kind": "explain", "when": "open:buildings", "priority": 3,
+      "lines": [
+        {"say": "Tus huesos ya aguantan. Es hora de que el valle también crezca.", "at": "map:vein"},
+        {"say": "Toca un edificio: si puede mejorar, verás el botón. Las piedras pagan.", "at": "map:vein"},
+        {"say": "Más nivel en la vena o los campos son más puestos. La sala de meditación sube el qi de todos.", "at": "map:meditation"},
+        {"say": "Y el Salón… repáralo pronto. Te lo agradecerán más de lo que dirán.", "at": "map:hall"}
+      ]
+    },
+    "abre.mayores": {
+      "kind": "explain", "when": "open:elders", "priority": 3,
+      "lines": [
+        {"say": "Ahora puedes ver tu autoridad: cuánto pesa tu palabra en la familia.", "at": "family:standing"},
+        {"say": "Cada mayor exige una cifra. Si no la alcanzas, trabaja a medias o ni te escucha.", "at": "family:standing"}
+      ]
+    },
+    "trato.primera": {
+      "kind": "explain", "when": "tab:dealing", "priority": 4,
+      "lines": [
+        {"say": "Esto es lo que exige y lo que tienes. Cada fila es una vía para acercarte.", "at": "sheet:dealing"},
+        {"say": "Conversa con quien te mira desde arriba. Una vez al día; cada {charlas} charlas, exige menos.", "at": "sheet:talk"},
+        {"say": "Hazle un favor: cura sus heridas o dale sus materiales, y te lo deberá.", "at": "sheet:dealing"},
+        {"say": "Supera su etapa, cumple lo que quiere… Cada mayor tiene su llave. Búscala.", "at": "sheet:dealing"}
+      ]
+    },
+    "trato.pacto": {
+      "kind": "explain", "when": "pact_shown", "priority": 4,
+      "lines": [
+        {"say": "Quiere la vena para sí. Dale tu palabra y exigirá menos.", "at": "sheet:pact"},
+        {"say": "Pero si un día le das otra tarea, la palabra se rompe. Y eso no se olvida.", "at": "sheet:pact"}
+      ]
+    },
+    "shen.arroyo": {
+      "kind": "explain", "when": "stream", "priority": 2,
+      "lines": [
+        {"say": "Los Shen han cortado el agua. Tus campos dan la mitad hasta que vuelva.", "at": "map:fields"},
+        {"say": "Paga, plántate o cava otro cauce, en Sucesos. Cada camino dice algo de ti a todo el valle.", "at": "nav:menu"}
+      ]
+    },
+    "abre.banos": {
+      "kind": "explain", "when": "open:baths", "priority": 3,
+      "lines": [
+        {"say": "Tu sangre ya corre fuerte. Un baño de hierbas la empuja aún más.", "at": "cultivation:bath"},
+        {"say": "{banio} hierbas: el qi sube durante {horas_banio} horas. También a tus parientes, desde su ficha.", "at": "cultivation:bath"},
+        {"say": "Y quien rompe el reino dentro del baño tiene más suerte. No lo olvides.", "at": "cultivation:bath"}
+      ]
+    },
+    "abre.informe": {
+      "kind": "explain", "when": "open:progress_report", "priority": 3,
+      "lines": [
+        {"say": "Ahora ves cómo avanza cada quien frente a lo que su raíz prometía.", "at": "family:list"},
+        {"say": "Quien va más rápido de lo esperado tiene una llama escondida. Cuida esa llama.", "at": "family:list"}
+      ]
+    },
+    "ruptura.pariente": {
+      "kind": "explain", "when": "kin_asks", "priority": 2,
+      "lines": [
+        {"say": "Alguien de tu sangre ha llegado al límite del reino y te pide lo necesario.", "at": "nav:menu"},
+        {"say": "Si se lo das, lo intenta al momento. Si falla, se pierden piedras y raíces.", "at": "nav:menu"},
+        {"say": "Si le haces esperar, cada día le pesa en la llama. Y a un mayor, más.", "at": "nav:menu"}
+      ]
+    },
+    "abre.preparacion": {
+      "kind": "explain", "when": "open:breakthrough_prep", "priority": 3,
+      "lines": [
+        {"say": "Se acerca tu primer límite. En Cultivo verás lo que pide la ruptura y lo que tienes.", "at": "cultivation:prep"},
+        {"say": "Faltan raíces de niebla: manda a alguien a las montañas desde ya.", "at": "map:mountains"},
+        {"say": "Las píldoras suben tu suerte. Con {forzado} o más, el paso es forzado y tu base queda débil.", "at": "cultivation:pills"}
+      ]
+    },
+    "abre.ruptura": {
+      "kind": "explain", "when": "open:breakthrough", "priority": 3,
+      "lines": [
+        {"say": "Tu cuerpo está completo. El qi ya no crecerá más en este reino.", "at": "cultivation:breakthrough"},
+        {"say": "Tu llama, tu fundamento y tu raíz deciden la suerte. El baño y las píldoras la empujan.", "at": "cultivation:breakthrough"},
+        {"say": "Si fallas, quedarás herido y perderás parte de las raíces, no el camino. Se puede volver a intentar.", "at": "cultivation:breakthrough"},
+        {"say": "Cuando estés listo, rompe. Del otro lado te espera algo que no ves desde aquí.", "at": "cultivation:breakthrough"}
+      ]
+    },
+    "shen.duelo": {
+      "kind": "explain", "when": "duel", "priority": 2,
+      "lines": [
+        {"say": "El heredero Shen exige su pago. Puedes pagar… o medirte en duelo.", "at": "nav:menu"},
+        {"say": "El duelo lo decide el poder, con algo de azar. Un baño y quien te apoye suman.", "at": "nav:menu"},
+        {"say": "Perder no te mata. Pero la deuda sigue, y el valle entero lo verá.", "at": "nav:menu"}
+      ]
+    },
+    "ruptura.fallida": {
+      "kind": "explain", "when": "breakthrough_lost", "priority": 2,
+      "lines": [
+        {"say": "Duele, lo sé. Yo también caí más de una vez.", "at": ""},
+        {"say": "Cúrate, reúne de nuevo y vuelve. El límite sigue ahí esperándote.", "at": ""}
+      ]
+    },
+    "ruptura.lograda": {
+      "kind": "explain", "when": "breakthrough_won", "priority": 2,
+      "lines": [
+        {"say": "Lo has roto. Ya no eres de los que miran el camino desde abajo.", "at": ""},
+        {"say": "Cada reino pide su propio fundamento. Empieza de nuevo, con más fuerza.", "at": ""},
+        {"say": "Hay cosas que aún no puedo mostrarte. Pero ya no eres la llama débil del funeral.", "at": ""}
+      ]
+    },
+    "reino.nuevo": {
+      "kind": "explain", "when": "realm", "priority": 3,
+      "lines": [
+        {"say": "{reino}. Mira tu camino: cada etapa de aquí abre algo distinto.", "at": "cultivation:path"},
+        {"say": "Te avisaré de lo importante cuando llegue. Lo demás, descúbrelo tú.", "at": "cultivation:path"}
+      ]
+    },
+    "vuelta.antigua": {
+      "kind": "explain", "when": "old_game", "priority": 1,
+      "lines": [
+        {"say": "Me has oído antes, aunque no lo supieras. Desde hoy te hablaré en voz alta.", "at": ""},
+        {"say": "Si quieres oír de nuevo lo que te digo, búscame en el menú.", "at": ""}
+      ]
+    }
+  }
+}

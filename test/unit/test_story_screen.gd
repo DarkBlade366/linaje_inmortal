@@ -60,6 +60,11 @@ func test_each_page_shows_its_own_picture_and_a_touch_on_the_last_ends_it() -> v
 	var shown: Array[String] = []
 	for page in 7:
 		shown.append(screen.picture.picture)
+		if page == 5:
+			# At night each touch first moves on what the spark says.
+			for line in screen.picture.spark_lines.size():
+				_click(false)
+				assert_eq(screen.picture.picture, "night", "the page waits while the spark speaks")
 		if page < 6:
 			_click(false)
 	assert_eq(shown, ["funeral", "hall_heir", "hall", "qi_lamp", "old_lamp", "night", "shen_messenger"])

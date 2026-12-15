@@ -872,7 +872,7 @@ func task_refusal_words(task: int) -> String:
 	if why == TaskRules.Refusal.ELDER_REFUSES:
 		return _task_advice(member)
 	if why == TaskRules.Refusal.NO_SLOT:
-		return "No quedan puestos en esa tarea: mejora su edificio en Sucesos para tener más."
+		return "No quedan puestos en esa tarea: mejora su edificio (tócalo en el valle, o en Sucesos › Edificios) para tener más."
 	return Words.refusal(why)
 
 

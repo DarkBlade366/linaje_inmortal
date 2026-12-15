@@ -100,8 +100,8 @@ func _process(delta: float) -> void:
 	_text.modulate.a = _fade
 
 
-## A touch or a click anywhere but on "Saltar" turns the page, when the finger
-## or the button is lifted.
+## A touch or a click anywhere but on "Saltar" moves the story on (touch()),
+## when the finger or the button is lifted.
 func _gui_input(event: InputEvent) -> void:
 	var lifted := false
 	if event is InputEventMouseButton:
@@ -111,13 +111,23 @@ func _gui_input(event: InputEvent) -> void:
 		lifted = not (event as InputEventScreenTouch).pressed
 	if lifted:
 		accept_event()
-		advance()
+		touch()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
-		advance()
+		touch()
+
+
+## A touch on the story: first it moves on what the spark says, if it is
+## speaking on this page; then it turns the page.
+func touch() -> void:
+	if _done:
+		return
+	if picture.take_touch():
+		return
+	advance()
 
 
 func page_number() -> int:

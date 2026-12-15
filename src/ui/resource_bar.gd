@@ -21,6 +21,7 @@ const KINDS: Array[String] = ["stones", "herbs", "roots", "pills"]
 signal power_pressed
 
 var _amounts: Dictionary[String, Label] = {}
+var _chips: Dictionary[String, Control] = {}
 ## The power of the whole force, last of the chips, with the fist of Power:
 ## a touch opens its ranking.
 var power_chip: Button
@@ -51,6 +52,12 @@ func _init() -> void:
 		power_chip.add_theme_stylebox_override(state, glass)
 	power_chip.pressed.connect(func() -> void: power_pressed.emit())
 	row.add_child(power_chip)
+
+
+## The chip of a kind ("stones", "herbs", "roots", "pills" or "power"), or
+## null: the guide spark points at it.
+func chip(kind: String) -> Control:
+	return power_chip if kind == "power" else _chips.get(kind)
 
 
 ## The amount of each kind in [param state], as the bar writes it.
@@ -103,6 +110,7 @@ func amount_text(kind: String) -> String:
 
 func _chip(kind: String) -> PanelContainer:
 	var chip := PanelContainer.new()
+	_chips[kind] = chip
 	chip.custom_minimum_size = Vector2(0, CHIP_HEIGHT)
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_theme_stylebox_override("panel", _glass())

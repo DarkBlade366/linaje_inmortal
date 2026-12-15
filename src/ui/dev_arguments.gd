@@ -23,6 +23,7 @@ extends RefCounted
 ##   --map-card=storehouse             with --place=map, open that building's card
 ##   --map-person=0                    with --place=map, open that person's card (0 you)
 ##   --map-menu                        with --place=map, unfold the round menu
+##   --no-guide                        the guide spark says nothing
 
 var save_folder: String = ""
 var shot_path: String = ""
@@ -48,6 +49,8 @@ var map_card: String = ""
 ## The person whose card the map opens (0 the player), or -1.
 var map_person: int = -1
 var map_menu: bool = false
+## The guide spark stays silent.
+var no_guide: bool = false
 ## Hours the game behaves as if it had been closed, before showing it.
 var away_hours: float = 0.0
 ## Opens the list of notices.
@@ -102,6 +105,8 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.map3d = "default"
 		elif argument == "--map-menu":
 			parsed.map_menu = true
+		elif argument == "--no-guide":
+			parsed.no_guide = true
 		elif argument == "--notices":
 			parsed.notices = true
 		elif argument == "--notice-open":

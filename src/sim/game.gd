@@ -844,6 +844,25 @@ func now() -> float:
 
 ## What the notices compare from one moment to the next. Relatives asking to
 ## break through count only once breaking through is open.
+## The numbers the guide spark reads out ({key} in data/guide.json), from the
+## rules and the state, so its words never fall behind the numbers.
+func guide_values() -> Dictionary:
+	return {
+		"parientes": state.family.size(),
+		"curar": roundi(heal_cost()),
+		"banio": roundi(bath_cost()),
+		"horas_banio": roundi(bath_seconds() / 3600.0),
+		"horas_fuera": roundi(_rules.offline_cap_seconds / 3600.0),
+		"horas_lesion": roundi(_rules.injury_duration_seconds / 3600.0),
+		"lesiones": _rules.injury_streak_to_drop_stage,
+		"forzado": _rules.forced_from_pills,
+		"sucesos": _event_rules.max_waiting,
+		"deuda": roundi(state.debt),
+		"charlas": authority_rules().talks_per_step,
+		"reino": _table.realm(state.character.realm_order).name,
+	}
+
+
 func notice_marks() -> Dictionary:
 	var asking: Array[int] = []
 	if is_open(Unlocks.Feature.BREAKTHROUGH):

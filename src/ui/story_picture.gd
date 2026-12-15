@@ -363,7 +363,7 @@ func _move_spark() -> void:
 				_line_at = NIGHT_FIRST_LINE_AT
 			if _spark_started and not spark.speaking and _next_line < spark_lines.size() \
 					and seconds >= _line_at:
-				spark.say(spark_lines[_next_line])
+				spark.say(spark_lines[_next_line], INF)
 				_next_line += 1
 
 
@@ -379,6 +379,31 @@ func _sound() -> void:
 
 func _exit_tree() -> void:
 	SoundBoard.ambient("", 0.0)
+
+
+## A touch on the page, for what the spark says: each line stays until a
+## touch moves it on, so it can be read at ease. Returns true when the touch
+## was for the spark (the page must not turn); false once its last line is
+## out, or on a page where it says nothing.
+func take_touch() -> bool:
+	if picture != "night" or spark_lines.is_empty() or spark == null:
+		return false
+	if not _spark_started:
+		# Not out yet: it comes out now and speaks right away.
+		seconds = maxf(seconds, NIGHT_SPARK_AT)
+		_move_spark()
+	if _next_line >= spark_lines.size():
+		return false
+	if spark.speaking:
+		spark.hush()
+	spark.say(spark_lines[_next_line], INF)
+	_next_line += 1
+	return true
+
+
+## How many of the spark's lines have been said on this page.
+func lines_said() -> int:
+	return _next_line
 
 
 func _on_hushed() -> void:

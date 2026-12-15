@@ -50,6 +50,9 @@ var flying: bool = false
 var brightness: float = REST
 
 var _clock: float = 0.0
+# The flame has been put in its little world at least once (before that its
+# place cannot be read back).
+var _put := false
 var _line_left: float = 0.0
 var _from: Vector2
 var _to: Vector2
@@ -88,6 +91,7 @@ func say(text: String, seconds: float = -1.0) -> void:
 	speaking = true
 	_fit_line()
 	_line_left = seconds if seconds > 0.0 else line_seconds(text)
+	# INF: the line stays until hush() (a touch moves it on).
 	_place_line()
 
 
@@ -107,7 +111,7 @@ func hush() -> void:
 
 ## Where the spark's flame is drawn on screen now, bob and all.
 func drawn_point() -> Vector2:
-	if camera == null or not camera.is_inside_tree():
+	if not _can_project() or not _put:
 		return point
 	return camera.unproject_position(spark.position)
 
@@ -136,11 +140,12 @@ func _process(delta: float) -> void:
 
 
 func _put_spark() -> void:
-	if camera == null or not camera.is_inside_tree():
+	if not _can_project():
 		return
 	var bob := Vector2(sin(_clock * BOB_SPEED * 0.6) * BOB * 0.5,
 			sin(_clock * BOB_SPEED) * BOB)
 	spark.position = camera.project_position(point + bob, DEPTH)
+	_put = true
 
 
 func _shine(amount: float) -> void:
@@ -153,6 +158,11 @@ func _shine(amount: float) -> void:
 
 ## Keeps the line beside the spark, inside the screen and never over it: to
 ## its right, else its left, else under it, else above.
+# The spark's own little world can be drawn: a camera in it and some room.
+func _can_project() -> bool:
+	return camera != null and camera.is_inside_tree() and stage.size.x > 0 and stage.size.y > 0
+
+
 func _place_line() -> void:
 	var at := drawn_point()
 	line_box.reset_size()

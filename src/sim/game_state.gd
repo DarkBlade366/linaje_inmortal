@@ -75,6 +75,14 @@ var family_name: String = ""
 var begun: bool = true
 ## The highest point of the path the player has reached (see [Unlocks]).
 var progress_peak: int = 1
+## The lessons of the guide spark already heard, and those waiting their turn
+## (GuideBook keeps them).
+var lessons_seen: Array[String] = []
+var lessons_waiting: Array[String] = []
+## How far up the path the guide has looked, to tell what opened since.
+var guide_peak: int = 1
+## False for a game kept before the spark spoke, until it is greeted.
+var guide_begun: bool = true
 ## Moment of the last save, in seconds since 1970 (UTC). 0 for a new game.
 var saved_at: float = 0.0
 ## What the game has told the player, oldest first (Notices keeps them).

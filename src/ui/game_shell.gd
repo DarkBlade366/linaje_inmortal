@@ -4,6 +4,7 @@ extends VBoxContainer
 ## and the round buttons on the map that move between places. Time passes
 ## here, whichever place is on screen.
 
+const GUIDE_FILE := "res://data/guide.json"
 const PLACE_CULTIVATION := "cultivation"
 const PLACE_FAMILY := "family"
 const PLACE_HALL := "hall"
@@ -66,6 +67,11 @@ var path_sheet: PathSheet
 var notice_toast: NoticeToast
 ## The line that says why a dimmed button cannot be pressed.
 var why_not: WhyNot
+## The guide spark and what it has to tell (data/guide.json).
+var guide: GuideDirector
+var guide_book: GuideBook
+## Whether the guide speaks at all (off with --no-guide, for pictures and tries).
+var guide_on := true
 # The notices the list was last drawn with, to draw it again when more come.
 var _notices_seen_id := 0
 # Who is in the family and as what: when it changes, its places are built again.
@@ -194,10 +200,56 @@ func _ready() -> void:
 	_open_places()
 	nav.closed_place_touched.connect(_on_closed_place)
 	nav.place_chosen.connect(_on_place_chosen)
+	_add_guide(stage)
 	var first := PLACE_MAP if start_place == PLACE_VALLEY else start_place
 	nav.choose(first if nav.is_open(first) else PLACE_MAP)
 	resources.show_state(_game.state)
 	resources.show_power(_game.family_power())
+
+
+# The guide spark over everything of the game but the panels: it greets a game
+# kept before it spoke, and starts a new game with its first lessons.
+func _add_guide(stage: Control) -> void:
+	guide_book = GuideBook.new(GuideLessons.load_from_file(GUIDE_FILE), _game.state)
+	guide = GuideDirector.new()
+	guide.book = guide_book
+	guide.values = _game.guide_values
+	guide.finder = guide_target
+	guide.may_speak = _guide_may_speak
+	guide.fits = _guide_fits
+	guide.visible = guide_on
+	stage.add_child(guide)
+	guide.set_process(guide_on)
+	if not _game.state.guide_begun:
+		guide_book.begin_old_game(_rules, Unlocks.peak_of(_game.state))
+	else:
+		guide_book.happen("start")
+	guide_book.catch_up(_rules, Unlocks.peak_of(_game.state))
+
+
+## Where what a line of the guide points at is, in the guide's space, or an
+## empty Rect2 when it is not on screen now.
+func guide_target(target: String) -> Rect2:
+	var control: Control = null
+	var parts := target.split(":")
+	match parts[0]:
+		"bar":
+			control = message_button if parts[1] == "notices" else resources.chip(parts[1])
+		"nav":
+			control = nav.menu if parts[1] == "menu" else back_button
+	if control == null or not control.is_visible_in_tree():
+		return Rect2()
+	var rect := control.get_global_rect()
+	rect.position -= guide.get_global_rect().position
+	return rect
+
+
+func _guide_may_speak() -> bool:
+	if _panel.is_open() or not _telling.is_empty() or path_sheet.visible or notice_board.visible:
+		return false
+	if other_cover.is_valid() and bool(other_cover.call()):
+		return false
+	return is_visible_in_tree() and not _game.is_blocked()
 
 
 ## Closes the place on screen and shows the valley's map.
@@ -265,6 +317,28 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
+# A first visit to a place brings its lesson; a later one, the lesson kept
+# for the second visit.
+func _guide_entered(place: String) -> void:
+	if guide_book == null:
+		return
+	var first := guide_book.lessons.coming_with("enter:" + place)
+	var heard := true
+	for id in first:
+		heard = heard and guide_book.was_heard(id)
+	if not guide_book.happen(("again:" if heard and not first.is_empty() else "enter:") + place).is_empty():
+		guide.soon()
+
+
+# A lesson of a first (or second) visit is told only in that place.
+func _guide_fits(id: String) -> bool:
+	var told := guide_book.lessons.lesson(id)
+	for prefix: String in ["enter:", "again:"]:
+		if told.when.begins_with(prefix):
+			return nav.current() == told.when.trim_prefix(prefix)
+	return true
+
+
 ## One frame of play: time passes for everyone and the place on screen shows it.
 func advance(delta: float) -> void:
 	if _game.is_blocked():
@@ -272,6 +346,8 @@ func advance(delta: float) -> void:
 	var report := _game.tick(delta)
 	cultivation.show_tick(report, delta)
 	_open_places()
+	if guide_book != null:
+		guide_book.catch_up(_rules, Unlocks.peak_of(_game.state))
 	_keep_up_with_family()
 	var waiting := _game.events().size()
 	if _events_waiting >= 0 and (waiting > _events_waiting or report.events_appeared > 0):
@@ -395,6 +471,10 @@ func _on_place_chosen(id: String) -> void:
 	why_not.hush()
 	_stage.move_child(notice_board, -1)
 	_stage.move_child(path_sheet, -1)
+	if guide != null:
+		_stage.move_child(guide, -1)
+		guide.done("enter:" + id)
+		_guide_entered(id)
 	_show_nav()
 	# The pulse does not go on by itself while the player looks elsewhere.
 	if id != PLACE_CULTIVATION and cultivation.runner != null:

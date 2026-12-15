@@ -1,0 +1,181 @@
+extends GutTest
+## The guide spark on screen: it tells what waits one lesson at a time, line
+## by line with a touch, rings what each line is about, never over a panel,
+## leaves room between lessons, lets a line wait for the player's own touch,
+## and a skipped lesson is heard.
+
+var guide: GuideLessons
+var state: GameState
+var book: GuideBook
+var director: GuideDirector
+var speak := true
+var boxes := {}
+
+
+func before_each() -> void:
+	guide = GuideLessons.load_from_file("res://data/guide.json")
+	state = GameState.new()
+	book = GuideBook.new(guide, state)
+	director = GuideDirector.new()
+	director.size = Vector2(720, 1280)
+	director.book = book
+	director.values = func() -> Dictionary: return {"forzado": 2, "parientes": 11}
+	speak = true
+	boxes = {"bar:stones": Rect2(20, 14, 80, 40)}
+	director.finder = func(target: String) -> Rect2: return boxes.get(target, Rect2())
+	director.may_speak = func() -> bool: return speak
+	add_child_autofree(director)
+
+
+func _wait(seconds: float) -> void:
+	director._process(seconds)
+
+
+func _lift() -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = false
+	director._gui_input(click)
+
+
+func test_it_waits_a_moment_then_tells_what_waits() -> void:
+	book.happen("start")
+	_wait(0.1)
+	assert_eq(director.telling(), "", "the place settles first")
+	_wait(GuideDirector.FIRST_WAIT)
+	assert_eq(director.telling(), "inicio.valle")
+	assert_eq(director.line_index(), 0)
+	assert_eq(director.line_text(), guide.lesson("inicio.valle").lines[0])
+	assert_true(director.spark.visible)
+
+
+func test_a_touch_moves_on_line_by_line_and_the_last_ends_the_lesson() -> void:
+	director.tell("inicio.valle")
+	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_STOP, "the touch that moves on does not press the game")
+	_lift()
+	assert_eq(director.line_index(), 1)
+	_lift()
+	_lift()
+	assert_eq(director.telling(), "", "three lines, three touches")
+	assert_true(book.was_heard("inicio.valle"))
+	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the game is the player's again")
+	assert_false(director.spark.visible)
+
+
+func test_a_line_stays_until_touched() -> void:
+	director.tell("inicio.valle")
+	director.spark._process(120.0)
+	assert_eq(director.line_index(), 0)
+	assert_true(director.spark.speaking)
+
+
+func test_its_chain_follows_right_away_and_the_numbers_are_filled() -> void:
+	book.happen("start")
+	_wait(GuideDirector.FIRST_WAIT + 0.1)
+	for line in 3:
+		_lift()
+	_wait(0.01)
+	assert_eq(director.telling(), "inicio.arriba", "no gap inside a chain")
+	assert_eq(director.marked_rect(), Rect2(20, 14, 80, 40), "the stones' chip is ringed")
+	for line in 3:
+		_lift()
+	assert_string_contains(director.line_text(), "2 la fuerzan", "{forzado} read from the game")
+
+
+func test_with_nothing_to_point_at_it_floats_and_rings_nothing() -> void:
+	director.tell("inicio.valle")
+	assert_eq(director.marked_rect(), Rect2())
+
+
+func test_a_skipped_lesson_is_heard_and_its_chain_still_comes() -> void:
+	director.tell("inicio.valle")
+	director.skip_button.pressed.emit()
+	assert_eq(director.telling(), "")
+	assert_true(book.was_heard("inicio.valle"))
+	_wait(0.01)
+	assert_eq(director.telling(), "inicio.arriba")
+
+
+func test_it_leaves_room_between_lessons() -> void:
+	book.happen("enter:hall")
+	book.happen("enter:storage")
+	director.tell(book.take())
+	director.skip()
+	_wait(GuideDirector.GAP_SECONDS - 1.0)
+	assert_eq(director.telling(), "")
+	_wait(1.1)
+	assert_eq(director.telling(), "almacen.primera")
+
+
+func test_it_never_speaks_over_a_panel() -> void:
+	book.happen("start")
+	speak = false
+	_wait(60.0)
+	assert_eq(director.telling(), "")
+	speak = true
+	_wait(0.1)
+	assert_eq(director.telling(), "inicio.valle")
+
+
+func test_a_line_that_asks_waits_for_the_players_own_touch() -> void:
+	director.tell("cultivo.guiado")
+	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the touch is for the body, not for the spark")
+	_lift()
+	assert_eq(director.line_index(), 0, "a touch elsewhere does not move it on")
+	director.done("circuit:lap")
+	assert_eq(director.line_index(), 0, "not what it asks")
+	director.done("circuit:touch")
+	assert_eq(director.line_index(), 1)
+	_wait(GuideDirector.ACTION_WAIT + 0.1)
+	assert_eq(director.line_index(), 2, "after a while it goes on alone")
+	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_STOP)
+
+
+func test_a_whisper_goes_on_its_own_and_lets_the_game_be() -> void:
+	director.tell("cultivo.iluminacion")
+	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_false(director.skip_button.visible)
+	director.spark._process(GuideSpark.line_seconds(director.line_text()) + 0.1)
+	assert_eq(director.telling(), "")
+	assert_true(book.was_heard("cultivo.iluminacion"))
+
+
+func test_switched_off_only_a_decision_is_told() -> void:
+	director.enabled = false
+	book.happen("enter:hall")
+	_wait(GuideDirector.FIRST_WAIT + 0.1)
+	assert_eq(director.telling(), "")
+	book.happen("injury")
+	_wait(0.1)
+	assert_eq(director.telling(), "familia.curar")
+
+
+func test_a_lesson_that_does_not_fit_now_keeps_waiting() -> void:
+	director.fits = func(id: String) -> bool: return id != "salon.primera"
+	book.happen("enter:hall")
+	book.happen("enter:storage")
+	_wait(GuideDirector.FIRST_WAIT + 0.1)
+	assert_eq(director.telling(), "almacen.primera")
+	assert_true(state.lessons_waiting.has("salon.primera"))
+
+
+func test_the_first_lesson_of_the_game_darkens_the_rest_and_the_others_do_not() -> void:
+	director.tell("inicio.valle")
+	assert_true(director.veiled())
+	director.skip()
+	director.tell("inicio.arriba")
+	assert_false(director.veiled())
+
+
+func test_the_ring_follows_what_moves() -> void:
+	director.tell("inicio.arriba")
+	boxes["bar:stones"] = Rect2(200, 300, 80, 40)
+	_wait(0.016)
+	assert_eq(director.marked_rect(), Rect2(200, 300, 80, 40))
+
+
+func test_it_chimes_when_it_comes() -> void:
+	var board := SoundBoard.new()
+	add_child_autofree(board)
+	director.tell("inicio.valle")
+	assert_true(board.heard.has("spark_chime"))

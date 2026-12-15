@@ -1,0 +1,258 @@
+extends GutTest
+## The lessons of the guide spark (data/guide.json) and the book that keeps
+## which were heard and which wait: what comes next, never twice, kept in the
+## save, and an older game greeted once without a flood.
+
+const FOLDER := "user://test_guide_lessons/"
+
+var guide: GuideLessons
+var rules: GameRules
+var state: GameState
+var book: GuideBook
+
+
+func before_each() -> void:
+	guide = GuideLessons.load_from_file("res://data/guide.json")
+	rules = GameRules.load_from_file("res://data/rules.json")
+	state = GameState.new()
+	book = GuideBook.new(guide, state)
+
+
+func _game() -> Game:
+	if DirAccess.dir_exists_absolute(FOLDER):
+		TestFolders.clear(FOLDER)
+	var game := Game.new(RealmTable.load_from_file("res://data/mortal_plane.json"), rules,
+		FamilyRules.load_from_file("res://data/family.json"), NameLists.load_from_file("res://data/names.json"),
+		TaskRules.load_from_file("res://data/tasks.json"), BuildingRules.load_from_file("res://data/buildings.json"),
+		FlameRules.load_from_file("res://data/flame.json"), PowerRules.load_from_file("res://data/power.json"),
+		AuthorityRules.load_from_file("res://data/authority.json"), EventRules.load_from_file("res://data/events.json"),
+		ChapterRules.load_from_file("res://data/chapter.json"), SaveStore.new(FOLDER), FixedClock.new(), FixedDice.new(), SeededDice.new(1))
+	game.start()
+	return game
+
+
+func after_all() -> void:
+	if DirAccess.dir_exists_absolute(FOLDER):
+		TestFolders.clear(FOLDER)
+		DirAccess.remove_absolute(FOLDER)
+
+
+# --- the file ---------------------------------------------------------------------
+
+func test_the_file_reads_without_errors() -> void:
+	assert_eq(guide.errors, PackedStringArray())
+	assert_gt(guide.order.size(), 40)
+
+
+func test_every_line_fits_once_its_numbers_are_filled() -> void:
+	var values := _game().guide_values()
+	for id in guide.order:
+		for line in guide.lesson(id).lines:
+			var filled := GuideLessons.fill(line, values)
+			assert_false(filled.contains("{"), "%s: every number is filled: %s" % [id, filled])
+			assert_lte(filled.length(), GuideLessons.MAX_LETTERS, "%s: %s" % [id, filled])
+
+
+func test_the_numbers_come_from_the_rules() -> void:
+	var game := _game()
+	var values := game.guide_values()
+	assert_eq(values["parientes"], game.state.family.size())
+	assert_eq(values["curar"], 5, "tasks.json heal_cost_herbs")
+	assert_eq(values["horas_fuera"], 8, "rules.json offline cap_hours")
+	assert_eq(values["forzado"], 2)
+	assert_eq(values["reino"], "Temple del Cuerpo")
+	assert_string_contains(GuideLessons.fill(guide.lesson("familia.curar").lines[1], values), "Con 5 hierbas")
+
+
+func test_every_part_that_opens_after_the_start_has_its_lesson() -> void:
+	for feature: int in Unlocks.Feature.values():
+		var key := Unlocks.KEYS[feature]
+		if rules.unlock_progress[feature] <= 1:
+			assert_eq(guide.coming_with("open:" + key).size(), 0, "%s is open from the start: the first launch tells it" % key)
+		else:
+			assert_eq(guide.coming_with("open:" + key).size(), 1, "%s opens later and is told then" % key)
+
+
+func test_the_first_launch_is_one_chain() -> void:
+	assert_eq(guide.coming_with("start"), ["inicio.valle"] as Array[String])
+	assert_eq(guide.lesson("inicio.valle").then, "inicio.arriba")
+	assert_eq(guide.lesson("inicio.arriba").then, "inicio.camino")
+	for id in guide.order:
+		if guide.lesson(id).when == "chain":
+			var told_after := false
+			for other in guide.order:
+				told_after = told_after or guide.lesson(other).then == id
+			assert_true(told_after, "%s only comes after another, so another must lead to it" % id)
+
+
+func test_a_whisper_says_one_line_and_waits_for_nothing() -> void:
+	for id in guide.order:
+		var told := guide.lesson(id)
+		if told.kind == GuideLessons.Kind.WHISPER:
+			assert_eq(told.lines.size(), 1, id)
+			assert_eq(told.actions[0], "", id)
+		assert_lte(told.lines.size(), 5, "%s: never more than five lines" % id)
+
+
+func test_the_cultivation_is_learned_with_the_finger() -> void:
+	var told := guide.lesson("cultivo.guiado")
+	assert_eq(told.actions[0], "circuit:touch")
+	assert_eq(told.actions[1], "circuit:lap")
+
+
+func test_a_broken_file_says_what_is_wrong_and_does_not_crash() -> void:
+	var broken := GuideLessons.from_dict({"lessons": {
+		"a": {"kind": "shout", "when": "start", "priority": 1, "lines": [{"say": "Hola."}]},
+		"b": {"kind": "explain", "when": "open:flying", "priority": 1, "lines": [{"say": "Hola."}]},
+		"c": {"kind": "explain", "when": "start", "priority": 9, "lines": [{"say": "Hola."}]},
+		"d": {"kind": "explain", "when": "start", "priority": 1, "lines": []},
+		"e": {"kind": "whisper", "when": "insight", "priority": 5, "lines": [{"say": "Uno."}, {"say": "Dos."}]},
+		"f": {"kind": "explain", "when": "start", "priority": 1, "then": "nobody", "lines": [{"say": "  "}]},
+		"g": {"kind": "explain", "when": "enter:moon", "priority": 4, "lines": [{"say": "Hola."}]},
+		"h": {"kind": "explain", "when": "start", "priority": 1, "then": "nobody", "lines": [{"say": "Hola."}]},
+	}})
+	assert_eq(broken.errors.size(), 8, "\n".join(broken.errors))
+	assert_eq(broken.order, ["h"] as Array[String], "only the sound one is kept")
+	assert_eq(GuideLessons.from_dict({}).errors.size(), 1)
+	assert_eq(GuideLessons.load_from_file("res://nothing.json").errors.size(), 1)
+
+
+func test_a_key_with_no_value_stays_to_be_found() -> void:
+	assert_eq(GuideLessons.fill("Con {curar} y {nada}.", {"curar": 5}), "Con 5 y {nada}.")
+
+
+# --- the book -----------------------------------------------------------------------
+
+func test_a_new_game_starts_with_the_first_launch_and_its_chain() -> void:
+	assert_eq(book.happen("start"), ["inicio.valle"] as Array[String])
+	assert_eq(book.take(), "inicio.valle")
+	assert_eq(book.take(), "", "nothing else waits")
+	book.done("inicio.valle")
+	assert_eq(book.take(), "inicio.arriba", "its chain comes right after")
+	book.done("inicio.arriba")
+	assert_eq(book.take(), "inicio.camino")
+	book.done("inicio.camino")
+	assert_false(book.has_waiting())
+
+
+func test_a_lesson_heard_or_waiting_does_not_come_again() -> void:
+	book.happen("enter:hall")
+	assert_eq(book.happen("enter:hall"), [] as Array[String], "already waiting")
+	book.done(book.take())
+	assert_eq(book.happen("enter:hall"), [] as Array[String], "already heard")
+	assert_true(book.was_heard("salon.primera"))
+
+
+func test_the_most_urgent_comes_first_and_equals_in_their_order() -> void:
+	book.happen("enter:storage")
+	book.happen("enter:hall")
+	book.happen("injury")
+	book.happen("insight")
+	assert_eq(book.waiting(), ["familia.curar", "almacen.primera", "salon.primera", "cultivo.iluminacion"] as Array[String])
+	assert_eq(book.take(), "familia.curar", "a decision before a first visit")
+	assert_eq(book.take(), "almacen.primera", "first come, first told")
+
+
+func test_a_chain_comes_before_anything_else_waiting() -> void:
+	book.happen("injury")
+	book.happen("sheet")
+	assert_eq(book.take(), "familia.curar")
+	book.done("familia.curar")
+	assert_eq(book.take(), "familia.ficha")
+	book.happen("event")
+	book.done("familia.ficha")
+	assert_eq(book.take(), "familia.reconocer", "the chain before the new decision")
+	assert_eq(book.take(), "suceso.primero")
+
+
+func test_with_the_guide_off_only_what_asks_for_a_decision_comes() -> void:
+	book.happen("enter:hall")
+	book.happen("insight")
+	assert_false(book.has_waiting(true))
+	assert_eq(book.take(true), "")
+	book.happen("kin_asks")
+	assert_eq(book.take(true), "ruptura.pariente")
+	assert_eq(book.waiting().size(), 2, "the rest still waits for when it is switched on")
+
+
+func test_what_the_player_already_did_is_not_explained() -> void:
+	book.happen("tab:dealing")
+	book.used("tab:dealing")
+	assert_false(book.has_waiting())
+	assert_true(book.was_heard("trato.primera"))
+	book.used("pact_shown")
+	assert_eq(book.happen("pact_shown"), [] as Array[String])
+
+
+func test_what_opens_is_told_once_even_when_several_open_at_once() -> void:
+	assert_eq(book.catch_up(rules, 1), [] as Array[String], "nothing new at the start")
+	var opened := book.catch_up(rules, 3)
+	assert_eq(opened, ["abre.salon", "abre.tareas", "abre.valle"] as Array[String], "stage 2 and 3 at once, as when coming back")
+	assert_eq(state.guide_peak, 3)
+	assert_eq(book.catch_up(rules, 3), [] as Array[String])
+	assert_eq(book.catch_up(rules, 2), [] as Array[String], "dropping a stage opens nothing")
+	assert_eq(book.catch_up(rules, 9).size(), 6, "buildings to the breakthrough")
+
+
+func test_heard_lists_them_in_the_order_of_the_file() -> void:
+	book.happen("enter:hall")
+	book.happen("start")
+	book.done("salon.primera")
+	book.done("inicio.valle")
+	assert_eq(book.heard(), ["inicio.valle", "salon.primera"] as Array[String])
+
+
+func test_an_older_game_is_greeted_once_without_a_flood() -> void:
+	state.guide_begun = false
+	book.begin_old_game(rules, 4)
+	assert_true(state.guide_begun)
+	assert_eq(book.waiting(), ["vuelta.antigua"] as Array[String], "a single greeting")
+	assert_true(book.was_heard("inicio.valle"), "the start is known")
+	assert_true(book.was_heard("salon.primera"), "the places are known")
+	assert_true(book.was_heard("abre.edificios"), "what is open is known")
+	assert_false(book.was_heard("abre.mayores"), "what opens later is still told")
+	assert_false(book.was_heard("ruptura.pariente"), "a decision is still explained")
+	assert_eq(book.catch_up(rules, 5), ["abre.mayores"] as Array[String])
+	book.begin_old_game(rules, 9)
+	assert_eq(book.waiting(), ["vuelta.antigua", "abre.mayores"] as Array[String], "greeted only once")
+
+
+func test_the_book_is_kept_in_the_save() -> void:
+	var game := _game()
+	var kept := GuideBook.new(guide, game.state)
+	kept.happen("start")
+	kept.done(kept.take())
+	kept.happen("enter:hall")
+	kept.catch_up(rules, 3)
+	var codec := SaveCodec.new()
+	var read := codec.decode(JSON.parse_string(JSON.stringify(codec.encode(game.state))))
+	assert_eq(read.errors, PackedStringArray())
+	assert_eq(read.state.lessons_seen, ["inicio.valle"] as Array[String])
+	assert_eq(read.state.lessons_waiting, game.state.lessons_waiting)
+	assert_eq(read.state.guide_peak, 3)
+	assert_true(read.state.guide_begun)
+
+
+func test_a_save_from_before_the_spark_is_greeted() -> void:
+	var game := _game()
+	var codec := SaveCodec.new()
+	var data: Dictionary = JSON.parse_string(JSON.stringify(codec.encode(game.state)))
+	data["version"] = 17
+	for key: String in ["lessons_seen", "lessons_waiting", "guide_peak", "guide_begun"]:
+		data.erase(key)
+	data["progress_peak"] = 6
+	var read := codec.decode(data)
+	assert_eq(read.errors, PackedStringArray())
+	assert_false(read.state.guide_begun)
+	assert_eq(read.state.guide_peak, 6, "what was open before is not told as new")
+	assert_eq(read.state.lessons_seen, [] as Array[String])
+
+
+func test_a_broken_list_of_lessons_is_reported() -> void:
+	var game := _game()
+	var codec := SaveCodec.new()
+	var data: Dictionary = JSON.parse_string(JSON.stringify(codec.encode(game.state)))
+	data["lessons_seen"] = ["a", "a"]
+	data["lessons_waiting"] = "a"
+	var read := codec.decode(data)
+	assert_eq(read.errors.size(), 2, "\n".join(read.errors))

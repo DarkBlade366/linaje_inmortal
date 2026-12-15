@@ -26,7 +26,7 @@ const OPENED := {
 	Unlocks.Feature.HALL: ["Se abrió el Salón de las Lámparas", "Desde el Salón ves arder la lámpara de cada pariente.", GameShell.PLACE_HALL],
 	Unlocks.Feature.TASKS: ["Ya puedes repartir trabajos", "Cada pariente puede cuidar la vena, trabajar los campos, ir a las montañas o hacer guardia. Se reparten desde Familia.", GameShell.PLACE_FAMILY],
 	Unlocks.Feature.BUILDINGS: ["Ya puedes mejorar los edificios", "Toca un edificio en el valle para ver si se puede mejorar.", GameShell.PLACE_MAP],
-	Unlocks.Feature.ELDERS: ["Tus mayores ya pueden enseñar", "Los mayores de la familia pueden enseñar a los jóvenes. Se ve en la ficha de cada uno.", GameShell.PLACE_FAMILY],
+	Unlocks.Feature.ELDERS: ["Ya puedes tratar con tus mayores", "Ves tu autoridad y lo que exige cada mayor para obedecerte. Se ve en Familia y en la pestaña Trato de su ficha.", GameShell.PLACE_FAMILY],
 	Unlocks.Feature.BATHS: ["Ya puedes preparar baños medicinales", "Un baño medicinal ayuda a cultivar más deprisa mientras dura.", GameShell.PLACE_CULTIVATION],
 	Unlocks.Feature.PROGRESS_REPORT: ["Ya puedes ver el informe de cada pariente", "En la ficha de cada pariente se ve cómo avanza su cultivo.", GameShell.PLACE_FAMILY],
 	Unlocks.Feature.BREAKTHROUGH_PREP: ["Ya puedes preparar la ruptura", "Reúne lo necesario para intentar pasar al siguiente reino.", GameShell.PLACE_CULTIVATION],

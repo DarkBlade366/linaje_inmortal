@@ -433,6 +433,7 @@ func _start_told() -> void:
 func _show_shell() -> void:
 	shell = GameShell.new(game, _table, _rules, _family_rules, panel)
 	shell.story = _story
+	shell.guide_on = arguments == null or not arguments.no_guide
 	# The valley's 3D map, with the models read from art_bases/ while that is
 	# on this machine (until they move into assets/); --map3d=dir reads others.
 	var custom := arguments != null and not arguments.map3d in ["", "default"]
