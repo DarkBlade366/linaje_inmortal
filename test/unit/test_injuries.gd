@@ -154,6 +154,22 @@ func test_a_drop_alone_leaves_a_whole_foundation_whole() -> void:
 	assert_almost_eq(character.foundation(), 100.0, 0.001, "a drop alone does not touch it")
 
 
+func test_a_whole_foundation_never_rounds_above_its_realm_after_a_drop() -> void:
+	# Someone who only cultivates holds solid == total; the drop's share must
+	# not leave the solid part a hair above (a save would be called broken).
+	var seed := RandomNumberGenerator.new()
+	seed.seed = 7
+	for i in 3000:
+		_at(5, seed.randf_range(0.0, 300.0))
+		var whole := seed.randf_range(700.0, 5000.0)
+		character.realm_qi_total = whole
+		character.realm_qi_solid = whole
+		for _i in range(3):
+			injuries.injure(character)
+		assert_true(character.realm_qi_solid <= character.realm_qi_total,
+				"%s over %s" % [character.realm_qi_solid, character.realm_qi_total])
+
+
 func test_losing_the_qi_of_the_first_stage_takes_it_out_of_the_realm_too() -> void:
 	_at(1, 60.0)
 	character.realm_qi_total = 60.0

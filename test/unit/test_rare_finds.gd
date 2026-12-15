@@ -152,6 +152,20 @@ func test_entering_the_cave_yourself_completes_your_stage() -> void:
 	assert_eq(state.character.stage, 4)
 
 
+func test_the_cave_never_rounds_a_whole_foundation_above_its_realm() -> void:
+	# solid == total (someone who only cultivated): the gift's share must
+	# not leave the solid part a hair above, or the save would be refused.
+	# These numbers round so (found by trying: 2975.51 and a gift of 188.24).
+	state.character.stage = 3
+	state.character.qi = game._events.cultivation.stage_cost(state.character) - 188.24
+	state.character.realm_qi_total = 2975.51
+	state.character.realm_qi_solid = 2975.51
+	game._events._complete_stage(state.character)
+	assert_gt(state.character.realm_qi_total, 2975.51, "the stage was filled")
+	assert_true(state.character.realm_qi_solid <= state.character.realm_qi_total,
+			"%.17f over %.17f" % [state.character.realm_qi_solid, state.character.realm_qi_total])
+
+
 func test_the_cave_does_not_change_your_foundation() -> void:
 	state.character.stage = 3
 	state.character.qi = 10.0

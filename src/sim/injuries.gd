@@ -50,3 +50,5 @@ func _forget(character: Character, lost: float) -> void:
 	var left := maxf(character.realm_qi_total - lost, 0.0)
 	character.realm_qi_solid *= left / character.realm_qi_total
 	character.realm_qi_total = left
+	# Rounding can leave the solid part a hair above the whole: never let it.
+	character.realm_qi_solid = minf(character.realm_qi_solid, character.realm_qi_total)

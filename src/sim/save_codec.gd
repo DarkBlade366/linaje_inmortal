@@ -25,6 +25,9 @@ extends RefCounted
 ## Version 14 (variety): the tide of qi in the valley.
 ## Version 18: the lessons of the guide spark heard and waiting.
 const VERSION := 18
+## How far above the whole a solid part may be read back (rounding, not a
+## broken save).
+const SOLID_SLACK := 1e-9
 
 # No pace is ever rolled outside these; a save beyond them is damaged.
 const PACE_LOWEST := 0.1
@@ -319,7 +322,13 @@ func _decode_character(data: Dictionary, character: Character, where: String, er
 	character.realm_qi_total = _number(data.get("realm_qi_total"), "%s: realm_qi_total" % where, 0.0, INF, errors)
 	# A broken total is reported once; it must not also blame the solid part.
 	var solid_limit := character.realm_qi_total if errors.size() == errors_before_total else INF
-	character.realm_qi_solid = _number(data.get("realm_qi_solid"), "%s: realm_qi_solid" % where, 0.0, solid_limit, errors)
+	# A save written before the solid part was held under the whole may hold
+	# it a rounding hair above: that is taken back, not called broken.
+	var solid_raw: Variant = data.get("realm_qi_solid")
+	if solid_limit < INF and (solid_raw is float or solid_raw is int) \
+			and float(solid_raw) > solid_limit and float(solid_raw) <= solid_limit * (1.0 + SOLID_SLACK) + SOLID_SLACK:
+		solid_raw = solid_limit
+	character.realm_qi_solid = _number(solid_raw, "%s: realm_qi_solid" % where, 0.0, solid_limit, errors)
 	character.injury_seconds_left = _number(data.get("injury_seconds_left"), "%s: injury_seconds_left" % where, 0.0, INF, errors)
 	character.injury_streak = _whole_in(data.get("injury_streak"), "%s: injury_streak" % where, 0, 1_000_000, errors)
 	character.weak_foundation = _flag(data.get("weak_foundation"), "%s: 'weak_foundation'" % where, errors)

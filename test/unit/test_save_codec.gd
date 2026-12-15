@@ -97,6 +97,18 @@ func test_impossible_character_values_are_rejected() -> void:
 			assert_eq(decoded.errors.size(), 1, "%s = %s" % [field, str(bad_value)])
 
 
+func test_a_solid_part_a_rounding_hair_above_the_whole_is_taken_back() -> void:
+	# Saves written while rounding could leave it so must not be lost.
+	var data := codec.encode(_state())
+	var whole: float = data["character"]["realm_qi_total"]
+	data["character"]["realm_qi_solid"] = whole * (1.0 + 1e-15)
+	var decoded := codec.decode(data)
+	assert_true(decoded.is_ok(), str(decoded.errors))
+	assert_eq(decoded.state.character.realm_qi_solid, whole)
+	data["character"]["realm_qi_solid"] = whole + 0.01
+	assert_false(codec.decode(data).is_ok(), "more than a hair is still a broken save")
+
+
 func test_a_missing_character_field_is_rejected() -> void:
 	for field: String in ["name", "realm_order", "stage", "qi", "talent", "flame", "realm_qi_total", "realm_qi_solid", "injury_seconds_left", "injury_streak"]:
 		var data := codec.encode(_state())

@@ -471,6 +471,8 @@ func _complete_stage(character: Character) -> void:
 		character.realm_qi_solid += gift * character.realm_qi_solid / character.realm_qi_total
 	character.qi += gift
 	character.realm_qi_total += gift
+	# Rounding can leave the solid part a hair above the whole: never let it.
+	character.realm_qi_solid = minf(character.realm_qi_solid, character.realm_qi_total)
 
 
 func _awaken(member: FamilyMember) -> void:
