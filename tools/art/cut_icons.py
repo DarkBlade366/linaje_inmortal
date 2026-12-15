@@ -1,8 +1,11 @@
-"""Cut the icons of the game out of their AI sheet.
+"""Cut the icons of the game out of their AI sheets.
 
-The base lives in art_bases/icons/ (kept out of git): one picture made with
-Gemini with nine icons in a 3 x 3 grid on plain white (see docs
-006-Arte-y-Sonido/003-arte-con-ia). Each cell is cut on its own.
+The bases live in art_bases/icons/ (kept out of git): pictures made with
+Gemini, each a grid of icons on plain white (see docs
+006-Arte-y-Sonido/003-arte-con-ia). The first, the places and resources, is
+3 x 3; then the tasks and states, the person, the actions and the groups of
+the force, each 3 x 3, and the traits of character, 4 across and 3 down.
+Each cell is cut on its own.
 
 The white around each icon is taken away by filling from the borders of its
 cell, not by colour alone, so white inside an icon (the robes, the shine of
@@ -11,9 +14,9 @@ that fades into the white: for those two only, near the cut edge, how far a
 very light pixel is from white becomes how opaque it is, and its colour is taken back out of the white, so
 on the dark bar the glow stays a glow and leaves no pale rim.
 
-    python3 -I tools/art/cut_icons.py
+    python3 -I tools/art/cut_icons.py [sheet.jpeg ...]
 
-Writes one png per icon to assets/icons/.
+Writes one png per icon to assets/icons/; with sheet names, only theirs.
 """
 import os
 import sys
@@ -21,20 +24,52 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SHEET = os.path.join(ROOT, "art_bases", "icons", "icon_sheet.jpeg")
 OUT = os.path.join(ROOT, "assets", "icons")
 
-# The icons in the order of the grid, left to right and top to bottom.
-NAMES = [
-    "valley", "cultivation", "family",
-    "hall", "storage", "stones",
-    "herbs", "roots", "pills",
+# Each sheet: its file, how many icons across and down, and their names in
+# the order of the grid, left to right and top to bottom.
+SHEETS = [
+    ("icon_sheet.jpeg", 3, 3, [
+        "valley", "cultivation", "family",
+        "hall", "storage", "stones",
+        "herbs", "roots", "pills",
+    ]),
+    ("sheet_tasks.jpeg", 3, 3, [
+        "task_vein", "task_fields", "task_mountains",
+        "task_guard", "task_teach", "task_hall",
+        "injury", "bottleneck", "insight",
+    ]),
+    ("sheet_person.jpeg", 3, 3, [
+        "root", "loyalty", "foundation",
+        "character", "lamp", "history",
+        "authority", "report", "tide",
+    ]),
+    ("sheet_actions.jpeg", 3, 3, [
+        "heal", "bath", "salute",
+        "talk", "pact", "breakthrough",
+        "speed", "impulse", "favour",
+    ]),
+    ("sheet_groups.jpeg", 3, 3, [
+        "elders", "adults", "youths",
+        "little", "branches", "pupils",
+        "servants", "villagers", "disciples",
+    ]),
+    ("sheet_traits.jpeg", 4, 3, [
+        "trait_disciplined", "trait_lazy", "trait_patient", "trait_reckless",
+        "trait_loyal", "trait_ambitious", "trait_serene", "trait_proud",
+        "trait_generous", "trait_envious", "trait_prudent", "trait_resentful",
+    ]),
 ]
 # The icons painted with a soft glow that fades into the white, and how light
 # a pixel near their edge must be to be taken as glow: darker ones are paint
 # and keep their colour. The lotus has pale pink petals at its edge, so only
 # the lightest pixels count there.
-GLOWING = {"cultivation": 190, "stones": 120}
+GLOWING = {
+    "cultivation": 190, "stones": 120,
+    "insight": 150, "loyalty": 190, "tide": 190, "salute": 190,
+    "breakthrough": 190, "speed": 150, "impulse": 190, "branches": 190,
+    "trait_ambitious": 190,
+}
 # How far from pure white a pixel may be and still count as background.
 WHITE_TOLERANCE = 22
 # How wide, in pixels of the sheet, the band along the cut edge is where a
@@ -105,22 +140,38 @@ def cut(cell: Image.Image, glow_lightness: int) -> Image.Image:
     return out.resize((max(1, round(out.width * scale)), max(1, round(out.height * scale))), Image.LANCZOS)
 
 
-def main() -> int:
-    if not os.path.exists(SHEET):
-        print("missing base: %s" % SHEET, file=sys.stderr)
-        return 1
-    sheet = Image.open(SHEET).convert("RGB")
-    side = sheet.width // 3
-    os.makedirs(OUT, exist_ok=True)
-    for index, name in enumerate(NAMES):
-        row, column = divmod(index, 3)
-        cell = sheet.crop((column * side, row * side, (column + 1) * side, (row + 1) * side))
+def cut_sheet(path: str, across: int, down: int, names: list) -> int:
+    """Cuts every cell of one sheet; returns how many it wrote, or -1."""
+    if not os.path.exists(path):
+        print("missing base: %s" % path, file=sys.stderr)
+        return -1
+    sheet = Image.open(path).convert("RGB")
+    width = sheet.width / float(across)
+    height = sheet.height / float(down)
+    for index, name in enumerate(names):
+        row, column = divmod(index, across)
+        cell = sheet.crop((round(column * width), round(row * height),
+                           round((column + 1) * width), round((row + 1) * height)))
         icon = cut(cell, GLOWING.get(name, 0))
         if icon is None:
-            print("no icon found in cell %d (%s)" % (index + 1, name), file=sys.stderr)
-            return 1
+            print("no icon found in cell %d of %s (%s)" % (index + 1, path, name), file=sys.stderr)
+            return -1
         icon.save(os.path.join(OUT, name + ".png"))
-    print("wrote %d files to %s" % (len(NAMES), OUT))
+    return len(names)
+
+
+def main() -> int:
+    os.makedirs(OUT, exist_ok=True)
+    only = sys.argv[1:]
+    written = 0
+    for file, across, down, names in SHEETS:
+        if only and file not in only:
+            continue
+        count = cut_sheet(os.path.join(ROOT, "art_bases", "icons", file), across, down, names)
+        if count < 0:
+            return 1
+        written += count
+    print("wrote %d files to %s" % (written, OUT))
     return 0
 
 

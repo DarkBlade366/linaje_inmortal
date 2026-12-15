@@ -72,12 +72,16 @@ func _reach(stage: int) -> void:
 
 func test_the_family_screen_tells_its_power_from_the_start() -> void:
 	shell.nav.choose(GameShell.PLACE_FAMILY)
-	assert_eq(screen.standing_text(), "Poder de la familia: 353 marcas")
+	assert_eq(screen.power_tag().text, "Poder de la familia: 353")
+	assert_eq(screen.standing_text(), "", "no authority to tell before the elders open")
 
 
 func test_each_sheet_tells_the_power_of_its_owner_but_not_the_childs() -> void:
 	shell.show_member(great.id)
-	assert_string_contains(screen.sheet_text(), "Poder: 130 marcas")
+	# The power is drawn with the fist, no longer written as "marcas".
+	assert_string_contains(screen.sheet_text(), "Poder: 130\n")
+	assert_eq(screen.sheet_power().text, "130")
+	assert_eq(screen.sheet_power().picture.texture, GameIcons.texture("power"))
 	for member in app.game.state.family:
 		if not member.cultivates:
 			shell.show_member(member.id)

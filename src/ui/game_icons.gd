@@ -17,6 +17,23 @@ const NAMES: Array[String] = [
 	# Power, a fist in a soft golden glow, in place of the word "marcas"
 	# (painted by Gemini; cut by tools/art/cut_power_icon.py).
 	"power",
+	# The sheets of the force's screens (painted by Gemini, cut by
+	# tools/art/cut_icons.py): the tasks and what happens to a relative...
+	"task_vein", "task_fields", "task_mountains", "task_guard", "task_teach", "task_hall",
+	"injury", "bottleneck", "insight",
+	# ...what a person is...
+	"root", "loyalty", "foundation", "character", "lamp", "history",
+	"authority", "report", "tide",
+	# ...what can be done for them...
+	"heal", "bath", "salute", "talk", "pact", "breakthrough",
+	"speed", "impulse", "favour",
+	# ...the groups of the force, now and when it grows...
+	"elders", "adults", "youths", "little", "branches", "pupils",
+	"servants", "villagers", "disciples",
+	# ...and the traits of character, in the order of FamilyMember.Trait.
+	"trait_disciplined", "trait_lazy", "trait_patient", "trait_reckless",
+	"trait_loyal", "trait_ambitious", "trait_serene", "trait_proud",
+	"trait_generous", "trait_envious", "trait_prudent", "trait_resentful",
 ]
 const FADE_SHADER := """
 shader_type canvas_item;

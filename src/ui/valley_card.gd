@@ -6,8 +6,9 @@ extends Control
 ## its buttons.
 ##
 ## Its parts are public for the map to fill: title, line (where it stands),
-## text (what it gives, holds or is), improve with why (the improvement and
-## why it cannot be done yet), and go (where it leads).
+## medals (a person's, as on their sheet), text (what it gives, holds or
+## is), improve with why (the improvement and why it cannot be done yet),
+## and go (where it leads).
 
 ## How dark the veil over the map is.
 const VEIL := Color(0.10, 0.06, 0.03, 0.62)
@@ -32,6 +33,9 @@ signal closed
 var title: Label
 var line: Label
 var text: Label
+## What a person is, as the medallions of their sheet; hidden on a
+## building's card.
+var medals: PersonMedals
 var improve: RoundButton
 var why: Label
 var go: RoundButton
@@ -304,6 +308,9 @@ func _build() -> void:
 	rule_line.thickness = 2
 	rule.add_theme_stylebox_override("separator", rule_line)
 	column.add_child(rule)
+	medals = PersonMedals.new()
+	medals.visible = false
+	column.add_child(medals)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

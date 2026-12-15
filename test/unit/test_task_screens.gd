@@ -96,15 +96,22 @@ func test_a_task_is_chosen_on_the_sheet() -> void:
 	var adult := family[3]
 	shell.family.open_member(adult.id)
 	assert_true(shell.family.task_button(Task.VEIN).visible)
-	assert_eq(shell.family.task_button(Task.VEIN).text, "○  Cuidar la vena  (0 de 1)")
-	assert_eq(shell.family.task_button(Task.CULTIVATE).text, "●  Cultivar")
+	# Each task is a tile with its picture, its name and the places taken;
+	# the one they do is ringed in gold.
+	assert_eq(shell.family.task_words(Task.VEIN), "Cuidar la vena · 0 de 1")
+	assert_false(shell.family.task_chosen(Task.VEIN))
+	assert_eq(shell.family.task_words(Task.CULTIVATE), "Cultivar")
+	assert_true(shell.family.task_chosen(Task.CULTIVATE))
 	assert_true(shell.family.task_button(Task.CULTIVATE).disabled, "it is what they already do")
 	shell.family.task_button(Task.VEIN).pressed.emit()
 	assert_eq(adult.task, Task.VEIN)
-	assert_eq(shell.family.task_button(Task.VEIN).text, "●  Cuidar la vena  (1 de 1)")
+	assert_eq(shell.family.task_words(Task.VEIN), "Cuidar la vena · 1 de 1")
+	assert_true(shell.family.task_chosen(Task.VEIN))
+	assert_false(shell.family.task_chosen(Task.CULTIVATE))
 	assert_string_contains(shell.family.sheet_text(), "Cuida la vena. Da piedras espirituales. Mientras tanto cultiva a la mitad.")
 	shell.family.close_member()
-	assert_string_contains(shell.family.row_text(adult.id), "·  Cuida la vena")
+	# On the row the task is a small picture; what it means is read with it.
+	assert_string_contains(shell.family.row_text(adult.id), "\nCuida la vena")
 	assert_false(shell.family.row_text(family[4].id).contains("Cultiva"), "cultivating is not worth a note")
 
 
@@ -144,7 +151,9 @@ func test_an_injured_relative_can_be_healed_from_the_sheet() -> void:
 	shell.nav.choose(GameShell.PLACE_FAMILY)
 	shell.family.open_member(adult.id)
 	assert_true(shell.family.heal_button().visible)
-	assert_eq(shell.family.heal_button().text, "Curar su lesión con 5 hierbas")
+	# A round button: a short caption, the whole sentence as its help.
+	assert_eq(shell.family.heal_button().caption, "Curar\n5 hierbas")
+	assert_eq(shell.family.heal_button().tooltip_text, "Curar su lesión con 5 hierbas")
 	assert_true(shell.family.heal_button().disabled, "there are no herbs yet")
 	app.game.state.herbs = 6.0
 	shell.advance(0.001)
@@ -166,12 +175,14 @@ func test_a_relative_can_be_bathed_from_the_sheet_once_baths_open() -> void:
 	app.game.state.herbs = 10.0
 	shell.advance(0.001)
 	assert_true(shell.family.bath_button().visible)
-	assert_eq(shell.family.bath_button().text, "Darle un baño medicinal: 10 hierbas, qi + 50 % durante 2 h")
+	assert_eq(shell.family.bath_button().caption, "Baño\n10 hierbas")
+	assert_eq(shell.family.bath_button().tooltip_text, "Darle un baño medicinal: 10 hierbas, qi + 50 % durante 2 h")
 	shell.family.bath_button().pressed.emit()
 	assert_eq(adult.bath_seconds_left, 2.0 * HOUR)
 	assert_eq(app.game.state.herbs, 0.0)
 	assert_true(shell.family.bath_button().disabled)
-	assert_string_contains(shell.family.bath_button().text, "En el baño medicinal: queda 2 h")
+	assert_eq(shell.family.bath_button().caption, "En el baño\n2 h")
+	assert_string_contains(shell.family.bath_button().tooltip_text, "En el baño medicinal: queda 2 h")
 
 
 func test_who_does_not_cultivate_has_no_bath_button() -> void:

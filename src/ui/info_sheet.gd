@@ -9,6 +9,8 @@ signal closed
 
 const VEIL := Color(0.07, 0.045, 0.03, 0.95)
 const ROW_GAP := 18
+## How big a row's picture is.
+const ICON_SIDE := 52.0
 
 var title: Label
 var subtitle: Label
@@ -27,8 +29,8 @@ func _init() -> void:
 	_build()
 
 
-## Shows the sheet. Each row is {"name", "value", "note"} (the note may be
-## left out); the total, {"name", "value"}, or empty for none.
+## Shows the sheet. Each row is {"icon", "name", "value", "note"} (the icon
+## and the note may be left out); the total, {"name", "value"}, or empty for none.
 func open(heading: String, rows: Array, total: Dictionary = {}, under_heading := "") -> void:
 	title.text = heading
 	subtitle.text = under_heading
@@ -71,10 +73,24 @@ func row_count() -> int:
 	return rows_box.get_child_count()
 
 
+## A row with an "icon" carries that painted picture at its left, so what it
+## is about is seen before it is read.
 func _row(row: Dictionary) -> Control:
+	var outer := HBoxContainer.new()
+	outer.add_theme_constant_override("separation", 14)
+	outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon_name := String(row.get("icon", ""))
+	if GameIcons.has(icon_name):
+		var picture := GameIcons.view(icon_name)
+		picture.name = "Icon"
+		picture.custom_minimum_size = Vector2(ICON_SIDE, ICON_SIDE)
+		picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		outer.add_child(picture)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_child(box)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 16)
 	box.add_child(line)
@@ -88,7 +104,7 @@ func _row(row: Dictionary) -> Control:
 	var note := _label(box, Style.SIZE_TINY, Color(Style.CREAM, 0.6))
 	note.text = String(row.get("note", ""))
 	note.visible = note.text != ""
-	return box
+	return outer
 
 
 func _build() -> void:
@@ -102,9 +118,10 @@ func _build() -> void:
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.offset_left = 40
 	column.offset_right = -40
-	# Below the way back to the valley.
+	# Clear of the close button at the top right.
 	column.offset_top = 84
-	column.offset_bottom = -40
+	# Clear of the round way back to the valley at the bottom left.
+	column.offset_bottom = -(NavBar.MARGIN + NavBar.MENU_DISC + 16)
 	column.add_theme_constant_override("separation", 14)
 	add_child(column)
 

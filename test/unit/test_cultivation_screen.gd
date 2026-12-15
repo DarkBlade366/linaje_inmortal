@@ -654,3 +654,29 @@ func test_without_a_pack_the_circuit_draws_the_body_in_ink() -> void:
 func test_the_circuit_lets_drags_fall_through_to_the_figure() -> void:
 	assert_eq(screen._circuit_view.mouse_filter, Control.MOUSE_FILTER_PASS)
 	assert_eq(screen._circuit_view.get_parent(), screen.stage_view())
+
+
+func test_each_row_of_the_sheets_carries_its_picture() -> void:
+	screen.game.state.character.injury_seconds_left = 3600.0
+	screen.open_speed_breakdown()
+	var expected := ["cultivation", "root", "lamp", "impulse", "injury"]
+	var pictures: Array[Texture2D] = []
+	for row in screen.info.rows_box.get_children():
+		var icon := row.get_node_or_null("Icon") as TextureRect
+		assert_not_null(icon, "every row has its picture")
+		if icon != null:
+			pictures.append(icon.texture)
+	for name in expected:
+		assert_true(pictures.has(GameIcons.texture(name)), name)
+	screen.open_details()
+	for row in screen.info.rows_box.get_children():
+		assert_not_null(row.get_node_or_null("Icon"))
+	assert_eq((screen.info.rows_box.get_child(0).get_node("Icon") as TextureRect).texture, GameIcons.texture("lamp"))
+	assert_eq((screen.info.rows_box.get_child(1).get_node("Icon") as TextureRect).texture, GameIcons.texture("foundation"))
+
+
+func test_a_row_with_no_picture_is_only_words() -> void:
+	screen.info.open("Prueba", [{"name": "Algo", "value": "1"}, {"icon": "no_such_picture", "name": "Otro", "value": "2"}])
+	for row in screen.info.rows_box.get_children():
+		assert_null(row.get_node_or_null("Icon"))
+	assert_string_contains(screen.info.text(), "Algo · 1")

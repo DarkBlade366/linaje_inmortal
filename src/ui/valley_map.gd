@@ -429,7 +429,18 @@ func show_person(id: int) -> void:
 	# The first line, who they are, goes under the name; the rest below.
 	var lines := person_lines(_game, _table, id)
 	_person_card.line.text = lines[0] if not lines.is_empty() else ""
-	_person_card.text.text = "\n".join(lines.slice(1))
+	# The root is one of the medallions, the same as on their sheet.
+	var rest := PackedStringArray()
+	for said in lines.slice(1):
+		if not said.begins_with("Raíz espiritual"):
+			rest.append(said)
+	_person_card.text.text = "\n".join(rest)
+	_person_card.medals.visible = true
+	if id == ForceLooks.PLAYER:
+		_person_card.medals.show_player(_game.state.character)
+	elif _game.state.member(id) != null:
+		var lamp := _game.lamp_of(id)
+		_person_card.medals.show_member(_game.state.member(id), Words.lamp(lamp as FamilyRules.Lamp) if lamp >= 0 else "")
 	var figure: Node3D = null
 	if _dresser != null and not look.is_empty():
 		figure = _dresser.dress(look)

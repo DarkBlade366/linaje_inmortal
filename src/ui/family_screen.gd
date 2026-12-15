@@ -1,12 +1,104 @@
 class_name FamilyScreen
 extends Control
-## The family: the list of relatives and, when one is chosen, their sheet.
+## The force: the list of its people and, when one is chosen, their sheet.
 ## The flame is never written here: it is the one thing the player has to
 ## find out.
+##
+## The list has a rail at its left with a disc for each group (all, elders,
+## adults, youths, the little ones; the clan's groups will add theirs), which
+## unfolds over the list with their names; a search by name, an order and a
+## filter by what is happening to them. Each person is a row of glass with
+## their painted portrait, their power, their stage and small pictures of
+## what is happening to them.
+##
+## The sheet covers the list: the person with their power, the stage, their
+## medallions (root, loyalty, foundation, lamp), what is happening to them,
+## what can be done for them as round buttons, and tabs for their task,
+## their character, their flame and, for the elders, how to win them over.
 
 const SHEET_NONE := 0
 ## How many lines of history the sheet shows.
 const HISTORY_SHOWN := 6
+## A person's row is dark glass with a cream rim, like the chips over the
+## map; it lights a little under the finger.
+const ROW_FILL := Color(Color("1a0f08"), 0.55)
+const ROW_RIM := Color(Color("fff4de"), 0.22)
+const ROW_RADIUS := 14
+## The sheet covers the list and the map with this.
+const VEIL := Color(0.07, 0.045, 0.03, 0.97)
+## The rail of the groups: folded it is a column of discs; unfolded it
+## shows their names over the list.
+const RAIL_NARROW := 96.0
+const RAIL_WIDE := 300.0
+## Room left under the rail for the round way back to the valley.
+const RAIL_FOOT := 100.0
+const RAIL_FILL := Color(Color("1a0f08"), 0.62)
+const RAIL_FILL_WIDE := Color(Color("1a0f08"), 0.96)
+const GROUP_DISC := 54.0
+const AVATAR := 64.0
+const STATE_ICON := 28.0
+
+const GROUP_ALL := "all"
+## The groups of the rail, in order: their picture, their name and the roles
+## in them. "all" has every one.
+const GROUPS: Array[Dictionary] = [
+	{"key": GROUP_ALL, "icon": "family", "name": "Todos", "roles": []},
+	{"key": "elders", "icon": "elders", "name": "Mayores",
+		"roles": [FamilyMember.Role.GREAT_UNCLE, FamilyMember.Role.UNCLE]},
+	{"key": "adults", "icon": "adults", "name": "Adultos", "roles": [FamilyMember.Role.ADULT]},
+	{"key": "youths", "icon": "youths", "name": "Jóvenes", "roles": [FamilyMember.Role.YOUTH]},
+	{"key": "little", "icon": "little", "name": "Los más pequeños", "roles": [FamilyMember.Role.CHILD]},
+]
+## The portrait of each role, in the order of FamilyMember.Role.
+const AVATARS: Array[String] = ["elders", "elders", "adults", "youths", "little"]
+## The picture of each task, in the order of FamilyMember.Task.
+const TASK_ICONS: Array[String] = [
+	"cultivation", "task_vein", "task_fields", "task_mountains", "task_guard", "task_teach", "task_hall",
+]
+## The picture of each trait, in the order of FamilyMember.Trait.
+const TRAIT_ICONS: Array[String] = [
+	"trait_disciplined", "trait_lazy", "trait_patient", "trait_reckless",
+	"trait_loyal", "trait_ambitious", "trait_serene", "trait_proud",
+	"trait_generous", "trait_envious", "trait_prudent", "trait_resentful",
+]
+
+enum Sort { FAMILY, POWER, NAME }
+const SORT_NAMES: Array[String] = ["Por familia", "Por poder", "Por nombre"]
+enum Filter { NONE, INJURED, ASKS, WORKING }
+const FILTERS: Array[Dictionary] = [
+	{"filter": Filter.INJURED, "icon": "injury", "name": "Lesionados"},
+	{"filter": Filter.ASKS, "icon": "breakthrough", "name": "Piden ruptura"},
+	{"filter": Filter.WORKING, "icon": "task_mountains", "name": "En tarea"},
+]
+
+enum Tab { TASK, CHARACTER, FLAME, DEALING }
+const TABS: Array[Dictionary] = [
+	{"tab": Tab.TASK, "icon": "task_fields", "name": "Tarea"},
+	{"tab": Tab.CHARACTER, "icon": "character", "name": "Carácter"},
+	{"tab": Tab.FLAME, "icon": "lamp", "name": "Llama"},
+	{"tab": Tab.DEALING, "icon": "authority", "name": "Trato"},
+]
+
+## What happens to a person, as small pictures on their row and as chips
+## on their sheet.
+const STATES: Array[String] = ["injury", "asks", "peak", "bottleneck", "insight", "bath", "report"]
+const STATE_ICONS := {
+	"injury": "injury", "asks": "breakthrough", "peak": "breakthrough",
+	"bottleneck": "bottleneck", "insight": "insight", "bath": "bath", "report": "report",
+}
+
+## Set by whoever shows this screen, to ask before something that cannot be undone.
+var panel: ModalPanel
+## What the elders say. Loaded with the screen.
+var talks := TalkLines.load_from_file()
+## Which group of the rail is shown.
+var group := GROUP_ALL
+var sort := Sort.FAMILY
+var filter := Filter.NONE
+## The words searched for in the names; empty shows everyone.
+var search := ""
+var rail_open := false
+var tab := Tab.TASK
 
 var _game: Game
 var _table: RealmTable
@@ -14,47 +106,105 @@ var _family_rules: FamilyRules
 var _cultivation: Cultivation
 var _tasks_stage: int
 
+# --- the list ---
+var _list_view: Control
 var _list: ScrollContainer
-var _sheet: ScrollContainer
+var _rows_box: VBoxContainer
 var _title: Label
 var _subtitle: Label
+var _standing_box: HBoxContainer
 var _standing: Label
+var _force_power: PowerTag
+var _search_field: LineEdit
+var _sort_button: Button
+var _filter_buttons: Dictionary[int, Button] = {}
+var _nobody: Label
+var _foot: Control
+var _rail: PanelContainer
+var _rail_dim: ColorRect
+var _rail_toggle: Button
+var _group_discs: Dictionary[String, IconDisc] = {}
+var _group_names: Dictionary[String, Button] = {}
+var _headings: Dictionary[String, Control] = {}
+var _row_frames: Dictionary[int, Control] = {}
 var _rows: Dictionary[int, Button] = {}
+var _row_name: Dictionary[int, Label] = {}
+var _row_who: Dictionary[int, Label] = {}
+var _row_power: Dictionary[int, PowerTag] = {}
 var _row_stage: Dictionary[int, Label] = {}
-var _row_bar: Dictionary[int, ProgressBar] = {}
+var _row_bar: Dictionary[int, StageBar] = {}
+## The time an injury still lasts, beside its picture on the row.
 var _row_note: Dictionary[int, Label] = {}
+var _row_states: Dictionary[int, Dictionary] = {}
+var _row_task: Dictionary[int, TextureRect] = {}
+var _row_report_box: Dictionary[int, Control] = {}
 var _row_report: Dictionary[int, Label] = {}
+# What each row says in words, for whoever needs to read it whole.
+var _row_words: Dictionary[int, String] = {}
+var _order: Array[int] = []
+
+# --- the sheet ---
 var _shown_id: int = SHEET_NONE
+var _sheet: Control
+var _sheet_scroll: ScrollContainer
 var _back_button: Button
+var _sheet_avatar: IconDisc
 var _sheet_name: Label
 var _sheet_role: Label
+var _sheet_power: PowerTag
 var _sheet_stage: Label
-var _sheet_bar: ProgressBar
+var _sheet_share: Label
+var _sheet_bar: StageBar
 var _sheet_qi: Label
-var _sheet_state: Label
-var _sheet_facts: Label
-var _sheet_traits: Label
-var _sheet_lamp: Label
-var _elder_box: VBoxContainer
-var _elder_text: Label
-var _talk_button: Button
-var _pact_button: Button
-var _elder_note: Label
-## Set by whoever shows this screen, to ask before something that cannot be undone.
-var panel: ModalPanel
-## What the elders say. Loaded with the screen.
-var talks := TalkLines.load_from_file()
-var _sheet_history: Label
-var _recognize_button: Button
+var _medals: PersonMedals
+var _hint: Label
+var _chips: HFlowContainer
+var _chip: Dictionary[String, Control] = {}
+var _chip_words: Dictionary[String, Label] = {}
+var _heal_button: RoundButton
+var _bath_button: RoundButton
+var _recognize_button: RoundButton
+var _bath_note: Label
 var _recognize_note: Label
-var _sheet_task: Label
-var _task_buttons: Dictionary[int, Button] = {}
-var _heal_button: Button
-var _bath_button: Button
-var _request_box: VBoxContainer
+var _request_box: PanelContainer
+var _request_stones: Label
+var _request_roots: Label
+var _request_wait: Label
 var _request_text: Label
+var _request_more: Button
 var _grant_button: Button
 var _request_note: Label
+var _tab_buttons: Dictionary[int, Button] = {}
+var _tabs_drawn := ""
+var _pages: Dictionary[int, Control] = {}
+var _task_icon: TextureRect
+var _task_title: Label
+var _sheet_task: Label
+var _task_grid: GridContainer
+var _task_buttons: Dictionary[int, Button] = {}
+var _task_names: Dictionary[int, Label] = {}
+var _task_slots: Dictionary[int, Label] = {}
+var _tile_plain := _tile_box(false)
+var _tile_chosen := _tile_box(true)
+var _traits_box: VBoxContainer
+var _traits_for: int = SHEET_NONE
+var _sheet_lamp: Label
+var _lamp_icon: TextureRect
+var _history_box: VBoxContainer
+var _history_drawn := ""
+var _elder_box: VBoxContainer
+# Whether the open sheet's relative is an elder the player can deal with:
+# then the sheet has its tab.
+var _dealing := false
+var _elder_standing: Label
+var _elder_numbers: Label
+var _elder_gauge: StageBar
+var _ways_box: VBoxContainer
+var _talk_button: RoundButton
+var _pact_button: RoundButton
+var _elder_note: Label
+# What the sheet says in words, part by part, for whoever reads it whole.
+var _words := {}
 
 
 func _init(game: Game, table: RealmTable, rules: GameRules, family_rules: FamilyRules) -> void:
@@ -80,15 +230,21 @@ func open_member(id: int) -> void:
 	if _game.state.member(id) == null:
 		return
 	_shown_id = id
+	tab = Tab.TASK
+	_hint.text = ""
+	_hint.visible = false
+	_request_text.visible = false
+	_list_view.visible = false
 	_list.visible = false
 	_sheet.visible = true
-	_sheet.scroll_vertical = 0
+	_sheet_scroll.scroll_vertical = 0
 	refresh()
 
 
 func close_member() -> void:
 	_shown_id = SHEET_NONE
 	_sheet.visible = false
+	_list_view.visible = true
 	_list.visible = true
 
 
@@ -105,50 +261,185 @@ func row_count() -> int:
 	return _rows.size()
 
 
+## The ids of the rows the list shows now, top to bottom.
+func shown_rows() -> Array[int]:
+	var out: Array[int] = []
+	for id in _order:
+		if _row_frames[id].visible:
+			out.append(id)
+	return out
+
+
+## Shows only one group of the rail ("all" for everyone).
+func show_group(key: String) -> void:
+	group = key
+	fold_rail()
+	_arrange()
+
+
+## Keeps only the people whose name has these words.
+func set_search(words: String) -> void:
+	search = words
+	if _search_field.text != words:
+		_search_field.text = words
+	_arrange()
+
+
+## The next order: by family, by power, by name.
+func next_sort() -> void:
+	set_sort(((sort + 1) % Sort.size()) as Sort)
+
+
+func set_sort(which: Sort) -> void:
+	sort = which
+	_sort_button.text = SORT_NAMES[sort]
+	_arrange()
+
+
+## Keeps only who is injured, who asks for their breakthrough or who is on
+## a task; the same filter again, or NONE, shows everyone.
+func set_filter(which: Filter) -> void:
+	filter = Filter.NONE if which == filter else which
+	for each: int in _filter_buttons:
+		_filter_buttons[each].set_pressed_no_signal(each == filter)
+	_arrange()
+
+
+func toggle_rail() -> void:
+	if rail_open:
+		fold_rail()
+	else:
+		unfold_rail()
+
+
+func unfold_rail() -> void:
+	rail_open = true
+	_lay_out_rail()
+
+
+func fold_rail() -> void:
+	rail_open = false
+	_lay_out_rail()
+
+
+## How many people the rail counts in a group.
+func group_count(key: String) -> int:
+	var count := 0
+	for member in _game.state.family:
+		if _in_group(member, key):
+			count += 1
+	return count
+
+
+func group_disc(key: String) -> IconDisc:
+	return _group_discs.get(key)
+
+
+func show_tab(which: Tab) -> void:
+	tab = which
+	_show_pages()
+
+
 ## Everything written on the open sheet, for whoever needs to read it whole.
 func sheet_text() -> String:
 	if _shown_id == SHEET_NONE:
 		return ""
 	var parts: PackedStringArray = []
-	for label: Label in [_sheet_name, _sheet_role, _sheet_stage, _sheet_qi, _sheet_state, _sheet_facts, _sheet_task, _sheet_traits, _sheet_lamp, _sheet_history]:
-		if label.visible and not label.text.is_empty():
-			parts.append(label.text)
+	for key: String in ["name", "role", "stage", "qi", "power", "state", "facts", "task", "traits", "lamp", "history"]:
+		var said := String(_words.get(key, ""))
+		if not said.is_empty():
+			parts.append(said)
 	return "\n".join(parts)
 
 
+## Everything a relative's row says, line by line (the fist of their power
+## is not written; what their pictures mean is).
 func row_text(id: int) -> String:
-	if not _rows.has(id):
-		return ""
-	var parts: PackedStringArray = [_rows[id].text, _row_stage[id].text, _row_note[id].text]
-	if _row_report[id].visible:
-		parts.append(_row_report[id].text)
-	return "\n".join(parts)
+	return _row_words.get(id, "")
+
+
+## The force's power as its header shows it.
+func power_tag() -> PowerTag:
+	return _force_power
+
+
+## The power a relative's row shows.
+func row_power(id: int) -> PowerTag:
+	return _row_power.get(id)
+
+
+## The power the open sheet shows.
+func sheet_power() -> PowerTag:
+	return _sheet_power
+
+
+func medals() -> PersonMedals:
+	return _medals
+
+
+## The line that says what the last medallion touched means.
+func hint_text() -> String:
+	return _hint.text if _hint.visible else ""
+
+
+## The words of a state chip of the sheet, or "" when it is not shown.
+func chip_text(key: String) -> String:
+	return _chip_words[key].text if _chip[key].visible else ""
 
 
 # --- drawing the state ------------------------------------------------------
 
 func refresh() -> void:
-	_title.text = "Familia %s" % _game.state.family_name
+	_title.text = Words.force_title(_game.state)
 	_subtitle.text = "Cabeza de familia: %s · %d parientes" % [_game.state.player_full_name(), _game.state.family.size()]
-	_standing.text = "Poder de la familia: %s" % Words.marks(_game.family_power())
-	if _game.is_open(Unlocks.Feature.ELDERS):
-		_standing.text += "\n" + Words.authority(_game.authority())
+	_force_power.show_power(_game.family_power(), "Poder de la %s: " % Words.force_kind(_game.state).to_lower())
+	_standing_box.visible = _game.is_open(Unlocks.Feature.ELDERS)
+	_standing.text = Words.authority(_game.authority()) if _standing_box.visible else ""
 	for member in _game.state.family:
-		if not _rows.has(member.id):
-			continue
-		_row_stage[member.id].text = Words.stage_line(member, _table)
-		if member.cultivates and member.is_working():
-			_row_stage[member.id].text += "  ·  %s" % Words.task_doing(member.task)
-		_row_note[member.id].text = _state_text(member, " · ")
-		_row_note[member.id].visible = not _row_note[member.id].text.is_empty()
-		_fill_bar(_row_bar[member.id], member)
-		# The list only carries a report that says something; the sheet also
-		# says when there is none yet.
-		var known := _game.progress_verdict(member.id) != FamilyRules.Verdict.UNKNOWN
-		_row_report[member.id].text = _report_text(member) if known else ""
-		_row_report[member.id].visible = not _row_report[member.id].text.is_empty()
+		if _rows.has(member.id):
+			_refresh_row(member)
+	for key: String in _group_discs:
+		_group_discs[key].count = group_count(key)
+	if sort == Sort.POWER or filter != Filter.NONE:
+		_arrange()
 	if _shown_id != SHEET_NONE:
 		_refresh_sheet(_game.state.member(_shown_id))
+
+
+func _refresh_row(member: FamilyMember) -> void:
+	var id := member.id
+	_row_power[id].visible = member.cultivates
+	if member.cultivates:
+		_row_power[id].show_power(_game.power_of(id))
+	_row_stage[id].text = Words.stage_line(member, _table)
+	_fill_bar(_row_bar[id], member)
+	var states := _states(member)
+	var pictures: Dictionary = _row_states[id]
+	for key: String in pictures:
+		var picture: TextureRect = pictures[key]
+		picture.visible = states.has(key)
+		picture.tooltip_text = String(states.get(key, ""))
+	_row_note[id].visible = states.has("injury")
+	_row_note[id].text = Format.duration(member.character.injury_seconds_left) if _row_note[id].visible else ""
+	_row_task[id].visible = member.cultivates and member.is_working()
+	if _row_task[id].visible:
+		_row_task[id].texture = GameIcons.texture(TASK_ICONS[member.task])
+	_row_task[id].tooltip_text = Words.task_doing(member.task) if _row_task[id].visible else ""
+	# The list only carries a report that says something; the sheet also
+	# says when there is none yet.
+	_row_report[id].text = String(states.get("report", ""))
+	_row_report_box[id].visible = not _row_report[id].text.is_empty()
+	var lines: PackedStringArray = [_row_name[id].text, _row_who[id].text, _row_stage[id].text]
+	if _row_task[id].visible:
+		lines.append(_row_task[id].tooltip_text)
+	if member.cultivates:
+		lines.append(_row_power[id].text)
+	var note := _state_text(member, " · ")
+	if not note.is_empty():
+		lines.append(note)
+	if _row_report_box[id].visible:
+		lines.append(_row_report[id].text)
+	_row_words[id] = "\n".join(lines)
 
 
 func _refresh_sheet(member: FamilyMember) -> void:
@@ -156,90 +447,209 @@ func _refresh_sheet(member: FamilyMember) -> void:
 		close_member()
 		return
 	var character := member.character
+	if _sheet_avatar.picture != AVATARS[member.role]:
+		_sheet_avatar.picture = AVATARS[member.role]
 	_sheet_name.text = _full_name(member)
 	_sheet_role.text = "%s · %s" % [Words.role(member), Words.years(member.age)]
+	_sheet_power.visible = member.cultivates
+	_sheet_power.show_power(_game.power_of(member.id))
 	_sheet_stage.text = Words.stage_line(member, _table)
 	_fill_bar(_sheet_bar, member)
 	var cost := _cultivation.stage_cost(character)
+	_sheet_share.visible = _sheet_bar.visible
+	_sheet_share.text = Format.percent(clampf(character.qi / cost, 0.0, 1.0)) if cost > 0 else ""
 	_sheet_qi.visible = member.cultivates
 	if cost > 0:
 		_sheet_qi.text = "%s / %s de qi" % [Format.whole(floorf(character.qi)), Format.whole(cost)]
 	else:
 		_sheet_qi.text = "Ya no avanza."
-	_sheet_state.text = _state_text(member, "\n")
-	_sheet_state.visible = not _sheet_state.text.is_empty()
+	_words["name"] = _sheet_name.text
+	_words["role"] = _sheet_role.text
+	_words["stage"] = _sheet_stage.text
+	_words["qi"] = _sheet_qi.text if member.cultivates else ""
+	_words["power"] = "Poder: %s" % _sheet_power.text if member.cultivates else ""
+	_words["state"] = _state_text(member, "\n")
+	_medals.show_member(member, _lamp_word(member))
 	var facts: PackedStringArray = []
 	facts.append("Raíz espiritual: %s" % (Words.talent(character.talent) if member.talent_known else "sin revelar"))
 	if member.cultivates:
 		facts.append("Fundamento: %d" % roundi(character.foundation()))
-		facts.append("Poder: %s" % Words.marks(_game.power_of(member.id)))
 	facts.append("Lealtad: %d" % roundi(member.loyalty))
 	if not _report_text(member).is_empty():
 		facts.append("Informe: %s" % _report_text(member))
-	_sheet_facts.text = "\n".join(facts)
-	var traits: PackedStringArray = []
-	for one in member.traits:
-		traits.append("%s. %s" % [Words.trait_name(member, one), Words.trait_meaning(one)])
-	_sheet_traits.text = "\n\n".join(traits)
+	_words["facts"] = "\n".join(facts)
+	_refresh_chips(member)
+	_refresh_actions(member)
 	_refresh_tasks(member)
+	_refresh_traits(member)
+	_refresh_flame(member)
 	_refresh_elder(member)
 	_refresh_request(member)
+	_show_pages()
+
+
+# The chips under the medallions: what is happening to them now.
+func _refresh_chips(member: FamilyMember) -> void:
+	var states := _states(member)
+	var short := {
+		"injury": "Lesión · %s" % Format.duration(member.character.injury_seconds_left),
+		"asks": "Pide la ruptura",
+		"peak": "En la cima del reino",
+		"bottleneck": "Cuello de botella",
+		"insight": "Iluminación",
+		"bath": "Baño · %s" % Format.duration(member.bath_seconds_left),
+		"report": String(states.get("report", "")),
+	}
+	for key: String in _chip:
+		_chip[key].visible = states.has(key)
+		_chip[key].tooltip_text = String(states.get(key, ""))
+		if _chip[key].visible and _chip_words[key].text != short[key]:
+			_chip_words[key].text = short[key]
+	_chips.visible = not states.is_empty()
+
+
+# The round buttons: heal, bathe, recognise; each only when it can matter.
+func _refresh_actions(member: FamilyMember) -> void:
+	var character := member.character
 	_heal_button.visible = character.is_injured()
-	_heal_button.text = "Curar su lesión con %s hierbas" % Format.whole(_game.heal_cost())
+	_set_caption(_heal_button, "Curar\n%s hierbas" % Format.whole(_game.heal_cost()))
+	_heal_button.tooltip_text = "Curar su lesión con %s hierbas" % Format.whole(_game.heal_cost())
 	_heal_button.disabled = _game.heal_refusal(member.id) != TaskRules.Refusal.NONE
 	_bath_button.visible = _game.is_open(Unlocks.Feature.BATHS) and member.cultivates
 	_bath_button.disabled = _game.bath_refusal(member.id) != TaskRules.Refusal.NONE
 	if member.bath_seconds_left > 0.0:
-		_bath_button.text = "En el baño medicinal: queda %s (qi + %s)" % [Format.duration(member.bath_seconds_left), Format.percent(_game.bath_bonus())]
+		_set_caption(_bath_button, "En el baño\n%s" % Format.duration(member.bath_seconds_left))
+		_bath_button.tooltip_text = "En el baño medicinal: queda %s (qi + %s)" % [Format.duration(member.bath_seconds_left), Format.percent(_game.bath_bonus())]
+		_bath_note.text = ""
 	else:
-		_bath_button.text = "Darle un baño medicinal: %s hierbas, qi + %s durante %s" % [Format.whole(_game.bath_cost()), Format.percent(_game.bath_bonus()), Format.duration(_game.bath_seconds())]
-	if _game.state.hall_repaired:
-		_sheet_lamp.text = "Su lámpara arde %s en el Salón." % Words.lamp(_family_rules.lamp_of(character.flame)).to_lower()
-	else:
-		_sheet_lamp.text = "Su lámpara arde en el Salón, pero está en tan mal estado que no se distingue cuánto."
-	var lines: PackedStringArray = []
-	for index in range(member.history.size() - 1, maxi(member.history.size() - 1 - HISTORY_SHOWN, -1), -1):
-		lines.append(Words.flame_note(member, member.history[index]))
-	_sheet_history.text = "\n".join(lines) if not lines.is_empty() else "Todavía no ha pasado nada que la cambie."
+		_set_caption(_bath_button, "Baño\n%s hierbas" % Format.whole(_game.bath_cost()))
+		_bath_button.tooltip_text = "Darle un baño medicinal: %s hierbas, qi + %s durante %s" % [Format.whole(_game.bath_cost()), Format.percent(_game.bath_bonus()), Format.duration(_game.bath_seconds())]
+		_bath_note.text = "El baño da qi + %s durante %s." % [Format.percent(_game.bath_bonus()), Format.duration(_game.bath_seconds())]
+	_bath_note.visible = _bath_button.visible and not _bath_note.text.is_empty()
 	var refusal := _game.recognition_refusal(member.id)
 	_recognize_button.disabled = refusal != Flames.Refusal.NONE
 	_recognize_note.text = Words.recognition_refusal(refusal)
 	_recognize_note.visible = not _recognize_note.text.is_empty()
 
 
+# A round button's words, changed only when they change (setting them also
+# sets its tooltip).
+static func _set_caption(button: RoundButton, words: String) -> void:
+	if button.caption != words:
+		button.caption = words
+
+
+func _refresh_flame(member: FamilyMember) -> void:
+	var lamp := _lamp_word(member)
+	if not lamp.is_empty():
+		_sheet_lamp.text = "Su lámpara arde %s en el Salón." % lamp.to_lower()
+	else:
+		_sheet_lamp.text = "Su lámpara arde en el Salón, pero está en tan mal estado que no se distingue cuánto."
+	_lamp_icon.modulate = Color(1, 1, 1, 0.45) if lamp.is_empty() else Color.WHITE
+	_words["lamp"] = _sheet_lamp.text
+	var lines: PackedStringArray = []
+	var rose: Array[bool] = []
+	for index in range(member.history.size() - 1, maxi(member.history.size() - 1 - HISTORY_SHOWN, -1), -1):
+		lines.append(Words.flame_note(member, member.history[index]))
+		rose.append(member.history[index].rose)
+	_words["history"] = "\n".join(lines) if not lines.is_empty() else "Todavía no ha pasado nada que la cambie."
+	var mark := "%d:%s" % [member.id, _words["history"]]
+	if _history_drawn == mark:
+		return
+	_history_drawn = mark
+	for old in _history_box.get_children():
+		old.free()
+	if lines.is_empty():
+		_label(_history_box, Style.SIZE_SMALL, Color(Style.CREAM, 0.6)).text = _words["history"]
+		return
+	for index in range(lines.size()):
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		_history_box.add_child(line)
+		var arrow := _label(line, Style.SIZE_SMALL, Style.JADE if rose[index] else Style.EMBER)
+		arrow.text = "▲" if rose[index] else "▼"
+		arrow.autowrap_mode = TextServer.AUTOWRAP_OFF
+		var said := _label(line, Style.SIZE_SMALL, Style.INK)
+		said.text = lines[index]
+		said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+# The word of how a lamp burns, or "" while the Hall is too broken to tell.
+func _lamp_word(member: FamilyMember) -> String:
+	if not _game.state.hall_repaired:
+		return ""
+	return Words.lamp(_family_rules.lamp_of(member.character.flame))
+
+
+func _refresh_traits(member: FamilyMember) -> void:
+	var texts: PackedStringArray = []
+	for one in member.traits:
+		texts.append("%s. %s" % [Words.trait_name(member, one), Words.trait_meaning(one)])
+	_words["traits"] = "\n\n".join(texts)
+	if _traits_for == member.id:
+		return
+	_traits_for = member.id
+	for old in _traits_box.get_children():
+		old.free()
+	for one in member.traits:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 16)
+		_traits_box.add_child(line)
+		var picture := GameIcons.view(TRAIT_ICONS[one])
+		picture.custom_minimum_size = Vector2(76, 76)
+		line.add_child(picture)
+		var words := VBoxContainer.new()
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		line.add_child(words)
+		var title := _label(words, Style.SIZE_BODY, Style.CREAM_GOLD)
+		title.add_theme_font_override("font", Style.display())
+		title.text = Words.trait_name(member, one)
+		_label(words, Style.SIZE_SMALL, Color(Style.CREAM, 0.75)).text = Words.trait_meaning(one)
+
+
 # What an elder demands and the ways to win them over. Hidden until the
 # player can deal with the elders.
 func _refresh_elder(member: FamilyMember) -> void:
-	_elder_box.visible = member.elder != FamilyMember.Elder.NONE and _game.is_open(Unlocks.Feature.ELDERS)
-	if not _elder_box.visible:
+	_dealing = member.elder != FamilyMember.Elder.NONE and _game.is_open(Unlocks.Feature.ELDERS)
+	if not _dealing:
+		_words["elder"] = ""
 		return
 	var rules := _game.authority_rules()
-	var lines: PackedStringArray = []
-	lines.append(Words.standing(_game.elder_standing(member.id)))
-	lines.append("Exige %d de autoridad. Tienes %d." % [roundi(_game.elder_demand(member.id)), roundi(_game.authority().total())])
-	lines.append("")
+	var have := _game.authority().total()
+	var demand := _game.elder_demand(member.id)
+	_elder_standing.text = Words.standing(_game.elder_standing(member.id))
+	_elder_numbers.text = "Exige %d de autoridad. Tienes %d." % [roundi(demand), roundi(have)]
+	_elder_gauge.value = 1.0 if demand <= 0.0 else clampf(have / demand, 0.0, 1.0)
+	# Each way: its picture, what it says, and whether it already helps
+	# (1), hurts (-1) or not yet (0).
+	var ways: Array[Array] = []
 	if member.role == FamilyMember.Role.UNCLE:
-		lines.append(("Demostración: ya alcanzaste su etapa, y exige %d menos." if member.demonstrated else "Demostración: cuando alcances su etapa exigirá %d menos.") % roundi(rules.demonstration))
+		ways.append(["power", ("Demostración: ya alcanzaste su etapa, y exige %d menos." if member.demonstrated else "Demostración: cuando alcances su etapa exigirá %d menos.") % roundi(rules.demonstration), 1 if member.demonstrated else 0])
 	if member.elder == FamilyMember.Elder.HIGHER_UNCLE:
 		match member.pact:
 			FamilyMember.Pact.NONE:
-				lines.append("Pacto: quiere encargarse de la vena y quedarse ahí. Mientras se cumpla exigirá %d menos." % roundi(rules.pact))
+				ways.append(["pact", "Pacto: quiere encargarse de la vena y quedarse ahí. Mientras se cumpla exigirá %d menos." % roundi(rules.pact), 0])
 			FamilyMember.Pact.KEPT:
-				lines.append("Pacto en pie: cuida la vena y exige %d menos. Darle otra tarea lo rompe para siempre." % roundi(rules.pact))
+				ways.append(["pact", "Pacto en pie: cuida la vena y exige %d menos. Darle otra tarea lo rompe para siempre." % roundi(rules.pact), 1])
 			FamilyMember.Pact.BROKEN:
-				lines.append("Rompiste el pacto: exige %d más." % roundi(rules.pact_broken))
+				ways.append(["pact", "Rompiste el pacto: exige %d más." % roundi(rules.pact_broken), -1])
 	if member.elder == FamilyMember.Elder.GREAT_UNCLE:
 		if _game.shares_goal(member.id):
-			lines.append("Meta compartida: ve al linaje levantarse, y exige %d menos." % roundi(rules.shared_goal))
+			ways.append(["hall", "Meta compartida: ve al linaje levantarse, y exige %d menos." % roundi(rules.shared_goal), 1])
 		else:
-			lines.append("Meta compartida: con el Salón reparado y tú en la etapa %d, exigirá %d menos." % [rules.shared_goal_stage, roundi(rules.shared_goal)])
-	lines.append("Favor: te debe uno, y eso sube tu autoridad ante todos." if member.favor_owed else "Favor: si le curas una lesión con hierbas o le das los materiales de su ruptura, te lo deberá.")
+			ways.append(["hall", "Meta compartida: con el Salón reparado y tú en la etapa %d, exigirá %d menos." % [rules.shared_goal_stage, roundi(rules.shared_goal)], 0])
+	ways.append(["favour", "Favor: te debe uno, y eso sube tu autoridad ante todos." if member.favor_owed else "Favor: si le curas una lesión con hierbas o le das los materiales de su ruptura, te lo deberá.", 1 if member.favor_owed else 0])
 	if member.wait_demand > 0.0:
-		lines.append("Espera: aguardó sus materiales sin obedecerte, y exige %d más." % roundi(member.wait_demand))
+		ways.append(["bottleneck", "Espera: aguardó sus materiales sin obedecerte, y exige %d más." % roundi(member.wait_demand), -1])
 	if member.surpassed:
-		lines.append("Rompió el reino sin obedecerte: exige %d más." % roundi(rules.surpassed))
-	lines.append("Vínculo: %d conversaciones. Cada %d exige %d menos, hasta %d. Ahora: %d menos." % [member.talks, rules.talks_per_step, roundi(rules.bond_step), roundi(rules.bond_max), roundi(_game.elder_bond(member.id))])
-	_elder_text.text = "\n".join(lines)
+		ways.append(["breakthrough", "Rompió el reino sin obedecerte: exige %d más." % roundi(rules.surpassed), -1])
+	ways.append(["talk", "Vínculo: %d conversaciones. Cada %d exige %d menos, hasta %d. Ahora: %d menos." % [member.talks, rules.talks_per_step, roundi(rules.bond_step), roundi(rules.bond_max), roundi(_game.elder_bond(member.id))], 1 if _game.elder_bond(member.id) > 0.0 else 0])
+	var lines: PackedStringArray = [_elder_standing.text, _elder_numbers.text, ""]
+	for way in ways:
+		lines.append(String(way[1]))
+	_words["elder"] = "\n".join(lines)
+	_draw_ways(ways)
 	var talk := _game.talk_refusal(member.id)
 	_talk_button.disabled = talk != Elders.Refusal.NONE
 	var pact := _game.pact_refusal(member.id)
@@ -251,6 +661,35 @@ func _refresh_elder(member: FamilyMember) -> void:
 			notes.append(Words.elder_refusal(why))
 	_elder_note.text = " ".join(notes)
 	_elder_note.visible = not notes.is_empty()
+
+
+# The ways to win an elder over, one row each, drawn again only when what
+# they say changes.
+func _draw_ways(ways: Array[Array]) -> void:
+	var mark := str(ways)
+	if _ways_box.get_meta("drawn", "") == mark:
+		return
+	_ways_box.set_meta("drawn", mark)
+	for old in _ways_box.get_children():
+		old.free()
+	for way in ways:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 14)
+		_ways_box.add_child(line)
+		var picture := GameIcons.view(String(way[0]))
+		picture.custom_minimum_size = Vector2(48, 48)
+		picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(picture)
+		var helps: int = way[2]
+		if helps == 0:
+			GameIcons.fade(picture, 0.6, 0.8)
+		var said := _label(line, Style.SIZE_SMALL, Style.INK if helps != 0 else Color(Style.INK, 0.7))
+		said.text = String(way[1])
+		said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sign_label := _label(line, Style.SIZE_BODY, Style.JADE if helps > 0 else Style.EMBER)
+		sign_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		sign_label.text = "✓" if helps > 0 else ("✗" if helps < 0 else "")
+		sign_label.custom_minimum_size = Vector2(28, 0)
 
 
 # A relative at the peak of the realm asks for the materials to break through.
@@ -272,6 +711,9 @@ func _refresh_request(member: FamilyMember) -> void:
 		if _game.elder_standing(member.id) != Elders.Standing.OBEYS:
 			lines.append("Como todavía no te obedece, cada día de espera exigirá %d más, hasta %d; y si lo logra, %d más." % [roundi(rules.wait_per_day), roundi(rules.wait_max), roundi(rules.surpassed)])
 	_request_text.text = "\n".join(lines)
+	_request_stones.text = Format.whole(_game.breakthrough_cost_stones(member.id))
+	_request_roots.text = str(_game.breakthrough_cost_roots(member.id))
+	_request_wait.text = "Espera: %s" % ("hoy" if member.waiting_days == 0 else ("1 día" if member.waiting_days == 1 else "%d días" % member.waiting_days))
 	var refusal := _game.breakthrough_refusal(member.id)
 	_grant_button.disabled = refusal != BreakthroughResult.Refusal.NONE
 	_request_note.text = Words.breakthrough_refusal(refusal)
@@ -327,6 +769,11 @@ func request_note() -> String:
 	return _request_note.text if _request_box.visible and _request_note.visible else ""
 
 
+## The button that shows or hides what giving the materials means.
+func request_more_button() -> Button:
+	return _request_more
+
+
 func _realm_name(member: FamilyMember) -> String:
 	var realm := _table.realm(member.character.realm_order)
 	return realm.name if realm != null else "el reino siguiente"
@@ -371,42 +818,67 @@ func pact_button() -> Button:
 ## What the open sheet says about dealing with that elder, or "" when it
 ## says nothing.
 func elder_text() -> String:
-	return _elder_text.text if _elder_box.visible else ""
+	return String(_words.get("elder", "")) if _shown_id != SHEET_NONE and _dealing else ""
 
 
 func elder_note() -> String:
-	return _elder_note.text if _elder_box.visible and _elder_note.visible else ""
+	return _elder_note.text if _dealing and _elder_note.visible else ""
 
 
-## The line under the title: the family's power and, once it shows, the
-## player's authority.
+## The player's authority under the title, once it shows.
 func standing_text() -> String:
 	return _standing.text
 
 
 func _refresh_tasks(member: FamilyMember) -> void:
 	var tasks_open := _game.is_open(Unlocks.Feature.TASKS)
+	_task_icon.texture = GameIcons.texture(TASK_ICONS[member.task])
+	_task_icon.visible = member.cultivates
 	if not member.cultivates:
-		_sheet_task.text = "Todavía no puede trabajar."
+		_task_title.text = "Todavía no puede trabajar."
+		_sheet_task.text = ""
+		_words["task"] = _task_title.text
 	elif not tasks_open:
-		_sheet_task.text = "%s. %s
-
-Podrás repartir las tareas en la etapa %d." % [Words.task_doing(member.task), Words.task_meaning(member.task), _tasks_stage]
+		_task_title.text = Words.task_doing(member.task)
+		_sheet_task.text = "%s\n\nPodrás repartir las tareas en la etapa %d." % [Words.task_meaning(member.task), _tasks_stage]
+		_words["task"] = "%s. %s" % [_task_title.text, _sheet_task.text]
 	else:
 		var note := "" if not member.is_working() else " Mientras tanto cultiva a la mitad."
-		_sheet_task.text = "%s. %s%s" % [Words.task_doing(member.task), Words.task_meaning(member.task), note]
+		_task_title.text = Words.task_doing(member.task)
+		_sheet_task.text = "%s%s" % [Words.task_meaning(member.task), note]
+		_words["task"] = "%s. %s" % [_task_title.text, _sheet_task.text]
+	_sheet_task.visible = not _sheet_task.text.is_empty()
+	_task_grid.visible = tasks_open and member.cultivates
 	for task: int in _task_buttons:
 		var button := _task_buttons[task]
 		var which := task as FamilyMember.Task
 		button.visible = tasks_open and member.cultivates
 		var slots := _game.task_slots(which)
-		var places := "" if slots == TaskRules.UNLIMITED else "  (%d de %d)" % [_game.state.count_on(which), slots]
-		var mark := "●  " if member.task == which else "○  "
-		button.text = "%s%s%s" % [mark, Words.task(which), places]
-		button.disabled = member.task == which or _game.task_refusal(member.id, which) != TaskRules.Refusal.NONE
-		# The task they have reads as chosen, not as unavailable.
-		button.add_theme_color_override("font_disabled_color", Style.GOLD if member.task == which else Style.INK_FAINT)
+		_task_slots[task].text = "" if slots == TaskRules.UNLIMITED else "%d de %d" % [_game.state.count_on(which), slots]
+		_task_slots[task].visible = not _task_slots[task].text.is_empty()
+		var chosen := member.task == which
+		button.disabled = chosen or _game.task_refusal(member.id, which) != TaskRules.Refusal.NONE
 		button.tooltip_text = Words.refusal(_game.task_refusal(member.id, which))
+		button.modulate = Color(1, 1, 1, 1.0 if chosen or not button.disabled else 0.42)
+		# The task they have reads as chosen, not as unavailable. Its look
+		# changes only when it does, not every frame.
+		if not button.has_meta("chosen") or bool(button.get_meta("chosen")) != chosen:
+			button.set_meta("chosen", chosen)
+			button.add_theme_stylebox_override("disabled", _tile_chosen if chosen else _tile_plain)
+			_task_names[task].add_theme_color_override("font_color", Style.CREAM_GOLD if chosen else Style.CREAM)
+
+
+## What a task's tile says: the task and, when its places are counted, how
+## many are taken.
+func task_words(task: FamilyMember.Task) -> String:
+	if not _task_slots[task].visible:
+		return _task_names[task].text
+	return "%s · %s" % [_task_names[task].text, _task_slots[task].text]
+
+
+## Whether the open sheet's relative already does that task.
+func task_chosen(task: FamilyMember.Task) -> bool:
+	return bool(_task_buttons[task].get_meta("chosen", false))
 
 
 ## Gives the relative of the open sheet that task.
@@ -462,7 +934,7 @@ func recognize_note() -> String:
 
 ## The lines of history written on the open sheet, latest first.
 func history_text() -> String:
-	return _sheet_history.text
+	return String(_words.get("history", ""))
 
 
 func task_button(task: FamilyMember.Task) -> Button:
@@ -477,215 +949,963 @@ func bath_button() -> Button:
 	return _bath_button
 
 
-# What is happening to a relative right now, when it is worth telling.
-func _state_text(member: FamilyMember, separator: String) -> String:
-	var parts: PackedStringArray = []
+func tab_button(which: Tab) -> Button:
+	return _tab_buttons.get(which)
+
+
+## The page of a tab of the sheet.
+func page(which: Tab) -> Control:
+	return _pages.get(which)
+
+
+# What is happening to a relative right now, when it is worth telling: the
+# key of each picture and what it says.
+func _states(member: FamilyMember) -> Dictionary:
+	var out := {}
 	var character := member.character
 	if not member.cultivates:
-		return ""
+		return out
 	if character.is_injured():
-		parts.append("Lesión: %s" % Format.duration(character.injury_seconds_left))
+		out["injury"] = "Lesión: %s" % Format.duration(character.injury_seconds_left)
 	if _game.asks_breakthrough(member):
-		parts.append("Pide los materiales para romper el reino")
+		out["asks"] = "Pide los materiales para romper el reino"
 	elif _cultivation.is_at_realm_peak(character):
-		parts.append("En la cima del reino: pedirá la ruptura cuando se cure")
+		out["peak"] = "En la cima del reino: pedirá la ruptura cuando se cure"
 	elif _cultivation.stage_cost(character) > 0:
 		match _family_rules.mood_of(character.pace):
 			FamilyRules.Mood.BOTTLENECK:
-				parts.append("Pasa por un cuello de botella")
+				out["bottleneck"] = "Pasa por un cuello de botella"
 			FamilyRules.Mood.INSIGHT:
-				parts.append("Tuvo una iluminación")
+				out["insight"] = "Tuvo una iluminación"
+	if member.bath_seconds_left > 0.0:
+		out["bath"] = "En el baño medicinal: queda %s" % Format.duration(member.bath_seconds_left)
+	if _game.progress_verdict(member.id) != FamilyRules.Verdict.UNKNOWN:
+		var report := _report_text(member)
+		if not report.is_empty():
+			out["report"] = report
+	return out
+
+
+# What is happening to a relative, in words, as the rows and the sheet tell it.
+func _state_text(member: FamilyMember, separator: String) -> String:
+	var parts: PackedStringArray = []
+	var states := _states(member)
+	for key: String in ["injury", "asks", "peak", "bottleneck", "insight"]:
+		if states.has(key):
+			parts.append(String(states[key]))
 	return separator.join(parts)
 
 
-func _fill_bar(bar: ProgressBar, member: FamilyMember) -> void:
+func _fill_bar(bar: StageBar, member: FamilyMember) -> void:
 	var cost := _cultivation.stage_cost(member.character)
 	bar.visible = member.cultivates and cost > 0
 	if bar.visible:
-		bar.max_value = cost
-		bar.value = member.character.qi
+		bar.value = member.character.qi / cost
 
 
 func _full_name(member: FamilyMember) -> String:
 	return ("%s %s" % [_game.state.family_name, member.character.name]).strip_edges()
 
 
-# --- building the screen ----------------------------------------------------
+# --- the list: which rows, in which order -----------------------------------
+
+func _in_group(member: FamilyMember, key: String) -> bool:
+	for each in GROUPS:
+		if each["key"] == key:
+			var roles: Array = each["roles"]
+			return roles.is_empty() or roles.has(member.role)
+	return false
+
+
+func _passes(member: FamilyMember) -> bool:
+	if not _in_group(member, group):
+		return false
+	var wanted := _fold(search.strip_edges())
+	if not wanted.is_empty() and not _fold(_full_name(member)).contains(wanted):
+		return false
+	match filter:
+		Filter.INJURED:
+			return member.cultivates and member.character.is_injured()
+		Filter.ASKS:
+			return _game.asks_breakthrough(member)
+		Filter.WORKING:
+			return member.cultivates and member.is_working()
+	return true
+
+
+# Lower case with no accents, so "zhao lin" finds "Zhao Lín".
+static func _fold(words: String) -> String:
+	var out := words.to_lower()
+	for pair: Array in [["á", "a"], ["é", "e"], ["í", "i"], ["ó", "o"], ["ú", "u"], ["ü", "u"], ["ñ", "n"]]:
+		out = out.replace(pair[0], pair[1])
+	return out
+
+
+func _sorted_ids() -> Array[int]:
+	var members: Array[FamilyMember] = []
+	for member in _game.state.family:
+		if _rows.has(member.id):
+			members.append(member)
+	match sort:
+		Sort.POWER:
+			members.sort_custom(func(a: FamilyMember, b: FamilyMember) -> bool:
+				var pa := _game.power_of(a.id) if a.cultivates else -1
+				var pb := _game.power_of(b.id) if b.cultivates else -1
+				return pa > pb if pa != pb else a.id < b.id)
+		Sort.NAME:
+			members.sort_custom(func(a: FamilyMember, b: FamilyMember) -> bool:
+				var na := _fold(a.character.name)
+				var nb := _fold(b.character.name)
+				return na < nb if na != nb else a.id < b.id)
+	var ids: Array[int] = []
+	for member in members:
+		ids.append(member.id)
+	return ids
+
+
+# Puts the rows in their order, shows those that pass and their groups'
+# headings when the list is in the family's order. Everything stays in the
+# list and is only moved and shown or hidden: what joins the tree again is
+# taken as new (its touch would be given a second sound).
+func _arrange() -> void:
+	var ids := _sorted_ids()
+	var keep := {}
+	for id in ids:
+		keep[id] = _passes(_game.state.member(id))
+	var mark := "%s|%s|%s|%d" % [ids, keep, group, sort]
+	if _rows_box.get_meta("arranged", "") == mark:
+		return
+	_rows_box.set_meta("arranged", mark)
+	_order = ids
+	var heading_of := ""
+	var used := {}
+	var index := 0
+	var any := false
+	for id in ids:
+		var member := _game.state.member(id)
+		_row_frames[id].visible = keep[id]
+		if keep[id] and sort == Sort.FAMILY and group == GROUP_ALL and Words.role_group(member.role) != heading_of:
+			heading_of = Words.role_group(member.role)
+			_rows_box.move_child(_headings[heading_of], index)
+			used[heading_of] = true
+			index += 1
+		_rows_box.move_child(_row_frames[id], index)
+		index += 1
+		any = any or keep[id]
+	for heading: String in _headings:
+		_headings[heading].visible = used.has(heading)
+	_rows_box.move_child(_nobody, -1)
+	_nobody.visible = not any
+	_rows_box.move_child(_foot, -1)
+	for key: String in _group_discs:
+		_group_discs[key].lit = key == group
+
+
+func _lay_out_rail() -> void:
+	_rail.offset_right = RAIL_WIDE if rail_open else RAIL_NARROW
+	_rail.add_theme_stylebox_override("panel", _rail_box(rail_open))
+	_rail_dim.visible = rail_open
+	_rail_toggle.text = "«" if rail_open else "»"
+	_rail_toggle.tooltip_text = "Plegar los grupos" if rail_open else "Ver los grupos"
+	for key: String in _group_names:
+		_group_names[key].visible = rail_open
+
+
+# --- building the list -------------------------------------------------------
 
 func _build_list() -> void:
-	_list = _scroll()
-	var column := _column(_list)
-	_title = _label(column, Style.SIZE_TITLE)
-	_subtitle = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
-	_standing = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
-	var group := ""
+	_list_view = Control.new()
+	_list_view.name = "ListView"
+	_list_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_list_view)
+
+	var main := VBoxContainer.new()
+	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	main.offset_left = RAIL_NARROW + 20
+	main.offset_right = -24
+	main.offset_top = 18
+	main.add_theme_constant_override("separation", 10)
+	_list_view.add_child(main)
+	# The header: the force's name in the title font, its power, who heads
+	# it and, once it counts, the player's authority.
+	_title = _label(main, Style.SIZE_HEADING, Style.CREAM)
+	_title.add_theme_font_override("font", Style.display())
+	_force_power = PowerTag.new(Style.SIZE_BODY, Style.CREAM_GOLD)
+	main.add_child(_force_power)
+	_subtitle = _label(main, Style.SIZE_SMALL, Color(Style.CREAM, 0.6))
+	_standing_box = HBoxContainer.new()
+	_standing_box.add_theme_constant_override("separation", 12)
+	main.add_child(_standing_box)
+	var seal := GameIcons.view("authority")
+	seal.custom_minimum_size = Vector2(44, 44)
+	seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_standing_box.add_child(seal)
+	_standing = _label(_standing_box, Style.SIZE_TINY, Color(Style.CREAM, 0.75))
+	_standing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	# The search and the order.
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 10)
+	main.add_child(tools)
+	var pill := PanelContainer.new()
+	pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pill.add_theme_stylebox_override("panel", _pill_box(false))
+	tools.add_child(pill)
+	var inside := HBoxContainer.new()
+	inside.add_theme_constant_override("separation", 6)
+	pill.add_child(inside)
+	inside.add_child(Lens.new())
+	_search_field = LineEdit.new()
+	_search_field.name = "Search"
+	_search_field.placeholder_text = "Buscar por nombre"
+	_search_field.clear_button_enabled = true
+	_search_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search_field.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_search_field.add_theme_color_override("font_color", Style.CREAM)
+	_search_field.add_theme_color_override("font_placeholder_color", Color(Style.CREAM, 0.45))
+	_search_field.add_theme_color_override("caret_color", Style.CREAM_GOLD)
+	for state: String in ["normal", "focus", "read_only"]:
+		_search_field.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_search_field.text_changed.connect(set_search)
+	inside.add_child(_search_field)
+	_sort_button = _pill_button("", SORT_NAMES[sort])
+	_sort_button.name = "Sort"
+	_sort_button.tooltip_text = "Cambiar el orden"
+	_sort_button.pressed.connect(next_sort)
+	tools.add_child(_sort_button)
+
+	# The filters, as pills with a picture.
+	var filters := HFlowContainer.new()
+	filters.add_theme_constant_override("h_separation", 8)
+	filters.add_theme_constant_override("v_separation", 8)
+	main.add_child(filters)
+	for each in FILTERS:
+		var which: Filter = each["filter"]
+		var button := _pill_button(String(each["icon"]), String(each["name"]))
+		button.toggle_mode = true
+		button.name = "Filter%d" % which
+		button.pressed.connect(func() -> void: set_filter(which))
+		filters.add_child(button)
+		_filter_buttons[which] = button
+
+	_list = ScrollContainer.new()
+	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	main.add_child(_list)
+	_rows_box = VBoxContainer.new()
+	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows_box.add_theme_constant_override("separation", 8)
+	_list.add_child(_rows_box)
 	for member in _game.state.family:
-		if Words.role_group(member.role) != group:
-			group = Words.role_group(member.role)
-			_space(column, 10)
-			_label(column, Style.SIZE_SMALL, Style.GOLD).text = group
-			_rule(column)
-		_build_row(column, member)
+		var heading := Words.role_group(member.role)
+		if not _headings.has(heading):
+			_headings[heading] = _heading(heading)
+			_rows_box.add_child(_headings[heading])
+		_build_row(member)
+		_rows_box.add_child(_row_frames[member.id])
+	_nobody = Label.new()
+	_nobody.text = "Nadie coincide."
+	_nobody.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_nobody.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_nobody.add_theme_color_override("font_color", Color(Style.CREAM, 0.55))
+	# Room at the foot so the last row clears the round buttons.
+	_rows_box.add_child(_nobody)
+	_foot = Control.new()
+	_foot.custom_minimum_size = Vector2(0, 90)
+	_rows_box.add_child(_foot)
+
+	_build_rail()
+	_arrange()
 
 
-func _build_row(column: VBoxContainer, member: FamilyMember) -> void:
+func _build_rail() -> void:
+	_rail_dim = ColorRect.new()
+	_rail_dim.name = "RailDim"
+	_rail_dim.color = Color(0, 0, 0, 0.45)
+	_rail_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_rail_dim.gui_input.connect(func(event: InputEvent) -> void:
+		var press := event as InputEventMouseButton
+		if press != null and press.pressed:
+			fold_rail())
+	_list_view.add_child(_rail_dim)
+	_rail = PanelContainer.new()
+	_rail.name = "Rail"
+	_rail.anchor_bottom = 1.0
+	_rail.offset_top = 10
+	_rail.offset_bottom = -RAIL_FOOT
+	_list_view.add_child(_rail)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	_rail.add_child(column)
+	_rail_toggle = Button.new()
+	_rail_toggle.name = "RailToggle"
+	_rail_toggle.custom_minimum_size = Vector2(GROUP_DISC, 44)
+	_rail_toggle.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_rail_toggle.add_theme_font_size_override("font_size", Style.SIZE_HEADING)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		_rail_toggle.add_theme_color_override(state, Style.WOOD_EDGE)
+	Style.make_plain(_rail_toggle)
+	_rail_toggle.pressed.connect(toggle_rail)
+	column.add_child(_rail_toggle)
+	for each in GROUPS:
+		var key := String(each["key"])
+		if key != GROUP_ALL and group_count(key) == 0:
+			continue
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 12)
+		column.add_child(line)
+		var disc := IconDisc.new(String(each["icon"]), String(each["name"]), GROUP_DISC)
+		disc.name = "Group_" + key
+		disc.pressed.connect(show_group.bind(key))
+		line.add_child(disc)
+		_group_discs[key] = disc
+		var words := Button.new()
+		words.text = String(each["name"])
+		words.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_theme_font_override("font", Style.display())
+		words.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+		Style.make_plain(words)
+		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			words.add_theme_color_override(state, Style.CREAM)
+		words.pressed.connect(show_group.bind(key))
+		line.add_child(words)
+		_group_names[key] = words
+	_lay_out_rail()
+
+
+static func _rail_box(wide: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = RAIL_FILL_WIDE if wide else RAIL_FILL
+	box.border_color = ROW_RIM
+	box.border_width_right = 1
+	box.border_width_top = 1
+	box.border_width_bottom = 1
+	box.corner_radius_top_right = 22
+	box.corner_radius_bottom_right = 22
+	box.content_margin_left = (RAIL_NARROW - GROUP_DISC) / 2.0
+	box.content_margin_right = 12.0 if wide else (RAIL_NARROW - GROUP_DISC) / 2.0
+	box.content_margin_top = 8
+	box.content_margin_bottom = 12
+	box.shadow_color = Color(0, 0, 0, 0.3)
+	box.shadow_size = 6 if wide else 2
+	return box
+
+
+func _heading(words: String) -> Control:
+	var box := VBoxContainer.new()
+	box.name = "Heading_" + words.validate_node_name()
+	box.add_theme_constant_override("separation", 4)
+	var space := Control.new()
+	space.custom_minimum_size = Vector2(0, 6)
+	box.add_child(space)
+	var title := _label(box, Style.SIZE_SMALL, Style.GOLD)
+	title.add_theme_font_override("font", Style.display())
+	title.text = words
+	_rule(box)
+	return box
+
+
+# A relative as a row of glass: their portrait; name and power; who they
+# are; where they stand with small pictures of what is happening to them and
+# the stage's bar; and the report when there is one. The glass is a panel as
+# tall as what it says; a clear button over all of it takes the touch.
+func _build_row(member: FamilyMember) -> void:
+	var id := member.id
+	var frame := PanelContainer.new()
+	frame.name = "Row%d" % id
+	frame.add_theme_stylebox_override("panel", _row_box(ROW_FILL))
+	_row_frames[id] = frame
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 10)
+	frame.add_child(margin)
+	var across := HBoxContainer.new()
+	across.add_theme_constant_override("separation", 14)
+	across.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(across)
+	var face := IconDisc.new(AVATARS[member.role], "", AVATAR)
+	face.name = "Face"
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.focus_mode = Control.FOCUS_NONE
+	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	across.add_child(face)
+	var inside := VBoxContainer.new()
+	inside.add_theme_constant_override("separation", 3)
+	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	across.add_child(inside)
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.add_child(top)
+	var name_words := _label(top, Style.SIZE_BODY, Style.CREAM)
+	name_words.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_words.clip_text = true
+	name_words.text = _full_name(member)
+	name_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_row_name[id] = name_words
+	var power := PowerTag.new(Style.SIZE_SMALL, Style.CREAM_GOLD)
+	power.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(power)
+	_row_power[id] = power
+	_row_who[id] = _label(inside, Style.SIZE_SMALL, Color(Style.GOLD, 0.85))
+	_row_who[id].text = "%s · %s" % [Words.role(member), Words.years(member.age)]
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.add_child(line)
+	_row_stage[id] = _label(line, Style.SIZE_TINY, Color(Style.CREAM, 0.6))
+	_row_stage[id].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_row_stage[id].size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_row_task[id] = _small_picture(line, "cultivation")
+	var pictures := {}
+	for key: String in ["injury", "asks", "peak", "bottleneck", "insight", "bath"]:
+		pictures[key] = _small_picture(line, STATE_ICONS[key])
+	_row_states[id] = pictures
+	_row_note[id] = _label(line, Style.SIZE_TINY, Style.EMBER)
+	_row_note[id].autowrap_mode = TextServer.AUTOWRAP_OFF
+	_row_note[id].size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bar := StageBar.new()
+	bar.custom_minimum_size = Vector2(0, 10)
+	inside.add_child(bar)
+	_row_bar[id] = bar
+	var report := HBoxContainer.new()
+	report.add_theme_constant_override("separation", 6)
+	report.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.add_child(report)
+	_small_picture(report, "report").visible = true
+	_row_report[id] = _label(report, Style.SIZE_TINY, Color(Style.CREAM, 0.7))
+	_row_report[id].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_row_report[id].size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_row_report_box[id] = report
 	var button := Button.new()
-	button.text = "%s  ·  %s, %s  ›" % [_full_name(member), Words.role(member).to_lower(), Words.years(member.age)]
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_font_size_override("font_size", Style.SIZE_BODY)
-	Style.make_plain(button)
-	button.add_theme_color_override("font_color", Style.INK)
-	button.pressed.connect(open_member.bind(member.id))
-	column.add_child(button)
-	_rows[member.id] = button
-	_row_stage[member.id] = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
-	_row_bar[member.id] = _bar(column, 5)
-	_row_note[member.id] = _label(column, Style.SIZE_TINY, Style.EMBER)
-	_row_report[member.id] = _label(column, Style.SIZE_TINY, Style.INK_DIM)
-	_space(column, 6)
+	button.focus_mode = Control.FOCUS_NONE
+	var clear := StyleBoxEmpty.new()
+	for state: String in ["normal", "hover", "focus", "disabled"]:
+		button.add_theme_stylebox_override(state, clear)
+	var lit := _row_box(Color(1, 0.95, 0.85, 0.06))
+	lit.shadow_size = 0
+	button.add_theme_stylebox_override("pressed", lit)
+	button.pressed.connect(open_member.bind(id))
+	frame.add_child(button)
+	_rows[id] = button
 
+
+func _small_picture(parent: Container, icon_name: String) -> TextureRect:
+	var picture := GameIcons.view(icon_name)
+	picture.custom_minimum_size = Vector2(STATE_ICON, STATE_ICON)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.visible = false
+	parent.add_child(picture)
+	return picture
+
+
+static func _row_box(fill: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = ROW_RIM
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(ROW_RADIUS)
+	box.shadow_color = Color(0, 0, 0, 0.25)
+	box.shadow_size = 3
+	box.shadow_offset = Vector2(0, 2)
+	return box
+
+
+# A pill of glass: the search, the order, the filters. Lit, it has a gold
+# rim and a warmer fill.
+static func _pill_box(lit: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(Color("3a2414"), 0.9) if lit else ROW_FILL
+	box.border_color = Style.GOLD if lit else ROW_RIM
+	box.set_border_width_all(2 if lit else 1)
+	box.set_corner_radius_all(24)
+	box.content_margin_left = 14
+	box.content_margin_right = 16
+	box.content_margin_top = 6
+	box.content_margin_bottom = 6
+	return box
+
+
+static func _pill_button(icon_name: String, words: String) -> Button:
+	var button := Button.new()
+	button.text = words
+	button.focus_mode = Control.FOCUS_NONE
+	if GameIcons.has(icon_name):
+		# Drawn no wider than this; expanded, a pill that only fits its
+		# words would leave it no room at all.
+		button.icon = GameIcons.texture(icon_name)
+		button.add_theme_constant_override("icon_max_width", 30)
+		button.add_theme_constant_override("h_separation", 8)
+	button.add_theme_font_size_override("font_size", Style.SIZE_TINY)
+	for state: String in ["normal", "hover", "disabled", "focus"]:
+		button.add_theme_stylebox_override(state, _pill_box(false))
+	for state: String in ["pressed", "hover_pressed"]:
+		button.add_theme_stylebox_override(state, _pill_box(true))
+	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
+		button.add_theme_color_override(state, Style.CREAM)
+	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
+		button.add_theme_color_override(state, Style.CREAM_GOLD)
+	return button
+
+
+## The magnifying glass of the search, drawn.
+class Lens extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(26, 26)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var ink := Color(Style.CREAM, 0.7)
+		var middle := Vector2(11, 11)
+		draw_arc(middle, 7.5, 0, TAU, 24, ink, 2.5, true)
+		draw_line(middle + Vector2(5.5, 5.5), middle + Vector2(12, 12), ink, 3.0, true)
+
+
+# --- building the sheet ------------------------------------------------------
 
 func _build_sheet() -> void:
-	_sheet = _scroll()
-	var column := _column(_sheet)
-	_back_button = Button.new()
-	_back_button.text = "‹  Familia"
-	_back_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_back_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-	Style.make_plain(_back_button)
-	_back_button.pressed.connect(close_member)
-	column.add_child(_back_button)
-	_sheet_name = _label(column, Style.SIZE_TITLE)
-	_sheet_role = _label(column, Style.SIZE_BODY, Style.GOLD)
-	_rule(column)
-	_sheet_stage = _label(column, Style.SIZE_BODY)
-	_sheet_bar = _bar(column, 10)
-	_sheet_qi = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
-	_sheet_state = _label(column, Style.SIZE_SMALL, Style.EMBER)
-	_heal_button = Button.new()
-	_heal_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_sheet = Control.new()
+	_sheet.name = "Sheet"
+	_sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_sheet)
+	var veil := ColorRect.new()
+	veil.color = VEIL
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheet.add_child(veil)
+	_sheet_scroll = ScrollContainer.new()
+	_sheet_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_sheet.add_child(_sheet_scroll)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_left", 32)
+	margin.add_theme_constant_override("margin_right", 32)
+	margin.add_theme_constant_override("margin_top", 22)
+	# Room at the foot for the round way back to the valley.
+	margin.add_theme_constant_override("margin_bottom", 110)
+	_sheet_scroll.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	margin.add_child(column)
+
+	# The person: portrait, name, who they are and their power.
+	var hero := HBoxContainer.new()
+	hero.add_theme_constant_override("separation", 18)
+	column.add_child(hero)
+	_sheet_avatar = IconDisc.new("adults", "", 116.0)
+	_sheet_avatar.name = "Face"
+	_sheet_avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheet_avatar.focus_mode = Control.FOCUS_NONE
+	hero.add_child(_sheet_avatar)
+	var who := VBoxContainer.new()
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.alignment = BoxContainer.ALIGNMENT_CENTER
+	who.add_theme_constant_override("separation", 4)
+	hero.add_child(who)
+	_sheet_name = _label(who, Style.SIZE_HEADING, Style.CREAM)
+	_sheet_name.add_theme_font_override("font", Style.display())
+	_sheet_role = _label(who, Style.SIZE_BODY, Style.GOLD)
+	_sheet_power = PowerTag.new(Style.SIZE_LARGE, Style.CREAM_GOLD)
+	who.add_child(_sheet_power)
+	# Room for the cross that closes the sheet.
+	var room := Control.new()
+	room.custom_minimum_size = Vector2(40, 0)
+	hero.add_child(room)
+
+	# Where they stand.
+	var stage_line := HBoxContainer.new()
+	stage_line.add_theme_constant_override("separation", 12)
+	column.add_child(stage_line)
+	_sheet_stage = _label(stage_line, Style.SIZE_SMALL, Style.CREAM)
+	_sheet_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sheet_share = _label(stage_line, Style.SIZE_BODY, Style.CREAM_GOLD)
+	_sheet_share.add_theme_font_override("font", Style.bold())
+	_sheet_share.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_sheet_bar = StageBar.new()
+	_sheet_bar.custom_minimum_size = Vector2(0, 14)
+	column.add_child(_sheet_bar)
+	_sheet_qi = _label(column, Style.SIZE_TINY, Color(Style.CREAM, 0.6))
+	_sheet_qi.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	# What they are, as medallions, and what the last one touched means.
+	_medals = PersonMedals.new()
+	_medals.explained.connect(func(words: String) -> void:
+		_hint.text = "" if _hint.text == words else words
+		_hint.visible = not _hint.text.is_empty())
+	column.add_child(_medals)
+	_hint = _label(column, Style.SIZE_SMALL, Color(Style.CREAM, 0.8))
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.visible = false
+
+	# What is happening to them.
+	_chips = HFlowContainer.new()
+	_chips.alignment = FlowContainer.ALIGNMENT_CENTER
+	_chips.add_theme_constant_override("h_separation", 8)
+	_chips.add_theme_constant_override("v_separation", 8)
+	column.add_child(_chips)
+	for key in STATES:
+		var chip := PanelContainer.new()
+		chip.name = "Chip_" + key
+		chip.add_theme_stylebox_override("panel", _pill_box(false))
+		_chips.add_child(chip)
+		var inside := HBoxContainer.new()
+		inside.add_theme_constant_override("separation", 8)
+		chip.add_child(inside)
+		var picture := GameIcons.view(STATE_ICONS[key])
+		picture.custom_minimum_size = Vector2(30, 30)
+		inside.add_child(picture)
+		var urgent := key in ["injury", "asks"]
+		var words := _label(inside, Style.SIZE_TINY, Style.EMBER if urgent else (Style.CREAM_GOLD if key == "insight" else Style.CREAM))
+		words.autowrap_mode = TextServer.AUTOWRAP_OFF
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_chip[key] = chip
+		_chip_words[key] = words
+
+	_build_request(column)
+
+	# What can be done for them.
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 18)
+	column.add_child(actions)
+	_heal_button = RoundButton.new("heal", "Curar")
+	_heal_button.name = "Heal"
 	_heal_button.pressed.connect(heal_shown)
-	column.add_child(_heal_button)
-	_bath_button = Button.new()
-	_bath_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	actions.add_child(_heal_button)
+	_bath_button = RoundButton.new("bath", "Baño")
+	_bath_button.name = "Bath"
 	_bath_button.pressed.connect(bathe_shown)
-	column.add_child(_bath_button)
-	_request_box = VBoxContainer.new()
-	_request_box.add_theme_constant_override("separation", 6)
+	actions.add_child(_bath_button)
+	_recognize_button = RoundButton.new("salute", "Reconocer")
+	_recognize_button.name = "Recognize"
+	_recognize_button.tooltip_text = "Reconocer ante la familia"
+	_recognize_button.pressed.connect(recognize_shown)
+	actions.add_child(_recognize_button)
+	_bath_note = _label(column, Style.SIZE_TINY, Color(Style.CREAM, 0.6))
+	_bath_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_recognize_note = _label(column, Style.SIZE_TINY, Color(Style.CREAM, 0.6))
+	_recognize_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	# The tabs, and their pages.
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 4)
+	column.add_child(tabs)
+	for each in TABS:
+		var which: Tab = each["tab"]
+		var button := Button.new()
+		button.name = "Tab%d" % which
+		button.text = String(each["name"])
+		button.icon = GameIcons.texture(String(each["icon"]))
+		button.focus_mode = Control.FOCUS_NONE
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_constant_override("icon_max_width", 30)
+		button.add_theme_constant_override("h_separation", 6)
+		button.add_theme_font_override("font", Style.display())
+		button.add_theme_font_size_override("font_size", Style.SIZE_TINY)
+		button.pressed.connect(show_tab.bind(which))
+		tabs.add_child(button)
+		_tab_buttons[which] = button
+	_rule(column)
+	_pages[Tab.TASK] = _build_task_page(column)
+	_pages[Tab.CHARACTER] = _build_traits_page(column)
+	_pages[Tab.FLAME] = _build_flame_page(column)
+	_pages[Tab.DEALING] = _build_elder_page(column)
+
+	_back_button = Button.new()
+	_back_button.name = "CloseSheet"
+	_back_button.text = "✕"
+	_back_button.tooltip_text = "Volver a la lista"
+	_back_button.add_theme_font_size_override("font_size", Style.SIZE_TITLE)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		_back_button.add_theme_color_override(state, Style.CREAM)
+	_back_button.add_theme_color_override("font_outline_color", Style.WOOD_DARK)
+	_back_button.add_theme_constant_override("outline_size", 8)
+	_back_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_back_button.offset_left = -72
+	_back_button.offset_right = -16
+	_back_button.offset_top = 12
+	_back_button.offset_bottom = 68
+	# A dark round backing, so the cross reads over whatever scrolls under it.
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		var disc := StyleBoxFlat.new()
+		disc.bg_color = Color(Style.WOOD_DARK, 0.92 if state != "pressed" else 1.0)
+		disc.border_color = Color(Style.WOOD_EDGE, 0.7)
+		disc.set_border_width_all(2)
+		disc.set_corner_radius_all(28)
+		disc.content_margin_bottom = 4
+		_back_button.add_theme_stylebox_override(state, disc)
+	_back_button.add_theme_font_size_override("font_size", Style.SIZE_HEADING)
+	_back_button.pressed.connect(close_member)
+	_sheet.add_child(_back_button)
+
+
+# Shows the page of the tab chosen; the elders' tab only when there is one.
+func _show_pages() -> void:
+	_tab_buttons[Tab.DEALING].visible = _dealing
+	if tab == Tab.DEALING and not _dealing:
+		tab = Tab.TASK
+	for which: int in _pages:
+		_pages[which].visible = which == tab
+	var mark := "%d" % tab
+	if _tabs_drawn == mark:
+		return
+	_tabs_drawn = mark
+	for which: int in _tab_buttons:
+		var button := _tab_buttons[which]
+		var on := which == tab
+		for state: String in ["normal", "hover", "pressed", "focus"]:
+			button.add_theme_stylebox_override(state, _tab_box(on))
+		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			button.add_theme_color_override(state, Style.CREAM_GOLD if on else Color(Style.CREAM, 0.65))
+
+
+static func _tab_box(on: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(Style.WOOD, 0.85) if on else Color(Style.WOOD_DARK, 0.55)
+	box.border_color = Style.WOOD_EDGE if on else Color(Style.WOOD_EDGE, 0.25)
+	box.border_width_top = 2
+	box.border_width_left = 1
+	box.border_width_right = 1
+	box.corner_radius_top_left = 14
+	box.corner_radius_top_right = 14
+	box.content_margin_left = 8
+	box.content_margin_right = 8
+	box.content_margin_top = 8
+	box.content_margin_bottom = 8
+	return box
+
+
+func _build_request(column: VBoxContainer) -> void:
+	_request_box = PanelContainer.new()
+	_request_box.name = "Request"
+	var box := _row_box(Color(Color("2a160c"), 0.9))
+	box.border_color = Style.EMBER
+	box.set_border_width_all(2)
+	box.content_margin_left = 16
+	box.content_margin_right = 16
+	box.content_margin_top = 12
+	box.content_margin_bottom = 12
+	_request_box.add_theme_stylebox_override("panel", box)
 	column.add_child(_request_box)
-	_space(_request_box, 8)
-	_label(_request_box, Style.SIZE_SMALL, Style.GOLD).text = "Pide romper el reino"
-	_rule(_request_box)
-	_request_text = _label(_request_box, Style.SIZE_SMALL)
+	var inside := VBoxContainer.new()
+	inside.add_theme_constant_override("separation", 10)
+	_request_box.add_child(inside)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	inside.add_child(head)
+	var wall := GameIcons.view("breakthrough")
+	wall.custom_minimum_size = Vector2(56, 56)
+	head.add_child(wall)
+	var title := _label(head, Style.SIZE_BODY, Style.CREAM_GOLD)
+	title.add_theme_font_override("font", Style.display())
+	title.text = "Pide romper el reino"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var costs := HBoxContainer.new()
+	costs.add_theme_constant_override("separation", 10)
+	inside.add_child(costs)
+	_request_stones = _cost(costs, "stones")
+	_request_roots = _cost(costs, "roots")
+	_request_wait = _label(costs, Style.SIZE_TINY, Color(Style.CREAM, 0.7))
+	_request_wait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_request_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_request_wait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_grant_button = Button.new()
 	_grant_button.text = "Darle los materiales"
-	_grant_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	Style.wood_button(_grant_button, Style.SIZE_SMALL)
 	_grant_button.pressed.connect(grant_shown)
-	_request_box.add_child(_grant_button)
-	_request_note = _label(_request_box, Style.SIZE_TINY, Style.INK_DIM)
-	_space(column, 14)
-	_sheet_facts = _label(column, Style.SIZE_BODY)
-	_space(column, 14)
-	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Tarea"
-	_rule(column)
-	_sheet_task = _label(column, Style.SIZE_BODY)
+	inside.add_child(_grant_button)
+	_request_note = _label(inside, Style.SIZE_TINY, Color(Style.CREAM, 0.7))
+	_request_more = Style.word_button("¿Qué pasa si se los doy?", Style.SIZE_TINY, Color(Style.CREAM, 0.75))
+	_request_more.add_theme_font_override("font", Style.italic())
+	_request_more.pressed.connect(func() -> void: _request_text.visible = not _request_text.visible)
+	inside.add_child(_request_more)
+	_request_text = _label(inside, Style.SIZE_TINY, Color(Style.CREAM, 0.8))
+	_request_text.visible = false
+
+
+func _cost(parent: Container, icon_name: String) -> Label:
+	var picture := GameIcons.view(icon_name)
+	picture.custom_minimum_size = Vector2(34, 34)
+	parent.add_child(picture)
+	var amount := _label(parent, Style.SIZE_BODY, Style.CREAM)
+	amount.add_theme_font_override("font", Style.bold())
+	amount.autowrap_mode = TextServer.AUTOWRAP_OFF
+	amount.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return amount
+
+
+func _build_task_page(column: VBoxContainer) -> Control:
+	var task_page := VBoxContainer.new()
+	task_page.name = "TaskPage"
+	task_page.add_theme_constant_override("separation", 14)
+	column.add_child(task_page)
+	var now := HBoxContainer.new()
+	now.add_theme_constant_override("separation", 16)
+	task_page.add_child(now)
+	_task_icon = GameIcons.view("cultivation")
+	_task_icon.custom_minimum_size = Vector2(76, 76)
+	_task_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	now.add_child(_task_icon)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	now.add_child(words)
+	_task_title = _label(words, Style.SIZE_BODY, Style.CREAM_GOLD)
+	_task_title.add_theme_font_override("font", Style.display())
+	_sheet_task = _label(words, Style.SIZE_SMALL, Color(Style.CREAM, 0.8))
+	_task_grid = GridContainer.new()
+	_task_grid.columns = 3
+	_task_grid.add_theme_constant_override("h_separation", 10)
+	_task_grid.add_theme_constant_override("v_separation", 10)
+	task_page.add_child(_task_grid)
 	for task in range(FamilyMember.Task.size()):
-		var button := Button.new()
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-		Style.make_plain(button)
-		button.add_theme_color_override("font_color", Style.INK)
-		button.add_theme_color_override("font_disabled_color", Style.INK_FAINT)
-		button.pressed.connect(choose_task.bind(task))
-		column.add_child(button)
-		_task_buttons[task] = button
-	_space(column, 14)
+		var tile := Button.new()
+		tile.name = "Task%d" % task
+		tile.focus_mode = Control.FOCUS_NONE
+		tile.custom_minimum_size = Vector2(0, 150)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for state: String in ["normal", "focus"]:
+			tile.add_theme_stylebox_override(state, _tile_plain)
+		tile.add_theme_stylebox_override("hover", _tile_box(false, true))
+		tile.add_theme_stylebox_override("pressed", _tile_chosen)
+		tile.pressed.connect(choose_task.bind(task))
+		_task_grid.add_child(tile)
+		var inside := VBoxContainer.new()
+		inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		inside.offset_top = 8
+		inside.offset_bottom = -6
+		inside.offset_left = 4
+		inside.offset_right = -4
+		inside.add_theme_constant_override("separation", 2)
+		inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(inside)
+		var picture := GameIcons.view(TASK_ICONS[task])
+		picture.custom_minimum_size = Vector2(0, 58)
+		inside.add_child(picture)
+		var title := _label(inside, Style.SIZE_TINY, Style.CREAM)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.text = Words.task(task as FamilyMember.Task)
+		var slots := _label(inside, Style.SIZE_TINY, Color(Style.CREAM, 0.55))
+		slots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_task_buttons[task] = tile
+		_task_names[task] = title
+		_task_slots[task] = slots
+	return task_page
+
+
+static func _tile_box(chosen: bool, lit := false) -> StyleBoxFlat:
+	var box := _row_box(Color(Color("3a2414"), 0.85) if chosen else (Color(Color("2a1a10"), 0.75) if lit else ROW_FILL))
+	box.border_color = Style.GOLD if chosen else ROW_RIM
+	box.set_border_width_all(3 if chosen else 1)
+	return box
+
+
+func _build_traits_page(column: VBoxContainer) -> Control:
+	_traits_box = VBoxContainer.new()
+	_traits_box.name = "CharacterPage"
+	_traits_box.add_theme_constant_override("separation", 16)
+	column.add_child(_traits_box)
+	return _traits_box
+
+
+func _build_flame_page(column: VBoxContainer) -> Control:
+	var flame_page := VBoxContainer.new()
+	flame_page.name = "FlamePage"
+	flame_page.add_theme_constant_override("separation", 14)
+	column.add_child(flame_page)
+	var lamp := HBoxContainer.new()
+	lamp.add_theme_constant_override("separation", 16)
+	flame_page.add_child(lamp)
+	_lamp_icon = GameIcons.view("lamp")
+	_lamp_icon.custom_minimum_size = Vector2(76, 76)
+	lamp.add_child(_lamp_icon)
+	_sheet_lamp = _label(lamp, Style.SIZE_SMALL, Style.CREAM)
+	_sheet_lamp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sheet_lamp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	flame_page.add_child(head)
+	var scroll_picture := GameIcons.view("history")
+	scroll_picture.custom_minimum_size = Vector2(36, 36)
+	head.add_child(scroll_picture)
+	var title := _label(head, Style.SIZE_SMALL, Style.GOLD)
+	title.add_theme_font_override("font", Style.display())
+	title.text = "Lo que le pasó a su llama"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_history_box = VBoxContainer.new()
+	_history_box.add_theme_constant_override("separation", 8)
+	flame_page.add_child(_history_box)
+	return flame_page
+
+
+func _build_elder_page(column: VBoxContainer) -> Control:
 	_elder_box = VBoxContainer.new()
-	_elder_box.add_theme_constant_override("separation", 6)
+	_elder_box.name = "DealingPage"
+	_elder_box.add_theme_constant_override("separation", 12)
 	column.add_child(_elder_box)
-	_label(_elder_box, Style.SIZE_SMALL, Style.GOLD).text = "Trato"
-	_rule(_elder_box)
-	_elder_text = _label(_elder_box, Style.SIZE_SMALL)
-	_talk_button = Button.new()
-	_talk_button.text = "Conversar"
-	_talk_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	_elder_box.add_child(head)
+	var seal := GameIcons.view("authority")
+	seal.custom_minimum_size = Vector2(64, 64)
+	head.add_child(seal)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_child(words)
+	_elder_standing = _label(words, Style.SIZE_SMALL, Style.CREAM_GOLD)
+	_elder_standing.add_theme_font_override("font", Style.bold())
+	_elder_numbers = _label(words, Style.SIZE_SMALL, Color(Style.CREAM, 0.8))
+	_elder_gauge = StageBar.new()
+	_elder_gauge.custom_minimum_size = Vector2(0, 12)
+	_elder_box.add_child(_elder_gauge)
+	_ways_box = VBoxContainer.new()
+	_ways_box.add_theme_constant_override("separation", 10)
+	_elder_box.add_child(_ways_box)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 18)
+	_elder_box.add_child(buttons)
+	_talk_button = RoundButton.new("talk", "Conversar")
+	_talk_button.name = "Talk"
 	_talk_button.pressed.connect(talk_shown)
-	_elder_box.add_child(_talk_button)
-	_pact_button = Button.new()
-	_pact_button.text = "Proponer el pacto de la vena"
-	_pact_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	buttons.add_child(_talk_button)
+	_pact_button = RoundButton.new("pact", "Pacto de la vena")
+	_pact_button.name = "Pact"
 	_pact_button.pressed.connect(pact_shown)
-	_elder_box.add_child(_pact_button)
-	_elder_note = _label(_elder_box, Style.SIZE_TINY, Style.INK_DIM)
-	_space(_elder_box, 14)
-	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Carácter"
-	_rule(column)
-	_sheet_traits = _label(column, Style.SIZE_BODY)
-	_space(column, 14)
-	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Llama"
-	_rule(column)
-	_sheet_lamp = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
-	_sheet_history = _label(column, Style.SIZE_SMALL)
-	_space(column, 6)
-	_recognize_button = Button.new()
-	_recognize_button.text = "Reconocer ante la familia"
-	_recognize_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-	_recognize_button.pressed.connect(recognize_shown)
-	column.add_child(_recognize_button)
-	_recognize_note = _label(column, Style.SIZE_TINY, Style.INK_DIM)
+	buttons.add_child(_pact_button)
+	_elder_note = _label(_elder_box, Style.SIZE_TINY, Color(Style.CREAM, 0.7))
+	_elder_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return _elder_box
 
 
 func back_button() -> Button:
 	return _back_button
 
 
-func _scroll() -> ScrollContainer:
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	return scroll
-
-
-func _column(scroll: ScrollContainer) -> VBoxContainer:
-	var margin := MarginContainer.new()
-	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for side: String in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 40)
-	margin.add_theme_constant_override("margin_top", 44)
-	margin.add_theme_constant_override("margin_bottom", 24)
-	scroll.add_child(margin)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
-	margin.add_child(column)
-	return column
-
-
-func _label(column: VBoxContainer, font_size: int, color: Color = Style.INK) -> Label:
+func _label(column: Container, font_size: int, color: Color = Style.INK) -> Label:
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(label)
 	return label
-
-
-func _bar(column: VBoxContainer, height: int) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, height)
-	column.add_child(bar)
-	return bar
 
 
 func _rule(column: VBoxContainer) -> void:
 	var line := ColorRect.new()
 	line.color = Color(Style.GOLD, 0.35)
 	line.custom_minimum_size = Vector2(0, 1)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(line)
-
-
-func _space(column: VBoxContainer, height: int) -> void:
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, height)
-	column.add_child(gap)

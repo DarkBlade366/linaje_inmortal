@@ -455,6 +455,9 @@ func _show_shell() -> void:
 	shell.nav.place_chosen.connect(func(id: String) -> void: slots.remember_place(playing, id))
 	# The pulse waits under the settings window as under any panel.
 	shell.cultivation.other_cover = sound_panel.is_open
+	# Over the sound or the erasing window, Escape and the phone's back close
+	# that window, not the place under it.
+	shell.other_cover = func() -> bool: return sound_panel.is_open() or erase_window.is_open()
 	# Provisional: the 3D map of the family opens over the game. It only
 	# draws, so it is left out where nothing is drawn (the tests).
 	# With the valley's 3D map the provisional one is not needed: it only opens

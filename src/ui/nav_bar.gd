@@ -10,8 +10,8 @@ extends VBoxContainer
 ## carries a number in an ember circle, and while folded the round button
 ## carries the sum of them all.
 ##
-## The shell shows it over the map and hides it inside a place, where
-## "‹ Valle" leads back.
+## The shell shows it over the map and hides it inside a place, where the
+## round valley disc at the bottom left leads back.
 
 signal place_chosen(id: String)
 ## A place that is not open yet was asked for (by code: it is not shown).

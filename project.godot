@@ -11,6 +11,7 @@ config/description="Idle cultivation game: a character and a sect that grow toge
 config/version="0.1"
 run/main_scene="res://src/ui/app.tscn"
 config/icon="res://assets/app_icon/icon.png"
+config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")
 
 [display]

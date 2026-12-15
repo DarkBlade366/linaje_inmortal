@@ -588,6 +588,15 @@ func authority_rules() -> AuthorityRules:
 	return _elders.rules
 
 
+## How the lamp of that relative burns in the Hall (a FamilyRules.Lamp), or
+## -1 while the Hall is too broken to tell, or for nobody by that id.
+func lamp_of(id: int) -> int:
+	var member := state.member(id)
+	if member == null or not state.hall_repaired:
+		return -1
+	return _family_rules.lamp_of(member.character.flame)
+
+
 ## Pays the Shen to open the dam.
 func pay_stream() -> Chapter.Refusal:
 	return _settled(Chapter.Refusal.CLOSED if _blocked else _chapter.pay_stream(state))

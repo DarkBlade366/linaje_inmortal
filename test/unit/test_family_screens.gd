@@ -59,8 +59,42 @@ func test_the_family_lists_the_eleven_relatives_with_the_surname() -> void:
 	assert_eq(shell.family._title.text, "Familia Zhao")
 	assert_string_contains(shell.family._subtitle.text, "Zhao Mei")
 	for member in family:
-		assert_string_contains(shell.family.row(member.id).text, "Zhao %s" % member.character.name)
-		assert_string_contains(shell.family.row(member.id).text, "%d años" % member.age)
+		assert_string_contains(shell.family.row_text(member.id), "Zhao %s" % member.character.name)
+		assert_string_contains(shell.family.row_text(member.id), "%d años" % member.age)
+
+
+func test_the_title_is_the_kind_of_force_and_its_name() -> void:
+	assert_eq(Words.force_kind(app.game.state), "Familia", "only the family exists yet")
+	assert_eq(Words.force_title(app.game.state), "Familia Zhao")
+	app.game.state.family_name = ""
+	assert_eq(Words.force_title(app.game.state), "Familia", "no trailing space without a name")
+
+
+func test_the_header_tells_the_power_of_the_family_with_the_fist() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var tag := shell.family.power_tag()
+	assert_eq(tag.text, "Poder de la familia: %s" % Format.whole(app.game.family_power()))
+	assert_eq(tag.picture.texture, GameIcons.texture("power"))
+	assert_false(shell.family.standing_text().contains("marcas"))
+
+
+func test_each_row_shows_the_relatives_power_but_not_the_childs() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	for member in family:
+		var tag := shell.family.row_power(member.id)
+		assert_eq(tag.visible, member.cultivates, "a child who does not cultivate has no power to show")
+		if member.cultivates:
+			assert_eq(tag.text, Format.whole(app.game.power_of(member.id)))
+			assert_eq(tag.picture.texture, GameIcons.texture("power"))
+		assert_false(shell.family.row_text(member.id).contains("marcas"))
+
+
+func test_a_row_is_one_touch_and_its_words_never_take_it() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var row := shell.family.row(family[1].id)
+	for label in row.find_children("*", "Label", true, false):
+		assert_eq((label as Label).mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(row.text, "", "what it says is drawn inside it, not as its text")
 
 
 func test_each_row_tells_where_the_relative_stands() -> void:
@@ -71,7 +105,8 @@ func test_each_row_tells_where_the_relative_stands() -> void:
 	assert_false(shell.family._row_bar[family[0].id].visible, "nothing to fill in a realm without content")
 	assert_false(shell.family._row_bar[family[10].id].visible)
 	assert_true(shell.family._row_bar[family[1].id].visible)
-	assert_almost_eq(shell.family._row_bar[family[1].id].value, family[1].character.qi, 0.01)
+	var cost := shell.family._cultivation.stage_cost(family[1].character)
+	assert_almost_eq(shell.family._row_bar[family[1].id].value, family[1].character.qi / cost, 0.0001, "the share of the stage")
 
 
 func test_the_list_follows_the_relatives_as_time_passes() -> void:
@@ -81,7 +116,8 @@ func test_the_list_follows_the_relatives_as_time_passes() -> void:
 	shell.advance(HOUR / 2.0)
 	assert_eq(youth.character.stage, 2)
 	assert_string_contains(shell.family.row_text(youth.id), "Etapa 2: Carne")
-	assert_almost_eq(shell.family._row_bar[youth.id].value, youth.character.qi, 0.01)
+	var cost := shell.family._cultivation.stage_cost(youth.character)
+	assert_almost_eq(shell.family._row_bar[youth.id].value, youth.character.qi / cost, 0.0001)
 
 
 func test_time_passes_for_the_player_whichever_place_is_shown() -> void:
@@ -190,7 +226,8 @@ func test_the_open_sheet_follows_the_relative() -> void:
 	shell.advance(HOUR / 2.0)
 	# The real tables: a relative gathers 60 an hour where the player gathers 100.
 	assert_string_contains(shell.family.sheet_text(), "30 / 230 de qi")
-	assert_almost_eq(shell.family._sheet_bar.value, adult.character.qi, 0.01)
+	# The bar is the golden stage bar: it shows the share of the stage done.
+	assert_almost_eq(shell.family._sheet_bar.value, adult.character.qi / 230.0, 0.001)
 
 
 func test_a_sheet_of_nobody_is_not_opened() -> void:
@@ -286,7 +323,7 @@ func test_erasing_the_game_shows_the_new_family() -> void:
 	shell.nav.choose(GameShell.PLACE_FAMILY)
 	assert_eq(shell.family.row_count(), 11)
 	for member in new_family:
-		assert_string_contains(shell.family.row(member.id).text, member.character.name)
+		assert_string_contains(shell.family.row_text(member.id), member.character.name)
 		assert_eq(shell.hall.cell(member.id).owner_name, member.character.name)
 
 
@@ -309,3 +346,313 @@ func test_coming_back_tells_what_the_family_did() -> void:
 	assert_eq(app.panel.title_text(), "Mientras no estabas")
 	assert_string_contains(app.panel.body_text(), "Etapas subidas por tu familia:")
 	assert_eq(app.game.state.family.size(), 11)
+
+
+# --- the rail of the groups, the search, the order and the filters ----------
+
+func _roles_count(roles: Array) -> int:
+	return family.filter(func(m: FamilyMember) -> bool: return roles.has(m.role)).size()
+
+
+func test_the_rail_has_a_disc_for_each_group_there_is_with_how_many() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	assert_eq(screen.group_disc(FamilyScreen.GROUP_ALL).count, family.size())
+	assert_eq(screen.group_disc(FamilyScreen.GROUP_ALL).icon_view.texture, GameIcons.texture("family"))
+	for each in FamilyScreen.GROUPS:
+		var key := String(each["key"])
+		if key == FamilyScreen.GROUP_ALL:
+			continue
+		var count := _roles_count(each["roles"])
+		if count == 0:
+			assert_null(screen.group_disc(key), "no disc for an empty group: %s" % key)
+		else:
+			assert_eq(screen.group_disc(key).count, count, key)
+			assert_eq(screen.group_disc(key).icon_view.texture, GameIcons.texture(String(each["icon"])))
+	assert_true(screen.group_disc(FamilyScreen.GROUP_ALL).lit, "everyone is shown at first")
+
+
+func test_a_group_shows_only_its_people_and_lights_its_disc() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	screen.group_disc("elders").pressed.emit()
+	var elders := [FamilyMember.Role.GREAT_UNCLE, FamilyMember.Role.UNCLE]
+	assert_eq(screen.shown_rows().size(), _roles_count(elders))
+	for id in screen.shown_rows():
+		assert_true(elders.has(app.game.state.member(id).role))
+	assert_true(screen.group_disc("elders").lit)
+	assert_false(screen.group_disc(FamilyScreen.GROUP_ALL).lit)
+	screen.group_disc(FamilyScreen.GROUP_ALL).pressed.emit()
+	assert_eq(screen.shown_rows().size(), family.size(), "everyone again")
+
+
+func test_the_rail_unfolds_with_the_names_over_the_list_and_folds_again() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	var rail := screen.get_node("ListView/Rail") as Control
+	assert_false(screen.rail_open)
+	assert_false(screen._group_names["elders"].visible, "folded: discs only")
+	assert_almost_eq(rail.offset_right, FamilyScreen.RAIL_NARROW, 0.01)
+	screen._rail_toggle.pressed.emit()
+	assert_true(screen.rail_open)
+	assert_true(screen._group_names["elders"].visible)
+	assert_almost_eq(rail.offset_right, FamilyScreen.RAIL_WIDE, 0.01)
+	assert_true(screen._rail_dim.visible, "the list is dimmed under it")
+	# Choosing a group by its name folds it away.
+	screen._group_names["adults"].pressed.emit()
+	assert_false(screen.rail_open)
+	assert_false(screen._rail_dim.visible)
+	assert_eq(screen.group, "adults")
+
+
+func test_the_search_finds_by_name_minding_neither_case_nor_accents() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	var one := family[3]
+	screen._search_field.text_changed.emit(one.character.name.to_upper())
+	assert_true(screen.shown_rows().has(one.id))
+	for id in screen.shown_rows():
+		assert_string_contains(FamilyScreen._fold("Zhao " + app.game.state.member(id).character.name), FamilyScreen._fold(one.character.name))
+	assert_eq(FamilyScreen._fold("Zhao Lín Ñú"), "zhao lin nu")
+	screen.set_search("")
+	assert_eq(screen.shown_rows().size(), family.size())
+
+
+func test_a_search_that_finds_nobody_says_so() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	assert_false(screen._nobody.visible)
+	screen.set_search("qqqq")
+	assert_eq(screen.shown_rows().size(), 0)
+	assert_true(screen._nobody.visible)
+	assert_eq(screen._nobody.text, "Nadie coincide.")
+
+
+func test_the_order_by_power_puts_the_strongest_first_and_the_little_ones_last() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	screen._sort_button.pressed.emit()
+	assert_eq(screen.sort, FamilyScreen.Sort.POWER)
+	assert_eq(screen._sort_button.text, "Por poder")
+	var ids := screen.shown_rows()
+	var seen_child := false
+	for i in range(ids.size() - 1):
+		var a := app.game.state.member(ids[i])
+		var b := app.game.state.member(ids[i + 1])
+		if not a.cultivates:
+			seen_child = true
+		assert_false(seen_child and b.cultivates, "who does not cultivate goes last")
+		if a.cultivates and b.cultivates:
+			assert_true(app.game.power_of(a.id) >= app.game.power_of(b.id))
+	for heading in screen._headings.values():
+		assert_false(heading.visible, "no headings out of the family's order")
+
+
+func test_the_order_by_name_and_back_to_the_family() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	screen.set_sort(FamilyScreen.Sort.NAME)
+	var ids := screen.shown_rows()
+	for i in range(ids.size() - 1):
+		assert_true(FamilyScreen._fold(app.game.state.member(ids[i]).character.name) <= FamilyScreen._fold(app.game.state.member(ids[i + 1]).character.name))
+	screen.next_sort()
+	assert_eq(screen.sort, FamilyScreen.Sort.FAMILY, "the order goes round")
+	var family_ids: Array[int] = []
+	for member in family:
+		family_ids.append(member.id)
+	assert_eq(screen.shown_rows(), family_ids)
+	assert_true(screen._headings[Words.role_group(family[0].role)].visible, "the groups' headings come back")
+
+
+func test_the_filters_keep_the_injured_who_asks_or_who_works_and_let_go() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	var hurt := family[4]
+	hurt.character.injury_seconds_left = HOUR
+	var asking := family[2]
+	asking.character.stage = 9
+	asking.character.qi = 100000.0
+	var worker := family[3]
+	worker.task = FamilyMember.Task.FIELDS
+	shell.advance(0.001)
+	screen._filter_buttons[FamilyScreen.Filter.INJURED].pressed.emit()
+	assert_eq(screen.shown_rows(), [hurt.id])
+	assert_true(screen._filter_buttons[FamilyScreen.Filter.INJURED].button_pressed)
+	screen._filter_buttons[FamilyScreen.Filter.ASKS].pressed.emit()
+	assert_eq(screen.shown_rows(), [asking.id], "one filter at a time")
+	assert_false(screen._filter_buttons[FamilyScreen.Filter.INJURED].button_pressed)
+	screen.set_filter(FamilyScreen.Filter.WORKING)
+	assert_true(screen.shown_rows().has(worker.id))
+	for id in screen.shown_rows():
+		assert_true(app.game.state.member(id).is_working())
+	screen.set_filter(FamilyScreen.Filter.WORKING)
+	assert_eq(screen.filter, FamilyScreen.Filter.NONE, "the same filter again lets go")
+	assert_eq(screen.shown_rows().size(), family.size())
+	hurt.character.injury_seconds_left = 0.0
+	screen.set_filter(FamilyScreen.Filter.INJURED)
+	assert_eq(screen.shown_rows().size(), 0, "healed, nobody is left")
+	assert_true(screen._nobody.visible)
+
+
+func test_a_row_draws_its_portrait_and_what_happens_as_pictures() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	for member in family:
+		var face := screen.get_node("ListView").find_child("Row%d" % member.id, true, false).find_child("Face", true, false) as IconDisc
+		assert_eq(face.picture, FamilyScreen.AVATARS[member.role], "member %d" % member.id)
+	var adult := family[4]
+	adult.character.injury_seconds_left = 2.0 * HOUR
+	adult.task = FamilyMember.Task.FIELDS
+	shell.advance(0.001)
+	var pictures: Dictionary = screen._row_states[adult.id]
+	assert_true(pictures["injury"].visible)
+	assert_eq(pictures["injury"].tooltip_text, "Lesión: 2 h")
+	assert_eq(screen._row_note[adult.id].text, "2 h", "the time beside the picture")
+	assert_true(screen._row_task[adult.id].visible)
+	assert_eq(screen._row_task[adult.id].texture, GameIcons.texture("task_fields"))
+	assert_false(screen._row_task[family[5].id].visible, "cultivating needs no picture")
+
+
+# --- the sheet: medallions, chips, actions and tabs --------------------------
+
+func test_the_sheet_has_the_portrait_the_power_and_the_medallions() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	var uncle := family[1]
+	screen.open_member(uncle.id)
+	assert_eq(screen._sheet_avatar.picture, FamilyScreen.AVATARS[uncle.role])
+	assert_eq(screen.sheet_power().text, Format.whole(app.game.power_of(uncle.id)))
+	assert_eq(screen.medals().value_of(PersonMedals.LOYALTY), str(roundi(uncle.loyalty)))
+	assert_eq(screen.medals().value_of(PersonMedals.FOUNDATION), "50")
+	assert_eq(screen.medals().value_of(PersonMedals.LAMP), PersonMedals.UNKNOWN, "the Hall is still broken")
+	var child := family[10]
+	screen.open_member(child.id)
+	assert_false(screen.sheet_power().visible, "a child has no power to show")
+	assert_false(screen.medals().medal(PersonMedals.FOUNDATION).visible)
+
+
+func test_touching_a_medallion_says_what_it_means_and_again_hides_it() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	screen.open_member(family[1].id)
+	assert_eq(screen.hint_text(), "")
+	screen.medals().medal(PersonMedals.ROOT).pressed.emit()
+	assert_eq(screen.hint_text(), PersonMedals.MEANINGS[PersonMedals.ROOT])
+	screen.medals().medal(PersonMedals.ROOT).pressed.emit()
+	assert_eq(screen.hint_text(), "", "touched again, it goes")
+	screen.medals().medal(PersonMedals.LAMP).pressed.emit()
+	screen.open_member(family[2].id)
+	assert_eq(screen.hint_text(), "", "another sheet starts clean")
+
+
+func test_the_chips_tell_what_happens_in_few_words() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	var adult := family[4]
+	adult.character.injury_seconds_left = 2.0 * HOUR
+	adult.character.pace = 0.85
+	screen.open_member(adult.id)
+	assert_eq(screen.chip_text("injury"), "Lesión · 2 h")
+	assert_eq(screen.chip_text("bottleneck"), "Cuello de botella")
+	assert_eq(screen.chip_text("insight"), "")
+	assert_true(screen.heal_button().visible, "and the way to heal it, as a round button")
+	screen.open_member(family[10].id)
+	assert_false(screen._chips.visible, "nothing to tell")
+
+
+func test_the_tabs_show_one_page_at_a_time() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	screen.open_member(family[1].id)
+	assert_eq(screen.tab, FamilyScreen.Tab.TASK)
+	assert_true(screen.page(FamilyScreen.Tab.TASK).visible)
+	assert_false(screen.page(FamilyScreen.Tab.CHARACTER).visible)
+	screen.tab_button(FamilyScreen.Tab.CHARACTER).pressed.emit()
+	assert_true(screen.page(FamilyScreen.Tab.CHARACTER).visible)
+	assert_false(screen.page(FamilyScreen.Tab.TASK).visible)
+	# Each trait with its picture.
+	var pictures := screen.page(FamilyScreen.Tab.CHARACTER).find_children("*", "TextureRect", true, false)
+	assert_eq(pictures.size(), family[1].traits.size())
+	for i in range(family[1].traits.size()):
+		assert_eq((pictures[i] as TextureRect).texture, GameIcons.texture(FamilyScreen.TRAIT_ICONS[family[1].traits[i]]))
+	screen.tab_button(FamilyScreen.Tab.FLAME).pressed.emit()
+	assert_true(screen.page(FamilyScreen.Tab.FLAME).visible)
+	screen.open_member(family[2].id)
+	assert_eq(screen.tab, FamilyScreen.Tab.TASK, "another sheet opens on its task")
+
+
+func test_the_dealing_tab_is_not_there_before_the_elders_open() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	screen.open_member(family[0].id)
+	assert_false(app.game.is_open(Unlocks.Feature.ELDERS))
+	assert_false(screen.tab_button(FamilyScreen.Tab.DEALING).visible)
+	screen.show_tab(FamilyScreen.Tab.DEALING)
+	assert_eq(screen.tab, FamilyScreen.Tab.TASK, "no page to show: back to the task")
+	assert_eq(screen.elder_text(), "")
+
+
+# --- the way back -------------------------------------------------------------
+
+func test_the_way_back_is_a_round_valley_disc_at_the_bottom_left() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var back := shell.back_button as IconDisc
+	assert_not_null(back)
+	assert_true(back.visible)
+	assert_eq(back.picture, "valley")
+	assert_eq(back.text, "", "no words")
+	assert_eq(back.tooltip_text, "Volver al valle")
+	assert_eq(back.anchor_left, 0.0)
+	assert_eq(back.anchor_top, 1.0, "held to the bottom")
+	assert_almost_eq(back.offset_bottom, -NavBar.MARGIN, 0.01)
+	back.pressed.emit()
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP)
+	assert_false(back.visible, "on the map the places' menu is there instead")
+
+
+func test_going_back_closes_a_sheet_then_the_place_and_stops_at_the_map() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	shell.family.open_member(family[1].id)
+	assert_true(shell.go_back())
+	assert_eq(shell.nav.current(), GameShell.PLACE_FAMILY, "first the sheet closes")
+	assert_eq(shell.family.shown_member(), FamilyScreen.SHEET_NONE)
+	assert_true(shell.go_back())
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP)
+	assert_false(shell.go_back(), "nothing behind the map")
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP)
+
+
+func test_going_back_leaves_a_sheet_over_everything_to_its_own_buttons() -> void:
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	shell.open_path(PathSheet.Tab.REALMS)
+	assert_false(shell.go_back())
+	assert_eq(shell.nav.current(), GameShell.PLACE_CULTIVATION)
+	shell.path_sheet.close()
+	app.panel.notice("Algo", "Texto", "Cerrar")
+	assert_false(shell.go_back(), "a window open")
+	app.panel.press()
+	assert_true(shell.go_back())
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP)
+
+
+func test_escape_and_the_phones_back_go_back() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var escape := InputEventAction.new()
+	escape.action = "ui_cancel"
+	escape.pressed = true
+	shell._unhandled_input(escape)
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP)
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	shell._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP)
+
+
+func test_going_back_leaves_the_sound_window_to_close_itself() -> void:
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	app.open_sound()
+	assert_true(app.sound_panel.is_open())
+	assert_false(shell.go_back())
+	assert_eq(shell.nav.current(), GameShell.PLACE_FAMILY, "the place stays under the window")
+	app.sound_panel.close()
+	assert_true(shell.go_back())
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP)

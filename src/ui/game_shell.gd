@@ -39,6 +39,9 @@ var valley_models: String = ""
 var build_map: bool = DisplayServer.get_name() != "headless"
 var map: ValleyMap
 var back_button: Button
+## Says whether a window of the app (the sound, the erasing) is over the
+## game: then stepping back is that window's to do.
+var other_cover: Callable = Callable()
 ## The written story. Set by whoever makes the shell (it also names the
 ## moments in the notices); without it the moments are not told.
 var story: Story:
@@ -122,9 +125,16 @@ func _ready() -> void:
 	_under_bar(storage)
 	_build_family_places()
 
-	back_button = Style.word_button("‹ Valle", Style.SIZE_BODY, Style.GOLD, true)
+	# The way back to the valley: a round disc with the valley painted on
+	# it, at the bottom left where the thumb reaches, the mirror of the
+	# places' disc at the bottom right of the map.
+	back_button = IconDisc.new(PLACE_VALLEY, "Volver al valle", NavBar.MENU_DISC)
 	back_button.name = "BackToValley"
-	back_button.position = Vector2(12, ResourceBar.HEIGHT + 8)
+	back_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	back_button.offset_left = NavBar.MARGIN
+	back_button.offset_right = NavBar.MARGIN + NavBar.MENU_DISC
+	back_button.offset_top = -(NavBar.MARGIN + NavBar.MENU_DISC)
+	back_button.offset_bottom = -NavBar.MARGIN
 	back_button.pressed.connect(show_map)
 	stage.add_child(back_button)
 
@@ -180,6 +190,35 @@ func _ready() -> void:
 ## Closes the place on screen and shows the valley's map.
 func show_map() -> void:
 	nav.choose(PLACE_MAP)
+
+
+## One step back, as the phone's back gesture or Escape asks: a relative's
+## sheet closes to the list, a place closes to the valley. Over a sheet,
+## a window or a page of the story, or on the map, it does nothing: those
+## close by their own buttons. Says whether it stepped back.
+func go_back() -> bool:
+	if _panel.is_open() or not _telling.is_empty() or path_sheet.visible or notice_board.visible:
+		return false
+	if other_cover.is_valid() and bool(other_cover.call()):
+		return false
+	var place := nav.current()
+	if place == PLACE_MAP:
+		return false
+	if place == PLACE_FAMILY and family.shown_member() != FamilyScreen.SHEET_NONE:
+		family.close_member()
+		return true
+	show_map()
+	return true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and go_back():
+		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
 
 
 # The places that show the relatives are built for the family of the game.

@@ -195,7 +195,7 @@ func test_the_child_taken_to_the_stele_joins_the_youths_on_the_family_screen() -
 	shell.advance(0.001)
 	assert_eq(shell.nav.current(), GameShell.PLACE_VALLEY, "the player stays where they were")
 	shell.nav.choose(GameShell.PLACE_FAMILY)
-	assert_string_contains(shell.family.row_text(child.id), "joven")
+	assert_string_contains(shell.family.row_text(child.id), "Joven · ", "the role now starts its own line, capitalised")
 	assert_string_contains(shell.family.row_text(child.id), "Etapa 1")
 
 

@@ -461,3 +461,29 @@ func test_a_persons_button_leads_to_their_sheet_with_the_right_icon() -> void:
 	assert_eq(map.person_sheet_button().picture, "cultivation", "the player's sheet is their cultivation")
 	map.show_person(app.game.state.family[0].id)
 	assert_eq(map.person_sheet_button().picture, "family")
+
+
+func test_a_persons_card_has_the_medallions_of_their_sheet() -> void:
+	_open_valley()
+	var map := shell.map
+	var m: FamilyMember = app.game.state.family[1]
+	map.show_person(m.id)
+	var medals := map._person_card.medals
+	assert_true(medals.visible)
+	assert_eq(medals.value_of(PersonMedals.LOYALTY), str(roundi(m.loyalty)))
+	assert_eq(medals.value_of(PersonMedals.ROOT), Words.talent(m.character.talent) if m.talent_known else PersonMedals.UNKNOWN)
+	assert_false(map.person_text().contains("Raíz espiritual"), "the root is a medallion, not written twice")
+	map.show_person(ForceLooks.PLAYER)
+	assert_false(medals.medal(PersonMedals.LOYALTY).visible, "the player owes no loyalty")
+	assert_eq(medals.value_of(PersonMedals.ROOT), Words.talent(app.game.state.character.talent))
+	map.show_card("hall")
+	assert_false(map._card.medals.visible, "a building has none")
+
+
+func test_the_lamp_is_known_once_the_hall_is_repaired() -> void:
+	var m: FamilyMember = app.game.state.family[1]
+	app.game.state.hall_repaired = false
+	assert_eq(app.game.lamp_of(m.id), -1)
+	app.game.state.hall_repaired = true
+	assert_eq(app.game.lamp_of(m.id), app.game._family_rules.lamp_of(m.character.flame))
+	assert_eq(app.game.lamp_of(9999), -1, "nobody by that id")

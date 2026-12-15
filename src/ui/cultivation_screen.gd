@@ -13,6 +13,12 @@ const PACE_NOTES := {
 	FamilyRules.Mood.NORMAL: "El ritmo de esta etapa",
 	FamilyRules.Mood.INSIGHT: "Una iluminación acelera esta etapa",
 }
+# The picture of the streak on the sheet of the speed.
+const PACE_ICONS := {
+	FamilyRules.Mood.BOTTLENECK: "bottleneck",
+	FamilyRules.Mood.NORMAL: "speed",
+	FamilyRules.Mood.INSIGHT: "insight",
+}
 # What rising a stage says about the streak it brings.
 const STREAK_NEWS := {
 	FamilyRules.Mood.BOTTLENECK: "Pasas por un cuello de botella: esta etapa irás más lento (× %s).",
@@ -269,21 +275,21 @@ func bath_button() -> Button:
 func open_speed_breakdown() -> void:
 	var character := game.state.character
 	var rows: Array = [
-		{"name": "Base", "value": "%s qi/h" % Format.whole(_rules.base_qi_per_hour), "note": "Lo que reúne cualquiera que cultiva"},
-		{"name": "Talento · raíz %s" % Words.talent(character.talent), "value": "× %s" % Format.decimal(_rules.talent_multiplier(character.talent)), "note": "Tu raíz espiritual: cuánto qi aprovecha tu cuerpo"},
-		{"name": "Llama", "value": "× %s" % Format.decimal(maxf(character.flame, Character.MIN_FLAME)), "note": "La llama de tu lámpara en el Salón"},
+		{"icon": "cultivation", "name": "Base", "value": "%s qi/h" % Format.whole(_rules.base_qi_per_hour), "note": "Lo que reúne cualquiera que cultiva"},
+		{"icon": "root", "name": "Talento · raíz %s" % Words.talent(character.talent), "value": "× %s" % Format.decimal(_rules.talent_multiplier(character.talent)), "note": "Tu raíz espiritual: cuánto qi aprovecha tu cuerpo"},
+		{"icon": "lamp", "name": "Llama", "value": "× %s" % Format.decimal(maxf(character.flame, Character.MIN_FLAME)), "note": "La llama de tu lámpara en el Salón"},
 	]
 	if game.session.hall_multiplier() != 1.0:
-		rows.append({"name": "Sala de meditación", "value": "× %s" % Format.decimal(game.session.hall_multiplier()), "note": "El edificio del valle donde se medita"})
+		rows.append({"icon": "hall", "name": "Sala de meditación", "value": "× %s" % Format.decimal(game.session.hall_multiplier()), "note": "El edificio del valle donde se medita"})
 	if game.session.bath_multiplier() != 1.0:
-		rows.append({"name": "Baño medicinal", "value": "× %s" % Format.decimal(game.session.bath_multiplier()), "note": "Mientras dura el baño"})
+		rows.append({"icon": "bath", "name": "Baño medicinal", "value": "× %s" % Format.decimal(game.session.bath_multiplier()), "note": "Mientras dura el baño"})
 	if game.session.tide_multiplier() != 1.0:
-		rows.append({"name": "Marea del valle", "value": "× %s" % Format.decimal(game.session.tide_multiplier()), "note": "Cambia cada día, para todos"})
+		rows.append({"icon": "tide", "name": "Marea del valle", "value": "× %s" % Format.decimal(game.session.tide_multiplier()), "note": "Cambia cada día, para todos"})
 	if character.pace != 1.0:
-		rows.append({"name": "Racha de esta etapa", "value": "× %s" % Format.decimal(character.pace), "note": PACE_NOTES[game.player_mood()]})
-	rows.append({"name": "Cultivo guiado", "value": "+ %s" % Format.percent(game.session.bonus_now()), "note": "Sube con el impulso: toca los puntos del circuito"})
+		rows.append({"icon": PACE_ICONS[game.player_mood()], "name": "Racha de esta etapa", "value": "× %s" % Format.decimal(character.pace), "note": PACE_NOTES[game.player_mood()]})
+	rows.append({"icon": "impulse", "name": "Cultivo guiado", "value": "+ %s" % Format.percent(game.session.bonus_now()), "note": "Sube con el impulso: toca los puntos del circuito"})
 	if character.is_injured():
-		rows.append({"name": "Lesión", "value": "× %s" % Format.decimal(_rules.injury_speed_multiplier), "note": "Hasta que te cures"})
+		rows.append({"icon": "injury", "name": "Lesión", "value": "× %s" % Format.decimal(_rules.injury_speed_multiplier), "note": "Hasta que te cures"})
 	info.open("Velocidad de cultivo", rows, {"name": "Total", "value": "%s qi/h" % Format.whole(ClosedNumbers.round_closed(game.session.qi_per_hour()))})
 
 
@@ -590,8 +596,8 @@ func _status_text(character: Character) -> String:
 func details_rows() -> Array:
 	var character := game.state.character
 	var rows: Array = [
-		{"name": "Llama", "value": Format.decimal(character.flame), "note": "Arde en tu lámpara del Salón y multiplica tu qi"},
-		{"name": "Fundamento", "value": "%d / 100" % roundi(character.foundation()), "note": "Qué parte del qi del reino reuniste con el impulso alto. Ayuda en la ruptura"},
+		{"icon": "lamp", "name": "Llama", "value": Format.decimal(character.flame), "note": "Arde en tu lámpara del Salón y multiplica tu qi"},
+		{"icon": "foundation", "name": "Fundamento", "value": "%d / 100" % roundi(character.foundation()), "note": "Qué parte del qi del reino reuniste con el impulso alto. Ayuda en la ruptura"},
 	]
 	var multiplier := game.session.tide_multiplier()
 	var tide := "Tranquila"
@@ -600,10 +606,10 @@ func details_rows() -> Array:
 			tide = "Propicia · + %s" % Format.percent(multiplier - 1.0)
 		TideRules.Kind.ADVERSE:
 			tide = "Aciaga · − %s" % Format.percent(1.0 - multiplier)
-	rows.append({"name": "Marea del valle", "value": tide, "note": "Cambia cada día y vale para toda la familia"})
+	rows.append({"icon": "tide", "name": "Marea del valle", "value": tide, "note": "Cambia cada día y vale para toda la familia"})
 	if game.is_open(Unlocks.Feature.GUIDED_CULTIVATION):
 		var circulation := game.state.circulation
-		rows.append({"name": "Impulso", "value": "%d" % roundi(circulation.impulse),
+		rows.append({"icon": "impulse", "name": "Impulso", "value": "%d" % roundi(circulation.impulse),
 			"note": "Qi extra + %s · activo hoy %s" % [Format.percent(game.session.bonus_now()), Format.duration(circulation.active_seconds_today)]})
 	return rows
 
@@ -677,7 +683,9 @@ func _build() -> void:
 	for side: String in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 40)
 	margin.add_theme_constant_override("margin_top", 44)
-	margin.add_theme_constant_override("margin_bottom", 12 if _embedded else 28)
+	# Embedded in the game, clear of the round way back to the valley at
+	# the bottom left.
+	margin.add_theme_constant_override("margin_bottom", int(NavBar.MARGIN + NavBar.MENU_DISC + 8) if _embedded else 28)
 	add_child(margin)
 
 	var column := VBoxContainer.new()

@@ -234,6 +234,18 @@ static func authority(report: AuthorityReport) -> String:
 	]
 
 
+## What the player's force is called by its rank. Only the family exists
+## yet; the clan, the sect and the rest will each give their own word, so the
+## screen that shows the force takes its name from here.
+static func force_kind(_state: GameState) -> String:
+	return "Familia"
+
+
+## The force's name as its screen is titled: its kind and the family name.
+static func force_title(state: GameState) -> String:
+	return ("%s %s" % [force_kind(state), state.family_name]).strip_edges()
+
+
 static func marks(power: int) -> String:
 	return "%s marcas" % Format.whole(power)
 

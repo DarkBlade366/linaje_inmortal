@@ -315,7 +315,9 @@ func test_a_relative_who_succeeds_is_told_and_stops_asking() -> void:
 	shell.advance(0.001)
 	assert_eq(screen.request_text(), "")
 	assert_string_contains(screen.sheet_text(), "Condensación de Qi")
-	assert_string_contains(screen.sheet_text(), "Poder: 100 marcas")
+	# The power is drawn with the fist, no longer written as "marcas".
+	assert_string_contains(screen.sheet_text(), "Poder: 100\n")
+	assert_eq(screen.sheet_power().picture.texture, GameIcons.texture("power"))
 	assert_eq(shell.nav.badge(GameShell.PLACE_FAMILY), 0)
 	assert_eq(shell.resource_amount("stones"), "30")
 	assert_eq(shell.resource_amount("roots"), "2")
