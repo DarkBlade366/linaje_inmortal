@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cow5wo1mk2wfl"
-path="res://.godot/imported/shen_messenger.jpg-d4cfc01625ada707265fee849cdacbd1.ctex"
+uid="uid://c2yvkvukc6luy"
+path="res://.godot/imported/lamp_lights.png-a0b74496d3c15857d815c86bf00618b5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/story/shen_messenger.jpg"
-dest_files=["res://.godot/imported/shen_messenger.jpg-d4cfc01625ada707265fee849cdacbd1.ctex"]
+source_file="res://assets/story/layers/lamp_lights.png"
+dest_files=["res://.godot/imported/lamp_lights.png-a0b74496d3c15857d815c86bf00618b5.ctex"]
 
 [params]
 

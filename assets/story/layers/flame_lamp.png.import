@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1ipkxgyryhht"
-path="res://.godot/imported/hall_heir.jpg-bd2d399e1df7177cc59b2dfa2e6fb781.ctex"
+uid="uid://dx1f3ev8llpm"
+path="res://.godot/imported/flame_lamp.png-2deecfe57f9a3c8d6d3739645ec239ca.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/story/hall_heir.jpg"
-dest_files=["res://.godot/imported/hall_heir.jpg-bd2d399e1df7177cc59b2dfa2e6fb781.ctex"]
+source_file="res://assets/story/layers/flame_lamp.png"
+dest_files=["res://.godot/imported/flame_lamp.png-2deecfe57f9a3c8d6d3739645ec239ca.ctex"]
 
 [params]
 

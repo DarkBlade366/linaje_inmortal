@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhyequfb3vaco"
-path="res://.godot/imported/old_window.png-dc907b27e5856f9f7bc54683412688f5.ctex"
+uid="uid://metgtrl8qb66"
+path="res://.godot/imported/hall_lights.png-50ed83704f1e5ca0e6c314865fce27ce.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/story/old_window.png"
-dest_files=["res://.godot/imported/old_window.png-dc907b27e5856f9f7bc54683412688f5.ctex"]
+source_file="res://assets/story/layers/hall_lights.png"
+dest_files=["res://.godot/imported/hall_lights.png-50ed83704f1e5ca0e6c314865fce27ce.ctex"]
 
 [params]
 

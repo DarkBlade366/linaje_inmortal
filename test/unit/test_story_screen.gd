@@ -58,12 +58,12 @@ func test_other_buttons_of_the_mouse_do_nothing() -> void:
 
 func test_each_page_shows_its_own_picture_and_a_touch_on_the_last_ends_it() -> void:
 	var shown: Array[String] = []
-	for page in 6:
+	for page in 7:
 		shown.append(screen.picture.picture)
-		if page < 5:
+		if page < 6:
 			_click(false)
-	assert_eq(shown, ["funeral", "hall_heir", "hall", "qi_lamp", "hall", "shen_messenger"])
-	assert_eq(screen.page_number(), 6)
+	assert_eq(shown, ["funeral", "hall_heir", "hall", "qi_lamp", "old_lamp", "night", "shen_messenger"])
+	assert_eq(screen.page_number(), 7)
 	assert_eq(ended, 0)
 	_click(false)
 	assert_eq(ended, 1, "a touch on the last page ends the story")

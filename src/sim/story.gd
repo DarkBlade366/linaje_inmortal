@@ -113,6 +113,8 @@ func _read_page(raw: Variant, where: String) -> void:
 			errors.append("%s: 'zoom' must be two numbers from 1 to %s" % [where, StoryPage.ZOOM_MAX])
 		else:
 			page.zoom = zoom
+	if raw.has("spark"):
+		page.spark = _read_texts(raw.get("spark"), where + ".spark", true)
 	opening.append(page)
 
 

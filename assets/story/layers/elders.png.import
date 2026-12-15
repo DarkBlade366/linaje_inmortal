@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmc6f2ydn22t8"
-path="res://.godot/imported/hall.jpg-8285670744b3c24112df67f83f5d762e.ctex"
+uid="uid://qny5jcbw3f0k"
+path="res://.godot/imported/elders.png-ee36f7f64083ec4537f88fe986a4eabc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/story/hall.jpg"
-dest_files=["res://.godot/imported/hall.jpg-8285670744b3c24112df67f83f5d762e.ctex"]
+source_file="res://assets/story/layers/elders.png"
+dest_files=["res://.godot/imported/elders.png-ee36f7f64083ec4537f88fe986a4eabc.ctex"]
 
 [params]
 

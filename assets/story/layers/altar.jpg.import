@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2vhm80i2xln8"
-path="res://.godot/imported/old_flame.png-b5081f05e9b30abfb0c452025a27e219.ctex"
+uid="uid://tes3w7do4x63"
+path="res://.godot/imported/altar.jpg-a1555244236d0ff7c8d80fadf3b56110.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/story/old_flame.png"
-dest_files=["res://.godot/imported/old_flame.png-b5081f05e9b30abfb0c452025a27e219.ctex"]
+source_file="res://assets/story/layers/altar.jpg"
+dest_files=["res://.godot/imported/altar.jpg-a1555244236d0ff7c8d80fadf3b56110.ctex"]
 
 [params]
 

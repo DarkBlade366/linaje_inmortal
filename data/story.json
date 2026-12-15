@@ -31,10 +31,21 @@
     {
       "lamp": "lit",
       "old_lamp": "leaning",
-      "text": "Entonces la llama antigua, la del fondo, se inclina hacia la tuya.\n\nNo hay viento en el Salón. Nadie más lo ha visto.",
-      "picture": "hall",
-      "pan": [0.4, 0.44],
-      "zoom": [1.0, 1.6]
+      "text": "Entonces la llama antigua, la del altar, se inclina hacia la tuya.\n\nNo hay viento en el Salón. Una chispa se suelta de ella y baja hasta tu lámpara. Nadie más lo ha visto.",
+      "picture": "old_lamp",
+      "pan": [0.5, 0.75]
+    },
+    {
+      "lamp": "lit",
+      "old_lamp": "still",
+      "text": "Esa noche no puedes dormir. Vuelves al Salón a oscuras y te arrodillas ante tu lámpara.\n\nLa chispa sale de la llama y flota delante de ti.",
+      "picture": "night",
+      "pan": [0.35, 0.55],
+      "spark": [
+        "No temas.",
+        "Hace mucho que espero una llama que me responda.",
+        "Cultiva. Yo te enseñaré el camino."
+      ]
     },
     {
       "lamp": "lit",

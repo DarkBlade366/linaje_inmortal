@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0bli0s3wk5wi"
-path="res://.godot/imported/qi_lamp.jpg-31cd4ae7d702b2f10ea5fadb521c6dd1.ctex"
+uid="uid://cefwjexb3kgqe"
+path="res://.godot/imported/hall_night.jpg-003ae3e618a513f67818e21a144cffe4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/story/qi_lamp.jpg"
-dest_files=["res://.godot/imported/qi_lamp.jpg-31cd4ae7d702b2f10ea5fadb521c6dd1.ctex"]
+source_file="res://assets/story/layers/hall_night.jpg"
+dest_files=["res://.godot/imported/hall_night.jpg-003ae3e618a513f67818e21a144cffe4.ctex"]
 
 [params]
 

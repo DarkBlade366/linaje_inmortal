@@ -5,10 +5,11 @@ extends GutTest
 func test_the_real_story_file_is_valid() -> void:
 	var story := Story.load_from_file("res://data/story.json")
 	assert_eq(story.errors.size(), 0, "errors: %s" % ", ".join(story.errors))
-	assert_eq(story.opening.size(), 6)
+	assert_eq(story.opening.size(), 7)
 	assert_eq(story.opening[0].lamp, StoryPage.Lamp.OUT)
 	assert_eq(story.opening[0].old_lamp, StoryPage.OldLamp.HIDDEN)
 	assert_eq(story.opening[4].old_lamp, StoryPage.OldLamp.LEANING)
+	assert_eq(story.opening[5].spark.size(), 3, "the night page: what the spark says")
 
 
 func test_the_opening_names_the_player_and_the_family() -> void:
@@ -68,6 +69,24 @@ func test_a_page_needs_a_known_picture_and_sane_travel_and_zoom() -> void:
 	assert_eq(good.zoom, Vector2(1, 2.5))
 	assert_eq(story.opening[1].pan, Vector2(0.5, 0.5), "a page without travel stays in the middle")
 	assert_eq(story.opening[1].zoom, Vector2.ONE)
+
+
+func test_what_the_spark_says_is_a_list_of_lines_or_nothing() -> void:
+	var real: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/story.json"))
+	var page := {"text": "Bien", "lamp": "lit", "old_lamp": "still", "picture": "night"}
+	var story := Story.from_dict({"moments": real["moments"], "opening": [
+		page,
+		page.merged({"spark": ["No temas.", "Cultiva."]}),
+		page.merged({"spark": []}),
+		page.merged({"spark": ["No temas.", 4]}),
+		page.merged({"spark": "No temas."}),
+	]})
+	assert_eq(story.errors.size(), 3, ", ".join(story.errors))
+	assert_string_contains(story.errors[0], "story.opening[2].spark")
+	assert_string_contains(story.errors[1], "story.opening[3].spark")
+	assert_string_contains(story.errors[2], "story.opening[4].spark")
+	assert_eq(story.opening[0].spark.size(), 0, "a page may say nothing")
+	assert_eq(story.opening[1].spark, ["No temas.", "Cultiva."] as Array[String])
 
 
 func test_the_real_name_lists_are_valid() -> void:

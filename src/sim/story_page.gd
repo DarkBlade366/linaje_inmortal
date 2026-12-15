@@ -8,8 +8,8 @@ enum OldLamp { HIDDEN, STILL, LEANING }
 
 const LAMP_KEYS: Array[String] = ["out", "lit"]
 const OLD_LAMP_KEYS: Array[String] = ["hidden", "still", "leaning"]
-## The painted pictures of the story (assets/story/).
-const PICTURE_KEYS: Array[String] = ["funeral", "hall_heir", "hall", "qi_lamp", "shen_messenger"]
+## The painted scenes of the story, made of layers (assets/story/layers/).
+const PICTURE_KEYS: Array[String] = ["funeral", "hall_heir", "hall", "qi_lamp", "old_lamp", "night", "shen_messenger"]
 ## How far the view may zoom in.
 const ZOOM_MAX := 3.0
 
@@ -22,6 +22,8 @@ var picture: String = ""
 var pan := Vector2(0.5, 0.5)
 ## How close the view starts and ends: 1 shows the whole width.
 var zoom := Vector2(1.0, 1.0)
+## What the guide spark says over the picture, line after line.
+var spark: Array[String] = []
 
 
 ## The text with the player's names written in.

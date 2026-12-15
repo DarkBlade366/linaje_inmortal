@@ -108,9 +108,9 @@ func test_the_names_lead_to_the_opening_which_names_the_player() -> void:
 
 func test_the_last_page_of_the_opening_begins_the_game() -> void:
 	_choose_names("Mei", "Zhao")
-	for _page in range(5):
+	for _page in range(6):
 		app.story.advance()
-	assert_eq(app.story.page_number(), 6)
+	assert_eq(app.story.page_number(), 7)
 	app.story.advance()
 	assert_null(app.story)
 	assert_not_null(app.chapter_card, "the card of the chapter comes between the story and the game")

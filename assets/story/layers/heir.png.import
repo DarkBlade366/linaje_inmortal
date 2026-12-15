@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bj3oykmr7pg1a"
-path="res://.godot/imported/funeral.jpg-42f84db109f8d93a5b2ba7ad2a9e7519.ctex"
+uid="uid://c16mith3li6y4"
+path="res://.godot/imported/heir.png-05e9fe04836853a01c5f3e2a1987c967.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/story/funeral.jpg"
-dest_files=["res://.godot/imported/funeral.jpg-42f84db109f8d93a5b2ba7ad2a9e7519.ctex"]
+source_file="res://assets/story/layers/heir.png"
+dest_files=["res://.godot/imported/heir.png-05e9fe04836853a01c5f3e2a1987c967.ctex"]
 
 [params]
 
