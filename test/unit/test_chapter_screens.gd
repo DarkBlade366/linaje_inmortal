@@ -214,8 +214,8 @@ func test_the_valley_says_what_is_owed_from_the_start() -> void:
 	_reach(2)
 	_go_to_valley()
 	assert_eq(valley.shen_text(), "Les debes 60 piedras.")
-	assert_eq(valley.debt_buttons()[0].text, "Abonar 10 piedras")
-	assert_eq(valley.debt_buttons()[1].text, "Pagar las 60 piedras que faltan")
+	assert_eq(valley.debt_buttons()[0].words(), "Abonar · 10 piedras")
+	assert_eq(valley.debt_buttons()[1].words(), "Saldar la deuda · Las 60 piedras que faltan")
 	assert_false(valley.debt_buttons()[0].visible and valley.debt_buttons()[0].disabled == false, "five stones do not pay ten")
 	assert_true(valley.debt_buttons()[1].disabled)
 	assert_false(valley.duel_button().visible)
@@ -243,7 +243,7 @@ func test_the_last_part_is_paid_with_the_button_that_pays_it_all() -> void:
 	state.stones = 20.0
 	_go_to_valley()
 	assert_false(valley.debt_buttons()[0].visible, "less than a part is left")
-	assert_eq(valley.debt_buttons()[1].text, "Pagar las 8 piedras que faltan")
+	assert_eq(valley.debt_buttons()[1].words(), "Saldar la deuda · Las 8 piedras que faltan")
 	valley.debt_buttons()[1].pressed.emit()
 	assert_eq(app.panel.title_text(), "Deuda saldada")
 	app.panel.press()
@@ -261,10 +261,11 @@ func test_the_diverted_stream_offers_its_three_answers() -> void:
 	var buttons := valley.stream_buttons()
 	for button in buttons:
 		assert_true(button.visible)
-	assert_eq(buttons[0].text, "Pagarles 15 piedras para que abran el dique")
+	assert_eq(buttons[0].words(), "Pagar el dique · 15 piedras para que lo abran")
 	assert_true(buttons[0].disabled, "five stones")
-	assert_eq(buttons[1].text, "Plantarte ante el dique  (sale bien el 50 %)")
-	assert_eq(buttons[2].text, "Abrir otro cauce: sin gasto ni riesgo, tarda 24 h de juego")
+	assert_eq(buttons[1].words(), "Plantarte ante el dique · Sale bien el 50 %")
+	assert_eq(buttons[2].words(), "Abrir otro cauce · Sin gasto ni riesgo. Tarda 24 h de juego")
+	assert_eq([buttons[0].picture, buttons[1].picture, buttons[2].picture], ["pay", "face_shen", "dig"], "each with its picture")
 
 
 func test_paying_for_the_stream_tells_it_and_clears_the_matter() -> void:
@@ -285,7 +286,7 @@ func test_standing_before_the_dam_asks_first_with_the_chance_part_by_part() -> v
 	_reach(5)
 	adult.task = Task.GUARD
 	_go_to_valley()
-	assert_eq(valley.stream_buttons()[1].text, "Plantarte ante el dique  (sale bien el 63 %)")
+	assert_eq(valley.stream_buttons()[1].words(), "Plantarte ante el dique · Sale bien el 63 %")
 	_plan([])
 	valley.stream_buttons()[1].pressed.emit()
 	assert_eq(app.panel.title_text(), "Plantarte ante el dique")
@@ -309,7 +310,7 @@ func test_winning_and_losing_at_the_dam_are_told() -> void:
 	app.panel.press()
 	assert_true(state.character.is_injured())
 	assert_true(valley.stream_buttons()[1].visible, "it can be tried again")
-	assert_eq(valley.stream_buttons()[1].text, "Plantarte ante el dique  (sale bien el 14 %)")
+	assert_eq(valley.stream_buttons()[1].words(), "Plantarte ante el dique · Sale bien el 14 %")
 	state.character.injury_seconds_left = 0.0
 	shell.advance(0.001)
 	valley.stream_buttons()[1].pressed.emit()
@@ -345,7 +346,7 @@ func test_the_heir_can_be_challenged_once_he_has_come() -> void:
 	_reach(9)
 	shell.advance(0.001)
 	assert_true(valley.duel_button().visible)
-	assert_eq(valley.duel_button().text, "Retar a Shen Tao por la deuda")
+	assert_eq(valley.duel_button().words(), "Retar a Shen Tao · Por la deuda")
 	assert_string_contains(valley.shen_text(), "Les debes 60 piedras. Shen Tao exige el pago o la vena.")
 	assert_string_contains(valley.shen_text(), "desviado el arroyo", "the stream is still its own matter")
 
@@ -419,7 +420,7 @@ func test_who_paid_is_offered_the_duel_of_revenge() -> void:
 	_reach_heir()
 	_go_to_valley()
 	assert_eq(valley.shen_text(), "La deuda está saldada: les pagaste 60 piedras. Puedes retar a Shen Tao para recuperarlas.")
-	assert_eq(valley.duel_button().text, "Retar a Shen Tao para recuperar lo pagado")
+	assert_eq(valley.duel_button().words(), "Retar a Shen Tao · Para recuperar lo pagado")
 	_plan([0.0])
 	valley.duel_button().pressed.emit()
 	assert_string_contains(app.panel.body_text(), "Si ganas, recuperas las 60 piedras que pagaste.")

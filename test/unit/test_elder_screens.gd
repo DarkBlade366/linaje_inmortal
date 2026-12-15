@@ -255,6 +255,8 @@ func test_the_dealing_buttons_say_what_they_give() -> void:
 	var words := screen.deal_words()
 	assert_eq(words[0], "Una vez al día. Cada %d conversaciones exige %d menos." % [rules.talks_per_step, roundi(rules.bond_step)])
 	assert_eq(words[1], "Se queda en la vena y exige %d menos. Si luego le das otra tarea, se rompe para siempre y exigirá %d más." % [roundi(rules.pact), roundi(rules.pact_broken)])
+	for button: Button in [screen.talk_button(), screen.pact_button()]:
+		assert_true((button.find_child("Says", true, false) as Label).visible, "the line is shown, not only kept")
 	shell.show_member(great.id)
 	assert_eq(screen.deal_words()[1], "", "only the higher uncle is offered the pact")
 

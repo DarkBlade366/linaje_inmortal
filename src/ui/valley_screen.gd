@@ -2,8 +2,34 @@ class_name ValleyScreen
 extends Control
 ## The valley of the family: its events, the Shen and the buildings that can
 ## be improved with stones. What it keeps is in the storehouse.
+##
+## Each event waiting is a wide wooden button with its painted picture; open,
+## it shows the picture large, its story on a card and each answer as a wide
+## button saying what is at stake. The Shen have a card of their own with
+## their banner, the stream and the debt, and a wide button for each thing
+## that can be done; each building a card with its picture.
 
 const Building := BuildingRules.Building
+
+## The picture of each event, by its kind in data/events.json.
+const EVENT_ICONS: Dictionary[String, String] = {
+	"overtraining": "event_overwork", "herb_dispute": "event_herb_dispute",
+	"beast": "event_beast", "merchant": "event_merchant",
+	"child_seven": "event_birthday", "shen_offer": "event_shen_offer",
+	"vein_crack": "event_vein_crack", "herb_thief": "event_thief",
+	"youth_duel": "event_spar", "blight": "event_blight",
+	"wanderer": "event_wanderer", "sick_child": "event_villager",
+	"hidden_cave": "event_stagnant_cave", "old_herb": "event_old_herb",
+	"awakening": "event_awakening", "master": "event_master",
+	"collapse": "event_collapse",
+}
+## An event of a kind with no picture of its own.
+const EVENT_ICON_ANY := "valley"
+## The picture of each building, in the order of BuildingRules.Building.
+const BUILDING_ICONS: Array[String] = ["vein", "task_fields", "meditation", "hall"]
+const EVENT_PICTURE := 168.0
+const CARD_ICON := 64.0
+const MARGIN := 24
 
 var _game: Game
 var _rules: GameRules
@@ -15,23 +41,25 @@ var _event_title: Label
 var _event_text: Label
 var _event_result: Label
 var _options_box: VBoxContainer
-var _continue_button: Button
-var _event_buttons: Array[Button] = []
-var _option_buttons: Array[Button] = []
+var _continue_button: WideButton
+var _event_picture: TextureRect
+var _event_buttons: Array[WideButton] = []
+var _option_buttons: Array[WideButton] = []
 # The event on screen, or null.
 var _shown: PendingEvent
 var _closed_note: Label
 var _status: Dictionary[int, Label] = {}
 var _gives: Dictionary[int, Label] = {}
 var _buttons: Dictionary[int, Button] = {}
+var _shen_card: PanelContainer
 var _shen_box: VBoxContainer
 var _shen_text: Label
-var _stream_pay: Button
-var _stream_face: Button
-var _stream_dig: Button
-var _debt_part: Button
-var _debt_all: Button
-var _duel_button: Button
+var _stream_pay: WideButton
+var _stream_face: WideButton
+var _stream_dig: WideButton
+var _debt_part: WideButton
+var _debt_all: WideButton
+var _duel_button: WideButton
 ## Set by whoever shows this screen, to ask before what cannot be undone
 ## and to tell how it went.
 var panel: ModalPanel
@@ -95,15 +123,15 @@ func shen_text() -> String:
 	return _shen_text.text if _shen_box.visible else ""
 
 
-func stream_buttons() -> Array[Button]:
+func stream_buttons() -> Array[WideButton]:
 	return [_stream_pay, _stream_face, _stream_dig]
 
 
-func debt_buttons() -> Array[Button]:
+func debt_buttons() -> Array[WideButton]:
 	return [_debt_part, _debt_all]
 
 
-func duel_button() -> Button:
+func duel_button() -> WideButton:
 	return _duel_button
 
 
@@ -121,23 +149,31 @@ func _refresh_shen() -> void:
 	elif duel == Chapter.Duel.REVENGE:
 		lines.append("La deuda está saldada: les pagaste %s piedras. Puedes retar a %s para recuperarlas." % [Format.whole(state.debt_paid), Words.HEIR])
 	_shen_box.visible = not lines.is_empty()
+	# The card shows only when there is something to say about them.
+	_shen_card.visible = _shen_box.visible
 	_shen_text.text = "\n".join(lines)
 	var diverted := stream == ChapterRules.Stream.DIVERTED
 	for button in stream_buttons():
 		button.visible = diverted
-	_stream_pay.text = "Pagarles %s piedras para que abran el dique" % Format.whole(_game.stream_pay_cost())
+	_stream_pay.title = "Pagar el dique"
+	_stream_pay.says = "%s piedras para que lo abran" % Format.whole(_game.stream_pay_cost())
 	_stream_pay.disabled = state.stones < _game.stream_pay_cost()
-	_stream_face.text = "Plantarte ante el dique  (sale bien el %s)" % Format.percent(_game.stream_chance().total)
-	_stream_dig.text = "Abrir otro cauce: sin gasto ni riesgo, tarda %s h de juego" % Format.whole(_game.stream_dig_hours())
+	_stream_face.title = "Plantarte ante el dique"
+	_stream_face.says = "Sale bien el %s" % Format.percent(_game.stream_chance().total)
+	_stream_dig.title = "Abrir otro cauce"
+	_stream_dig.says = "Sin gasto ni riesgo. Tarda %s h de juego" % Format.whole(_game.stream_dig_hours())
 	var installment := minf(_game.debt_installment(), state.debt)
 	_debt_part.visible = state.debt > installment
-	_debt_part.text = "Abonar %s piedras" % Format.whole(installment)
+	_debt_part.title = "Abonar"
+	_debt_part.says = "%s piedras" % Format.whole(installment)
 	_debt_part.disabled = _game.debt_refusal(installment) != Chapter.Refusal.NONE
 	_debt_all.visible = state.debt > 0.0
-	_debt_all.text = "Pagar las %s piedras que faltan" % Format.whole(state.debt)
+	_debt_all.title = "Saldar la deuda"
+	_debt_all.says = "Las %s piedras que faltan" % Format.whole(state.debt)
 	_debt_all.disabled = _game.debt_refusal() != Chapter.Refusal.NONE
 	_duel_button.visible = duel != Chapter.Duel.NONE
-	_duel_button.text = ("Retar a %s por la deuda" if duel == Chapter.Duel.FOR_THE_DEBT else "Retar a %s para recuperar lo pagado") % Words.HEIR
+	_duel_button.title = "Retar a %s" % Words.HEIR
+	_duel_button.says = "Por la deuda" if duel == Chapter.Duel.FOR_THE_DEBT else "Para recuperar lo pagado"
 
 
 func pay_stream() -> void:
@@ -237,65 +273,86 @@ func _tell(title: String, body: String) -> void:
 func _build() -> void:
 	_main = _scroll()
 	var column := _column(_main)
-	_label(column, Style.SIZE_TITLE).text = "El valle"
-	_space(column, 10)
-	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Sucesos"
-	_rule(column)
+	_title(column, "Sucesos del valle")
+	_heading(column, "valley", "Sucesos")
 	_no_events = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 	_no_events.text = "Nada pide tu atención ahora."
 	_events_box = VBoxContainer.new()
-	_events_box.add_theme_constant_override("separation", 6)
+	_events_box.add_theme_constant_override("separation", 10)
 	column.add_child(_events_box)
+
+	_shen_card = _card(Color(Style.EMBER, 0.55))
+	_shen_card.name = "Shen"
+	column.add_child(_shen_card)
 	_shen_box = VBoxContainer.new()
-	_shen_box.add_theme_constant_override("separation", 6)
-	column.add_child(_shen_box)
-	_space(_shen_box, 14)
-	_label(_shen_box, Style.SIZE_SMALL, Style.GOLD).text = "Los Shen"
-	_rule(_shen_box)
-	_shen_text = _label(_shen_box, Style.SIZE_SMALL)
-	_stream_pay = _shen_button(pay_stream)
-	_stream_face = _shen_button(face_shen)
-	_stream_dig = _shen_button(dig_stream)
-	_debt_part = _shen_button(pay_debt.bind(false))
-	_debt_all = _shen_button(pay_debt.bind(true))
-	_duel_button = _shen_button(duel)
-	_space(column, 14)
-	_label(column, Style.SIZE_SMALL, Style.GOLD).text = "Edificios"
-	_rule(column)
+	_shen_box.add_theme_constant_override("separation", 10)
+	_shen_card.add_child(_shen_box)
+	_heading(_shen_box, "shen", "Los Shen")
+	_shen_text = _label(_shen_box, Style.SIZE_SMALL, Style.CREAM)
+	_stream_pay = _shen_button("pay", pay_stream)
+	_stream_face = _shen_button("face_shen", face_shen)
+	_stream_dig = _shen_button("dig", dig_stream)
+	_debt_part = _shen_button("pay", pay_debt.bind(false))
+	_debt_all = _shen_button("debt", pay_debt.bind(true))
+	_duel_button = _shen_button("duel", duel)
+
+	_heading(column, "storage", "Edificios")
 	_closed_note = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 	for building: int in Building.values():
-		_space(column, 8)
-		_label(column, Style.SIZE_BODY).text = Words.building(building)
-		_status[building] = _label(column, Style.SIZE_SMALL, Style.GOLD)
-		_gives[building] = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
+		var card := _card(Color(Style.WOOD_EDGE, 0.35))
+		card.name = "Building_%d" % building
+		column.add_child(card)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		card.add_child(row)
+		var picture := GameIcons.view(BUILDING_ICONS[building])
+		picture.custom_minimum_size = Vector2(CARD_ICON, CARD_ICON)
+		picture.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(picture)
+		var words := VBoxContainer.new()
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_theme_constant_override("separation", 4)
+		row.add_child(words)
+		var name_label := _label(words, Style.SIZE_BODY, Style.CREAM_GOLD)
+		name_label.add_theme_font_override("font", Style.display())
+		name_label.text = Words.building(building)
+		_status[building] = _label(words, Style.SIZE_SMALL, Style.GOLD)
+		_gives[building] = _label(words, Style.SIZE_SMALL, Style.INK_DIM)
 		var button := Button.new()
-		button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+		Style.wood_button(button, Style.SIZE_SMALL)
+		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		button.pressed.connect(improve.bind(building))
-		column.add_child(button)
+		words.add_child(button)
 		_buttons[building] = button
-
 
 	_event_view = _scroll()
 	_event_view.visible = false
 	var sheet := _column(_event_view)
 	var back := Button.new()
-	back.text = "‹  Valle"
+	back.text = "‹  Sucesos"
 	back.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	back.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
 	Style.make_plain(back)
 	back.pressed.connect(close_event)
 	sheet.add_child(back)
-	_event_title = _label(sheet, Style.SIZE_HEADING)
-	_rule(sheet)
-	_event_text = _label(sheet, Style.SIZE_BODY)
-	_space(sheet, 10)
+	_event_picture = TextureRect.new()
+	_event_picture.name = "Picture"
+	_event_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_event_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_event_picture.custom_minimum_size = Vector2(EVENT_PICTURE, EVENT_PICTURE)
+	_event_picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sheet.add_child(_event_picture)
+	_event_title = _label(sheet, Style.SIZE_HEADING, Style.CREAM_GOLD)
+	_event_title.add_theme_font_override("font", Style.display())
+	_event_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var story := _card(Color(Style.WOOD_EDGE, 0.35))
+	sheet.add_child(story)
+	_event_text = _label(story, Style.SIZE_BODY, Style.CREAM)
 	_event_result = _label(sheet, Style.SIZE_BODY, Style.GOLD)
 	_options_box = VBoxContainer.new()
-	_options_box.add_theme_constant_override("separation", 4)
+	_options_box.add_theme_constant_override("separation", 10)
 	sheet.add_child(_options_box)
-	_continue_button = Button.new()
-	_continue_button.text = "Continuar"
-	_continue_button.add_theme_font_size_override("font_size", Style.SIZE_BODY)
+	_continue_button = WideButton.new("valley", "Volver a Sucesos")
 	_continue_button.pressed.connect(close_event)
 	sheet.add_child(_continue_button)
 
@@ -303,12 +360,12 @@ func _build() -> void:
 # --- events -------------------------------------------------------------------
 
 ## The buttons of the events that wait, oldest first.
-func event_buttons() -> Array[Button]:
+func event_buttons() -> Array[WideButton]:
 	return _event_buttons
 
 
 ## The buttons of what can be answered to the event on screen.
-func option_buttons() -> Array[Button]:
+func option_buttons() -> Array[WideButton]:
 	return _option_buttons
 
 
@@ -329,7 +386,12 @@ func result_text() -> String:
 	return _event_result.text if _event_result.visible else ""
 
 
-func continue_button() -> Button:
+## The event's picture, large, on its page.
+func event_picture() -> TextureRect:
+	return _event_picture
+
+
+func continue_button() -> WideButton:
 	return _continue_button
 
 
@@ -381,20 +443,20 @@ func _show_event() -> void:
 		return
 	_event_title.text = _game.event_title(index)
 	_event_text.text = _game.event_text(index)
+	_event_picture.texture = GameIcons.texture(event_icon(_shown.kind))
 	var options := _game.event_options(index)
 	for place in range(options.size()):
 		var option := options[place]
-		var button := Button.new()
-		button.text = option.label if option.chance < 0.0 else "%s  (sale bien el %s)" % [option.label, Format.percent(option.chance)]
+		var lines: PackedStringArray = []
+		if option.chance >= 0.0:
+			lines.append("Sale bien el %s." % Format.percent(option.chance))
+		if not option.stake.is_empty():
+			lines.append(option.stake)
+		var button := WideButton.new("", option.label, " ".join(lines))
 		button.disabled = not option.enabled
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
 		button.pressed.connect(answer.bind(place))
 		_options_box.add_child(button)
 		_option_buttons.append(button)
-		if not option.stake.is_empty():
-			_label(_options_box, Style.SIZE_TINY, Style.INK_DIM).text = option.stake
-		_space(_options_box, 6)
 
 
 func _refresh_events() -> void:
@@ -405,7 +467,7 @@ func _refresh_events() -> void:
 		titles.append(_game.event_title(index))
 	var shown: PackedStringArray = []
 	for button in _event_buttons:
-		shown.append(button.text.trim_suffix("  ›"))
+		shown.append(button.title)
 	if titles == shown:
 		return
 	for old in _events_box.get_children():
@@ -413,22 +475,57 @@ func _refresh_events() -> void:
 		old.queue_free()
 	_event_buttons.clear()
 	for index in range(waiting.size()):
-		var button := Button.new()
-		button.text = "%s  ›" % titles[index]
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size", Style.SIZE_BODY)
+		var button := WideButton.new(event_icon(waiting[index].kind), titles[index], "Espera tu decisión ›")
 		button.pressed.connect(open_event.bind(index))
 		_events_box.add_child(button)
 		_event_buttons.append(button)
 
 
-func _shen_button(action: Callable) -> Button:
-	var button := Button.new()
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+## The picture of an event of that kind.
+static func event_icon(kind: String) -> String:
+	return EVENT_ICONS.get(kind, EVENT_ICON_ANY)
+
+
+func _shen_button(icon_name: String, action: Callable) -> WideButton:
+	var button := WideButton.new(icon_name)
 	button.pressed.connect(action)
 	_shen_box.add_child(button)
 	return button
+
+
+func _title(column: VBoxContainer, words: String) -> void:
+	var label := _label(column, Style.SIZE_TITLE, Style.CREAM_GOLD)
+	label.add_theme_font_override("font", Style.display())
+	label.text = words
+
+
+func _heading(column: VBoxContainer, icon_name: String, words: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	column.add_child(row)
+	var picture := GameIcons.view(icon_name)
+	picture.custom_minimum_size = Vector2(40, 40)
+	row.add_child(picture)
+	var label := Label.new()
+	label.text = words
+	label.add_theme_font_override("font", Style.display())
+	label.add_theme_font_size_override("font_size", Style.SIZE_BODY)
+	label.add_theme_color_override("font_color", Style.GOLD)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
+
+
+func _card(rim: Color) -> PanelContainer:
+	var card := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(Color("1a0f08"), 0.75)
+	box.border_color = rim
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(18)
+	for side: String in ["left", "right", "top", "bottom"]:
+		box.set("content_margin_" + side, 16)
+	card.add_theme_stylebox_override("panel", box)
+	return card
 
 
 func _scroll() -> ScrollContainer:
@@ -443,33 +540,21 @@ func _column(scroll: ScrollContainer) -> VBoxContainer:
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side: String in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 40)
-	margin.add_theme_constant_override("margin_top", 44)
-	margin.add_theme_constant_override("margin_bottom", 24)
+		margin.add_theme_constant_override("margin_" + side, MARGIN)
+	margin.add_theme_constant_override("margin_top", 28)
+	# Room for the round buttons of the places at the foot.
+	margin.add_theme_constant_override("margin_bottom", NavBar.MENU_DISC + NavBar.MARGIN + 16)
 	scroll.add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 	return column
 
 
-func _label(column: VBoxContainer, font_size: int, color: Color = Style.INK) -> Label:
+func _label(column: Container, font_size: int, color: Color = Style.INK) -> Label:
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(label)
 	return label
-
-
-func _rule(column: VBoxContainer) -> void:
-	var line := ColorRect.new()
-	line.color = Color(Style.GOLD, 0.35)
-	line.custom_minimum_size = Vector2(0, 1)
-	column.add_child(line)
-
-
-func _space(column: VBoxContainer, height: int) -> void:
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, height)
-	column.add_child(gap)

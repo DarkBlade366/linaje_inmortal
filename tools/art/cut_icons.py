@@ -4,7 +4,9 @@ The bases live in art_bases/icons/ (kept out of git): pictures made with
 Gemini, each a grid of icons on plain white (see docs
 006-Arte-y-Sonido/003-arte-con-ia). The first, the places and resources, is
 3 x 3; then the tasks and states, the person, the actions and the groups of
-the force, each 3 x 3, and the traits of character, 4 across and 3 down.
+the force, each 3 x 3, and the traits of character, 4 across and 3 down;
+then the path, the debt and the lamps, 3 x 3, and the events of the valley,
+4 across and 5 down.
 Each cell is cut on its own.
 
 The white around each icon is taken away by filling from the borders of its
@@ -64,12 +66,25 @@ SHEETS = [
         "realm_body", "realm_qi", "realm_unknown",
         "seal_done", "seal_missing", "bond",
     ]),
+    ("sheet_events.jpeg", 4, 5, [
+        "event_overwork", "event_herb_dispute", "event_beast", "event_merchant",
+        "event_birthday", "event_shen_offer", "event_vein_crack", "event_thief",
+        "event_spar", "event_blight", "event_wanderer", "event_villager",
+        "event_stagnant_cave", "event_old_herb", "event_awakening", "event_master",
+        "event_collapse", "shen", "stream", "duel",
+    ]),
+    ("sheet_shen.jpeg", 3, 3, [
+        "debt", "pay", "dig",
+        "face_shen", "meditation", "vein",
+        "lamp_dim", "lamp_bright", "smoke",
+    ]),
 ]
 # The icons painted with a soft glow that fades into the white, and how light
 # a pixel near their edge must be to be taken as glow: darker ones are paint
 # and keep their colour. The lotus has pale pink petals at its edge, so only
 # the lightest pixels count there.
 GLOWING = {
+    "event_old_herb": 190, "event_awakening": 190, "lamp_dim": 190, "lamp_bright": 190,
     "path": 150, "ranking": 190, "realm_body": 150, "realm_qi": 190, "bond": 120,
     "cultivation": 190, "stones": 120,
     "insight": 150, "loyalty": 190, "tide": 190, "salute": 190,
@@ -80,7 +95,7 @@ GLOWING = {
 # inside them, a pixel this light or lighter turns into transparency in the
 # share it is white, so the haze shows the screen behind instead of a white
 # patch.
-HAZY = {"path": 238, "realm_qi": 215, "realm_unknown": 225}
+HAZY = {"event_blight": 240, "path": 238, "realm_qi": 215, "realm_unknown": 225}
 # How far from pure white a pixel may be and still count as background.
 WHITE_TOLERANCE = 22
 # How wide, in pixels of the sheet, the band along the cut edge is where a

@@ -243,6 +243,7 @@ func _build_family_places() -> void:
 	_stage.add_child(family)
 	_under_bar(family)
 	hall = HallScreen.new(_game, _family_rules)
+	hall.faces = faces
 	hall.member_chosen.connect(show_member)
 	_stage.add_child(hall)
 	_under_bar(hall)

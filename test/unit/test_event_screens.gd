@@ -94,8 +94,10 @@ func test_a_waiting_event_shows_on_the_bar_and_in_the_valley() -> void:
 	_force("merchant")
 	assert_eq(shell.nav.badge(GameShell.PLACE_VALLEY), 2)
 	assert_eq(valley.event_buttons().size(), 2)
-	assert_eq(valley.event_buttons()[0].text, "Una bestia en los campos de un aldeano  ›")
-	assert_eq(valley.event_buttons()[1].text, "Un mercader de paso  ›")
+	assert_eq(valley.event_buttons()[0].words(), "Una bestia en los campos de un aldeano · Espera tu decisión ›")
+	assert_eq(valley.event_buttons()[1].words(), "Un mercader de paso · Espera tu decisión ›")
+	assert_eq(valley.event_buttons()[0].picture, "event_beast", "each event with its picture")
+	assert_eq(valley.event_buttons()[1].picture, "event_merchant")
 	assert_false(valley._no_events.visible)
 
 
@@ -108,7 +110,9 @@ func test_opening_an_event_shows_its_text_and_what_is_at_stake() -> void:
 	assert_eq(valley.event_title_text(), "Un ladrón en el almacén")
 	assert_string_contains(valley.event_body_text(), "Dice que su madre está enferma.")
 	assert_eq(valley.option_buttons().size(), 2)
-	assert_eq(valley.option_buttons()[0].text, "Dejar que se lleve las hierbas")
+	assert_eq(valley.option_buttons()[0].title, "Dejar que se lleve las hierbas")
+	assert_eq(valley.option_buttons()[0].says, "Pierdes 6 hierbas. La familia verá cómo tratas al débil.", "what is at stake, under the answer")
+	assert_eq(valley.event_picture().texture, GameIcons.texture("event_thief"), "the event's picture, large")
 	assert_eq(valley.result_text(), "")
 	assert_false(valley.continue_button().visible)
 
@@ -141,8 +145,8 @@ func test_the_beast_lists_who_can_go_with_their_odds() -> void:
 			sendable += 1
 	assert_eq(valley.option_buttons().size(), sendable + 1)
 	var great := state.family[0]
-	assert_eq(valley.option_buttons()[0].text, "Enviar a %s  (sale bien el 90 %%)" % great.character.name)
-	assert_eq(valley.option_buttons()[-1].text, "Negarse")
+	assert_eq(valley.option_buttons()[0].words(), "Enviar a %s · Sale bien el 90 %%." % great.character.name)
+	assert_eq(valley.option_buttons()[-1].words(), "Negarse · No arriesgas a nadie.")
 
 
 func test_what_cannot_be_paid_is_switched_off() -> void:

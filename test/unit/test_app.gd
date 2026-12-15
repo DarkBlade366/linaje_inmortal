@@ -1008,16 +1008,20 @@ func test_the_storehouse_lists_each_thing_with_its_icon_and_the_debt_in_ember() 
 	var storage := app.shell.storage
 	storage.refresh()
 	assert_eq(storage.store_text(), "Piedras espirituales: 5\nHierbas: 0\nRaíces de niebla: 0\nPíldoras de apoyo: 0\nDeuda con los Shen: 60 piedras")
-	# The painted icons; the scroll keeps pictures of its own inside.
-	var icons := storage.find_children("*", "TextureRect", true, false).filter(func(picture: TextureRect) -> bool: return picture.material is ShaderMaterial)
-	assert_eq(icons.size(), StorageScreen.THINGS.size())
-	for i in icons.size():
-		assert_eq((icons[i] as TextureRect).texture, GameIcons.texture(StorageScreen.THINGS[i][0]))
-	assert_eq(storage.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == storage.debt_text())[0].get_theme_color("font_color"), Style.EMBER)
+	# Each thing on a tile of its own, with its painted icon.
+	for thing: Array in StorageScreen.THINGS:
+		var icons := storage.tile(thing[0]).find_children("*", "TextureRect", true, false)
+		assert_eq(icons.size(), 1, thing[0])
+		assert_eq((icons[0] as TextureRect).texture, GameIcons.texture(thing[0]))
+	assert_eq(storage.debt_amount().text, "60 piedras")
+	assert_eq(storage.debt_amount().get_theme_color("font_color"), Style.EMBER)
+	assert_eq(storage.debt_share(), 0.0, "nothing paid yet")
 	app.game.state.debt = 0.0
 	storage.refresh()
 	assert_eq(storage.debt_text(), "Deuda con los Shen: 0 piedras")
-	assert_eq(storage.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == storage.debt_text())[0].get_theme_color("font_color"), Style.INK_DIM)
+	assert_eq(storage.debt_amount().text, "Saldada")
+	assert_eq(storage.debt_amount().get_theme_color("font_color"), Style.INK_DIM)
+	assert_eq(storage.debt_share(), -1.0, "no bar once it is paid")
 
 
 func test_the_game_opens_again_in_the_place_it_was_left_in() -> void:

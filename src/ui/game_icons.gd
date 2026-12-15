@@ -39,6 +39,17 @@ const NAMES: Array[String] = [
 	# dealing with an elder, done or missing, and the bond of their talks.
 	"path", "ranking", "search", "realm_body", "realm_qi", "realm_unknown",
 	"seal_done", "seal_missing", "bond",
+	# The valley's events, one each, by their kind in data/events.json...
+	"event_overwork", "event_herb_dispute", "event_beast", "event_merchant",
+	"event_birthday", "event_shen_offer", "event_vein_crack", "event_thief",
+	"event_spar", "event_blight", "event_wanderer", "event_villager",
+	"event_stagnant_cave", "event_old_herb", "event_awakening", "event_master",
+	"event_collapse",
+	# ...the Shen, their stream and the duel, the debt and how it is dealt
+	# with, two buildings, and the Hall's lamps by how they burn, or hidden in
+	# smoke.
+	"shen", "stream", "duel", "debt", "pay", "dig", "face_shen",
+	"meditation", "vein", "lamp_dim", "lamp_bright", "smoke",
 ]
 const FADE_SHADER := """
 shader_type canvas_item;

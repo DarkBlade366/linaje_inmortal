@@ -197,10 +197,8 @@ var _demand_big: Label
 var _have_big: Label
 var _elder_gauge: StageBar
 var _ways_box: VBoxContainer
-var _talk_button: Button
-var _pact_button: Button
-var _talk_says: Label
-var _pact_says: Label
+var _talk_button: WideButton
+var _pact_button: WideButton
 var _elder_note: Label
 # What the sheet says in words, part by part, for whoever reads it whole.
 var _words := {}
@@ -660,8 +658,8 @@ func _refresh_elder(member: FamilyMember) -> void:
 	_draw_ways(ways)
 	var talk := _game.talk_refusal(member.id)
 	_talk_button.disabled = talk != Elders.Refusal.NONE
-	_talk_says.text = "Una vez al día. Cada %d conversaciones exige %d menos." % [rules.talks_per_step, roundi(rules.bond_step)]
-	_pact_says.text = "Se queda en la vena y exige %d menos. Si luego le das otra tarea, se rompe para siempre y exigirá %d más." % [roundi(rules.pact), roundi(rules.pact_broken)]
+	_talk_button.says = "Una vez al día. Cada %d conversaciones exige %d menos." % [rules.talks_per_step, roundi(rules.bond_step)]
+	_pact_button.says = "Se queda en la vena y exige %d menos. Si luego le das otra tarea, se rompe para siempre y exigirá %d más." % [roundi(rules.pact), roundi(rules.pact_broken)]
 	var pact := _game.pact_refusal(member.id)
 	_pact_button.visible = member.elder == FamilyMember.Elder.HIGHER_UNCLE and member.pact == FamilyMember.Pact.NONE
 	_pact_button.disabled = pact != Elders.Refusal.NONE
@@ -1900,12 +1898,10 @@ func _build_elder_page(column: VBoxContainer) -> Control:
 
 	_talk_button = _deal_button("talk", "Conversar")
 	_talk_button.name = "Talk"
-	_talk_says = _talk_button.get_node("Line/Words/Says")
 	_talk_button.pressed.connect(talk_shown)
 	_elder_box.add_child(_talk_button)
 	_pact_button = _deal_button("pact", "Pacto de la vena")
 	_pact_button.name = "Pact"
-	_pact_says = _pact_button.get_node("Line/Words/Says")
 	_pact_button.pressed.connect(pact_shown)
 	_elder_box.add_child(_pact_button)
 	_elder_note = _label(_elder_box, Style.SIZE_TINY, Color(Style.CREAM, 0.7))
@@ -1930,53 +1926,13 @@ func _number(parent: HBoxContainer, words: String, colour: Color) -> Label:
 
 # A wide wooden button for dealing with an elder: its picture, its name and
 # what it gives.
-func _deal_button(icon_name: String, title: String) -> Button:
-	var button := Button.new()
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(0, 92)
-	button.tooltip_text = title
-	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(Style.WOOD, 0.9 if state != "disabled" else 0.3)
-		if state == "hover":
-			box.bg_color = Style.WOOD.lightened(0.1)
-		box.border_color = Style.WOOD_EDGE if state != "disabled" else Color(Style.WOOD_EDGE, 0.3)
-		box.set_border_width_all(2)
-		box.set_corner_radius_all(18)
-		button.add_theme_stylebox_override(state, box)
-	var line := HBoxContainer.new()
-	line.name = "Line"
-	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	line.offset_left = 14
-	line.offset_right = -14
-	line.add_theme_constant_override("separation", 14)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(line)
-	var picture := GameIcons.view(icon_name)
-	picture.custom_minimum_size = Vector2(60, 60)
-	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(picture)
-	var words := VBoxContainer.new()
-	words.name = "Words"
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.add_theme_constant_override("separation", 2)
-	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(words)
-	var name_label := _label(words, Style.SIZE_BODY, Style.CREAM_GOLD)
-	name_label.add_theme_font_override("font", Style.display())
-	name_label.text = title
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var says := _label(words, Style.SIZE_TINY, Style.CREAM)
-	says.name = "Says"
-	says.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return button
+func _deal_button(icon_name: String, title: String) -> WideButton:
+	return WideButton.new(icon_name, title)
 
 
 ## What the dealing buttons say they give: talking, then the pact.
 func deal_words() -> PackedStringArray:
-	return PackedStringArray([_talk_says.text, _pact_says.text if _pact_button.visible else ""])
+	return PackedStringArray([_talk_button.says, _pact_button.says if _pact_button.visible else ""])
 
 
 func back_button() -> Button:

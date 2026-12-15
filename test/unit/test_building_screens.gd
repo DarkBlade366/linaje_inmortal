@@ -204,3 +204,114 @@ func test_the_sheet_tells_the_lamp_only_once_the_hall_is_repaired() -> void:
 func _storehouse() -> String:
 	shell.storage.refresh()
 	return shell.storage.store_text()
+
+
+# --- the Hall in pictures ---------------------------------------------------------
+
+func test_the_run_down_hall_hides_the_family_lamps_in_smoke_and_says_so() -> void:
+	var family := app.game.state.family
+	_reach(4, 20.0)
+	shell.nav.choose(GameShell.PLACE_HALL)
+	var hall := shell.hall
+	assert_false(hall.cell(HallScreen.PLAYER).smoke.visible, "your own lamp is always clear")
+	for member in family:
+		assert_true(hall.cell(member.id).smoke.visible, member.character.name)
+	assert_true(hall.legend_tells_smoke())
+	shell.nav.choose(GameShell.PLACE_VALLEY)
+	valley.improve_button(Building.HALL).pressed.emit()
+	shell.nav.choose(GameShell.PLACE_HALL)
+	for member in family:
+		assert_false(hall.cell(member.id).smoke.visible, member.character.name)
+	assert_false(hall.legend_tells_smoke(), "once repaired there is no smoke to explain")
+
+
+func test_the_hall_puts_your_lamp_first_and_the_family_in_their_groups() -> void:
+	shell.nav.choose(GameShell.PLACE_HALL)
+	var hall := shell.hall
+	assert_eq(hall.cell(HallScreen.PLAYER).custom_minimum_size, Vector2(HallScreen.OWN_WIDTH, HallScreen.OWN_HEIGHT), "your lamp, larger")
+	assert_eq(hall.cell(app.game.state.family[0].id).custom_minimum_size.y, float(LampCell.HEIGHT))
+	var expected := PackedStringArray()
+	for each: Dictionary in FamilyScreen.GROUPS:
+		var roles: Array = each["roles"]
+		if not roles.is_empty() and app.game.state.family.any(func(m: FamilyMember) -> bool: return roles.has(m.role)):
+			expected.append(each["name"])
+	assert_eq(hall.group_names(), expected)
+	assert_gt(expected.size(), 1)
+	for member in app.game.state.family:
+		var lamp := hall.cell(member.id)
+		assert_eq(lamp.face_disc.picture, FamilyScreen.AVATARS[member.role], "the bust of the group until the face is taken")
+		assert_eq(lamp.face_disc.mouse_filter, Control.MOUSE_FILTER_IGNORE, "a touch goes to the lamp")
+
+
+# --- the storehouse in pictures -----------------------------------------------------
+
+func test_touching_a_thing_of_the_storehouse_says_what_it_is_for() -> void:
+	shell.nav.choose(GameShell.PLACE_STORAGE)
+	var storage := shell.storage
+	assert_eq(storage.about_text(), "", "nothing chosen at first")
+	storage.tile("roots").pressed.emit()
+	assert_eq(storage.chosen, "roots")
+	assert_eq(storage.about_text(), StorageScreen.THINGS[2][2])
+	storage.tile("stones").pressed.emit()
+	assert_eq(storage.about_text(), StorageScreen.THINGS[0][2], "another thing takes its place")
+	storage.tile("stones").pressed.emit()
+	assert_eq(storage.about_text(), "", "the same again hides it")
+	storage.choose("nothing")
+	assert_eq(storage.about_text(), "", "an unknown thing shows nothing")
+
+
+func test_the_debt_card_shows_how_much_is_paid() -> void:
+	app.game.state.debt = 45.0
+	app.game.state.debt_paid = 15.0
+	shell.nav.choose(GameShell.PLACE_STORAGE)
+	var storage := shell.storage
+	storage.refresh()
+	assert_eq(storage.debt_amount().text, "45 piedras")
+	assert_almost_eq(storage.debt_share(), 0.25, 0.0001)
+	assert_eq(storage.store_text().get_slice("\n", 4), "Deuda con los Shen: 45 piedras")
+
+
+# --- the valley in pictures ---------------------------------------------------------
+
+func test_every_event_has_a_painted_picture() -> void:
+	var events: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/events.json"))["events"]
+	assert_eq(events.size(), ValleyScreen.EVENT_ICONS.size(), "one picture for each kind")
+	for kind: String in events:
+		var icon := ValleyScreen.event_icon(kind)
+		assert_ne(icon, ValleyScreen.EVENT_ICON_ANY, kind)
+		assert_true(GameIcons.has(icon), icon)
+	assert_eq(ValleyScreen.event_icon("unknown"), ValleyScreen.EVENT_ICON_ANY, "a new kind still shows something")
+
+
+func test_each_building_has_its_card_with_its_picture() -> void:
+	_reach(4, 20.0)
+	for building: int in Building.values():
+		var card := valley.find_child("Building_%d" % building, true, false)
+		assert_not_null(card)
+		var pictures := card.find_children("*", "TextureRect", true, false)
+		assert_eq((pictures[0] as TextureRect).texture, GameIcons.texture(ValleyScreen.BUILDING_ICONS[building]))
+		assert_true(card.is_ancestor_of(valley.improve_button(building as Building)), "the improvement on its card")
+
+
+func test_the_shen_card_shows_only_with_something_to_say() -> void:
+	_reach(2)
+	var card := valley.find_child("Shen", true, false) as Control
+	assert_true(card.visible, "the debt from the start")
+	app.game.state.debt = 0.0
+	valley.refresh()
+	if valley.shen_text().is_empty():
+		assert_false(card.visible, "nothing owed, nothing to say")
+	else:
+		assert_true(card.visible)
+
+
+func test_each_brightness_has_its_painted_lamp_matching_the_legend() -> void:
+	for brightness in range(HallScreen.BURNING.size()):
+		assert_eq(LampCell.lamp_icon(HallScreen.BURNING[brightness]), HallScreen.LEGEND_ICONS[brightness], "brightness %d" % brightness)
+	assert_eq(LampCell.lamp_icon(HallScreen.UNCLEAR_BURNING), "lamp_dim", "an unclear lamp, under its smoke")
+	var family := app.game.state.family
+	family[2].character.flame = 1.3
+	_reach(4, 20.0)
+	valley.improve_button(Building.HALL).pressed.emit()
+	shell.nav.choose(GameShell.PLACE_HALL)
+	assert_eq(shell.hall.cell(family[2].id).lamp_view.texture, GameIcons.texture("lamp_bright"), "the lamp follows how it burns")
