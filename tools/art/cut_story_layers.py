@@ -14,7 +14,7 @@ Writes to assets/story/layers/:
   brighter than the dark one, with that difference as its alpha, so the game
   lights them over the dark plate; hall_lights.json and lamp_lights.json hold
   each light's box, so they can come on one by one;
-- the figures, cut out of their flat green (.png, trimmed): mourners, elders,
+- the figures, cut out of their flat green (.png, trimmed): mourners,
   heir, messenger, guards;
 - hand (.png): the arm that gives the lamp its qi, cut out of the lamp
   close up painted with it, by its difference with the same picture without
@@ -57,14 +57,12 @@ LIGHTS = {
 # widest it is drawn in the painting (StoryPicture.FIGURES), no more.
 FIGURE_WIDTH = {
     "mourners": 1320,
-    "elders": 320,
     "heir": 600,
     "messenger": 380,
     "guards": 250,
 }
 FIGURES = {
     "mourners": "01c_dolientes",
-    "elders": "02b_mayores",
     "heir": "02c_heredero_espalda",
     "messenger": "06b_mensajero",
     "guards": "06c_guardias",

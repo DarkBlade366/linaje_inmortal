@@ -36,8 +36,7 @@ const PLATES: Dictionary[String, String] = {
 ## more as the view travels, so it seems nearer) and the light it is in.
 const FIGURES: Dictionary[String, Array] = {
 	"funeral": [["mourners", Rect2(6, 596, 660, 455), 1.12, Color(0.94, 0.95, 0.97)]],
-	"hall_heir": [["elders", Rect2(160, 742, 150, 134), 1.05, Color(0.66, 0.62, 0.58)],
-			["heir", Rect2(238, 860, 280, 851), 1.18, Color(0.8, 0.78, 0.75)]],
+	"hall_heir": [["heir", Rect2(238, 860, 280, 851), 1.18, Color(0.8, 0.78, 0.75)]],
 	"shen_messenger": [["guards", Rect2(408, 690, 115, 180), 1.03, Color(0.86, 0.87, 0.9)],
 			["messenger", Rect2(256, 612, 177, 452), 1.08, Color(0.92, 0.93, 0.95)],
 			["heir", Rect2(456, 960, 197, 600), 1.2, Color(0.9, 0.91, 0.93)]],

@@ -41,6 +41,9 @@ var look: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
 
+## Hair colours the player can choose that the generator's palette lacks.
+const EXTRA_HAIR := {"negro": [16, 14, 14]}
+
 ## The pack's folder on this machine, or "" when it is not here.
 static func pack_dir() -> String:
 	var path := ProjectSettings.globalize_path(PACK)
@@ -461,7 +464,13 @@ func _choices(paint: String) -> Dictionary:
 		"skin", "eyes":
 			return pal[paint]
 		"hair":
-			var hair: Dictionary = (pal["hair"] as Dictionary).duplicate()
+			# a true black first: the palette's darkest hair is blue-black
+			var hair := {}
+			for n: String in EXTRA_HAIR:
+				hair[n] = EXTRA_HAIR[n]
+			for n: String in pal["hair"]:
+				if not hair.has(n):
+					hair[n] = pal["hair"][n]
 			for grey: String in CharacterDraw.GREYS[1]:
 				hair.erase(grey)
 			return hair

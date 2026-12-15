@@ -24,6 +24,9 @@ static func attach(button: Button) -> void:
 	button.focus_exited.connect(func() -> void: _answer(button, 1.0, Color.WHITE))
 	button.button_down.connect(func() -> void: _answer(button, PRESS_SCALE, PRESS_LIGHT))
 	button.button_up.connect(func() -> void:
+		# a button let go as it leaves the screen has nowhere to look for the pointer
+		if not button.is_inside_tree():
+			return
 		var over := button.get_global_rect().has_point(button.get_global_mouse_position())
 		_answer(button, HOVER_SCALE if over else 1.0, HOVER_LIGHT if over else Color.WHITE))
 

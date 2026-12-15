@@ -65,3 +65,14 @@ func test_the_action_is_not_delayed() -> void:
 	word.pressed.connect(func() -> void: pressed[0] = true)
 	word.pressed.emit()
 	assert_true(pressed[0])
+
+
+func test_a_button_let_go_off_the_screen_says_nothing() -> void:
+	var button := Button.new()
+	add_child_autofree(button)
+	WordAnswer.attach(button)
+	remove_child(button)
+	button.button_up.emit()
+	assert_push_error_count(0)
+	assert_eq(button.scale, Vector2.ONE)
+	button.free()

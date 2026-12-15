@@ -227,6 +227,18 @@ func test_the_young_have_no_grey_hair_to_choose() -> void:
 	assert_true(maker.colours("hair").has("plateado"), "silver stays, a cultivator's colour")
 
 
+func test_a_true_black_hair_comes_first_and_paints_the_hair() -> void:
+	if not _ready_pack():
+		return
+	for body in ["hombre", "mujer"]:
+		_make(body)
+		assert_eq(String(maker.colours("hair").keys()[0]), "negro", body)
+		assert_true(maker.paint("hair", "negro"), body)
+		assert_eq(maker.colour_of("hair"), "negro", body)
+		assert_eq(maker.look.colours[maker.worn("hair")], [CharacterMaker._rgb(CharacterMaker.EXTRA_HAIR["negro"])], body)
+	assert_true(maker.colours("hair").has("negro azulado"), "the palette's own stay")
+
+
 func test_a_mans_shoes_are_sober_leathers() -> void:
 	if not _ready_pack():
 		return
