@@ -1172,7 +1172,7 @@ func test_the_resources_float_over_the_top_with_no_band() -> void:
 	assert_lt(shell.resources.get_index(), shell.nav.get_index(), "under the round buttons")
 
 
-func test_the_round_buttons_show_over_the_map_alone() -> void:
+func test_the_round_buttons_show_over_the_map_and_in_every_place() -> void:
 	_begin_game()
 	app.panel.press()
 	var shell := app.shell
@@ -1180,8 +1180,14 @@ func test_the_round_buttons_show_over_the_map_alone() -> void:
 	assert_true(shell.nav.visible, "over the map")
 	assert_same(shell.nav.get_parent(), shell.map.get_parent(), "floating on the map, not in a bar under it")
 	shell.nav.choose(GameShell.PLACE_FAMILY)
-	assert_false(shell.nav.visible, "inside a place only '‹ Valle' leads out")
-	assert_true(shell.back_button.visible)
+	assert_true(shell.nav.visible, "inside a place too, to go straight to another")
+	assert_true(shell.back_button.visible, "with the valley disc at the other corner")
+	shell.nav.set_unfolded(true)
+	assert_false(shell.nav.place(GameShell.PLACE_FAMILY).visible, "the place on screen is not offered")
+	assert_true(shell.nav.place(GameShell.PLACE_CULTIVATION).visible)
+	shell.nav.place(GameShell.PLACE_CULTIVATION).pressed.emit()
+	assert_eq(shell.nav.current(), GameShell.PLACE_CULTIVATION, "from Familia to Cultivo in one touch")
+	assert_true(shell.cultivation.visible)
 	shell.show_map()
 	shell.map.show_person(ForceLooks.PLAYER)
 	assert_false(shell.nav.visible, "a card is alone over the map")

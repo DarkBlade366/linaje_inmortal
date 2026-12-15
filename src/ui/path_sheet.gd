@@ -23,6 +23,14 @@ const MINE_FILL := Color(1.0, 1.0, 1.0, 0.1)
 const MINE_RIM := Color(1.0, 1.0, 1.0, 0.85)
 ## The widths of the columns of a ranking: place, name, realm, stage.
 const COLUMNS := [36, 180, 196, 86]
+## The emblem of each realm painted so far; any other shows the closed gate.
+const EMBLEMS := {1: "realm_body", 2: "realm_qi"}
+const EMBLEM_UNKNOWN := "realm_unknown"
+## The head of a realm: a bar of the valley's wood with its emblem.
+const HEAD_HEIGHT := 76.0
+const HEAD_EMBLEM := 56
+## The whole force, in the realm picker: the fist of power.
+const WHOLE_FORCE_ICON := "power"
 
 var tab := Tab.REALMS
 ## The stage opened to show who stands in it: [realm, stage], or empty.
@@ -35,13 +43,19 @@ var tabs: HBoxContainer
 var realms_box: VBoxContainer
 var ranking_view: Control
 var realms_view: Control
-var filters: HFlowContainer
+## Which realm the ranking shows: the whole force or one realm.
+var realm_pick: PickList
 var ranking_box: VBoxContainer
 var force_line: PowerTag
 var close_button: Button
 
 var _game: Game
 var _table: RealmTable
+## What the sheet was last built from: the shell refreshes it every frame, and
+## rebuilding its buttons then would lose every touch (the press landing on one
+## button and the release on its replacement), so it is rebuilt only when this
+## changes.
+var _shown := ""
 
 
 func _init(game: Game, table: RealmTable) -> void:
@@ -63,6 +77,7 @@ func open(which: Tab = Tab.REALMS) -> void:
 	for realm in CultivationPath.known_realms(_game, _table):
 		if realm.order != _game.state.character.realm_order:
 			folded[realm.order] = true
+	_shown = ""
 	visible = true
 	refresh()
 
@@ -107,10 +122,19 @@ func rank_realm(realm: int) -> void:
 	refresh()
 
 
+## The painted emblem of a realm.
+static func emblem(realm: int) -> String:
+	return EMBLEMS.get(realm, EMBLEM_UNKNOWN)
+
+
 func refresh() -> void:
 	if not visible:
 		return
 	var walkers := CultivationPath.walkers(_game)
+	var showing := _what_shows(walkers)
+	if showing == _shown:
+		return
+	_shown = showing
 	_fill_tabs()
 	realms_view.visible = tab == Tab.REALMS
 	ranking_view.visible = tab == Tab.RANKING
@@ -119,6 +143,15 @@ func refresh() -> void:
 	else:
 		_fill_ranking(walkers)
 	force_line.show_power(_game.family_power(), "Poder de la fuerza: ")
+
+
+# Everything the sheet shows, in one string: the view chosen and, for each of
+# the force, where they stand and their power.
+func _what_shows(walkers: Array[CultivationPath.Walker]) -> String:
+	var parts := PackedStringArray([str(tab), str(opened), str(ranked_realm), str(folded.keys()), str(_game.family_power())])
+	for w in walkers:
+		parts.append("%d:%s:%d:%d:%d" % [w.id, w.name, w.realm, w.stage, w.power])
+	return "|".join(parts)
 
 
 ## The text of every row the sheet shows now, top to bottom (for tests).
@@ -139,11 +172,9 @@ func stage_rows() -> Array[Button]:
 	return out
 
 
-func filter_buttons() -> Array[Button]:
-	var out: Array[Button] = []
-	for child in filters.get_children():
-		out.append(child as Button)
-	return out
+## The choices of the realm picker, as [key, words] pairs (for tests).
+func ranking_choices() -> Array:
+	return realm_pick.choices.map(func(each: Dictionary) -> Array: return [each["key"], each["words"]])
 
 
 # --- filling ----------------------------------------------------------------
@@ -159,18 +190,7 @@ func _fill_realms(walkers: Array[CultivationPath.Walker]) -> void:
 	_clear(realms_box)
 	var me := game_player(walkers)
 	for realm in CultivationPath.known_realms(_game, _table):
-		var head := Button.new()
-		Style.make_plain(head)
-		head.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		head.set_meta("realm", realm.order)
-		head.pressed.connect(toggle_realm.bind(realm.order))
-		head.custom_minimum_size = Vector2(0, 52)
-		realms_box.add_child(head)
-		var head_words := _label(head, Style.SIZE_LARGE, Style.CREAM_GOLD)
-		head_words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		head_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		head_words.autowrap_mode = TextServer.AUTOWRAP_OFF
-		head_words.text = "%s  Reino %d · %s" % ["▸" if folded.has(realm.order) else "▾", realm.order, realm.name]
+		realms_box.add_child(_realm_head(realm, CultivationPath.in_realm(walkers, realm.order).size()))
 		if folded.has(realm.order):
 			var gap_folded := Control.new()
 			gap_folded.custom_minimum_size = Vector2(0, 8)
@@ -186,6 +206,72 @@ func _fill_realms(walkers: Array[CultivationPath.Walker]) -> void:
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 18)
 		realms_box.add_child(gap)
+
+
+# The head of a realm: a wooden bar with its emblem, its name, how many of
+# the force stand in it and an arrow that says whether it is unfolded.
+func _realm_head(realm: RealmDef, people: int) -> Button:
+	var head := Button.new()
+	head.name = "Realm%d" % realm.order
+	head.focus_mode = Control.FOCUS_NONE
+	head.set_meta("realm", realm.order)
+	head.tooltip_text = "Plegar" if not folded.has(realm.order) else "Desplegar"
+	head.custom_minimum_size = Vector2(0, HEAD_HEIGHT)
+	head.pressed.connect(toggle_realm.bind(realm.order))
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(Style.WOOD, 0.55) if state != "hover" else Color(Style.WOOD, 0.75)
+		box.border_color = Color(Style.WOOD_EDGE, 0.7)
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(16)
+		box.shadow_color = Color(0, 0, 0, 0.3)
+		box.shadow_size = 3
+		head.add_theme_stylebox_override(state, box)
+	var line := HBoxContainer.new()
+	line.name = "Line"
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.offset_left = 10
+	line.offset_right = -16
+	line.add_theme_constant_override("separation", 12)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(line)
+	var picture := GameIcons.view(emblem(realm.order))
+	picture.name = "Emblem"
+	picture.custom_minimum_size = Vector2(HEAD_EMBLEM, HEAD_EMBLEM)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(picture)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 0)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(words)
+	var small := _label(words, Style.SIZE_TINY, Color(Style.CREAM, 0.65))
+	small.autowrap_mode = TextServer.AUTOWRAP_OFF
+	small.text = "Reino %d" % realm.order
+	var big := _label(words, Style.SIZE_LARGE, Style.CREAM_GOLD)
+	big.name = "Name"
+	big.autowrap_mode = TextServer.AUTOWRAP_OFF
+	big.add_theme_font_override("font", Style.display())
+	big.text = realm.name
+	var count := _label(line, Style.SIZE_SMALL, Style.CREAM if people > 0 else Color(Style.CREAM, 0.35))
+	count.name = "Count"
+	count.autowrap_mode = TextServer.AUTOWRAP_OFF
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	count.text = "%d" % people
+	count.tooltip_text = "De tu fuerza, en este reino"
+	var arrow := _label(line, Style.SIZE_HEADING, Style.WOOD_EDGE)
+	arrow.name = "Arrow"
+	arrow.autowrap_mode = TextServer.AUTOWRAP_OFF
+	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	arrow.text = "▸" if folded.has(realm.order) else "▾"
+	return head
+
+
+## The arrow a realm's head shows now: ▸ folded, ▾ unfolded.
+func head_arrow(head: Button) -> String:
+	return (head.get_node("Line/Arrow") as Label).text
 
 
 func game_player(walkers: Array[CultivationPath.Walker]) -> CultivationPath.Walker:
@@ -252,21 +338,11 @@ func _fill_who(here: Array[CultivationPath.Walker]) -> void:
 
 
 func _fill_ranking(walkers: Array[CultivationPath.Walker]) -> void:
-	_clear(filters)
-	var choices: Array = [[WHOLE_FORCE, "Toda la fuerza"]]
+	var choices: Array = [{"key": str(WHOLE_FORCE), "words": "Toda la fuerza", "icon": WHOLE_FORCE_ICON, "count": walkers.size()}]
 	for realm in CultivationPath.known_realms(_game, _table):
-		choices.append([realm.order, realm.name])
-	for choice: Array in choices:
-		var button := Button.new()
-		button.text = choice[1]
-		button.add_theme_font_size_override("font_size", Style.SIZE_TINY)
-		var lit: bool = choice[0] == ranked_realm
-		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			button.add_theme_color_override(state, Style.CREAM_GOLD if lit else Color(Style.CREAM, 0.6))
-		Style.make_plain(button)
-		button.set_meta("realm", choice[0])
-		button.pressed.connect(rank_realm.bind(choice[0]))
-		filters.add_child(button)
+		choices.append({"key": str(realm.order), "words": realm.name, "icon": emblem(realm.order),
+			"count": CultivationPath.in_realm(walkers, realm.order).size()})
+	realm_pick.set_choices(choices, str(ranked_realm))
 	_clear(ranking_box)
 	var list := walkers if ranked_realm == WHOLE_FORCE else CultivationPath.in_realm(walkers, ranked_realm)
 	for i in list.size():
@@ -350,9 +426,12 @@ func _build() -> void:
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 22)
 	column.add_child(tabs)
-	for each: Array in [[Tab.REALMS, "Camino"], [Tab.RANKING, "Clasificación"]]:
+	for each: Array in [[Tab.REALMS, "Camino", "path"], [Tab.RANKING, "Clasificación", "ranking"]]:
 		var button := Button.new()
 		button.text = each[1]
+		button.icon = GameIcons.texture(each[2])
+		button.add_theme_constant_override("icon_max_width", 40)
+		button.add_theme_constant_override("h_separation", 8)
 		button.add_theme_font_size_override("font_size", Style.SIZE_BODY)
 		Style.make_plain(button)
 		button.set_meta("tab", each[0])
@@ -379,9 +458,12 @@ func _build() -> void:
 	ranking.visible = false
 	column.add_child(ranking)
 	ranking_view = ranking
-	filters = HFlowContainer.new()
-	filters.add_theme_constant_override("h_separation", 18)
-	ranking.add_child(filters)
+	realm_pick = PickList.new()
+	realm_pick.name = "RealmPick"
+	realm_pick.tooltip_text = "Elegir qué clasificación ver"
+	realm_pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	realm_pick.picked.connect(func(key: String) -> void: rank_realm(int(key)))
+	ranking.add_child(realm_pick)
 	var ranking_scroll := ScrollContainer.new()
 	ranking_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ranking_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

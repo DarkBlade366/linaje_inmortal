@@ -34,6 +34,11 @@ const NAMES: Array[String] = [
 	"trait_disciplined", "trait_lazy", "trait_patient", "trait_reckless",
 	"trait_loyal", "trait_ambitious", "trait_serene", "trait_proud",
 	"trait_generous", "trait_envious", "trait_prudent", "trait_resentful",
+	# The path of cultivation: the path, the ranking, the search, the emblem
+	# of each realm (and of one not reached yet); the seals of a way of
+	# dealing with an elder, done or missing, and the bond of their talks.
+	"path", "ranking", "search", "realm_body", "realm_qi", "realm_unknown",
+	"seal_done", "seal_missing", "bond",
 ]
 const FADE_SHADER := """
 shader_type canvas_item;

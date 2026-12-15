@@ -28,6 +28,8 @@ var hall: HallScreen
 var valley: ValleyScreen
 var storage: StorageScreen
 var nav: NavBar
+## The photos of each person's face, for the portraits.
+var faces: FacePhotos
 ## The place to show first: the one the player was in last time. If it is
 ## not open (or not known), and the first time, the game starts on the map.
 var start_place: String = PLACE_MAP
@@ -95,6 +97,13 @@ func _ready() -> void:
 	# The player sits in 3D when the pack of looks is here (not in headless runs).
 	if DisplayServer.get_name() != "headless":
 		cultivation.look_pack = CharacterMaker.pack_dir()
+	# Each person's own face for the portraits, when the pack is here.
+	faces = FacePhotos.new()
+	faces.name = "FacePhotos"
+	add_child(faces)
+	if DisplayServer.get_name() != "headless":
+		faces.pack = CharacterMaker.pack_dir()
+	_draw_looks()
 	cultivation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stage.add_child(cultivation)
 	_under_bar(cultivation)
@@ -230,6 +239,7 @@ func _build_family_places() -> void:
 			old.queue_free()
 	family = FamilyScreen.new(_game, _table, _rules, _family_rules)
 	family.panel = _panel
+	family.faces = faces
 	_stage.add_child(family)
 	_under_bar(family)
 	hall = HallScreen.new(_game, _family_rules)
@@ -332,9 +342,19 @@ func _keep_up_with_family() -> void:
 	if mark == _family_mark:
 		return
 	var place := nav.current()
+	_draw_looks()
 	_build_family_places()
 	if place != PLACE_CULTIVATION:
 		nav.choose(place)
+
+
+# Everyone of the force without a look yet gets one drawn (and kept), so
+# their face can be photographed; only when the pack of looks is here.
+func _draw_looks() -> void:
+	if faces == null or faces.pack.is_empty():
+		return
+	if ForceLooks.fill(_game.state, faces.pack, CharacterDraw.load_curation(), CharacterDraw.load_palette()) > 0:
+		_game.save_now()
 
 
 func _mark_of_family() -> String:
@@ -443,9 +463,10 @@ func _under_bar(place: Control) -> void:
 	place.offset_top = ResourceBar.HEIGHT
 
 
-# The round buttons show over the map alone, and not under a card of it.
+# The round button of the places shows everywhere: over the map (but not
+# under a card of it) and inside every place, to go straight to another.
 func _show_nav() -> void:
-	nav.visible = nav.current() == PLACE_MAP and not map.card_up()
+	nav.visible = not (nav.current() == PLACE_MAP and map.card_up())
 
 
 # Places open on the bar as the player reaches the stage that opens them.

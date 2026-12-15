@@ -46,9 +46,11 @@ const EVENTS_FILE := "res://data/events.json"
 ## Development only: the game was erased and another one began.
 signal restarted
 
-## The path of cultivation was asked for (the "Camino" button).
+## The path of cultivation was asked for (its round disc).
 signal path_asked
 
+## How wide the round disc of the path of cultivation is.
+const PATH_DISC := 58.0
 var save_folder: String = "user://"
 ## Replaced by tests to control time and chance.
 var clock: Clock
@@ -751,21 +753,14 @@ func _build() -> void:
 	_details_button.offset_bottom = 56
 	_details_button.pressed.connect(open_details)
 	_stage.add_child(_details_button)
-	path_button = Style.word_button("Camino", Style.SIZE_SMALL, Style.CREAM, true)
+	# The path of cultivation: a round disc with the stairway up the mountain.
+	path_button = IconDisc.new("path", "Camino del cultivo", PATH_DISC)
 	path_button.name = "PathButton"
-	var pill := StyleBoxFlat.new()
-	pill.bg_color = Color(Style.WOOD, 0.9)
-	pill.border_color = Style.WOOD_EDGE
-	pill.set_border_width_all(2)
-	pill.set_corner_radius_all(26)
-	pill.content_margin_left = 18
-	pill.content_margin_right = 18
-	for state: String in ["normal", "hover", "pressed"]:
-		path_button.add_theme_stylebox_override(state, pill)
 	path_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	path_button.offset_left = 4
-	path_button.offset_top = 4
-	path_button.offset_bottom = 56
+	path_button.offset_top = 2
+	path_button.offset_right = 4 + PATH_DISC
+	path_button.offset_bottom = 2 + PATH_DISC
 	path_button.pressed.connect(func() -> void: path_asked.emit())
 	_stage.add_child(path_button)
 

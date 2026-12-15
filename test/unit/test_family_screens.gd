@@ -348,61 +348,53 @@ func test_coming_back_tells_what_the_family_did() -> void:
 	assert_eq(app.game.state.family.size(), 11)
 
 
-# --- the rail of the groups, the search, the order and the filters ----------
+# --- the group picker, the search, the order and the filters ----------------
 
 func _roles_count(roles: Array) -> int:
 	return family.filter(func(m: FamilyMember) -> bool: return roles.has(m.role)).size()
 
 
-func test_the_rail_has_a_disc_for_each_group_there_is_with_how_many() -> void:
+func test_the_group_picker_offers_each_group_there_is_with_how_many() -> void:
 	shell.nav.choose(GameShell.PLACE_FAMILY)
 	var screen := shell.family
-	assert_eq(screen.group_disc(FamilyScreen.GROUP_ALL).count, family.size())
-	assert_eq(screen.group_disc(FamilyScreen.GROUP_ALL).icon_view.texture, GameIcons.texture("family"))
+	var pick := screen.group_pick
+	assert_eq(pick.text, "Todos · %d  ▾" % family.size(), "everyone is shown at first")
+	assert_eq(pick.icon, GameIcons.texture("family"))
+	assert_eq(pick.row_words(FamilyScreen.GROUP_ALL), "Todos %d" % family.size())
 	for each in FamilyScreen.GROUPS:
 		var key := String(each["key"])
 		if key == FamilyScreen.GROUP_ALL:
 			continue
 		var count := _roles_count(each["roles"])
 		if count == 0:
-			assert_null(screen.group_disc(key), "no disc for an empty group: %s" % key)
+			assert_null(pick.row(key), "no choice for an empty group: %s" % key)
 		else:
-			assert_eq(screen.group_disc(key).count, count, key)
-			assert_eq(screen.group_disc(key).icon_view.texture, GameIcons.texture(String(each["icon"])))
-	assert_true(screen.group_disc(FamilyScreen.GROUP_ALL).lit, "everyone is shown at first")
+			assert_eq(pick.row_words(key), "%s %d" % [each["name"], count], key)
 
 
-func test_a_group_shows_only_its_people_and_lights_its_disc() -> void:
+func test_a_group_shows_only_its_people_and_the_pill_says_so() -> void:
 	shell.nav.choose(GameShell.PLACE_FAMILY)
 	var screen := shell.family
-	screen.group_disc("elders").pressed.emit()
+	screen.group_pick.pressed.emit()
+	assert_true(screen.group_pick.is_open(), "the touch drops the groups")
+	screen.group_pick.row("elders").pressed.emit()
+	assert_false(screen.group_pick.is_open(), "choosing folds them away")
 	var elders := [FamilyMember.Role.GREAT_UNCLE, FamilyMember.Role.UNCLE]
+	assert_eq(screen.group, "elders")
 	assert_eq(screen.shown_rows().size(), _roles_count(elders))
 	for id in screen.shown_rows():
 		assert_true(elders.has(app.game.state.member(id).role))
-	assert_true(screen.group_disc("elders").lit)
-	assert_false(screen.group_disc(FamilyScreen.GROUP_ALL).lit)
-	screen.group_disc(FamilyScreen.GROUP_ALL).pressed.emit()
+	assert_eq(screen.group_pick.text, "Mayores · %d  ▾" % _roles_count(elders))
+	screen.group_pick.choose(FamilyScreen.GROUP_ALL)
 	assert_eq(screen.shown_rows().size(), family.size(), "everyone again")
 
 
-func test_the_rail_unfolds_with_the_names_over_the_list_and_folds_again() -> void:
+func test_the_list_takes_the_whole_width() -> void:
 	shell.nav.choose(GameShell.PLACE_FAMILY)
 	var screen := shell.family
-	var rail := screen.get_node("ListView/Rail") as Control
-	assert_false(screen.rail_open)
-	assert_false(screen._group_names["elders"].visible, "folded: discs only")
-	assert_almost_eq(rail.offset_right, FamilyScreen.RAIL_NARROW, 0.01)
-	screen._rail_toggle.pressed.emit()
-	assert_true(screen.rail_open)
-	assert_true(screen._group_names["elders"].visible)
-	assert_almost_eq(rail.offset_right, FamilyScreen.RAIL_WIDE, 0.01)
-	assert_true(screen._rail_dim.visible, "the list is dimmed under it")
-	# Choosing a group by its name folds it away.
-	screen._group_names["adults"].pressed.emit()
-	assert_false(screen.rail_open)
-	assert_false(screen._rail_dim.visible)
-	assert_eq(screen.group, "adults")
+	assert_null(screen.get_node_or_null("ListView/Rail"), "no side rail any more")
+	var row: Control = screen.row(family[0].id)
+	assert_lt(row.get_global_rect().position.x, 60.0, "the rows start near the left edge")
 
 
 func test_the_search_finds_by_name_minding_neither_case_nor_accents() -> void:
@@ -656,3 +648,23 @@ func test_going_back_leaves_the_sound_window_to_close_itself() -> void:
 	app.sound_panel.close()
 	assert_true(shell.go_back())
 	assert_eq(shell.nav.current(), GameShell.PLACE_MAP)
+
+
+func test_a_row_and_the_sheet_show_the_persons_own_face_once_photographed() -> void:
+	var member: FamilyMember = family[0]
+	member.character.look = {"body": "hombre", "pieces": ["prueba"]}
+	shell.faces.cache_dir = "user://prueba_faces_familia/"
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	var screen := shell.family
+	assert_null(screen.row_face(member.id).face, "no photo yet: the group's bust")
+	DirAccess.make_dir_recursive_absolute(shell.faces.cache_dir)
+	var picture := Image.create(FacePhotos.SIDE, FacePhotos.SIDE, false, Image.FORMAT_RGBA8)
+	picture.fill(Color.ORANGE)
+	var path := shell.faces.cache_dir + FacePhotos.key_of(member.character.look) + ".png"
+	picture.save_png(path)
+	screen.refresh()
+	assert_not_null(screen.row_face(member.id).face, "the photo replaces the bust")
+	screen.open_member(member.id)
+	assert_not_null(screen._sheet_avatar.face, "and on the sheet")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(shell.faces.cache_dir)

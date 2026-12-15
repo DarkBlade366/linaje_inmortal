@@ -228,3 +228,52 @@ func test_reaching_an_uncle_and_healing_an_elder_show_on_the_sheet() -> void:
 func test_the_words_cover_every_standing_and_refusal() -> void:
 	assert_eq(Words.STANDINGS.size(), Elders.Standing.size())
 	assert_eq(Words.ELDER_REFUSALS.size(), Elders.Refusal.size())
+
+
+func test_the_task_tab_says_why_an_elder_cannot_be_moved() -> void:
+	_reach(5)
+	app.game.state.dealing = 5.0
+	shell.show_member(higher.id)
+	var demand := roundi(app.game.elder_demand(higher.id))
+	var have := roundi(app.game.authority().total())
+	assert_eq(screen.task_note(), "No acepta tus órdenes: no puedes cambiarle de tarea hasta que tu autoridad llegue a %d (tienes %d). Mira la pestaña Trato." % [demand, have])
+	shell.show_member(lower.id)
+	assert_eq(screen.task_note(), "Toca una tarea para mandarle ahí.", "halfway, he takes tasks")
+
+
+func test_the_task_tab_warns_of_the_pact_before_moving_him() -> void:
+	_reach(9)
+	shell.show_member(higher.id)
+	screen.pact_button().pressed.emit()
+	assert_eq(screen.task_note(), "Tiene el pacto de la vena: si le das otra tarea, el pacto se rompe para siempre y exigirá %d más." % roundi(app.game.authority_rules().pact_broken))
+
+
+func test_the_dealing_buttons_say_what_they_give() -> void:
+	_reach(5)
+	var rules := app.game.authority_rules()
+	shell.show_member(higher.id)
+	var words := screen.deal_words()
+	assert_eq(words[0], "Una vez al día. Cada %d conversaciones exige %d menos." % [rules.talks_per_step, roundi(rules.bond_step)])
+	assert_eq(words[1], "Se queda en la vena y exige %d menos. Si luego le das otra tarea, se rompe para siempre y exigirá %d más." % [roundi(rules.pact), roundi(rules.pact_broken)])
+	shell.show_member(great.id)
+	assert_eq(screen.deal_words()[1], "", "only the higher uncle is offered the pact")
+
+
+func test_each_way_is_a_card_with_its_seal() -> void:
+	_reach(5)
+	shell.show_member(great.id)
+	var seals := screen.page(FamilyScreen.Tab.DEALING).find_children("Seal", "TextureRect", true, false)
+	assert_gt(seals.size(), 1)
+	for seal: TextureRect in seals:
+		assert_eq(seal.texture, GameIcons.texture("seal_missing"), "nothing won yet")
+	screen.talk_button().pressed.emit()
+	clock.date = "2026-12-06"
+	shell.advance(0.001)
+	screen.talk_button().pressed.emit()
+	clock.date = "2026-12-07"
+	shell.advance(0.001)
+	screen.talk_button().pressed.emit()
+	assert_gt(app.game.elder_bond(great.id), 0.0)
+	var done := screen.page(FamilyScreen.Tab.DEALING).find_children("Seal", "TextureRect", true, false).filter(
+		func(seal: TextureRect) -> bool: return seal.texture == GameIcons.texture("seal_done"))
+	assert_eq(done.size(), 1, "three talks win the first step of the bond")

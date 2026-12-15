@@ -222,3 +222,14 @@ func test_folded_the_round_button_shows_the_lineages_flame_and_unfolded_a_cross(
 	bar.set_unfolded(true)
 	await wait_frames(2)
 	assert_false(bar.menu.flame.visible, "a cross instead, to fold them away")
+
+
+func test_the_place_on_screen_is_left_out_of_the_list() -> void:
+	bar.choose("cultivation")
+	bar.set_unfolded(true)
+	assert_false(bar.place("cultivation").visible, "no need to go where you already are")
+	assert_true(bar.place("valley").visible)
+	bar.choose("valley")
+	bar.set_unfolded(true)
+	assert_true(bar.place("cultivation").visible)
+	assert_false(bar.place("valley").visible)

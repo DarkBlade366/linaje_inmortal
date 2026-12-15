@@ -40,8 +40,8 @@ func test_closed_until_asked() -> void:
 func test_the_realms_known_each_with_nine_stages() -> void:
 	sheet.open()
 	var text := "\n".join(sheet.rows_text())
-	assert_string_contains(text, "Reino 1 · Temple del Cuerpo")
-	assert_string_contains(text, "Reino 2 · Condensación de Qi")
+	assert_string_contains(text, "Reino 1\nTemple del Cuerpo")
+	assert_string_contains(text, "Reino 2\nCondensación de Qi")
 	assert_false(text.contains("Establecimiento"), "a realm nobody has reached stays hidden")
 	assert_eq(sheet.stage_rows().size(), 9, "only the player's realm opens unfolded")
 	sheet.toggle_realm(2)
@@ -94,13 +94,13 @@ func test_a_realm_folds_away_and_back() -> void:
 	sheet.open()
 	assert_eq(sheet.realm_heads().size(), 2)
 	assert_true(sheet.folded.has(2))
-	assert_string_contains(sheet.realm_heads()[1].get_child(0).text, "▸")
+	assert_string_contains(sheet.head_arrow(sheet.realm_heads()[1]), "▸")
 	sheet.realm_heads()[0].pressed.emit()
 	assert_true(sheet.folded.has(1))
 	assert_eq(sheet.stage_rows().size(), 0, "both folded")
 	sheet.toggle_realm(1)
 	assert_eq(sheet.stage_rows().size(), 9)
-	assert_string_contains(sheet.realm_heads()[0].get_child(0).text, "▾")
+	assert_string_contains(sheet.head_arrow(sheet.realm_heads()[0]), "▾")
 
 
 func test_folding_is_forgotten_on_closing() -> void:
@@ -142,7 +142,9 @@ func test_the_ranking_of_the_whole_force_the_strongest_first() -> void:
 	assert_eq(rows[0], "1")
 	assert_string_contains("\n".join(rows), walkers[0].name)
 	assert_eq(sheet.ranking_box.get_child_count(), walkers.size())
-	assert_eq(sheet.filter_buttons().size(), 3, "the whole force and each known realm")
+	assert_eq(sheet.ranking_choices(), [["0", "Toda la fuerza"], ["1", "Temple del Cuerpo"], ["2", "Condensación de Qi"]],
+		"the whole force and each known realm")
+	assert_eq(sheet.realm_pick.text, "Toda la fuerza · %d  ▾" % walkers.size(), "the picker says what it shows")
 	assert_eq(_mine_frames().size(), 1)
 	var text := "\n".join(rows)
 	assert_string_contains(text, "Temple del Cuerpo")
@@ -175,8 +177,10 @@ func test_the_columns_line_up_from_row_to_row() -> void:
 
 func test_the_ranking_of_one_realm() -> void:
 	sheet.open(PathSheet.Tab.RANKING)
-	sheet.filter_buttons()[2].pressed.emit()
+	sheet.realm_pick.open()
+	sheet.realm_pick.row("2").pressed.emit()
 	assert_eq(sheet.ranked_realm, 2)
+	assert_string_contains(sheet.realm_pick.text, "Condensación de Qi")
 	assert_eq(sheet.ranking_box.get_child_count(), CultivationPath.in_realm(CultivationPath.walkers(game), 2).size())
 	sheet.rank_realm(PathSheet.WHOLE_FORCE)
 	assert_eq(sheet.ranking_box.get_child_count(), CultivationPath.walkers(game).size())
@@ -211,3 +215,56 @@ func test_tabs_switch_the_view() -> void:
 	(sheet.tabs.get_child(1) as Button).pressed.emit()
 	assert_true(sheet.ranking_view.visible)
 	assert_false(sheet.realms_view.visible)
+
+
+# The shell refreshes the sheet every frame: rebuilding its buttons then would
+# lose every touch, the press landing on one button and the release on another.
+func test_refreshing_with_nothing_changed_keeps_the_same_buttons() -> void:
+	sheet.open()
+	var head: Button = sheet.realm_heads()[1]
+	var row: Button = sheet.stage_rows()[0]
+	sheet.refresh()
+	sheet.refresh()
+	assert_true(is_instance_valid(head) and head.is_inside_tree(), "the realm's head survives the frames")
+	assert_true(is_instance_valid(row) and row.is_inside_tree(), "a stage's row survives the frames")
+	head.pressed.emit()
+	assert_eq(sheet.stage_rows().size(), 18, "the touch on the head unfolds its realm")
+
+
+func test_refreshing_keeps_the_ranking_filters() -> void:
+	sheet.open(PathSheet.Tab.RANKING)
+	sheet.realm_pick.open()
+	var realm_one: Button = sheet.realm_pick.row("1")
+	sheet.refresh()
+	assert_true(is_instance_valid(realm_one) and realm_one.is_inside_tree())
+	assert_true(sheet.realm_pick.is_open(), "a frame does not fold the list away")
+	realm_one.pressed.emit()
+	assert_eq(sheet.ranked_realm, 1)
+
+
+func test_a_change_in_the_force_still_shows_at_once() -> void:
+	sheet.open()
+	var before := "\n".join(sheet.rows_text())
+	game.state.character.stage += 1
+	sheet.refresh()
+	assert_ne("\n".join(sheet.rows_text()), before, "someone moving on is shown on the next frame")
+
+
+func test_each_realm_head_carries_its_emblem_and_how_many_stand_there() -> void:
+	sheet.open()
+	var heads := sheet.realm_heads()
+	assert_eq(PathSheet.emblem(1), "realm_body")
+	assert_eq(PathSheet.emblem(2), "realm_qi")
+	assert_eq(PathSheet.emblem(3), "realm_unknown", "a realm not painted yet shows the closed gate")
+	for head in heads:
+		assert_not_null((head.get_node("Line/Emblem") as TextureRect).texture)
+	var walkers := CultivationPath.walkers(game)
+	assert_eq((heads[0].get_node("Line/Count") as Label).text, str(CultivationPath.in_realm(walkers, 1).size()))
+	assert_eq((heads[1].get_node("Line/Count") as Label).text, str(CultivationPath.in_realm(walkers, 2).size()))
+	assert_eq((heads[0].find_child("Name", true, false) as Label).text, "Temple del Cuerpo")
+
+
+func test_the_ranking_picker_counts_each_realm() -> void:
+	sheet.open(PathSheet.Tab.RANKING)
+	var walkers := CultivationPath.walkers(game)
+	assert_eq(sheet.realm_pick.row_words("1"), "Temple del Cuerpo %d" % CultivationPath.in_realm(walkers, 1).size())

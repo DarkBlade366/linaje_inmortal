@@ -4,10 +4,10 @@ extends Control
 ## The flame is never written here: it is the one thing the player has to
 ## find out.
 ##
-## The list has a rail at its left with a disc for each group (all, elders,
-## adults, youths, the little ones; the clan's groups will add theirs), which
-## unfolds over the list with their names; a search by name, an order and a
-## filter by what is happening to them. Each person is a row of glass with
+## Over the list, a pill says which group is shown (all, elders, adults,
+## youths, the little ones; the clan's groups will add theirs) and drops the
+## list of them, each with its picture and how many; a search by name, an
+## order and a filter by what is happening to them. Each person is a row of glass with
 ## their painted portrait, their power, their stage and small pictures of
 ## what is happening to them.
 ##
@@ -26,20 +26,11 @@ const ROW_RIM := Color(Color("fff4de"), 0.22)
 const ROW_RADIUS := 14
 ## The sheet covers the list and the map with this.
 const VEIL := Color(0.07, 0.045, 0.03, 0.97)
-## The rail of the groups: folded it is a column of discs; unfolded it
-## shows their names over the list.
-const RAIL_NARROW := 96.0
-const RAIL_WIDE := 300.0
-## Room left under the rail for the round way back to the valley.
-const RAIL_FOOT := 100.0
-const RAIL_FILL := Color(Color("1a0f08"), 0.62)
-const RAIL_FILL_WIDE := Color(Color("1a0f08"), 0.96)
-const GROUP_DISC := 54.0
 const AVATAR := 64.0
 const STATE_ICON := 28.0
 
 const GROUP_ALL := "all"
-## The groups of the rail, in order: their picture, their name and the roles
+## The groups of the picker, in order: their picture, their name and the roles
 ## in them. "all" has every one.
 const GROUPS: Array[Dictionary] = [
 	{"key": GROUP_ALL, "icon": "family", "name": "Todos", "roles": []},
@@ -91,13 +82,12 @@ const STATE_ICONS := {
 var panel: ModalPanel
 ## What the elders say. Loaded with the screen.
 var talks := TalkLines.load_from_file()
-## Which group of the rail is shown.
+## Which group of the picker is shown.
 var group := GROUP_ALL
 var sort := Sort.FAMILY
 var filter := Filter.NONE
 ## The words searched for in the names; empty shows everyone.
 var search := ""
-var rail_open := false
 var tab := Tab.TASK
 
 var _game: Game
@@ -120,14 +110,15 @@ var _sort_button: Button
 var _filter_buttons: Dictionary[int, Button] = {}
 var _nobody: Label
 var _foot: Control
-var _rail: PanelContainer
-var _rail_dim: ColorRect
-var _rail_toggle: Button
-var _group_discs: Dictionary[String, IconDisc] = {}
-var _group_names: Dictionary[String, Button] = {}
+## The pill that says which group is shown and drops the list of them.
+var group_pick: PickList
 var _headings: Dictionary[String, Control] = {}
 var _row_frames: Dictionary[int, Control] = {}
 var _rows: Dictionary[int, Button] = {}
+var _row_faces: Dictionary[int, IconDisc] = {}
+## Each person's own face, when there is a photo of it (else the group's
+## painted bust).
+var faces: FacePhotos
 var _row_name: Dictionary[int, Label] = {}
 var _row_who: Dictionary[int, Label] = {}
 var _row_power: Dictionary[int, PowerTag] = {}
@@ -166,6 +157,10 @@ var _bath_button: RoundButton
 var _recognize_button: RoundButton
 var _bath_note: Label
 var _recognize_note: Label
+## What recognising does, always under the round buttons.
+var _recognize_rule: Label
+## Under the task tiles: how to give a task, or why it cannot be changed.
+var _task_note: Label
 var _request_box: PanelContainer
 var _request_stones: Label
 var _request_roots: Label
@@ -198,10 +193,14 @@ var _elder_box: VBoxContainer
 var _dealing := false
 var _elder_standing: Label
 var _elder_numbers: Label
+var _demand_big: Label
+var _have_big: Label
 var _elder_gauge: StageBar
 var _ways_box: VBoxContainer
-var _talk_button: RoundButton
-var _pact_button: RoundButton
+var _talk_button: Button
+var _pact_button: Button
+var _talk_says: Label
+var _pact_says: Label
 var _elder_note: Label
 # What the sheet says in words, part by part, for whoever reads it whole.
 var _words := {}
@@ -270,10 +269,10 @@ func shown_rows() -> Array[int]:
 	return out
 
 
-## Shows only one group of the rail ("all" for everyone).
+## Shows only one group ("all" for everyone).
 func show_group(key: String) -> void:
 	group = key
-	fold_rail()
+	_show_groups()
 	_arrange()
 
 
@@ -305,24 +304,7 @@ func set_filter(which: Filter) -> void:
 	_arrange()
 
 
-func toggle_rail() -> void:
-	if rail_open:
-		fold_rail()
-	else:
-		unfold_rail()
-
-
-func unfold_rail() -> void:
-	rail_open = true
-	_lay_out_rail()
-
-
-func fold_rail() -> void:
-	rail_open = false
-	_lay_out_rail()
-
-
-## How many people the rail counts in a group.
+## How many people are in a group.
 func group_count(key: String) -> int:
 	var count := 0
 	for member in _game.state.family:
@@ -331,8 +313,15 @@ func group_count(key: String) -> int:
 	return count
 
 
-func group_disc(key: String) -> IconDisc:
-	return _group_discs.get(key)
+# The groups in the picker: everyone, and each group that has someone.
+func _show_groups() -> void:
+	var choices: Array = []
+	for each in GROUPS:
+		var key := String(each["key"])
+		var count := group_count(key)
+		if key == GROUP_ALL or count > 0:
+			choices.append({"key": key, "words": String(each["name"]), "icon": String(each["icon"]), "count": count})
+	group_pick.set_choices(choices, group)
 
 
 func show_tab(which: Tab) -> void:
@@ -398,8 +387,7 @@ func refresh() -> void:
 	for member in _game.state.family:
 		if _rows.has(member.id):
 			_refresh_row(member)
-	for key: String in _group_discs:
-		_group_discs[key].count = group_count(key)
+	_show_groups()
 	if sort == Sort.POWER or filter != Filter.NONE:
 		_arrange()
 	if _shown_id != SHEET_NONE:
@@ -408,6 +396,7 @@ func refresh() -> void:
 
 func _refresh_row(member: FamilyMember) -> void:
 	var id := member.id
+	_show_face(_row_faces[id], member)
 	_row_power[id].visible = member.cultivates
 	if member.cultivates:
 		_row_power[id].show_power(_game.power_of(id))
@@ -442,6 +431,18 @@ func _refresh_row(member: FamilyMember) -> void:
 	_row_words[id] = "\n".join(lines)
 
 
+# A portrait shows the person's own face once there is a photo of it.
+func _show_face(disc: IconDisc, member: FamilyMember) -> void:
+	var photo := faces.photo(member.character.look) if faces != null else null
+	if disc.face != photo:
+		disc.face = photo
+
+
+## The portrait of a row (for tests).
+func row_face(id: int) -> IconDisc:
+	return _row_faces.get(id)
+
+
 func _refresh_sheet(member: FamilyMember) -> void:
 	if member == null:
 		close_member()
@@ -449,6 +450,7 @@ func _refresh_sheet(member: FamilyMember) -> void:
 	var character := member.character
 	if _sheet_avatar.picture != AVATARS[member.role]:
 		_sheet_avatar.picture = AVATARS[member.role]
+	_show_face(_sheet_avatar, member)
 	_sheet_name.text = _full_name(member)
 	_sheet_role.text = "%s · %s" % [Words.role(member), Words.years(member.age)]
 	_sheet_power.visible = member.cultivates
@@ -530,6 +532,7 @@ func _refresh_actions(member: FamilyMember) -> void:
 	_recognize_button.disabled = refusal != Flames.Refusal.NONE
 	_recognize_note.text = Words.recognition_refusal(refusal)
 	_recognize_note.visible = not _recognize_note.text.is_empty()
+	_recognize_rule.text = "Reconocer: una vez al día, y nunca a la misma persona dos días seguidos. Aviva su llama y le da +%d de lealtad." % _game.recognition_loyalty()
 
 
 # A round button's words, changed only when they change (setting them also
@@ -620,6 +623,9 @@ func _refresh_elder(member: FamilyMember) -> void:
 	var demand := _game.elder_demand(member.id)
 	_elder_standing.text = Words.standing(_game.elder_standing(member.id))
 	_elder_numbers.text = "Exige %d de autoridad. Tienes %d." % [roundi(demand), roundi(have)]
+	_demand_big.text = str(roundi(demand))
+	_have_big.text = str(roundi(have))
+	_have_big.add_theme_color_override("font_color", Style.JADE if have >= demand else Style.EMBER)
 	_elder_gauge.value = 1.0 if demand <= 0.0 else clampf(have / demand, 0.0, 1.0)
 	# Each way: its picture, what it says, and whether it already helps
 	# (1), hurts (-1) or not yet (0).
@@ -644,7 +650,9 @@ func _refresh_elder(member: FamilyMember) -> void:
 		ways.append(["bottleneck", "Espera: aguardó sus materiales sin obedecerte, y exige %d más." % roundi(member.wait_demand), -1])
 	if member.surpassed:
 		ways.append(["breakthrough", "Rompió el reino sin obedecerte: exige %d más." % roundi(rules.surpassed), -1])
-	ways.append(["talk", "Vínculo: %d conversaciones. Cada %d exige %d menos, hasta %d. Ahora: %d menos." % [member.talks, rules.talks_per_step, roundi(rules.bond_step), roundi(rules.bond_max), roundi(_game.elder_bond(member.id))], 1 if _game.elder_bond(member.id) > 0.0 else 0])
+	var bond := _game.elder_bond(member.id)
+	var toward := rules.talks_per_step if bond >= rules.bond_max else member.talks % rules.talks_per_step
+	ways.append(["bond", "Vínculo: %d conversaciones. Cada %d exige %d menos, hasta %d. Ahora: %d menos." % [member.talks, rules.talks_per_step, roundi(rules.bond_step), roundi(rules.bond_max), roundi(bond)], 1 if bond > 0.0 else 0, [toward, rules.talks_per_step]])
 	var lines: PackedStringArray = [_elder_standing.text, _elder_numbers.text, ""]
 	for way in ways:
 		lines.append(String(way[1]))
@@ -652,6 +660,8 @@ func _refresh_elder(member: FamilyMember) -> void:
 	_draw_ways(ways)
 	var talk := _game.talk_refusal(member.id)
 	_talk_button.disabled = talk != Elders.Refusal.NONE
+	_talk_says.text = "Una vez al día. Cada %d conversaciones exige %d menos." % [rules.talks_per_step, roundi(rules.bond_step)]
+	_pact_says.text = "Se queda en la vena y exige %d menos. Si luego le das otra tarea, se rompe para siempre y exigirá %d más." % [roundi(rules.pact), roundi(rules.pact_broken)]
 	var pact := _game.pact_refusal(member.id)
 	_pact_button.visible = member.elder == FamilyMember.Elder.HIGHER_UNCLE and member.pact == FamilyMember.Pact.NONE
 	_pact_button.disabled = pact != Elders.Refusal.NONE
@@ -673,23 +683,68 @@ func _draw_ways(ways: Array[Array]) -> void:
 	for old in _ways_box.get_children():
 		old.free()
 	for way in ways:
+		var helps: int = way[2]
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _way_box(helps))
+		_ways_box.add_child(card)
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 14)
-		_ways_box.add_child(line)
+		card.add_child(line)
 		var picture := GameIcons.view(String(way[0]))
-		picture.custom_minimum_size = Vector2(48, 48)
+		picture.custom_minimum_size = Vector2(56, 56)
 		picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(picture)
-		var helps: int = way[2]
 		if helps == 0:
-			GameIcons.fade(picture, 0.6, 0.8)
-		var said := _label(line, Style.SIZE_SMALL, Style.INK if helps != 0 else Color(Style.INK, 0.7))
-		said.text = String(way[1])
-		said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var sign_label := _label(line, Style.SIZE_BODY, Style.JADE if helps > 0 else Style.EMBER)
-		sign_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		sign_label.text = "✓" if helps > 0 else ("✗" if helps < 0 else "")
-		sign_label.custom_minimum_size = Vector2(28, 0)
+			GameIcons.fade(picture, 0.5, 0.85)
+		var words := VBoxContainer.new()
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.add_theme_constant_override("separation", 2)
+		line.add_child(words)
+		var said := String(way[1])
+		var cut := said.find(": ")
+		var title := _label(words, Style.SIZE_SMALL, Style.CREAM_GOLD if helps > 0 else (Style.EMBER if helps < 0 else Style.CREAM))
+		title.add_theme_font_override("font", Style.bold())
+		title.text = said.substr(0, cut) if cut > 0 else said
+		if cut > 0:
+			var rest := _label(words, Style.SIZE_TINY, Color(Style.CREAM, 0.78))
+			var after := said.substr(cut + 2)
+			rest.text = after.left(1).to_upper() + after.substr(1)
+		if way.size() > 3:
+			# How far the talks have gone toward the next step.
+			var dots := HBoxContainer.new()
+			dots.add_theme_constant_override("separation", 6)
+			words.add_child(dots)
+			var toward: Array = way[3]
+			for n in int(toward[1]):
+				var dot := Label.new()
+				dot.text = "●" if n < int(toward[0]) else "○"
+				dot.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+				dot.add_theme_color_override("font_color", Style.GOLD if n < int(toward[0]) else Color(Style.CREAM, 0.4))
+				dots.add_child(dot)
+		var stamp := GameIcons.view("seal_done" if helps > 0 else "seal_missing")
+		stamp.name = "Seal"
+		stamp.custom_minimum_size = Vector2(44, 44)
+		stamp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		stamp.tooltip_text = "Ya lo tienes" if helps > 0 else ("En contra" if helps < 0 else "Todavía no")
+		if helps < 0:
+			stamp.modulate = Color(1.0, 0.55, 0.45)
+		elif helps == 0:
+			stamp.modulate = Color(1, 1, 1, 0.55)
+		line.add_child(stamp)
+
+
+static func _way_box(helps: int) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(Color("1a0f08"), 0.6)
+	box.border_color = Color(Style.GOLD, 0.7) if helps > 0 else (Color(Style.EMBER, 0.7) if helps < 0 else ROW_RIM)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(ROW_RADIUS)
+	box.content_margin_left = 12
+	box.content_margin_right = 12
+	box.content_margin_top = 10
+	box.content_margin_bottom = 10
+	return box
 
 
 # A relative at the peak of the realm asks for the materials to break through.
@@ -849,6 +904,9 @@ func _refresh_tasks(member: FamilyMember) -> void:
 		_words["task"] = "%s. %s" % [_task_title.text, _sheet_task.text]
 	_sheet_task.visible = not _sheet_task.text.is_empty()
 	_task_grid.visible = tasks_open and member.cultivates
+	_task_note.text = _task_advice(member) if _task_grid.visible else ""
+	_task_note.visible = not _task_note.text.is_empty()
+	_task_note.add_theme_color_override("font_color", Style.EMBER if _task_note.text.begins_with("No acepta") else Color(Style.CREAM, 0.7))
 	for task: int in _task_buttons:
 		var button := _task_buttons[task]
 		var which := task as FamilyMember.Task
@@ -866,6 +924,19 @@ func _refresh_tasks(member: FamilyMember) -> void:
 			button.set_meta("chosen", chosen)
 			button.add_theme_stylebox_override("disabled", _tile_chosen if chosen else _tile_plain)
 			_task_names[task].add_theme_color_override("font_color", Style.CREAM_GOLD if chosen else Style.CREAM)
+
+
+# How to give a task, or why it cannot be changed: an elder who does not
+# take orders, or the uncle who keeps the pact of the vein.
+func _task_advice(member: FamilyMember) -> String:
+	for task in range(FamilyMember.Task.size()):
+		if task != member.task and _game.task_refusal(member.id, task as FamilyMember.Task) == TaskRules.Refusal.ELDER_REFUSES:
+			return "No acepta tus órdenes: no puedes cambiarle de tarea hasta que tu autoridad llegue a %d (tienes %d). Mira la pestaña Trato." % [
+				roundi(_game.elder_demand(member.id)), roundi(_game.authority().total())]
+	if member.pact == FamilyMember.Pact.KEPT:
+		var rules := _game.authority_rules()
+		return "Tiene el pacto de la vena: si le das otra tarea, el pacto se rompe para siempre y exigirá %d más." % roundi(rules.pact_broken)
+	return "Toca una tarea para mandarle ahí."
 
 
 ## What a task's tile says: the task and, when its places are counted, how
@@ -930,6 +1001,17 @@ func recognize_button() -> Button:
 
 func recognize_note() -> String:
 	return _recognize_note.text if _recognize_note.visible else ""
+
+
+## What recognising does, as the sheet explains it.
+func recognize_rule() -> String:
+	return _recognize_rule.text
+
+
+## What the task tab says under the tiles: how to give a task, or why it
+## cannot be changed.
+func task_note() -> String:
+	return _task_note.text if _task_note.visible else ""
 
 
 ## The lines of history written on the open sheet, latest first.
@@ -1097,18 +1179,6 @@ func _arrange() -> void:
 	_rows_box.move_child(_nobody, -1)
 	_nobody.visible = not any
 	_rows_box.move_child(_foot, -1)
-	for key: String in _group_discs:
-		_group_discs[key].lit = key == group
-
-
-func _lay_out_rail() -> void:
-	_rail.offset_right = RAIL_WIDE if rail_open else RAIL_NARROW
-	_rail.add_theme_stylebox_override("panel", _rail_box(rail_open))
-	_rail_dim.visible = rail_open
-	_rail_toggle.text = "«" if rail_open else "»"
-	_rail_toggle.tooltip_text = "Plegar los grupos" if rail_open else "Ver los grupos"
-	for key: String in _group_names:
-		_group_names[key].visible = rail_open
 
 
 # --- building the list -------------------------------------------------------
@@ -1121,7 +1191,7 @@ func _build_list() -> void:
 
 	var main := VBoxContainer.new()
 	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	main.offset_left = RAIL_NARROW + 20
+	main.offset_left = 24
 	main.offset_right = -24
 	main.offset_top = 18
 	main.add_theme_constant_override("separation", 10)
@@ -1143,18 +1213,28 @@ func _build_list() -> void:
 	_standing = _label(_standing_box, Style.SIZE_TINY, Color(Style.CREAM, 0.75))
 	_standing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	# The search and the order.
+	# The group shown and the order, then the search.
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 10)
 	main.add_child(tools)
+	group_pick = PickList.new()
+	group_pick.name = "GroupPick"
+	group_pick.tooltip_text = "Elegir qué grupo ver"
+	group_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	group_pick.picked.connect(show_group)
+	tools.add_child(group_pick)
 	var pill := PanelContainer.new()
-	pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pill.add_theme_stylebox_override("panel", _pill_box(false))
-	tools.add_child(pill)
+	main.add_child(pill)
 	var inside := HBoxContainer.new()
-	inside.add_theme_constant_override("separation", 6)
+	inside.add_theme_constant_override("separation", 8)
 	pill.add_child(inside)
-	inside.add_child(Lens.new())
+	var lens := GameIcons.view("search")
+	lens.name = "Lens"
+	lens.custom_minimum_size = Vector2(34, 34)
+	lens.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.add_child(lens)
 	_search_field = LineEdit.new()
 	_search_field.name = "Search"
 	_search_field.placeholder_text = "Buscar por nombre"
@@ -1214,82 +1294,8 @@ func _build_list() -> void:
 	_foot.custom_minimum_size = Vector2(0, 90)
 	_rows_box.add_child(_foot)
 
-	_build_rail()
+	_show_groups()
 	_arrange()
-
-
-func _build_rail() -> void:
-	_rail_dim = ColorRect.new()
-	_rail_dim.name = "RailDim"
-	_rail_dim.color = Color(0, 0, 0, 0.45)
-	_rail_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_rail_dim.gui_input.connect(func(event: InputEvent) -> void:
-		var press := event as InputEventMouseButton
-		if press != null and press.pressed:
-			fold_rail())
-	_list_view.add_child(_rail_dim)
-	_rail = PanelContainer.new()
-	_rail.name = "Rail"
-	_rail.anchor_bottom = 1.0
-	_rail.offset_top = 10
-	_rail.offset_bottom = -RAIL_FOOT
-	_list_view.add_child(_rail)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	_rail.add_child(column)
-	_rail_toggle = Button.new()
-	_rail_toggle.name = "RailToggle"
-	_rail_toggle.custom_minimum_size = Vector2(GROUP_DISC, 44)
-	_rail_toggle.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_rail_toggle.add_theme_font_size_override("font_size", Style.SIZE_HEADING)
-	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		_rail_toggle.add_theme_color_override(state, Style.WOOD_EDGE)
-	Style.make_plain(_rail_toggle)
-	_rail_toggle.pressed.connect(toggle_rail)
-	column.add_child(_rail_toggle)
-	for each in GROUPS:
-		var key := String(each["key"])
-		if key != GROUP_ALL and group_count(key) == 0:
-			continue
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 12)
-		column.add_child(line)
-		var disc := IconDisc.new(String(each["icon"]), String(each["name"]), GROUP_DISC)
-		disc.name = "Group_" + key
-		disc.pressed.connect(show_group.bind(key))
-		line.add_child(disc)
-		_group_discs[key] = disc
-		var words := Button.new()
-		words.text = String(each["name"])
-		words.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		words.add_theme_font_override("font", Style.display())
-		words.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
-		Style.make_plain(words)
-		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			words.add_theme_color_override(state, Style.CREAM)
-		words.pressed.connect(show_group.bind(key))
-		line.add_child(words)
-		_group_names[key] = words
-	_lay_out_rail()
-
-
-static func _rail_box(wide: bool) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = RAIL_FILL_WIDE if wide else RAIL_FILL
-	box.border_color = ROW_RIM
-	box.border_width_right = 1
-	box.border_width_top = 1
-	box.border_width_bottom = 1
-	box.corner_radius_top_right = 22
-	box.corner_radius_bottom_right = 22
-	box.content_margin_left = (RAIL_NARROW - GROUP_DISC) / 2.0
-	box.content_margin_right = 12.0 if wide else (RAIL_NARROW - GROUP_DISC) / 2.0
-	box.content_margin_top = 8
-	box.content_margin_bottom = 12
-	box.shadow_color = Color(0, 0, 0, 0.3)
-	box.shadow_size = 6 if wide else 2
-	return box
 
 
 func _heading(words: String) -> Control:
@@ -1333,6 +1339,7 @@ func _build_row(member: FamilyMember) -> void:
 	face.focus_mode = Control.FOCUS_NONE
 	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	across.add_child(face)
+	_row_faces[member.id] = face
 	var inside := VBoxContainer.new()
 	inside.add_theme_constant_override("separation", 3)
 	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1451,20 +1458,6 @@ static func _pill_button(icon_name: String, words: String) -> Button:
 	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
 		button.add_theme_color_override(state, Style.CREAM_GOLD)
 	return button
-
-
-## The magnifying glass of the search, drawn.
-class Lens extends Control:
-	func _init() -> void:
-		custom_minimum_size = Vector2(26, 26)
-		size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var ink := Color(Style.CREAM, 0.7)
-		var middle := Vector2(11, 11)
-		draw_arc(middle, 7.5, 0, TAU, 24, ink, 2.5, true)
-		draw_line(middle + Vector2(5.5, 5.5), middle + Vector2(12, 12), ink, 3.0, true)
 
 
 # --- building the sheet ------------------------------------------------------
@@ -1593,6 +1586,9 @@ func _build_sheet() -> void:
 	_bath_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_recognize_note = _label(column, Style.SIZE_TINY, Color(Style.CREAM, 0.6))
 	_recognize_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_recognize_rule = _label(column, Style.SIZE_TINY, Color(Style.CREAM, 0.6))
+	_recognize_rule.name = "RecognizeRule"
+	_recognize_rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	# The tabs, and their pages.
 	var tabs := HBoxContainer.new()
@@ -1618,6 +1614,10 @@ func _build_sheet() -> void:
 	_pages[Tab.CHARACTER] = _build_traits_page(column)
 	_pages[Tab.FLAME] = _build_flame_page(column)
 	_pages[Tab.DEALING] = _build_elder_page(column)
+	# Room at the foot, so the last of the sheet clears the round buttons.
+	var foot := Control.new()
+	foot.custom_minimum_size = Vector2(0, NavBar.MENU_DISC + NavBar.MARGIN + 16)
+	column.add_child(foot)
 
 	_back_button = Button.new()
 	_back_button.name = "CloseSheet"
@@ -1762,6 +1762,9 @@ func _build_task_page(column: VBoxContainer) -> Control:
 	_task_title = _label(words, Style.SIZE_BODY, Style.CREAM_GOLD)
 	_task_title.add_theme_font_override("font", Style.display())
 	_sheet_task = _label(words, Style.SIZE_SMALL, Color(Style.CREAM, 0.8))
+	_task_note = _label(task_page, Style.SIZE_SMALL, Color(Style.CREAM, 0.7))
+	_task_note.name = "TaskNote"
+	_task_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_task_grid = GridContainer.new()
 	_task_grid.columns = 3
 	_task_grid.add_theme_constant_override("h_separation", 10)
@@ -1853,40 +1856,127 @@ func _build_elder_page(column: VBoxContainer) -> Control:
 	_elder_box.name = "DealingPage"
 	_elder_box.add_theme_constant_override("separation", 12)
 	column.add_child(_elder_box)
+	# The card of authority: what they make of you, what they demand and
+	# what you have, and the gauge between both.
+	var card := PanelContainer.new()
+	card.name = "AuthorityCard"
+	var card_box := _way_box(0)
+	card_box.bg_color = Color(Style.WOOD, 0.35)
+	card_box.border_color = Color(Style.WOOD_EDGE, 0.6)
+	card_box.content_margin_top = 14
+	card_box.content_margin_bottom = 14
+	card.add_theme_stylebox_override("panel", card_box)
+	_elder_box.add_child(card)
+	var inside := VBoxContainer.new()
+	inside.add_theme_constant_override("separation", 10)
+	card.add_child(inside)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
-	_elder_box.add_child(head)
+	inside.add_child(head)
 	var seal := GameIcons.view("authority")
 	seal.custom_minimum_size = Vector2(64, 64)
 	head.add_child(seal)
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_child(words)
-	_elder_standing = _label(words, Style.SIZE_SMALL, Style.CREAM_GOLD)
+	_elder_standing = _label(head, Style.SIZE_SMALL, Style.CREAM_GOLD)
 	_elder_standing.add_theme_font_override("font", Style.bold())
-	_elder_numbers = _label(words, Style.SIZE_SMALL, Color(Style.CREAM, 0.8))
+	_elder_standing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_elder_standing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_elder_numbers = _label(inside, Style.SIZE_TINY, Color(Style.CREAM, 0.8))
+	_elder_numbers.visible = false
+	var numbers := HBoxContainer.new()
+	numbers.add_theme_constant_override("separation", 12)
+	inside.add_child(numbers)
+	_demand_big = _number(numbers, "Exige", Style.CREAM_GOLD)
+	_have_big = _number(numbers, "Tienes", Style.JADE)
 	_elder_gauge = StageBar.new()
 	_elder_gauge.custom_minimum_size = Vector2(0, 12)
-	_elder_box.add_child(_elder_gauge)
+	inside.add_child(_elder_gauge)
+
+	var ways_title := _label(_elder_box, Style.SIZE_SMALL, Color(Style.CREAM, 0.7))
+	ways_title.text = "Cómo ganártelo"
+	ways_title.add_theme_font_override("font", Style.display())
 	_ways_box = VBoxContainer.new()
-	_ways_box.add_theme_constant_override("separation", 10)
+	_ways_box.add_theme_constant_override("separation", 8)
 	_elder_box.add_child(_ways_box)
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 18)
-	_elder_box.add_child(buttons)
-	_talk_button = RoundButton.new("talk", "Conversar")
+
+	_talk_button = _deal_button("talk", "Conversar")
 	_talk_button.name = "Talk"
+	_talk_says = _talk_button.get_node("Line/Words/Says")
 	_talk_button.pressed.connect(talk_shown)
-	buttons.add_child(_talk_button)
-	_pact_button = RoundButton.new("pact", "Pacto de la vena")
+	_elder_box.add_child(_talk_button)
+	_pact_button = _deal_button("pact", "Pacto de la vena")
 	_pact_button.name = "Pact"
+	_pact_says = _pact_button.get_node("Line/Words/Says")
 	_pact_button.pressed.connect(pact_shown)
-	buttons.add_child(_pact_button)
+	_elder_box.add_child(_pact_button)
 	_elder_note = _label(_elder_box, Style.SIZE_TINY, Color(Style.CREAM, 0.7))
 	_elder_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return _elder_box
+
+
+# One big number of the card of authority, with its word above it.
+func _number(parent: HBoxContainer, words: String, colour: Color) -> Label:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 0)
+	parent.add_child(box)
+	var small := _label(box, Style.SIZE_TINY, Color(Style.CREAM, 0.6))
+	small.text = words.to_upper()
+	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var big := _label(box, Style.SIZE_TITLE, colour)
+	big.add_theme_font_override("font", Style.display())
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return big
+
+
+# A wide wooden button for dealing with an elder: its picture, its name and
+# what it gives.
+func _deal_button(icon_name: String, title: String) -> Button:
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(0, 92)
+	button.tooltip_text = title
+	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(Style.WOOD, 0.9 if state != "disabled" else 0.3)
+		if state == "hover":
+			box.bg_color = Style.WOOD.lightened(0.1)
+		box.border_color = Style.WOOD_EDGE if state != "disabled" else Color(Style.WOOD_EDGE, 0.3)
+		box.set_border_width_all(2)
+		box.set_corner_radius_all(18)
+		button.add_theme_stylebox_override(state, box)
+	var line := HBoxContainer.new()
+	line.name = "Line"
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.offset_left = 14
+	line.offset_right = -14
+	line.add_theme_constant_override("separation", 14)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(line)
+	var picture := GameIcons.view(icon_name)
+	picture.custom_minimum_size = Vector2(60, 60)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(picture)
+	var words := VBoxContainer.new()
+	words.name = "Words"
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 2)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(words)
+	var name_label := _label(words, Style.SIZE_BODY, Style.CREAM_GOLD)
+	name_label.add_theme_font_override("font", Style.display())
+	name_label.text = title
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var says := _label(words, Style.SIZE_TINY, Style.CREAM)
+	says.name = "Says"
+	says.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return button
+
+
+## What the dealing buttons say they give: talking, then the pact.
+func deal_words() -> PackedStringArray:
+	return PackedStringArray([_talk_says.text, _pact_says.text if _pact_button.visible else ""])
 
 
 func back_button() -> Button:

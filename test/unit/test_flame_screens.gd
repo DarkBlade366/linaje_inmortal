@@ -172,3 +172,8 @@ func test_coming_back_tells_that_flames_changed_but_not_by_how_much() -> void:
 	assert_eq(app.panel.title_text(), "Mientras no estabas")
 	assert_string_contains(app.panel.body_text(), "Llamas de tu familia: 1 creció. El porqué está en la ficha de cada uno.")
 	assert_false(app.panel.body_text().contains("0,0"))
+
+
+func test_the_sheet_says_what_recognising_does() -> void:
+	shell.show_member(app.game.state.family[0].id)
+	assert_eq(shell.family.recognize_rule(), "Reconocer: una vez al día, y nunca a la misma persona dos días seguidos. Aviva su llama y le da +%d de lealtad." % app.game.recognition_loyalty())

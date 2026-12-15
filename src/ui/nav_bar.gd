@@ -1,17 +1,17 @@
 class_name NavBar
 extends VBoxContainer
 ## The places of the game behind one small round button at the bottom right
-## of the map. Touching it unfolds the places above it, each a smaller round
+## of the screen, on the map and inside every place. Touching it unfolds the places above it, each a smaller round
 ## button with its icon and its name beside it; touching it again, or
 ## choosing a place, folds them away.
 ##
 ## A place shows only once it is open: before that it does not exist for the
-## player. The place on screen has a gold ring; one that asks for attention
+## player. The place on screen is left out of the list; one that asks for attention
 ## carries a number in an ember circle, and while folded the round button
 ## carries the sum of them all.
 ##
-## The shell shows it over the map and hides it inside a place, where the
-## round valley disc at the bottom left leads back.
+## Inside a place it stands at the bottom right, mirroring the round valley
+## disc at the bottom left that leads back, so any place is one touch away.
 
 signal place_chosen(id: String)
 ## A place that is not open yet was asked for (by code: it is not shown).
@@ -299,7 +299,7 @@ func choose(id: String) -> void:
 func _paint() -> void:
 	for id: String in _places:
 		var place_now := _places[id]
-		place_now.visible = unfolded and shown(id)
+		place_now.visible = unfolded and shown(id) and id != _current
 		var seen := look(id == _current)
 		place_now.current = id == _current
 		GameIcons.fade(place_now.icon_view, seen["grey"], seen["light"])

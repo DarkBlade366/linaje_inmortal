@@ -6,8 +6,9 @@ extends Button
 ## ring when it is the one chosen. Its name, for whoever cannot see the
 ## picture, is its tooltip.
 
-## The share of the disc the icon fills.
+## The share of the disc the icon fills, and a photo (a face) fills.
 const ICON_SHARE := 0.66
+const FACE_SHARE := 0.9
 const COUNT_SIZE := 14
 
 ## How wide the disc is.
@@ -20,6 +21,12 @@ var diameter := 56.0:
 var picture := "":
 	set(value):
 		picture = value
+		_show_picture()
+## A photo in place of the painted icon (a person's own face), round
+## already; null shows the icon.
+var face: Texture2D:
+	set(value):
+		face = value
 		_show_picture()
 ## Whether it carries the gold ring of the one chosen.
 var lit := false:
@@ -56,7 +63,15 @@ func _show_picture() -> void:
 	if icon_view != null:
 		icon_view.free()
 		icon_view = null
-	if GameIcons.has(picture):
+	if face != null:
+		icon_view = TextureRect.new()
+		icon_view.name = "Face"
+		icon_view.texture = face
+		icon_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(icon_view)
+	elif GameIcons.has(picture):
 		icon_view = GameIcons.view(picture)
 		add_child(icon_view)
 	_lay_out()
@@ -64,7 +79,7 @@ func _show_picture() -> void:
 
 func _lay_out() -> void:
 	if icon_view != null:
-		var side := diameter * ICON_SHARE
+		var side := diameter * (FACE_SHARE if face != null else ICON_SHARE)
 		icon_view.size = Vector2(side, side)
 		icon_view.position = size / 2.0 - icon_view.size / 2.0
 	queue_redraw()

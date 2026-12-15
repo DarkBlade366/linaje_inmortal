@@ -59,17 +59,28 @@ SHEETS = [
         "trait_loyal", "trait_ambitious", "trait_serene", "trait_proud",
         "trait_generous", "trait_envious", "trait_prudent", "trait_resentful",
     ]),
+    ("sheet_path.jpeg", 3, 3, [
+        "path", "ranking", "search",
+        "realm_body", "realm_qi", "realm_unknown",
+        "seal_done", "seal_missing", "bond",
+    ]),
 ]
 # The icons painted with a soft glow that fades into the white, and how light
 # a pixel near their edge must be to be taken as glow: darker ones are paint
 # and keep their colour. The lotus has pale pink petals at its edge, so only
 # the lightest pixels count there.
 GLOWING = {
+    "path": 150, "ranking": 190, "realm_body": 150, "realm_qi": 190, "bond": 120,
     "cultivation": 190, "stones": 120,
     "insight": 150, "loyalty": 190, "tide": 190, "salute": 190,
     "breakthrough": 190, "speed": 150, "impulse": 190, "branches": 190,
     "trait_ambitious": 190,
 }
+# Icons wrapped in mist or a pale glow that is not along their edge: anywhere
+# inside them, a pixel this light or lighter turns into transparency in the
+# share it is white, so the haze shows the screen behind instead of a white
+# patch.
+HAZY = {"path": 238, "realm_qi": 215, "realm_unknown": 225}
 # How far from pure white a pixel may be and still count as background.
 WHITE_TOLERANCE = 22
 # How wide, in pixels of the sheet, the band along the cut edge is where a
@@ -98,7 +109,7 @@ def outside(cell: Image.Image) -> Image.Image:
     return ImageChops.multiply(is_marker, ImageChops.invert(blue).point(lambda v: 255 if v == 255 else 0))
 
 
-def cut(cell: Image.Image, glow_lightness: int) -> Image.Image:
+def cut(cell: Image.Image, glow_lightness: int, haze_lightness: int = 0) -> Image.Image:
     """The icon of one cell on transparency, trimmed to its edges."""
     background = outside(cell)
     # The band along the cut edge, inside the icon.
@@ -117,7 +128,9 @@ def cut(cell: Image.Image, glow_lightness: int) -> Image.Image:
         for x in range(width):
             r, g, b = pixels[x, y]
             a = alpha_pixels[x, y]
-            if glow_lightness and a and band_pixels[x, y] and min(r, g, b) >= glow_lightness:
+            glowing = glow_lightness and band_pixels[x, y] and min(r, g, b) >= glow_lightness
+            hazy = haze_lightness and min(r, g, b) >= haze_lightness
+            if a and (glowing or hazy):
                 # The share of the pixel that is not white.
                 cover = max(255 - r, 255 - g, 255 - b) / float(255 - 0)
                 cover = min(1.0, cover * 1.6)
@@ -152,7 +165,7 @@ def cut_sheet(path: str, across: int, down: int, names: list) -> int:
         row, column = divmod(index, across)
         cell = sheet.crop((round(column * width), round(row * height),
                            round((column + 1) * width), round((row + 1) * height)))
-        icon = cut(cell, GLOWING.get(name, 0))
+        icon = cut(cell, GLOWING.get(name, 0), HAZY.get(name, 0))
         if icon is None:
             print("no icon found in cell %d of %s (%s)" % (index + 1, path, name), file=sys.stderr)
             return -1

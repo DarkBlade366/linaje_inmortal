@@ -426,6 +426,11 @@ func recognize(member_id: int) -> Flames.Refusal:
 	return refusal
 
 
+## How much loyalty recognising someone gives them.
+func recognition_loyalty() -> int:
+	return roundi(_flames.rules.recognition_loyalty)
+
+
 func recognition_refusal(member_id: int) -> Flames.Refusal:
 	if _blocked:
 		return Flames.Refusal.CLOSED
