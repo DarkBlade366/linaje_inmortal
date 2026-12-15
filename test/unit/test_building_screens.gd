@@ -283,6 +283,19 @@ func test_every_event_has_a_painted_picture() -> void:
 	assert_eq(ValleyScreen.event_icon("unknown"), ValleyScreen.EVENT_ICON_ANY, "a new kind still shows something")
 
 
+func test_every_answer_has_a_painted_picture() -> void:
+	var events: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/events.json"))["events"]
+	var answers := 0
+	for kind: String in events:
+		for key: String in (events[kind] as Dictionary)["options"]:
+			answers += 1
+			var icon := ValleyScreen.option_icon(kind, key)
+			assert_ne(icon, ValleyScreen.OPTION_ICON_ANY, "%s/%s" % [kind, key])
+			assert_true(GameIcons.has(icon), icon)
+	assert_eq(answers, ValleyScreen.OPTION_ICONS.size(), "no picture left for an answer that is gone")
+	assert_eq(ValleyScreen.option_icon("beast", "unknown"), ValleyScreen.OPTION_ICON_ANY, "a new answer still shows something")
+
+
 func test_each_building_has_its_card_with_its_picture() -> void:
 	_reach(4, 20.0)
 	for building: int in Building.values():

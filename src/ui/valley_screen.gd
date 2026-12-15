@@ -29,6 +29,30 @@ const EVENT_ICONS: Dictionary[String, String] = {
 }
 ## An event of a kind with no picture of its own.
 const EVENT_ICON_ANY := "valley"
+## The picture of each answer, by "kind/key" in data/events.json; an answer
+## that sends someone shows that person's face instead when there is one.
+const OPTION_ICONS: Dictionary[String, String] = {
+	"overtraining/let": "impulse", "overtraining/rest": "bath",
+	"herb_dispute/right": "favour", "herb_dispute/wrong": "favour",
+	"herb_dispute/split": "herbs",
+	"beast/send": "duel", "beast/refuse": "seal_missing",
+	"merchant/sell": "herbs", "merchant/buy": "pills", "merchant/leave": "seal_missing",
+	"child_seven/measure": "root", "child_seven/hide": "family",
+	"shen_offer/accept": "seal_done", "shen_offer/reject": "seal_missing",
+	"vein_crack/repair": "stones", "vein_crack/leave": "seal_missing",
+	"herb_thief/forgive": "favour", "herb_thief/punish": "task_guard",
+	"youth_duel/allow": "duel", "youth_duel/forbid": "seal_missing",
+	"blight/burn": "event_blight", "blight/save": "heal",
+	"wanderer/host": "hall", "wanderer/refuse": "seal_missing",
+	"sick_child/give": "herbs", "sick_child/sell": "stones", "sick_child/refuse": "seal_missing",
+	"hidden_cave/go": "cultivation", "hidden_cave/send": "family",
+	"old_herb/eat": "cultivation", "old_herb/give": "family", "old_herb/sell": "stones",
+	"awakening/nurture": "herbs", "awakening/leave": "insight",
+	"master/family": "task_teach", "master/player": "cultivation", "master/refuse": "seal_missing",
+	"collapse/pay": "stones", "collapse/dig": "dig",
+}
+## An answer with no picture of its own.
+const OPTION_ICON_ANY := "valley"
 ## The picture of each building, in the order of BuildingRules.Building.
 const BUILDING_ICONS: Array[String] = ["vein", "task_fields", "meditation", "hall"]
 enum Page { EVENTS, SHEN, BUILDINGS }
@@ -56,6 +80,8 @@ var _continue_button: WideButton
 var _event_picture: TextureRect
 var _event_buttons: Array[WideButton] = []
 var _option_buttons: Array[WideButton] = []
+# The relative each answer sends, or 0, for their faces arriving later.
+var _option_members: Array[int] = []
 # The event on screen, or null.
 var _shown: PendingEvent
 var _closed_note: Label
@@ -79,6 +105,8 @@ var _pages_drawn := ""
 ## Set by whoever shows this screen, to ask before what cannot be undone
 ## and to tell how it went.
 var panel: ModalPanel
+## Who takes the faces of the family (none in tests without the looks).
+var faces: FacePhotos
 
 
 func _init(game: Game, rules: GameRules) -> void:
@@ -155,6 +183,11 @@ func _show_pages() -> void:
 
 func refresh() -> void:
 	_refresh_events()
+	# A face is photographed a moment after it is first asked for.
+	for place in range(_option_buttons.size()):
+		var face := _face_of(_option_members[place])
+		if face != null and _option_buttons[place].face != face:
+			_option_buttons[place].face = face
 	_refresh_shen()
 	var open := _game.is_open(Unlocks.Feature.BUILDINGS)
 	_closed_note.visible = not open
@@ -524,6 +557,7 @@ func _show_event() -> void:
 		_options_box.remove_child(old)
 		old.queue_free()
 	_option_buttons.clear()
+	_option_members.clear()
 	var index := _game.events().find(_shown)
 	_continue_button.visible = index == -1
 	if index == -1:
@@ -539,13 +573,15 @@ func _show_event() -> void:
 			lines.append("Sale bien el %s." % Format.percent(option.chance))
 		if not option.stake.is_empty():
 			lines.append(option.stake)
-		var button := WideButton.new("", option.label, " ".join(lines))
+		var button := WideButton.new(option_icon(_shown.kind, option.key), option.label, " ".join(lines))
+		button.face = _face_of(option.member_id)
 		button.disabled = not option.enabled
 		button.pressed.connect(answer.bind(place))
 		var why := option.why
 		WhyNot.attach(button, func() -> String: return why)
 		_options_box.add_child(button)
 		_option_buttons.append(button)
+		_option_members.append(option.member_id)
 
 
 func _refresh_events() -> void:
@@ -568,6 +604,21 @@ func _refresh_events() -> void:
 		button.pressed.connect(open_event.bind(index))
 		_events_box.add_child(button)
 		_event_buttons.append(button)
+
+
+## The picture of the answer [param key] to an event of that kind.
+static func option_icon(kind: String, key: String) -> String:
+	return OPTION_ICONS.get("%s/%s" % [kind, key], OPTION_ICON_ANY)
+
+
+## The face of the relative an answer sends, or null.
+func _face_of(member_id: int) -> Texture2D:
+	if member_id == 0 or faces == null:
+		return null
+	var member := _game.state.member(member_id)
+	if member == null or member.character.look.is_empty():
+		return null
+	return faces.photo(member.character.look)
 
 
 ## The picture of an event of that kind.

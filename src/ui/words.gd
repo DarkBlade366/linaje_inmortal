@@ -246,8 +246,14 @@ static func force_title(state: GameState) -> String:
 	return ("%s %s" % [force_kind(state), state.family_name]).strip_edges()
 
 
+## Stands for the fist of Power in words: the panels draw the painted fist
+## in its place (ModalPanel).
+const FIST := "✊"
+
+
+## A power in words: the number and the fist, which stands for "marcas".
 static func marks(power: int) -> String:
-	return "%s marcas" % Format.whole(power)
+	return "%s %s" % [Format.whole(power), FIST]
 
 
 static func building(which: BuildingRules.Building) -> String:

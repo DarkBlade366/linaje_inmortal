@@ -120,3 +120,19 @@ func test_the_buttons_are_of_wood() -> void:
 	for button: Button in panel.find_children("*", "Button", true, false):
 		if button.visible and button.text in ["Sí", "No"]:
 			assert_eq((button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, Style.WOOD)
+
+
+func test_a_power_in_the_words_is_drawn_with_the_fist() -> void:
+	var panel := ModalPanel.new()
+	add_child_autofree(panel)
+	panel.notice("Retar", "Tu poder: %s [contra] %s" % [Words.marks(42), Words.marks(60)])
+	assert_true(panel.draws_fist())
+	assert_eq(panel.body_text(), "Tu poder: 42 ✊ [contra] 60 ✊", "the words, as written")
+	var rich := panel.find_child("RichBody", true, false) as RichTextLabel
+	assert_false(rich.get_parsed_text().contains("✊"), "the mark gives way to the painted fist")
+	assert_string_contains(rich.get_parsed_text(), "[contra]", "brackets in the words stay words")
+	assert_false((panel.find_child("Body", true, false) as Label).visible)
+	panel.press(true)
+	panel.notice("Aviso", "Sin poder aquí.")
+	assert_false(panel.draws_fist(), "plain words stay plain")
+	assert_true((panel.find_child("Body", true, false) as Label).visible)

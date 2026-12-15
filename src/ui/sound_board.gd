@@ -37,6 +37,8 @@ const CUES: Dictionary[String, Array] = {
 	"recognize": [[880.0, 0.12, 0.45], [1174.66, 0.4, 0.45]],
 	"title_bell": [[130.81, 1.6, 0.5]],
 	"lamp_light": [[349.23, 0.3, 0.4]],
+	"lamp_crackle": [[311.13, 0.08, 0.3], [0.0, 0.06, 0.0], [349.23, 0.1, 0.3]],
+	"spark_chime": [[1567.98, 0.5, 0.35], [2349.32, 0.7, 0.25]],
 }
 
 ## The board in use, if any: screens ask for cues through [method cue] and
@@ -54,6 +56,11 @@ var _streams: Dictionary[String, AudioStream] = {}
 var _voices: Array[AudioStreamPlayer] = []
 var _next_voice: int = 0
 var _music: AudioStreamPlayer
+## The sound under a scene (the rain of the story): its file in
+## res://assets/sounds/ without extension, or "", and how strong, 0 to 1.
+var ambience_track: String = ""
+var ambience_level: float = 0.0
+var _ambience: AudioStreamPlayer
 
 
 ## Asks the board in use for a cue. Does nothing when there is none.
@@ -75,6 +82,12 @@ func _ready() -> void:
 	_music.volume_db = MUSIC_BED_DB
 	_music.finished.connect(_loop_music)
 	add_child(_music)
+	_ambience = AudioStreamPlayer.new()
+	_ambience.bus = BUS_EFFECTS
+	_ambience.finished.connect(func() -> void:
+		if ambience_track != "":
+			_ambience.play())
+	add_child(_ambience)
 	apply(settings)
 	current = self
 
@@ -131,6 +144,36 @@ func play_music(track: String) -> bool:
 	_music.stream = stream
 	_music.play()
 	music_track = track
+	return true
+
+
+## Asks the board in use for a sound under the scene. Does nothing when there
+## is none.
+static func ambient(track: String, strength: float) -> void:
+	if current != null and is_instance_valid(current):
+		current.play_ambience(track, strength)
+
+
+## Plays [param track] of res://assets/sounds/ over and over under the scene,
+## as strong as [param strength] (0 to 1); "" or 0 stops it. Returns false,
+## leaving silence, when there is no such file.
+func play_ambience(track: String, strength: float) -> bool:
+	strength = clampf(strength, 0.0, 1.0)
+	if track == "" or strength <= 0.0:
+		if ambience_track != "":
+			_ambience.stop()
+		ambience_track = ""
+		ambience_level = 0.0
+		return false
+	if track != ambience_track:
+		var stream := _from_file(SOUNDS_FOLDER, track)
+		if stream == null:
+			return false
+		_ambience.stream = stream
+		ambience_track = track
+		_ambience.play()
+	ambience_level = strength
+	_ambience.volume_db = linear_to_db(strength)
 	return true
 
 

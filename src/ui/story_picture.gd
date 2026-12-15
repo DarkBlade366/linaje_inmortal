@@ -113,6 +113,8 @@ var lamp: StoryPage.Lamp = StoryPage.Lamp.OUT
 var old_lamp: StoryPage.OldLamp = StoryPage.OldLamp.HIDDEN
 var pan := Vector2(0.5, 0.5)
 var zoom := Vector2(1.0, 1.0)
+## The rain's sound, in res://assets/sounds/.
+const RAIN_SOUND := "story_rain"
 ## What the spark says on this page.
 var spark_lines: Array[String] = []
 ## Seconds since the page was shown.
@@ -126,6 +128,8 @@ var _lean := 0.0
 var _textures: Dictionary[String, Texture2D] = {}
 var _lights: Array[Rect2] = []
 var _spark_started := false
+# The new lamp crackled as it caught, on this page.
+var _crackled := false
 var _next_line := 0
 var _line_at := 0.0
 
@@ -144,6 +148,7 @@ func _process(delta: float) -> void:
 	_lit = move_toward(_lit, 1.0 if lamp_wanted(picture, lamp, seconds) else 0.0, delta / LIGHT_SECONDS)
 	_lean = move_toward(_lean, 1.0 if old_lamp == StoryPage.OldLamp.LEANING else 0.0, delta / LEAN_SECONDS)
 	_move_spark()
+	_sound()
 	queue_redraw()
 
 
@@ -164,6 +169,7 @@ func show_page(page: StoryPage, settle: bool = false) -> void:
 	if picture == "qi_lamp":
 		_lit = 0.0
 	_spark_started = false
+	_crackled = false
 	_next_line = 0
 	if spark != null:
 		spark.hush()
@@ -341,6 +347,7 @@ func _move_spark() -> void:
 		"old_lamp":
 			if not _spark_started and seconds >= SPARK_LEAVES_AT and old_lamp == StoryPage.OldLamp.LEANING:
 				_spark_started = true
+				SoundBoard.cue("spark_chime")
 				spark.visible = true
 				spark.place_at(to_screen(ALTAR_OLD_FIRE))
 				spark.fly_to(to_screen(ALTAR_HEAD_FIRE), SPARK_FLIGHT)
@@ -349,6 +356,7 @@ func _move_spark() -> void:
 		"night":
 			if not _spark_started and seconds >= NIGHT_SPARK_AT:
 				_spark_started = true
+				SoundBoard.cue("spark_chime")
 				spark.visible = true
 				spark.place_at(to_screen(NIGHT_HEAD_FIRE))
 				spark.fly_to(to_screen(NIGHT_SPARK_TO), SPARK_FLIGHT)
@@ -357,6 +365,20 @@ func _move_spark() -> void:
 					and seconds >= _line_at:
 				spark.say(spark_lines[_next_line])
 				_next_line += 1
+
+
+# The rain under the scene as hard as it falls, and the crackle of the new
+# lamp the moment the qi reaches it.
+func _sound() -> void:
+	var rain := rain_strength(picture, seconds) if is_visible_in_tree() else 0.0
+	SoundBoard.ambient(RAIN_SOUND, rain)
+	if picture == "qi_lamp" and not _crackled and lamp_wanted(picture, lamp, seconds):
+		_crackled = true
+		SoundBoard.cue("lamp_crackle")
+
+
+func _exit_tree() -> void:
+	SoundBoard.ambient("", 0.0)
 
 
 func _on_hushed() -> void:

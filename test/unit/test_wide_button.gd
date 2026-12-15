@@ -42,3 +42,16 @@ func test_a_dimmed_one_is_drawn_faded() -> void:
 	button.disabled = true
 	assert_almost_eq((button.get_theme_stylebox("disabled") as StyleBoxFlat).bg_color.a, 0.3, 0.001)
 	assert_almost_eq((button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a, 0.9, 0.001)
+
+
+func test_a_face_takes_the_place_of_the_picture() -> void:
+	var button := WideButton.new("duel", "Enviar a Lin")
+	add_child_autofree(button)
+	assert_eq(button.shown_picture(), GameIcons.texture("duel"))
+	var photo := ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8))
+	button.face = photo
+	assert_eq(button.shown_picture(), photo)
+	button.face = null
+	assert_eq(button.shown_picture(), GameIcons.texture("duel"), "without the face, the picture again")
+	button.picture = ""
+	assert_null(button.shown_picture(), "nothing at all: nothing shows")

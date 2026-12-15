@@ -277,7 +277,7 @@ func test_full_volume_is_zero_decibels_and_half_is_quieter() -> void:
 
 func test_every_cue_has_notes_that_can_be_played() -> void:
 	_board()
-	assert_eq(SoundBoard.CUES.size(), 18)
+	assert_eq(SoundBoard.CUES.size(), 20)
 	for cue_name: String in SoundBoard.CUES:
 		# The notes stand in whenever the file is missing, so they must work
 		# even for the cues that have a file today.
@@ -315,7 +315,7 @@ func test_the_board_remembers_what_was_asked_lately() -> void:
 ## The cues with a real file today (see assets/SOUND_CREDITS.md and docs
 ## 006-Arte-y-Sonido/001-sonido). Adding a file makes this fail on purpose,
 ## to keep the list of assets up to date.
-const REAL_FILES: Array[String] = ["button", "title_bell", "lamp_light"]
+const REAL_FILES: Array[String] = ["button", "title_bell", "lamp_light", "lamp_crackle", "spark_chime"]
 
 
 func test_only_the_chosen_cues_have_real_files_and_the_rest_stand_in() -> void:
@@ -619,3 +619,18 @@ func test_the_settings_outlive_starting_the_game_over() -> void:
 	app.arguments = DevArguments.new()
 	add_child(app)
 	assert_eq(app.sound.settings.effects, 0.3, "and they are read when the game opens")
+
+
+func test_the_rain_plays_under_the_scene_as_strong_as_asked_and_stops() -> void:
+	_board()
+	assert_true(board.play_ambience("story_rain", 0.5))
+	assert_eq(board.ambience_track, "story_rain")
+	assert_almost_eq(board.ambience_level, 0.5, 0.001)
+	assert_true(board.play_ambience("story_rain", 1.5), "the same track, louder")
+	assert_almost_eq(board.ambience_level, 1.0, 0.001, "never past full")
+	assert_false(board.play_ambience("story_rain", 0.0))
+	assert_eq(board.ambience_track, "", "none at all stops it")
+	assert_false(board.play_ambience("thunder", 1.0), "no such file: silence")
+	assert_eq(board.ambience_track, "")
+	assert_between(board.stream_of("spark_chime").get_length(), 0.5, 3.0, "a chime that rings out")
+	assert_between(board.stream_of("lamp_crackle").get_length(), 0.5, 2.0, "a crackle, not a fire that goes on")

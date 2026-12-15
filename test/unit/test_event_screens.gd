@@ -149,6 +149,35 @@ func test_the_beast_lists_who_can_go_with_their_odds() -> void:
 	assert_eq(valley.option_buttons()[-1].words(), "Negarse · No arriesgas a nadie.")
 
 
+func test_each_answer_shows_its_picture() -> void:
+	_reach(2)
+	state.herbs = 10.0
+	_force("herb_thief")
+	valley.open_event(0)
+	assert_eq(valley.option_buttons()[0].shown_picture(), GameIcons.texture("favour"), "forgiving")
+	assert_eq(valley.option_buttons()[1].shown_picture(), GameIcons.texture("task_guard"), "throwing him out")
+
+
+func test_sending_someone_shows_their_face_when_there_is_one() -> void:
+	_reach(2)
+	_force("beast")
+	valley.open_event(0)
+	assert_eq(valley.option_buttons()[0].shown_picture(), GameIcons.texture("duel"), "no faces in tests: the picture")
+	var great := state.family[0]
+	great.character.look = {"face": "test"}
+	var faces := FacePhotos.new()
+	add_child_autofree(faces)
+	var photo := ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8))
+	faces._photos[FacePhotos.key_of(great.character.look)] = photo
+	valley.faces = faces
+	valley.refresh()
+	assert_eq(valley.option_buttons()[0].shown_picture(), photo, "the face, once photographed, on the open event")
+	valley.close_event()
+	valley.open_event(0)
+	assert_eq(valley.option_buttons()[0].shown_picture(), photo, "the face of who would go")
+	assert_eq(valley.option_buttons()[-1].shown_picture(), GameIcons.texture("seal_missing"), "refusing sends nobody")
+
+
 func test_what_cannot_be_paid_is_switched_off() -> void:
 	_reach(3)
 	state.stones = 3.0

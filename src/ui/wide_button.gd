@@ -27,8 +27,13 @@ var picture := "":
 	set(value):
 		picture = value
 		if _picture != null:
-			_picture.texture = GameIcons.texture(value) if GameIcons.has(value) else null
-			_picture.visible = _picture.texture != null
+			_show_picture()
+## A person's own face in place of the painted icon, or null for the icon.
+var face: Texture2D = null:
+	set(value):
+		face = value
+		if _picture != null:
+			_show_picture()
 
 var _title: Label
 var _says: Label
@@ -99,3 +104,16 @@ func _label(box: Container, font_size: int, color: Color) -> Label:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(label)
 	return label
+
+
+## What shows on the left: the face if there is one, else the painted icon.
+func shown_picture() -> Texture2D:
+	return _picture.texture if _picture.visible else null
+
+
+func _show_picture() -> void:
+	if face != null:
+		_picture.texture = face
+	else:
+		_picture.texture = GameIcons.texture(picture) if GameIcons.has(picture) else null
+	_picture.visible = _picture.texture != null

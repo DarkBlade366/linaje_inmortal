@@ -17,6 +17,8 @@ const WIDTH := 620.0
 
 var _title: Label
 var _body: Label
+# The body again, for words with the fist of Power drawn in them (Words.FIST).
+var _rich_body: RichTextLabel
 var _picture: IconDisc
 var _buttons: HBoxContainer
 # Choices of a menu, one under the other.
@@ -87,6 +89,17 @@ func _ready() -> void:
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_body)
 
+	_rich_body = RichTextLabel.new()
+	_rich_body.name = "RichBody"
+	_rich_body.bbcode_enabled = true
+	_rich_body.fit_content = true
+	_rich_body.scroll_active = false
+	_rich_body.add_theme_font_size_override("normal_font_size", Style.SIZE_BODY)
+	_rich_body.add_theme_color_override("default_color", Style.CREAM)
+	_rich_body.add_theme_constant_override("line_separation", 8)
+	_rich_body.visible = false
+	column.add_child(_rich_body)
+
 	_buttons = HBoxContainer.new()
 	_buttons.add_theme_constant_override("separation", 16)
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -114,6 +127,11 @@ func picture_shown() -> Variant:
 	if not _picture.visible:
 		return null
 	return _picture.face if _picture.face != null else _picture.picture
+
+
+## Whether the body draws the fist of Power in place of Words.FIST.
+func draws_fist() -> bool:
+	return _rich_body.visible
 
 
 ## Whether the words are what someone says (in italics).
@@ -204,7 +222,13 @@ func _show_next() -> void:
 	var panel: Dictionary = _queue.pop_front()
 	_title.text = panel["title"]
 	_body.text = panel["body"]
-	_body.visible = panel["body"] != ""
+	var fist: bool = (panel["body"] as String).contains(Words.FIST)
+	_body.visible = panel["body"] != "" and not fist
+	_rich_body.visible = fist
+	if fist:
+		var side := roundi(Style.SIZE_BODY * PowerTag.ICON_SCALE)
+		var drawn := "[img=%dx%d]%s[/img]" % [side, side, GameIcons.FOLDER + PowerTag.ICON + ".png"]
+		_rich_body.text = (panel["body"] as String).replace("[", "[lb]").replace(Words.FIST, drawn)
 	_show_picture(panel.get("picture"))
 	var speech: bool = panel.get("speech", false)
 	if speech:

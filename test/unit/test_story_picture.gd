@@ -361,3 +361,61 @@ func test_a_new_page_puts_the_spark_away() -> void:
 	picture.show_page(_page("shen_messenger", StoryPage.Lamp.LIT, StoryPage.OldLamp.LEANING))
 	assert_false(picture.spark.visible)
 	assert_false(picture.spark.speaking)
+
+
+# --- the sounds -----------------------------------------------------------------
+
+func _board() -> SoundBoard:
+	var board := SoundBoard.new()
+	add_child_autofree(board)
+	return board
+
+
+func test_the_rain_is_heard_as_hard_as_it_falls() -> void:
+	var board := _board()
+	picture.show_page(_page("funeral"))
+	picture._process(0.1)
+	assert_eq(board.ambience_track, StoryPicture.RAIN_SOUND, "it rains at the funeral")
+	assert_almost_eq(board.ambience_level, 1.0, 0.001)
+	picture.show_page(_page("shen_messenger"))
+	picture._process(StoryPicture.RAIN_STOPS_SECONDS * 0.5)
+	assert_almost_eq(board.ambience_level, 0.5, 0.05, "softer as it stops at the gate")
+	picture._process(StoryPicture.RAIN_STOPS_SECONDS)
+	assert_eq(board.ambience_track, "", "stopped")
+	picture.show_page(_page("funeral"))
+	picture._process(0.1)
+	picture.visible = false
+	picture._process(0.1)
+	assert_eq(board.ambience_track, "", "a hidden story is not heard")
+
+
+func test_leaving_the_story_stops_the_rain() -> void:
+	var board := _board()
+	picture.show_page(_page("funeral"))
+	picture._process(0.1)
+	remove_child(picture)
+	assert_eq(board.ambience_track, "")
+	add_child(picture)
+
+
+func test_the_new_lamp_crackles_once_as_the_qi_reaches_it() -> void:
+	var board := _board()
+	picture.show_page(_page("qi_lamp", StoryPage.Lamp.LIT))
+	picture._process(StoryPicture.QI_LIGHTS_AT - 0.1)
+	assert_false(board.heard.has("lamp_crackle"), "not before the qi arrives")
+	picture._process(0.2)
+	picture._process(1.0)
+	assert_eq(board.heard.count("lamp_crackle"), 1)
+
+
+func test_the_spark_chimes_as_it_comes_out() -> void:
+	var board := _board()
+	picture.show_page(_page("old_lamp", StoryPage.Lamp.LIT, StoryPage.OldLamp.LEANING))
+	picture._process(StoryPicture.SPARK_LEAVES_AT - 0.1)
+	assert_false(board.heard.has("spark_chime"))
+	picture._process(0.2)
+	picture._process(0.5)
+	assert_eq(board.heard.count("spark_chime"), 1, "once, as it leaves the ancient flame")
+	picture.show_page(_page("night"))
+	picture._process(StoryPicture.NIGHT_SPARK_AT + 0.1)
+	assert_eq(board.heard.count("spark_chime"), 2, "and again when it comes out at night")
