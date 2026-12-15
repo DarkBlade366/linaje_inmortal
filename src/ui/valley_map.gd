@@ -68,6 +68,9 @@ var _rules: GameRules
 var _table: RealmTable
 ## The person whose card is shown (their id), or -1.
 var shown_person := -1
+## While the guide spark leads: the one building a touch may open ("-" for
+## none); "" when the map is free.
+var lead_site: Callable = Callable()
 var _person_card: ValleyCard
 var _holder: Node3D
 
@@ -286,6 +289,14 @@ static func site_hit(origin: Vector3, dir: Vector3) -> String:
 
 
 func _on_tapped(at: Vector2) -> void:
+	# While the guide spark leads, only the building it asks for answers.
+	if lead_site.is_valid():
+		var only: String = lead_site.call()
+		if not only.is_empty():
+			if building_at(at) == only:
+				close_person()
+				show_card(only)
+			return
 	var id := person_at(at)
 	if id != -1:
 		close_card()
@@ -575,6 +586,8 @@ func guide_part(part: String) -> Control:
 			return card.go
 		"medals":
 			return card.medals
+		"close":
+			return card.close_button
 	return null
 
 

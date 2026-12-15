@@ -228,6 +228,7 @@ func _add_guide(stage: Control) -> void:
 	else:
 		guide_book.happen("start")
 	guide_book.catch_up(_rules, Unlocks.peak_of(_game.state))
+	map.lead_site = guide.asked_site
 	cultivation.guide_happened.connect(_on_guide_happened)
 	family.guide_happened.connect(_on_guide_happened)
 	why_not.told.connect(func(_words: String) -> void: guide_book.happen("why_not"))
@@ -262,37 +263,26 @@ func _on_guide_happened(what: String) -> void:
 		guide_book.happen(what)
 
 
-# Looks each moment for what a lesson comes with but nothing announces: an
-# injury, the tide of the day. Each is looked at only until its lesson is heard.
+# Looks each moment for what a lesson comes with but nothing announces (an
+# injury), only until its lesson is heard, and for what the opening asks the
+# player to do (a card opened, a sheet opened).
 func _guide_watch() -> void:
 	if guide_book == null:
 		return
 	if not guide_book.was_heard("familia.curar") and _anyone_injured():
 		guide_book.happen("injury")
+	if map.card_up() and not map.shown.is_empty():
+		guide.done("card:building")
+	if family.visible and family.shown_member() != FamilyScreen.SHEET_NONE:
+		guide.done("sheet")
 	_guide_watch_places()
-	var tide := TideRules.kind_of(_game.session.tide_multiplier())
-	if tide == TideRules.Kind.FAVORABLE and not guide_book.was_heard("cultivo.marea_buena"):
-		guide_book.happen("tide_good")
-	elif tide == TideRules.Kind.ADVERSE and not guide_book.was_heard("cultivo.marea_mala"):
-		guide_book.happen("tide_bad")
 
 
 # What shows in the places and on the map, and what the valley brings.
 func _guide_watch_places() -> void:
 	var state := _game.state
 	var seen := func(id: String) -> bool: return guide_book.was_heard(id)
-	if map.card_up():
-		if not map.shown.is_empty() and not seen.call("mapa.edificio"):
-			_guide_now("card:building")
-		elif map.shown_person != -1 and not seen.call("mapa.persona"):
-			_guide_now("card:person")
-	if nav.unfolded and not seen.call("mapa.lugares"):
-		_guide_now("places_menu")
-	if notice_board.visible and not seen.call("avisos.primera"):
-		_guide_now("enter:notices")
 	if family.visible and family.shown_member() != FamilyScreen.SHEET_NONE:
-		if not seen.call("familia.ficha"):
-			_guide_now("sheet")
 		var tasks := family.guide_part("tasks")
 		if tasks != null and tasks.is_visible_in_tree() and not seen.call("familia.tareas"):
 			_guide_now("task_grid")
@@ -307,10 +297,6 @@ func _guide_watch_places() -> void:
 	if not _game.events().is_empty():
 		if not seen.call("suceso.primero"):
 			guide_book.happen("event")
-		if not seen.call("suceso.mercader"):
-			for event in _game.events():
-				if event.kind == "merchant":
-					guide_book.happen("merchant")
 	if not state.story_unread.is_empty() and not seen.call("historia.primera"):
 		guide_book.happen("story_moment")
 	if state.stream != ChapterRules.Stream.NONE and not seen.call("shen.arroyo"):
@@ -345,7 +331,14 @@ func guide_target(target: String) -> Rect2:
 		"bar":
 			control = message_button if parts[1] == "notices" else resources.chip(parts[1])
 		"nav":
-			control = nav.menu if parts[1] == "menu" else back_button
+			# The places' disc, the way back, or a place once the disc unfolds.
+			match parts[1]:
+				"menu":
+					control = nav.menu
+				"back":
+					control = back_button
+				_:
+					control = nav.place(parts[1]) if nav.unfolded and nav.shown(parts[1]) else null
 		"cultivation":
 			control = cultivation.guide_part(parts[1]) if cultivation.visible else null
 		"family", "sheet":
@@ -490,6 +483,19 @@ func _guide_fits(id: String) -> bool:
 		"card:person":
 			return map.card_up() and map.shown_person != -1
 		"sheet", "task_grid", "tab:dealing", "pact_shown":
+			return family.visible and family.shown_member() != FamilyScreen.SHEET_NONE
+	# A lesson that follows on is told where its first line points: a card's
+	# with the card up, Cultivo's in Cultivo, the list's with the list, a
+	# sheet's with a sheet open.
+	var first := told.targets[0].split("|")[0] if not told.targets.is_empty() else ""
+	match first.split(":")[0]:
+		"card":
+			return map.card_up()
+		"cultivation":
+			return nav.current() == PLACE_CULTIVATION
+		"family":
+			return nav.current() == PLACE_FAMILY and family.shown_member() == FamilyScreen.SHEET_NONE
+		"sheet":
 			return family.visible and family.shown_member() != FamilyScreen.SHEET_NONE
 	return true
 

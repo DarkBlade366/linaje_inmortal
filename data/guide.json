@@ -1,5 +1,5 @@
 {
-  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. The opening (the start and what follows on) leads: the player can only do what it asks, or skip the rest. title: how the menu names it. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to; a|b points at the first of them on screen) and, for a few, do (what the player must do before it goes on).",
+  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. The opening (the start and what follows on) walks through everything open at the start and leads: the player can only do what it asks, or skip the rest. After it the spark speaks only of what is new (what opens, its places), what asks for a decision and the story. title: how the menu names it. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to; a|b points at the first of them on screen) and, for a few, do (what the player must do before it goes on).",
   "lessons": {
     "inicio.valle": {
       "title": "El valle",
@@ -23,15 +23,24 @@
     },
     "inicio.camino": {
       "title": "El primer paso",
-      "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.pantalla",
+      "kind": "explain", "when": "chain", "priority": 1, "then": "mapa.edificio",
       "lines": [
         {"say": "Pero lo primero eres tú. Una llama débil no protege a nadie.", "at": "map:meditation"},
-        {"say": "Toca la sala de meditación y luego «Meditar». Ahí empieza el camino.", "at": "card:button|map:meditation", "do": "enter:cultivation"}
+        {"say": "Toca la sala de meditación.", "at": "map:meditation", "do": "card:building"}
+      ]
+    },
+    "mapa.edificio": {
+      "title": "Los edificios",
+      "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.pantalla",
+      "lines": [
+        {"say": "Cada edificio dice qué tiene y qué da.", "at": "card"},
+        {"say": "Este botón te lleva a donde se trabaja con él. La ✕ de arriba cierra la tarjeta.", "at": "card:button"},
+        {"say": "Toca «Meditar». Ahí empieza el camino.", "at": "card:button", "do": "enter:cultivation"}
       ]
     },
     "cultivo.pantalla": {
       "title": "Tu etapa y tu qi",
-      "kind": "explain", "when": "enter:cultivation", "priority": 4, "then": "cultivo.guiado",
+      "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.guiado",
       "lines": [
         {"say": "Esa barra es tu etapa. Cuando se llena, tu cuerpo se templa un poco más.", "at": "cultivation:qi_bar"},
         {"say": "El qi entra solo, aunque cierres el juego. Hasta {horas_fuera} horas te espera.", "at": "cultivation:qi_bar"},
@@ -40,7 +49,7 @@
     },
     "cultivo.guiado": {
       "title": "Guiar el qi",
-      "kind": "explain", "when": "chain", "priority": 4,
+      "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.detalles",
       "lines": [
         {"say": "Ahora, guíalo tú. Toca un punto del cuerpo para que el pulso empiece a correr.", "at": "cultivation:circuit", "do": "circuit:touch"},
         {"say": "Toca cada punto justo cuando llegue la luz. A tiempo, el impulso crece.", "at": "cultivation:circuit", "do": "circuit:lap"},
@@ -51,7 +60,7 @@
     },
     "cultivo.detalles": {
       "title": "Llama, fundamento y camino",
-      "kind": "explain", "when": "again:cultivation", "priority": 4,
+      "kind": "explain", "when": "chain", "priority": 1, "then": "mapa.lugares",
       "lines": [
         {"say": "En esa «i» están tu llama, tu fundamento y la marea del día.", "at": "cultivation:details"},
         {"say": "Tu llama es tu voluntad. Cultivar bien la aviva, y con ella todo avanza más.", "at": "cultivation:details"},
@@ -59,71 +68,30 @@
         {"say": "Y esa escalera es el camino entero. Mira hasta dónde llega. Yo ya lo recorrí una vez.", "at": "cultivation:path"}
       ]
     },
-    "cultivo.etapa": {
-      "title": "Cada etapa abre algo",
-      "kind": "whisper", "when": "stage_up", "priority": 5,
-      "lines": [{"say": "¿Lo sientes? Cada etapa abre algo. Te lo iré mostrando cuando llegue.", "at": ""}]
-    },
-    "cultivo.iluminacion": {
-      "title": "Una iluminación",
-      "kind": "whisper", "when": "insight", "priority": 5,
-      "lines": [{"say": "Una iluminación. Aprovéchala: no dura más que esta etapa.", "at": ""}]
-    },
-    "cultivo.cuello": {
-      "title": "Un cuello de botella",
-      "kind": "whisper", "when": "bottleneck", "priority": 5,
-      "lines": [{"say": "Un cuello de botella. A todos nos tocó alguno. Pasará con la etapa.", "at": ""}]
-    },
-    "cultivo.marea_buena": {
-      "title": "La marea que sube",
-      "kind": "whisper", "when": "tide_good", "priority": 5,
-      "lines": [{"say": "Hoy la marea del valle sube. Le llega a toda la familia, y mañana cambia.", "at": ""}]
-    },
-    "cultivo.marea_mala": {
-      "title": "La marea que baja",
-      "kind": "whisper", "when": "tide_bad", "priority": 5,
-      "lines": [{"say": "Hoy la marea del valle baja. Le pesa a toda la familia, y mañana cambia.", "at": ""}]
-    },
-    "mapa.edificio": {
-      "title": "Los edificios",
-      "kind": "explain", "when": "card:building", "priority": 4,
-      "lines": [
-        {"say": "Cada edificio dice qué tiene y qué da.", "at": "card"},
-        {"say": "Este botón te lleva a donde se trabaja con él. Desde el mapa llegas a todo.", "at": "card:button"},
-        {"say": "Cierra la tarjeta tocando fuera, y el valle vuelve.", "at": "card"}
-      ]
-    },
-    "mapa.persona": {
-      "title": "Tu gente",
-      "kind": "explain", "when": "card:person", "priority": 4,
-      "lines": [
-        {"say": "Esa es tu gente. Cada quien tiene su raíz, su lealtad, su fundamento y su lámpara.", "at": "card:medals"},
-        {"say": "La raíz no se elige: es cuánto qi aprovecha su cuerpo. Algunas aún no se han revelado.", "at": "card:medals"},
-        {"say": "Toca un medallón para saber qué significa. «Ver ficha» te lleva a todo lo demás.", "at": "card:button"}
-      ]
-    },
     "mapa.lugares": {
       "title": "Los lugares",
-      "kind": "explain", "when": "places_menu", "priority": 4,
+      "kind": "explain", "when": "chain", "priority": 1, "then": "familia.lista",
       "lines": [
         {"say": "Ese disco abre todos los lugares que ya conoces. Crecerá contigo.", "at": "nav:menu"},
-        {"say": "Y el de la izquierda siempre te devuelve al valle.", "at": "nav:back"}
+        {"say": "Y el de la izquierda siempre te devuelve al valle.", "at": "nav:back"},
+        {"say": "Ahora, tu familia. Abre el disco y toca «Familia».", "at": "nav:family|nav:menu", "do": "enter:family"}
       ]
     },
     "familia.lista": {
       "title": "La familia",
-      "kind": "explain", "when": "enter:family", "priority": 4,
+      "kind": "explain", "when": "chain", "priority": 1, "then": "familia.ficha",
       "lines": [
         {"say": "{parientes} parientes llevan tu apellido. Algunos te quieren; otros aún no saben qué pensar de ti.", "at": "family:list"},
         {"say": "Los mayores son más fuertes que tú. Los jóvenes, quizá algún día lo sean.", "at": "family:groups"},
-        {"say": "Lo que les pasa se ve en sus dibujos: heridas, peticiones, rachas. Toca a alguien.", "at": "family:list"}
+        {"say": "Lo que les pasa se ve en sus dibujos: heridas, peticiones, rachas. Toca a alguien.", "at": "family:list", "do": "sheet"}
       ]
     },
     "familia.ficha": {
       "title": "La ficha de un pariente",
-      "kind": "explain", "when": "sheet", "priority": 4, "then": "familia.reconocer",
+      "kind": "explain", "when": "chain", "priority": 1, "then": "familia.reconocer",
       "lines": [
         {"say": "Su ficha. Arriba, lo que es; debajo, lo que le pasa.", "at": "sheet:medals"},
+        {"say": "La raíz no se elige: es cuánto qi aprovecha su cuerpo. Toca un medallón y te dice qué es.", "at": "sheet:medals"},
         {"say": "En Tarea ves a qué se dedica. En Carácter, cómo es por dentro.", "at": "sheet:tabs"},
         {"say": "En Llama, lo que la ha subido o bajado. Su fuerza de verdad no se escribe en ningún sitio.", "at": "sheet:tabs"},
         {"say": "Para verla tendrás que ir al Salón, o fijarte en cómo avanza.", "at": "sheet:tabs"}
@@ -131,11 +99,20 @@
     },
     "familia.reconocer": {
       "title": "Reconocer",
-      "kind": "explain", "when": "chain", "priority": 4,
+      "kind": "explain", "when": "chain", "priority": 1, "then": "avisos.primera",
       "lines": [
         {"say": "Y esto es reconocer: alabar delante de todos lo que alguien hizo bien.", "at": "sheet:recognize"},
         {"say": "Aviva su llama y su lealtad. Pero una vez al día, y nunca a quien reconociste ayer.", "at": "sheet:recognize"},
         {"say": "Elige bien. Una palabra tuya pesa más de lo que crees.", "at": "sheet:recognize"}
+      ]
+    },
+    "avisos.primera": {
+      "title": "Los avisos",
+      "kind": "explain", "when": "chain", "priority": 1,
+      "lines": [
+        {"say": "Este botón guarda todo lo que pasó, aunque no estuvieras mirando.", "at": "bar:notices"},
+        {"say": "Lo que espera una decisión va primero. La historia de tu familia también te espera ahí.", "at": "bar:notices"},
+        {"say": "Eso es todo por ahora. Cuando algo nuevo se abra, volveré a contártelo.", "at": ""}
       ]
     },
     "familia.curar": {
@@ -149,7 +126,9 @@
     "abre.salon": {
       "title": "El Salón se abre",
       "kind": "explain", "when": "open:hall", "priority": 3,
-      "lines": [{"say": "Ya puedes entrar al Salón de las Lámparas. Ahí arde una lámpara por cada uno de los tuyos.", "at": "map:hall"}]
+      "lines": [
+        {"say": "Ya puedes entrar al Salón de las Lámparas. Ahí arde una lámpara por cada uno de los tuyos.", "at": "map:hall"}
+      ]
     },
     "salon.primera": {
       "title": "El Salón de las Lámparas",
@@ -203,19 +182,6 @@
         {"say": "Lo que decidas cambia la llama, la lealtad o tu trato con todos. Elige como cabeza de familia.", "at": "nav:menu"}
       ]
     },
-    "suceso.mercader": {
-      "title": "El mercader",
-      "kind": "whisper", "when": "merchant", "priority": 5,
-      "lines": [{"say": "Un mercader. Es la única forma de conseguir píldoras en este valle. Recuérdalo.", "at": ""}]
-    },
-    "avisos.primera": {
-      "title": "Los avisos",
-      "kind": "explain", "when": "enter:notices", "priority": 4,
-      "lines": [
-        {"say": "Aquí queda todo lo que pasó, aunque no estuvieras mirando.", "at": "notices"},
-        {"say": "Lo que espera una decisión va primero. Las líneas con «›» te llevan a donde hay que actuar.", "at": "notices"}
-      ]
-    },
     "historia.primera": {
       "title": "La historia",
       "kind": "explain", "when": "story_moment", "priority": 3,
@@ -223,19 +189,6 @@
         {"say": "Tu familia tiene algo que decirte. Está en Avisos, en Historia.", "at": "bar:notices"},
         {"say": "Ábrelo cuando quieras. La historia no se va: te espera.", "at": "bar:notices"}
       ]
-    },
-    "regreso.primero": {
-      "title": "Al volver",
-      "kind": "explain", "when": "return", "priority": 2,
-      "lines": [
-        {"say": "Volviste. Mientras no estabas, el valle siguió: tu gente cultivó y trabajó por ti.", "at": ""},
-        {"say": "Hasta {horas_fuera} horas cuentan. Más allá, el valle también descansa.", "at": ""}
-      ]
-    },
-    "porque.primero": {
-      "title": "Los botones apagados",
-      "kind": "whisper", "when": "why_not", "priority": 5,
-      "lines": [{"say": "Cuando algo esté apagado, tócalo igual. Siempre te diré qué falta.", "at": ""}]
     },
     "abre.tareas": {
       "title": "Mandar",
@@ -254,11 +207,6 @@
         {"say": "La guardia te acompaña ante los Shen. Enseñar acelera a quien va detrás. Cuidar el Salón, la lealtad.", "at": "sheet:tasks"},
         {"say": "Quien trabaja cultiva a la mitad. Esa es la balanza que tendrás que llevar siempre.", "at": "sheet:tasks"}
       ]
-    },
-    "familia.desobedece": {
-      "title": "Quien no obedece",
-      "kind": "whisper", "when": "elder_refuses", "priority": 5,
-      "lines": [{"say": "No te obedece. Todavía. Hay maneras de ganárselo; pronto podrás verlas.", "at": ""}]
     },
     "abre.edificios": {
       "title": "Mejorar el valle",

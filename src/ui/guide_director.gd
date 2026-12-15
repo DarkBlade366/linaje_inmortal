@@ -128,6 +128,18 @@ func leading() -> bool:
 	return _leading
 
 
+## While the opening leads, the building of the map a touch may open: the one
+## its line asks for ("map:<site>"), or "-" for none; "" when it does not lead.
+func asked_site() -> String:
+	if not _leading:
+		return ""
+	if not _id.is_empty() and _asks_something():
+		for one in _lesson.targets[_line].split("|"):
+			if one.begins_with("map:"):
+				return one.trim_prefix("map:")
+	return "-"
+
+
 ## Tells a lesson now, whatever waits (the menu asks to hear one again).
 func tell(id: String) -> void:
 	var told := book.lessons.lesson(id) if book != null else null
@@ -196,6 +208,10 @@ func _process(delta: float) -> void:
 			if _action_left <= 0.0:
 				_next_line()
 		return
+	# Between two lessons of the opening it keeps leading: a lesson of it
+	# waits and can be told now.
+	_lead(_can_speak() and _opening_waits())
+	mouse_filter = Control.MOUSE_FILTER_STOP if _leading else Control.MOUSE_FILTER_IGNORE
 	_wait -= delta
 	if _wait > 0.0 or not _can_speak():
 		return
@@ -294,6 +310,14 @@ func _end(heard: bool) -> void:
 		_lead(false)
 	queue_redraw()
 	lesson_ended.emit(id)
+
+
+func _opening_waits() -> bool:
+	for id in book.lessons.opening():
+		if book.state.lessons_waiting.has(id) and not book.was_heard(id) \
+				and (not fits.is_valid() or bool(fits.call(id))):
+			return true
+	return false
 
 
 func _lead(on: bool) -> void:

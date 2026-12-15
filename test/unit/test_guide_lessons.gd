@@ -41,7 +41,7 @@ func after_all() -> void:
 
 func test_the_file_reads_without_errors() -> void:
 	assert_eq(guide.errors, PackedStringArray())
-	assert_gt(guide.order.size(), 40)
+	assert_gt(guide.order.size(), 30)
 
 
 func test_every_line_fits_once_its_numbers_are_filled() -> void:
@@ -132,22 +132,42 @@ func test_a_new_game_starts_with_the_first_launch_and_its_chain() -> void:
 	book.done("inicio.arriba")
 	assert_eq(book.take(), "inicio.camino")
 	book.done("inicio.camino")
-	assert_eq(book.take(), "cultivo.pantalla", "the opening goes on into Cultivo")
-	book.done("cultivo.pantalla")
-	assert_eq(book.take(), "cultivo.guiado")
-	book.done("cultivo.guiado")
+	# The opening goes on through everything open at the start, one after
+	# the other, and ends with the notices.
+	for id: String in ["mapa.edificio", "cultivo.pantalla", "cultivo.guiado", "cultivo.detalles",
+			"mapa.lugares", "familia.lista", "familia.ficha", "familia.reconocer", "avisos.primera"]:
+		assert_eq(book.take(), id)
+		book.done(id)
 	assert_false(book.has_waiting())
 
 
 func test_the_opening_is_the_start_and_what_follows_on() -> void:
-	assert_eq(guide.opening(), ["inicio.valle", "inicio.arriba", "inicio.camino",
-			"cultivo.pantalla", "cultivo.guiado"] as Array[String])
+	assert_eq(guide.opening(), ["inicio.valle", "inicio.arriba", "inicio.camino", "mapa.edificio",
+			"cultivo.pantalla", "cultivo.guiado", "cultivo.detalles", "mapa.lugares",
+			"familia.lista", "familia.ficha", "familia.reconocer", "avisos.primera"] as Array[String])
+
+
+func test_after_the_opening_only_what_is_new_asks_or_tells_the_story_comes() -> void:
+	# Nothing comes with a first visit to what the opening showed, nor in
+	# passing (the tide, an insight, coming back, a dimmed button).
+	for when: String in ["enter:cultivation", "again:cultivation", "enter:family", "card:building",
+			"card:person", "places_menu", "enter:notices", "sheet", "stage_up", "insight",
+			"bottleneck", "tide_good", "tide_bad", "return", "why_not", "merchant", "elder_refuses"]:
+		assert_eq(guide.coming_with(when), [] as Array[String], when)
+	for id in guide.order:
+		var told := guide.lesson(id)
+		if guide.opening().has(id) or told.when == "chain":
+			continue
+		var newly := told.when.begins_with("open:") or told.when in ["enter:hall", "enter:storage",
+				"enter:valley", "hall_repaired", "task_grid", "tab:dealing", "pact_shown", "realm"]
+		var asks := told.priority == 2
+		assert_true(newly or asks or told.when in ["story_moment", "old_game"], id + " is new, asks or tells the story")
 
 
 func test_what_follows_a_heard_lesson_comes_before_the_rest() -> void:
 	book.happen("hall_repaired")  # priority 3, waiting first
 	book.done("inicio.camino")
-	assert_eq(book.take(), "cultivo.pantalla", "a lesson's 'then' goes first, though its priority is 4")
+	assert_eq(book.take(), "mapa.edificio", "a lesson's 'then' goes first")
 	assert_eq(book.take(), "salon.reparado")
 
 
@@ -163,18 +183,17 @@ func test_the_most_urgent_comes_first_and_equals_in_their_order() -> void:
 	book.happen("enter:storage")
 	book.happen("enter:hall")
 	book.happen("injury")
-	book.happen("insight")
-	assert_eq(book.waiting(), ["familia.curar", "almacen.primera", "salon.primera", "cultivo.iluminacion"] as Array[String])
+	book.happen("open:tasks")
+	assert_eq(book.waiting(), ["familia.curar", "abre.tareas", "almacen.primera", "salon.primera"] as Array[String])
 	assert_eq(book.take(), "familia.curar", "a decision before a first visit")
+	assert_eq(book.take(), "abre.tareas", "something opening before a first visit")
 	assert_eq(book.take(), "almacen.primera", "first come, first told")
 
 
 func test_a_chain_comes_before_anything_else_waiting() -> void:
 	book.happen("injury")
-	book.happen("sheet")
+	book.happen("enter:hall")
 	assert_eq(book.take(), "familia.curar")
-	book.done("familia.curar")
-	assert_eq(book.take(), "familia.ficha")
 	book.happen("event")
 	book.done("familia.ficha")
 	assert_eq(book.take(), "familia.reconocer", "the chain before the new decision")
@@ -183,7 +202,7 @@ func test_a_chain_comes_before_anything_else_waiting() -> void:
 
 func test_with_the_guide_off_only_what_asks_for_a_decision_comes() -> void:
 	book.happen("enter:hall")
-	book.happen("insight")
+	book.happen("open:tasks")
 	assert_false(book.has_waiting(true))
 	assert_eq(book.take(true), "")
 	book.happen("kin_asks")

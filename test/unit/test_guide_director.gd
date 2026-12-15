@@ -87,13 +87,25 @@ func test_with_nothing_to_point_at_it_floats_and_rings_nothing() -> void:
 	assert_eq(director.marked_rect(), Rect2())
 
 
+# A book of two lessons of its own, out of the opening: one, and its chain.
+func _own_book(kind := "explain") -> void:
+	guide = GuideLessons.from_dict({"lessons": {
+		"uno": {"title": "Uno", "kind": kind, "when": "enter:hall", "priority": 4, "then": "dos",
+			"lines": [{"say": "Una frase.", "at": ""}]},
+		"dos": {"title": "Dos", "kind": "explain", "when": "chain", "priority": 4,
+			"lines": [{"say": "Otra frase.", "at": ""}]}}})
+	book = GuideBook.new(guide, state)
+	director.book = book
+
+
 func test_a_skipped_lesson_is_heard_and_its_chain_still_comes() -> void:
-	director.tell("familia.ficha")
+	_own_book()
+	director.tell("uno")
 	director.skip_button.pressed.emit()
 	assert_eq(director.telling(), "")
-	assert_true(book.was_heard("familia.ficha"))
+	assert_true(book.was_heard("uno"))
 	_wait(0.01)
-	assert_eq(director.telling(), "familia.reconocer")
+	assert_eq(director.telling(), "dos")
 
 
 func test_it_leaves_room_between_lessons() -> void:
@@ -134,12 +146,13 @@ func test_a_line_that_asks_waits_for_the_players_own_touch() -> void:
 
 
 func test_a_whisper_goes_on_its_own_and_lets_the_game_be() -> void:
-	director.tell("cultivo.iluminacion")
+	_own_book("whisper")
+	director.tell("uno")
 	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_false(director.skip_button.visible)
 	director.spark._process(GuideSpark.line_seconds(director.line_text()) + 0.1)
 	assert_eq(director.telling(), "")
-	assert_true(book.was_heard("cultivo.iluminacion"))
+	assert_true(book.was_heard("uno"))
 
 
 func test_switched_off_only_a_decision_is_told() -> void:
@@ -186,13 +199,14 @@ func test_it_chimes_when_it_comes() -> void:
 # --- the opening leads ------------------------------------------------------------
 
 func test_a_target_of_two_points_at_the_first_on_screen() -> void:
-	boxes = {"map:meditation": Rect2(300, 600, 120, 80)}
-	director.tell("inicio.camino")
+	boxes = {"nav:menu": Rect2(600, 1160, 100, 100)}
+	director.tell("mapa.lugares")
 	_lift()
-	assert_eq(director.marked_rect(), boxes["map:meditation"], "the card is not up: the building")
-	boxes["card:button"] = Rect2(560, 1100, 100, 100)
+	_lift()
+	assert_eq(director.marked_rect(), boxes["nav:menu"], "folded: the disc")
+	boxes["nav:family"] = Rect2(560, 900, 140, 100)
 	director._process(0.01)
-	assert_eq(director.marked_rect(), boxes["card:button"], "the card opened: its button")
+	assert_eq(director.marked_rect(), boxes["nav:family"], "unfolded: Familia")
 
 
 func test_the_opening_leads_and_lets_through_only_what_it_asks() -> void:
@@ -205,15 +219,18 @@ func test_the_opening_leads_and_lets_through_only_what_it_asks() -> void:
 	assert_true(director._has_point(Vector2(100, 1200)), "any other is caught")
 	director._process(GuideDirector.ACTION_WAIT * 3.0)
 	assert_eq(director.line_index(), 1, "it waits for the player as long as it takes")
-	director.done("enter:cultivation")
-	assert_true(director.leading(), "still leading into Cultivo")
-	assert_true(book.waiting().has("cultivo.pantalla"))
+	assert_eq(director.asked_site(), "meditation", "on the map only that building answers")
+	director.done("card:building")
+	assert_true(book.waiting().has("mapa.edificio"))
+	director._process(0.01)
+	assert_true(director.leading(), "still leading, into the card")
 
 
 func test_a_lesson_out_of_the_opening_or_heard_again_does_not_lead() -> void:
 	boxes = {"cultivation:circuit": Rect2(100, 400, 500, 500)}
-	director.tell("familia.lista")
+	director.tell("salon.primera")
 	assert_false(director.leading())
+	assert_eq(director.asked_site(), "", "the map is free")
 	director.tell("cultivo.guiado")
 	assert_true(director.leading())
 	assert_false(director._has_point(Vector2(300, 600)))
@@ -235,13 +252,24 @@ func test_skipping_the_opening_skips_all_of_it() -> void:
 
 
 func test_the_opening_stops_leading_at_its_end() -> void:
-	boxes = {"cultivation:circuit": Rect2(100, 400, 500, 500)}
-	director.tell("cultivo.guiado")
-	director.done("circuit:touch")
-	director.done("circuit:lap")
+	director.tell("avisos.primera")
+	assert_true(director.leading())
+	assert_eq(director.asked_site(), "-", "reading: no building answers")
 	_lift()
 	_lift()
 	_lift()
 	assert_eq(director.telling(), "")
 	assert_false(director.leading())
-	assert_true(director._has_point(Vector2(300, 600)))
+	director._process(0.01)
+	assert_false(director.leading(), "nothing of it waits")
+	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
+func test_between_two_lessons_of_the_opening_it_still_holds_the_game() -> void:
+	book.happen("start")
+	director._process(0.01)
+	assert_true(director.leading(), "the opening waits: even before it speaks, the game waits")
+	assert_eq(director.mouse_filter, Control.MOUSE_FILTER_STOP)
+	speak = false
+	director._process(0.01)
+	assert_false(director.leading(), "under a panel it lets the panel be")

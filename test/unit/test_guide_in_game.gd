@@ -70,34 +70,106 @@ func test_the_chips_of_the_top_bar_are_found() -> void:
 	assert_eq(shell.guide_target("nothing:here"), Rect2())
 
 
-func test_a_first_visit_is_told_there_and_a_later_one_tells_more() -> void:
-	_close_panels()
-	shell.guide_book.done("inicio.valle")
-	shell.guide_book.done("inicio.arriba")
-	shell.guide_book.done("inicio.camino")
-	shell.nav.choose(GameShell.PLACE_CULTIVATION)
-	assert_true(shell.guide_book.waiting().has("cultivo.pantalla"))
-	shell.nav.choose(GameShell.PLACE_MAP)
-	shell.guide._process(30.0)
-	assert_eq(shell.guide.telling(), "", "the lesson of Cultivo waits for Cultivo")
-	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+# Tells what waits now, as the director would on its next frame.
+func _next() -> void:
+	shell.advance(0.001)
 	shell.guide._process(GuideDirector.SOON + 0.01)
+
+
+func _touches(count: int) -> void:
+	for i in count:
+		shell.guide.touch()
+
+
+func test_the_opening_walks_through_everything_open_at_the_start() -> void:
+	_close_panels()
+	shell.guide._process(GuideDirector.FIRST_WAIT + 0.1)
+	assert_eq(shell.guide.telling(), "inicio.valle")
+	_touches(3)
+	_next()
+	assert_eq(shell.guide.telling(), "inicio.arriba")
+	_touches(5)
+	_next()
+	assert_eq(shell.guide.telling(), "inicio.camino")
+	_touches(1)
+	assert_eq(shell.guide.asked_site(), "meditation")
+	shell.map.show_card("meditation")
+	_next()
+	assert_eq(shell.guide.telling(), "mapa.edificio", "the card, once opened")
+	_touches(2)
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	_next()
 	assert_eq(shell.guide.telling(), "cultivo.pantalla")
-	shell.guide.skip()
-	shell.guide.skip()
+	_touches(3)
+	_next()
+	assert_eq(shell.guide.telling(), "cultivo.guiado")
+	shell.cultivation.tap_point(0)
+	shell.cultivation.guide_happened.emit("circuit:lap")
+	_touches(3)
+	_next()
+	assert_eq(shell.guide.telling(), "cultivo.detalles")
+	_touches(4)
+	_next()
+	assert_eq(shell.guide.telling(), "mapa.lugares")
+	_touches(2)
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	_next()
+	assert_eq(shell.guide.telling(), "familia.lista")
+	_touches(2)
+	shell.show_member(app.game.state.family[0].id)
+	_next()
+	assert_eq(shell.guide.telling(), "familia.ficha", "the sheet, once one is opened")
+	_touches(5)
+	_next()
+	assert_eq(shell.guide.telling(), "familia.reconocer")
+	_touches(3)
+	_next()
+	assert_eq(shell.guide.telling(), "avisos.primera")
+	assert_true(shell.guide.leading())
+	_touches(3)
+	_next()
+	assert_eq(shell.guide.telling(), "", "that is all")
+	assert_false(shell.guide.leading())
+	for id in shell.guide_book.lessons.opening():
+		assert_true(shell.guide_book.was_heard(id), id)
 	shell.nav.choose(GameShell.PLACE_MAP)
 	shell.nav.choose(GameShell.PLACE_CULTIVATION)
-	assert_true(shell.guide_book.waiting().has("cultivo.detalles"), "the second visit")
+	shell.guide._process(30.0)
+	assert_eq(shell.guide.telling(), "", "nothing more on later visits")
+
+
+func test_while_it_leads_a_touch_on_the_map_opens_only_the_building_it_asks_for() -> void:
+	_close_panels()
+	assert_eq(shell.map.lead_site.call(), "", "before it leads, the map is free")
+	shell.guide._process(GuideDirector.FIRST_WAIT + 0.1)
+	assert_eq(shell.map.lead_site.call(), "-", "while it reads, no building nor person answers")
+	shell.guide.tell("inicio.camino")
+	shell.guide.touch()
+	assert_eq(shell.map.lead_site.call(), "meditation")
+
+
+func test_a_lesson_of_the_opening_waits_for_its_place_and_frees_the_game_meanwhile() -> void:
+	_close_panels()
+	for id: String in ["inicio.valle", "inicio.arriba", "inicio.camino", "mapa.edificio",
+			"cultivo.pantalla", "cultivo.guiado", "cultivo.detalles", "mapa.lugares"]:
+		shell.guide_book.done(id)
+	assert_true(shell.guide_book.waiting().has("familia.lista"))
+	shell.guide._process(30.0)
+	assert_eq(shell.guide.telling(), "", "on the map, the list's lesson waits (a game closed halfway)")
+	assert_false(shell.guide.leading(), "and the game is free meanwhile")
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	_next()
+	assert_eq(shell.guide.telling(), "familia.lista")
 
 
 func test_entering_cultivo_answers_the_spark_that_asked_for_it() -> void:
 	_close_panels()
-	shell.guide.tell("inicio.camino")
-	shell.guide.touch()
-	assert_eq(shell.guide.line_index(), 1)
+	shell.guide.tell("mapa.edificio")
+	_touches(2)
+	assert_eq(shell.guide.line_index(), 2)
 	shell.nav.choose(GameShell.PLACE_CULTIVATION)
 	assert_eq(shell.guide.telling(), "", "it asked to go there, and the player went")
-	assert_true(shell.guide_book.was_heard("inicio.camino"))
+	assert_true(shell.guide_book.was_heard("mapa.edificio"))
 
 
 func test_what_opens_brings_its_lesson() -> void:
@@ -130,7 +202,7 @@ func test_with_no_guide_it_stays_silent() -> void:
 
 func _hear_start() -> void:
 	_close_panels()
-	for id: String in ["inicio.valle", "inicio.arriba", "inicio.camino"]:
+	for id in shell.guide_book.lessons.opening():
 		shell.guide_book.done(id)
 
 
@@ -155,11 +227,15 @@ func test_the_guided_cultivation_waits_for_the_first_touch_and_a_lap() -> void:
 	assert_eq(shell.guide.line_index(), 2, "a lap done")
 
 
-func test_rising_a_stage_brings_its_whisper() -> void:
+func test_rising_a_stage_brings_only_what_it_opens() -> void:
 	_hear_start()
 	app.game.state.character.qi = 1_000_000.0
 	shell.advance(0.001)
-	assert_true(shell.guide_book.waiting().has("cultivo.etapa"))
+	assert_gt(app.game.state.character.stage, 1)
+	for id in shell.guide_book.waiting():
+		var told := shell.guide_book.lessons.lesson(id)
+		assert_true(told.when.begins_with("open:") or told.priority == 2 or told.when == "story_moment",
+				id + ": what opens, what asks for a decision or the story")
 
 
 func test_an_injury_brings_the_lesson_of_healing_once() -> void:
@@ -217,59 +293,30 @@ func test_the_places_give_what_their_lessons_point_at() -> void:
 	assert_true(shell.guide_target("valley:tabs").has_area())
 
 
-func test_opening_a_sheet_tells_of_it_and_then_of_recognising() -> void:
-	_hear_start()
-	shell.show_member(app.game.state.family[0].id)
-	shell.advance(0.001)
-	assert_true(shell.guide_book.waiting().has("familia.ficha"))
-	shell.guide._process(GuideDirector.SOON + 0.01)
-	assert_eq(shell.guide.telling(), "familia.ficha", "told at once, over the sheet")
-	shell.guide.skip()
-	shell.guide._process(0.01)
-	assert_eq(shell.guide.telling(), "familia.reconocer")
-
-
-func test_a_lesson_of_the_sheet_waits_while_the_sheet_is_closed() -> void:
+func test_after_the_opening_a_sheet_a_card_the_notices_or_a_dimmed_button_bring_nothing() -> void:
 	_hear_start()
 	shell.show_member(app.game.state.family[0].id)
 	shell.advance(0.001)
 	shell.family.close_member()
-	shell.guide._process(30.0)
-	assert_eq(shell.guide.telling(), "familia.lista", "the list's own lesson, now that the list shows")
-	shell.guide.skip()
-	shell.guide._process(30.0)
-	assert_eq(shell.guide.telling(), "", "the sheet's waits for a sheet")
-	assert_true(shell.guide_book.waiting().has("familia.ficha"))
-
-
-func test_the_list_of_notices_has_its_lesson_over_it_and_nothing_else() -> void:
-	_hear_start()
-	app.game.state.character.stage = 2
+	shell.map.show_card("storehouse")
 	shell.advance(0.001)
-	_close_panels()
-	app.game.event_dice = FixedDice.new()
-	app.game.force_event("beast")
-	shell.advance(0.001)
-	for id: String in shell.guide_book.waiting():
-		shell.guide_book.done(id)
-	shell.guide_book.happen("enter:hall")
+	shell.map.close_card()
 	shell.open_notices()
 	shell.advance(0.001)
-	shell.guide._process(GuideDirector.FIRST_WAIT + 0.1)
-	assert_eq(shell.guide.telling(), "avisos.primera")
-	for frame in 3:
-		await get_tree().process_frame
-	assert_true(shell.guide_target("notices").has_area())
-	assert_gt(shell.guide.get_index(), shell.notice_board.get_index(), "the spark speaks over the list")
-
-
-func test_a_dimmed_button_touched_brings_its_whisper() -> void:
-	_hear_start()
 	WhyNot.tell(shell, "Faltan piedras: tienes 1 de 5.")
-	assert_true(shell.guide_book.waiting().has("porque.primero"))
+	assert_eq(shell.guide_book.waiting(), [] as Array[String])
+	assert_gt(shell.guide.get_index(), shell.notice_board.get_index(), "the spark would speak over the list")
 
 
-func test_an_event_brings_its_lesson_and_the_merchant_his() -> void:
+func test_the_parts_of_the_notices_and_the_places_disc_are_found() -> void:
+	_hear_start()
+	assert_eq(shell.guide_target("nav:family"), Rect2(), "folded: Familia does not show")
+	shell.nav.set_unfolded(true)
+	await get_tree().process_frame
+	assert_true(shell.guide_target("nav:family").has_area())
+
+
+func test_an_event_brings_its_lesson() -> void:
 	_hear_start()
 	app.game.state.character.stage = 2
 	shell.advance(0.001)
@@ -278,7 +325,6 @@ func test_an_event_brings_its_lesson_and_the_merchant_his() -> void:
 	assert_true(app.game.force_event("merchant"))
 	shell.advance(0.001)
 	assert_true(shell.guide_book.waiting().has("suceso.primero"))
-	assert_true(shell.guide_book.waiting().has("suceso.mercader"))
 
 
 func test_a_repaired_hall_is_told() -> void:
@@ -296,6 +342,11 @@ func test_the_menu_offers_the_lessons_heard_and_the_switch() -> void:
 	assert_true(app.panel.press_text("Lo que dijo la chispa"))
 	assert_true(app.panel.is_open())
 	assert_eq(app.panel.title_text(), "Lo que dijo la chispa")
+	var valley := 0
+	for id in shell.guide_book.heard():
+		if App.lesson_group(id) == "El valle":
+			valley += 1
+	assert_true(app.panel.press_text("El valle (%d)" % valley), "the whole opening heard: by groups")
 	assert_true(app.panel.press_text("El primer paso"), "each heard by its title")
 	assert_eq(shell.guide.telling(), "inicio.camino", "told again")
 	assert_eq(shell.nav.current(), GameShell.PLACE_MAP, "where it points: the map")
@@ -353,7 +404,11 @@ func test_many_lessons_heard_go_by_groups_that_fit_the_screen() -> void:
 		assert_true(known, "%s has a group of its own" % id)
 	app.open_lessons()
 	assert_eq(app.panel.body_text(), "Elige de qué parte del juego.")
-	assert_true(app.panel.press_text("La familia (11)"))
+	var family := 0
+	for id in shell.guide_book.lessons.order:
+		if App.lesson_group(id) == "La familia":
+			family += 1
+	assert_true(app.panel.press_text("La familia (%d)" % family))
 	assert_true(app.panel.press_text("Reconocer"))
 	assert_eq(shell.guide.telling(), "familia.reconocer")
 
@@ -378,10 +433,11 @@ func test_the_opening_goes_on_into_cultivo_before_anything_else() -> void:
 	shell.guide_book.done("inicio.valle")
 	shell.guide_book.done("inicio.arriba")
 	shell.guide_book.happen("hall_repaired")
-	shell.guide.tell("inicio.camino")
-	shell.guide.touch()
+	shell.guide.tell("mapa.edificio")
+	_touches(2)
 	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	shell.guide._process(0.0)
 	assert_true(shell.guide.leading(), "between its lessons it still leads")
 	assert_true(app.corner_button.disabled)
 	shell.guide._process(0.01)
-	assert_eq(shell.guide.telling(), "cultivo.pantalla")
+	assert_eq(shell.guide.telling(), "cultivo.pantalla", "before the repaired hall")

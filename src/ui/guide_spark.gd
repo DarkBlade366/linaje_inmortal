@@ -32,7 +32,7 @@ const LINE_WIDTH := 420.0
 const LINE_GAP := 46.0
 const EDGE := 16.0
 const LINE_FONT_SIZE := 26
-const GLASS := Color(0.05, 0.05, 0.07, 0.62)
+const GLASS := Color(0.05, 0.05, 0.07, 0.88)
 const SHADER := preload("res://src/ui/guide_spark.gdshader")
 
 var stage: SubViewport

@@ -195,7 +195,7 @@ func _on_corner_pressed() -> void:
 const LESSONS_AT_ONCE := 8
 ## The groups of lessons in the menu, by how their ids start.
 const LESSON_GROUPS := {
-	"El valle": ["inicio.", "mapa.", "avisos.", "historia.", "regreso.", "porque.", "vuelta."],
+	"El valle": ["inicio.", "mapa.", "avisos.", "historia.", "vuelta."],
 	"Cultivo y rupturas": ["cultivo.", "abre.banos", "abre.preparacion", "abre.ruptura", "ruptura.", "reino."],
 	"La familia": ["familia.", "abre.tareas", "abre.mayores", "trato.", "abre.informe"],
 	"Salón y Almacén": ["salon.", "abre.salon", "almacen."],
