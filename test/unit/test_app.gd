@@ -202,6 +202,19 @@ func test_guided_cultivation_is_there_from_the_start() -> void:
 	assert_true(screen.runner.is_running())
 
 
+func test_one_huge_frame_counts_no_more_than_a_second() -> void:
+	_begin_game()
+	app.panel.press()
+	var qi := app.game.state.character.qi
+	var one_second := app.game.state.character.qi
+	app.shell._process(1.0)
+	one_second = app.game.state.character.qi - qi
+	qi = app.game.state.character.qi
+	app.shell._process(3600.0)
+	assert_almost_eq(app.game.state.character.qi - qi, one_second, 0.0001,
+			"coming back from the background is counted by the return, not by the frame")
+
+
 func test_the_hall_opens_at_the_second_stage() -> void:
 	_begin_game()
 	app.panel.press()

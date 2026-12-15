@@ -446,8 +446,14 @@ func _build_family_places() -> void:
 		hall.visible = false
 
 
+## The longest a single frame may count. A phone coming back from the
+## background can hand over one huge frame; the time away is counted by the
+## return (with its cap and its summary), never a second time here.
+const LONGEST_FRAME := 1.0
+
+
 func _process(delta: float) -> void:
-	advance(delta)
+	advance(minf(delta, LONGEST_FRAME))
 
 
 # A first visit to a place brings its lesson; a later one, the lesson kept
