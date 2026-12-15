@@ -7,9 +7,15 @@ extends Control
 ## not press what is underneath), "Saltar ›" ends the lesson. A line that asks
 ## the player to do something waits for it without catching touches. A
 ## whisper is a single line that goes on its own. Time keeps passing.
+##
+## The opening (GuideLessons.opening) leads: while it is told the player can
+## only touch what a line asks for, inside its ring; everything else waits
+## until it ends, and "Saltar ›" skips the whole of it.
 
 signal lesson_started(id: String)
 signal lesson_ended(id: String)
+## The opening began or ended leading the game (see leading()).
+signal leading_changed(on: bool)
 
 ## Free time left between two lessons that do not follow one another.
 const GAP_SECONDS := 20.0
@@ -57,6 +63,7 @@ var _line := -1
 var _wait := FIRST_WAIT
 var _action_left := 0.0
 var _veil := false
+var _leading := false
 
 
 func _init() -> void:
@@ -116,6 +123,11 @@ func veiled() -> bool:
 	return _veil
 
 
+## Whether the opening is being told: nothing but what it asks can be touched.
+func leading() -> bool:
+	return _leading
+
+
 ## Tells a lesson now, whatever waits (the menu asks to hear one again).
 func tell(id: String) -> void:
 	var told := book.lessons.lesson(id) if book != null else null
@@ -126,6 +138,8 @@ func tell(id: String) -> void:
 	_id = id
 	_lesson = told
 	_veil = id == "inicio.valle"
+	# Heard again from the menu, it does not lead: the player asked for it.
+	_lead(book.lessons.opening().has(id) and not book.was_heard(id))
 	book.state.lessons_waiting.erase(id)
 	lesson_started.emit(id)
 	SoundBoard.cue("spark_chime")
@@ -155,10 +169,17 @@ func soon() -> void:
 		_wait = minf(_wait, SOON)
 
 
-## Ends the lesson at once; it is taken as heard.
+## Ends the lesson at once; it is taken as heard. In the opening, the rest
+## of it is skipped too.
 func skip() -> void:
-	if not _id.is_empty():
-		_end(true)
+	if _id.is_empty():
+		return
+	if _leading:
+		for id in book.lessons.opening():
+			if id != _id and not book.was_heard(id):
+				book.done(id)
+	_end(true)
+	_lead(false)
 
 
 func _process(delta: float) -> void:
@@ -168,7 +189,9 @@ func _process(delta: float) -> void:
 		_follow()
 		_place_skip()
 		queue_redraw()
-		if _asks_something():
+		# In the opening, a line that asks waits for the player as long as
+		# what it asks for is on screen.
+		if _asks_something() and not (_leading and mark.visible):
 			_action_left -= delta
 			if _action_left <= 0.0:
 				_next_line()
@@ -192,6 +215,14 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	if lifted:
 		touch()
+
+
+# While the opening leads, a line that asks for something lets through only
+# the touches inside its ring; every other touch is caught here.
+func _has_point(point: Vector2) -> bool:
+	if _leading and not _id.is_empty() and _asks_something() and mark.visible:
+		return not mark.target.grow(GuideMark.GROW).has_point(point)
+	return Rect2(Vector2.ZERO, size).has_point(point)
 
 
 func _draw() -> void:
@@ -226,8 +257,10 @@ func _next_line() -> void:
 	spark.say(words, -1.0 if whisper else INF)
 	_action_left = ACTION_WAIT
 	# A line read at ease catches the touch that moves it on; one that asks
-	# for something, or a whisper, leaves the game to the player.
-	mouse_filter = Control.MOUSE_FILTER_IGNORE if whisper or _asks_something() else Control.MOUSE_FILTER_STOP
+	# for something, or a whisper, leaves the game to the player, but for
+	# the opening, which lets through only what its line asks for.
+	var free := whisper or (_asks_something() and not _leading)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if free else Control.MOUSE_FILTER_STOP
 	skip_button.visible = not whisper
 	_place_skip()
 	queue_redraw()
@@ -256,8 +289,17 @@ func _end(heard: bool) -> void:
 	skip_button.visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wait = 0.0 if chained and heard else GAP_SECONDS
+	# The opening keeps leading until its last lesson is heard.
+	if _leading and not (chained and heard and book.lessons.opening().has(book.lessons.lesson(id).then)):
+		_lead(false)
 	queue_redraw()
 	lesson_ended.emit(id)
+
+
+func _lead(on: bool) -> void:
+	if _leading != on:
+		_leading = on
+		leading_changed.emit(on)
 
 
 # Flies to what the line is about and rings it; with nothing to point at, the
@@ -291,11 +333,15 @@ func _follow() -> void:
 		spark.place_at(_beside(rect))
 
 
+# "a|b": the first of them that is on screen.
 func _find(target: String) -> Rect2:
 	if target.is_empty() or not finder.is_valid():
 		return Rect2()
-	var found: Variant = finder.call(target)
-	return found if found is Rect2 else Rect2()
+	for one in target.split("|"):
+		var found: Variant = finder.call(one)
+		if found is Rect2 and (found as Rect2).has_area():
+			return found
+	return Rect2()
 
 
 func _beside(rect: Rect2) -> Vector2:

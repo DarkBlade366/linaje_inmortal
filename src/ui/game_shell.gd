@@ -400,6 +400,8 @@ func show_map() -> void:
 ## a window or a page of the story, or on the map, it does nothing: those
 ## close by their own buttons. Says whether it stepped back.
 func go_back() -> bool:
+	if guide != null and guide.leading():
+		return false
 	if _panel.is_open() or not _telling.is_empty() or path_sheet.visible or notice_board.visible:
 		return false
 	if other_cover.is_valid() and bool(other_cover.call()):

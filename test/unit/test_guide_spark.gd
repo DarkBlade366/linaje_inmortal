@@ -131,29 +131,15 @@ func _inside(place: Vector2, box: Vector2) -> bool:
 			and place.y + box.y <= ROOM.y - GuideSpark.EDGE + 0.01
 
 
-func test_the_line_goes_right_of_the_spark_when_there_is_room() -> void:
+func test_the_line_goes_under_the_spark_centred() -> void:
 	var box := Vector2(300, 60)
-	var place := GuideSpark.line_place(Vector2(100, 500), box, ROOM)
-	assert_gt(place.x, 100.0)
+	var place := GuideSpark.line_place(Vector2(360, 500), box, ROOM)
+	assert_gt(place.y, 500.0)
+	assert_almost_eq(place.x + box.x * 0.5, 360.0, 0.01)
 	assert_true(_inside(place, box))
 
 
-func test_the_line_goes_left_near_the_right_edge() -> void:
-	var box := Vector2(300, 60)
-	var place := GuideSpark.line_place(Vector2(650, 500), box, ROOM)
-	assert_lt(place.x + box.x, 650.0)
-	assert_true(_inside(place, box))
-
-
-func test_a_wide_line_goes_under_a_spark_in_the_middle() -> void:
-	var box := Vector2(450, 110)
-	var place := GuideSpark.line_place(Vector2(360, 560), box, ROOM)
-	assert_gt(place.y, 560.0)
-	assert_false(_covers(Vector2(360, 560), place, box))
-	assert_true(_inside(place, box))
-
-
-func test_a_wide_line_goes_above_a_spark_at_the_bottom() -> void:
+func test_the_line_goes_above_a_spark_at_the_bottom() -> void:
 	var box := Vector2(450, 110)
 	var place := GuideSpark.line_place(Vector2(360, 1230), box, ROOM)
 	assert_lt(place.y + box.y, 1230.0)
@@ -161,13 +147,42 @@ func test_a_wide_line_goes_above_a_spark_at_the_bottom() -> void:
 	assert_true(_inside(place, box))
 
 
-func test_the_line_never_covers_the_spark_anywhere() -> void:
+func test_the_line_is_never_beside_the_spark_and_never_covers_it() -> void:
 	var box := Vector2(420, 110)
 	for x in [20.0, 200.0, 360.0, 520.0, 700.0]:
 		for y in [20.0, 300.0, 640.0, 1000.0, 1260.0]:
 			var place := GuideSpark.line_place(Vector2(x, y), box, ROOM)
 			assert_false(_covers(Vector2(x, y), place, box), "spark at %s, %s" % [x, y])
 			assert_true(_inside(place, box), "inside for a spark at %s, %s" % [x, y])
+			assert_true(place.x <= x and x <= place.x + box.x, "over or under it at %s, %s" % [x, y])
+
+
+func test_the_line_waits_for_the_spark_to_land() -> void:
+	spark.place_at(Vector2(100, 300))
+	spark.fly_to(Vector2(500, 900), 0.5)
+	spark.say("Una frase.", INF)
+	await get_tree().process_frame
+	spark._process(0.2)
+	assert_eq(spark.line_box.modulate.a, 0.0, "not while it flies")
+	spark._process(0.4)
+	await get_tree().process_frame
+	spark._process(0.3)
+	assert_false(spark.flying)
+	assert_gt(spark.line_box.modulate.a, 0.0, "once it landed")
+	assert_gt(spark.line_box.position.y, 900.0, "under it, where it landed")
+
+
+func test_the_line_keeps_its_side_while_the_spark_moves() -> void:
+	spark.keep_clear = Rect2(300, 1000, 120, 80)
+	spark.place_at(Vector2(360, 900))
+	spark.say("Una frase algo más larga que la anterior.", INF)
+	await get_tree().process_frame
+	spark._process(0.1)
+	assert_lt(spark.line_box.position.y, 900.0, "above: under it lies what it speaks of")
+	spark.keep_clear = Rect2()
+	spark.place_at(Vector2(360, 700))
+	spark._process(0.1)
+	assert_lt(spark.line_box.position.y, 700.0, "it stays above, it does not jump under")
 
 
 func test_the_line_keeps_off_what_the_spark_speaks_of() -> void:

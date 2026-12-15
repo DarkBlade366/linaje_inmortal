@@ -514,12 +514,16 @@ func _show_shell() -> void:
 	# The menu's button lies under the notices' veil like the rest: dimmed,
 	# not answering, until the notices are left.
 	var dim_corner := func() -> void:
-		var covered := shell.notice_board.visible or shell.path_sheet.visible
+		var covered := shell.notice_board.visible or shell.path_sheet.visible \
+				or (shell.guide != null and shell.guide.leading())
 		corner_button.disabled = covered
 		corner_button.release_focus()
 		corner_button.modulate = Color(1, 1, 1, 0.35) if covered else Color.WHITE
 	shell.notice_board.visibility_changed.connect(dim_corner)
 	shell.path_sheet.visibility_changed.connect(dim_corner)
+	# While the guide spark leads the opening, the menu waits too.
+	shell.guide.leading_changed.connect(func(_on: bool) -> void: dim_corner.call())
+	dim_corner.call()
 	shell.nav.place_chosen.connect(func(id: String) -> void: slots.remember_place(playing, id))
 	# The pulse waits under the settings window as under any panel.
 	shell.cultivation.other_cover = sound_panel.is_open

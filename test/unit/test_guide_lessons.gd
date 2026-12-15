@@ -132,7 +132,23 @@ func test_a_new_game_starts_with_the_first_launch_and_its_chain() -> void:
 	book.done("inicio.arriba")
 	assert_eq(book.take(), "inicio.camino")
 	book.done("inicio.camino")
+	assert_eq(book.take(), "cultivo.pantalla", "the opening goes on into Cultivo")
+	book.done("cultivo.pantalla")
+	assert_eq(book.take(), "cultivo.guiado")
+	book.done("cultivo.guiado")
 	assert_false(book.has_waiting())
+
+
+func test_the_opening_is_the_start_and_what_follows_on() -> void:
+	assert_eq(guide.opening(), ["inicio.valle", "inicio.arriba", "inicio.camino",
+			"cultivo.pantalla", "cultivo.guiado"] as Array[String])
+
+
+func test_what_follows_a_heard_lesson_comes_before_the_rest() -> void:
+	book.happen("hall_repaired")  # priority 3, waiting first
+	book.done("inicio.camino")
+	assert_eq(book.take(), "cultivo.pantalla", "a lesson's 'then' goes first, though its priority is 4")
+	assert_eq(book.take(), "salon.reparado")
 
 
 func test_a_lesson_heard_or_waiting_does_not_come_again() -> void:

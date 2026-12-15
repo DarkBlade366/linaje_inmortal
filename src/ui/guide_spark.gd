@@ -1,11 +1,13 @@
 class_name GuideSpark
 extends Control
 ## The guide spark: the faint spark that leapt from the old lamp into the
-## player's, and speaks. A small living flame in 3D, white at the heart and
-## gold, with a soft halo, shedding motes behind it as it flies; it floats over
+## player's, and speaks. A small living flame in 3D, pale at the heart, orange
+## and red at its rim (it must read over a bright sky), with a soft halo, shedding motes behind it as it flies; it floats over
 ## whatever is on screen, the story's pictures or the map, and never takes a
 ## touch. It has no face and no name: it speaks in short lines, in italics,
-## beside it, and burns brighter while it does.
+## under it or above it, and burns brighter while it does. A line waits for
+## the spark to land before it shows, and keeps its side while it is said:
+## it never jumps from one side of the spark to the other.
 
 signal arrived
 signal hushed
@@ -27,7 +29,7 @@ const LINE_BASE := 1.6
 const LINE_PER_LETTER := 0.055
 ## The line's box: how wide at most and how far from the spark.
 const LINE_WIDTH := 420.0
-const LINE_GAP := 34.0
+const LINE_GAP := 46.0
 const EDGE := 16.0
 const LINE_FONT_SIZE := 26
 const GLASS := Color(0.05, 0.05, 0.07, 0.62)
@@ -60,6 +62,9 @@ var _from: Vector2
 var _to: Vector2
 var _flight: float = 0.0
 var _flight_seconds: float = 1.0
+# The side the line keeps, chosen when it first shows (under, or above).
+var _below := true
+var _side_chosen := false
 
 
 func _init() -> void:
@@ -82,6 +87,9 @@ func fly_to(where: Vector2, seconds: float = 1.0) -> void:
 	_flight = 0.0
 	_flight_seconds = maxf(seconds, 0.01)
 	flying = true
+	# A line said meanwhile waits for it to land, and chooses its side there.
+	_side_chosen = false
+	line_box.modulate.a = 0.0
 
 
 ## Says a line beside the spark. It stays a while, longer the longer it is;
@@ -93,8 +101,9 @@ func say(text: String, seconds: float = -1.0) -> void:
 	speaking = true
 	_fit_line()
 	_line_left = seconds if seconds > 0.0 else line_seconds(text)
-	# INF: the line stays until hush() (a touch moves it on).
-	_place_line()
+	# INF: the line stays until hush() (a touch moves it on). Its side is
+	# chosen on the next frame, once its words have taken their size.
+	_side_chosen = false
 
 
 ## How long a line stays on its own: longer the longer it is.
@@ -134,9 +143,12 @@ func _process(delta: float) -> void:
 	_shine(brightness)
 	_put_spark()
 	if speaking:
+		_place_line()
+		# The line shows, and its time runs, once the spark has landed.
+		if flying:
+			return
 		_line_left -= delta
 		line_box.modulate.a = minf(line_box.modulate.a + delta * 4.0, 1.0)
-		_place_line()
 		if _line_left <= 0.0:
 			hush()
 
@@ -158,51 +170,52 @@ func _shine(amount: float) -> void:
 	halo.scale = Vector3.ONE * (0.8 + amount * 0.2)
 
 
-## Keeps the line beside the spark, inside the screen and never over it: to
-## its right, else its left, else under it, else above.
 # The spark's own little world can be drawn: a camera in it and some room.
 func _can_project() -> bool:
 	return camera != null and camera.is_inside_tree() and stage.size.x > 0 and stage.size.y > 0
 
 
+# Keeps the line on its side of the spark (its steady point, not the bob,
+# so the words stand still), choosing that side when the line first shows.
 func _place_line() -> void:
-	var at := drawn_point()
+	var at := point
 	line_box.reset_size()
 	var box := line_box.get_combined_minimum_size()
-	line_box.position = line_place_clear(at, box, _room(), keep_clear)
+	if flying:
+		line_box.modulate.a = 0.0
+		return
+	if not _side_chosen:
+		_below = line_place_clear(at, box, _room(), keep_clear).y >= at.y
+		_side_chosen = true
+	line_box.position = line_on_side(at, box, _room(), _below)
 
 
-## Where a line of the given size goes for a spark at a point, in a room.
+## Where a line of the given size goes for a spark at a point, in a room:
+## centred under it, or above it when there is no room under it. Never
+## beside it, so it reads the same wherever the spark goes.
 static func line_place(at: Vector2, box: Vector2, room: Vector2) -> Vector2:
-	var middle := clampf(at.y - box.y * 0.5, EDGE, maxf(room.y - EDGE - box.y, EDGE))
-	if at.x + LINE_GAP + box.x <= room.x - EDGE:
-		return Vector2(at.x + LINE_GAP, middle)
-	if at.x - LINE_GAP - box.x >= EDGE:
-		return Vector2(at.x - LINE_GAP - box.x, middle)
-	var x := clampf(at.x - box.x * 0.5, EDGE, maxf(room.x - EDGE - box.x, EDGE))
-	if at.y + LINE_GAP + box.y <= room.y - EDGE:
-		return Vector2(x, at.y + LINE_GAP)
-	return Vector2(x, maxf(at.y - LINE_GAP - box.y, EDGE))
+	return line_on_side(at, box, room, at.y + LINE_GAP + box.y <= room.y - EDGE)
 
 
 ## As [method line_place], but the line also stays off [param clear] (what
-## the spark speaks of): the first of right, left, below and above that
-## fits the screen and leaves it uncovered; if none does, as line_place.
+## the spark speaks of): under the spark, or above it when under would cover
+## it or leave the screen.
 static func line_place_clear(at: Vector2, box: Vector2, room: Vector2, clear: Rect2) -> Vector2:
 	if not clear.has_area():
 		return line_place(at, box, room)
-	var middle := clampf(at.y - box.y * 0.5, EDGE, maxf(room.y - EDGE - box.y, EDGE))
-	var x := clampf(at.x - box.x * 0.5, EDGE, maxf(room.x - EDGE - box.x, EDGE))
-	var tries: Array[Vector2] = [
-		Vector2(at.x + LINE_GAP, middle), Vector2(at.x - LINE_GAP - box.x, middle),
-		Vector2(x, at.y + LINE_GAP), Vector2(x, at.y - LINE_GAP - box.y),
-	]
 	var screen := Rect2(Vector2(EDGE, EDGE), room - Vector2(EDGE, EDGE) * 2.0)
-	for place in tries:
-		var spot := Rect2(place, box)
+	for below: bool in [true, false]:
+		var spot := Rect2(line_on_side(at, box, room, below), box)
 		if screen.encloses(spot) and not spot.intersects(clear):
-			return place
+			return spot.position
 	return line_place(at, box, room)
+
+
+## The line centred on the spark, under it or above it, inside the screen.
+static func line_on_side(at: Vector2, box: Vector2, room: Vector2, below: bool) -> Vector2:
+	var x := clampf(at.x - box.x * 0.5, EDGE, maxf(room.x - EDGE - box.x, EDGE))
+	var y := at.y + LINE_GAP if below else at.y - LINE_GAP - box.y
+	return Vector2(x, clampf(y, EDGE, maxf(room.y - EDGE - box.y, EDGE)))
 
 
 func _room() -> Vector2:
@@ -265,8 +278,8 @@ func _build() -> void:
 	motes.scale_amount_min = 0.6
 	motes.scale_amount_max = 1.3
 	var fade := Gradient.new()
-	fade.set_color(0, Color(1.0, 0.93, 0.7, 1.0))
-	fade.set_color(1, Color(1.0, 0.5, 0.15, 0.0))
+	fade.set_color(0, Color(1.0, 0.78, 0.5, 1.0))
+	fade.set_color(1, Color(0.95, 0.25, 0.08, 0.0))
 	motes.color_ramp = fade
 	spark.add_child(motes)
 

@@ -260,8 +260,10 @@ func _build() -> void:
 	close_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	close_button.offset_left = -84
 	close_button.offset_right = -16
-	close_button.offset_top = 12
-	close_button.offset_bottom = 80
+	# Under the top bar, clear of the message and menu buttons that stay
+	# above everything (they hid it there before).
+	close_button.offset_top = 78
+	close_button.offset_bottom = 146
 	Style.make_plain(close_button)
 	close_button.pressed.connect(close)
 	add_child(close_button)

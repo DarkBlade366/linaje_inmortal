@@ -141,10 +141,21 @@ func _first(urgent_only: bool, fits: Callable = Callable()) -> String:
 			continue
 		if fits.is_valid() and not bool(fits.call(id)):
 			continue
-		if best.is_empty() or (told.when == "chain" and lessons.lesson(best).when != "chain") \
-				or (lessons.lesson(best).when != "chain" and told.priority < lessons.lesson(best).priority):
+		if best.is_empty() or (_chained(id) and not _chained(best)) \
+				or (not _chained(best) and told.priority < lessons.lesson(best).priority):
 			best = id
 	return best
+
+
+# A chain's lesson, or one that comes right after a lesson heard ("then"):
+# it goes before the rest.
+func _chained(id: String) -> bool:
+	if lessons.lesson(id).when == "chain":
+		return true
+	for other in lessons.order:
+		if lessons.lesson(other).then == id and was_heard(other):
+			return true
+	return false
 
 
 func _sooner(a: String, b: String) -> bool:
@@ -152,8 +163,8 @@ func _sooner(a: String, b: String) -> bool:
 	var second := lessons.lesson(b)
 	if first == null or second == null:
 		return second == null and first != null
-	var a_chain := first.when == "chain"
-	var b_chain := second.when == "chain"
+	var a_chain := _chained(a)
+	var b_chain := _chained(b)
 	if a_chain != b_chain:
 		return a_chain
 	if first.priority != second.priority:

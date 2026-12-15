@@ -88,6 +88,19 @@ func coming_with(when: String) -> Array[String]:
 	return found
 
 
+## The opening: the lessons a new game starts with and those that follow on
+## from them ("then"), in order. While one of them is told the spark leads:
+## the player can only do what it asks, or skip the rest.
+func opening() -> Array[String]:
+	var found: Array[String] = []
+	for id in coming_with("start"):
+		var next := id
+		while not next.is_empty() and lessons.has(next) and not found.has(next):
+			found.append(next)
+			next = lessons[next].then
+	return found
+
+
 ## [param text] with each {key} replaced by its value in [param values]; a
 ## key with no value stays as it is (and a test finds it).
 static func fill(text: String, values: Dictionary) -> String:

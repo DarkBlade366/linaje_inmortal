@@ -1,6 +1,6 @@
 // The guide spark, drawn on quads that always face the camera.
-// look 0: the flame itself, a drop of fire, white at the heart, gold, then
-//         a soft orange rim, licking upwards and never still;
+// look 0: the flame itself, a drop of fire, pale at the heart, orange, then
+//         a deep red rim, licking upwards and never still;
 // look 1: the halo round it, a soft round glow;
 // look 2: the sparks it sheds, small round motes coloured by the particles.
 shader_type spatial;
@@ -9,9 +9,9 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shado
 uniform int look = 0;
 // How bright the spark burns: 1 at rest, more while it speaks.
 uniform float brightness : hint_range(0.0, 3.0) = 1.0;
-uniform vec3 heart : source_color = vec3(1.0, 0.99, 0.94);
-uniform vec3 body : source_color = vec3(1.0, 0.80, 0.36);
-uniform vec3 rim : source_color = vec3(1.0, 0.46, 0.12);
+uniform vec3 heart : source_color = vec3(1.0, 0.82, 0.55);
+uniform vec3 body : source_color = vec3(1.0, 0.36, 0.10);
+uniform vec3 rim : source_color = vec3(0.78, 0.08, 0.03);
 // A seed so two sparks never flicker together.
 uniform float seed = 0.0;
 
@@ -55,15 +55,17 @@ void fragment() {
 		float core = (1.0 - smoothstep(0.0, 0.55, d)) * (1.0 - smoothstep(0.0, reach * 0.55, up));
 		vec3 colour = mix(rim, body, smoothstep(0.95, 0.4, d));
 		colour = mix(colour, heart, core);
-		float strength = flame * (0.75 + 0.35 * brightness) + core * 0.5;
-		ALBEDO = colour * strength;
-		ALPHA = 0.0;
+		float strength = flame * (0.75 + 0.35 * brightness) + core * 0.35;
+		// Mostly covering what lies behind, so its red reads over a bright sky
+		// instead of washing out to white.
+		ALPHA = clamp(flame * 0.85 + core * 0.1, 0.0, 1.0);
+		ALBEDO = colour * min(strength, 1.0) * ALPHA + colour * max(strength - 1.0, 0.0) * 0.3;
 	} else if (look == 1) {
 		float d = length(vec2(UV.x - 0.5, UV.y - 0.5)) * 2.0;
 		float breath = 1.0 + wave(t * 2.3) * 0.08;
 		float glow = exp(-d * d * 6.0 / breath) * (1.0 - smoothstep(0.7, 1.0, d));
-		ALBEDO = mix(rim, body, glow) * glow * 0.26 * brightness;
-		ALPHA = 0.0;
+		ALBEDO = mix(rim, body, glow) * glow * 0.3 * brightness;
+		ALPHA = glow * 0.12;
 	} else {
 		float d = length(vec2(UV.x - 0.5, UV.y - 0.5)) * 2.0;
 		float dot = exp(-d * d * 7.0) * (1.0 - smoothstep(0.8, 1.0, d));

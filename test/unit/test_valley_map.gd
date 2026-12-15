@@ -415,6 +415,22 @@ func test_a_buildings_card_covers_the_map_and_its_cross_closes_it() -> void:
 	assert_eq(map.shown, "", "nothing is left shown")
 
 
+func test_the_cards_cross_stays_clear_of_the_buttons_on_top() -> void:
+	_open_valley()
+	var map := shell.map
+	for card_name: String in ["PersonCard", "BuildingCard"]:
+		if card_name == "PersonCard":
+			map.show_person(ForceLooks.PLAYER)
+		else:
+			map.show_card("storehouse")
+		await wait_frames(2)
+		var cross := (map.get_node(card_name) as ValleyCard).close_button
+		assert_true(cross.is_visible_in_tree(), card_name)
+		assert_false(cross.get_global_rect().intersects(app.corner_button.get_global_rect()), card_name + " clear of the menu")
+		assert_false(cross.get_global_rect().intersects(shell.message_button.get_global_rect()), card_name + " clear of the notices")
+		assert_false(cross.get_global_rect().intersects(shell.resources.get_global_rect()), card_name + " under the bar")
+
+
 func test_a_persons_card_covers_the_map_and_its_cross_closes_it() -> void:
 	_open_valley()
 	var map := shell.map

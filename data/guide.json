@@ -1,5 +1,5 @@
 {
-  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. title: how the menu names it. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to) and, for a few, do (what the player must do before it goes on).",
+  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. The opening (the start and what follows on) leads: the player can only do what it asks, or skip the rest. title: how the menu names it. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to; a|b points at the first of them on screen) and, for a few, do (what the player must do before it goes on).",
   "lessons": {
     "inicio.valle": {
       "title": "El valle",
@@ -23,10 +23,10 @@
     },
     "inicio.camino": {
       "title": "El primer paso",
-      "kind": "explain", "when": "chain", "priority": 1,
+      "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.pantalla",
       "lines": [
         {"say": "Pero lo primero eres tú. Una llama débil no protege a nadie.", "at": "map:meditation"},
-        {"say": "Toca la sala de meditación. Ahí empieza el camino.", "at": "map:meditation", "do": "enter:cultivation"}
+        {"say": "Toca la sala de meditación y luego «Meditar». Ahí empieza el camino.", "at": "card:button|map:meditation", "do": "enter:cultivation"}
       ]
     },
     "cultivo.pantalla": {

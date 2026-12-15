@@ -356,3 +356,32 @@ func test_many_lessons_heard_go_by_groups_that_fit_the_screen() -> void:
 	assert_true(app.panel.press_text("La familia (11)"))
 	assert_true(app.panel.press_text("Reconocer"))
 	assert_eq(shell.guide.telling(), "familia.reconocer")
+
+
+# --- the opening leads ------------------------------------------------------------
+
+func test_while_the_opening_leads_the_menu_and_going_back_wait() -> void:
+	_close_panels()
+	shell.guide._process(GuideDirector.FIRST_WAIT + 0.1)
+	assert_true(shell.guide.leading())
+	assert_true(app.corner_button.disabled, "the menu waits")
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	assert_false(shell.go_back(), "no way back out of it")
+	shell.guide.skip()
+	assert_false(shell.guide.leading())
+	assert_false(app.corner_button.disabled, "skipped: the menu answers again")
+	assert_true(shell.go_back())
+
+
+func test_the_opening_goes_on_into_cultivo_before_anything_else() -> void:
+	_close_panels()
+	shell.guide_book.done("inicio.valle")
+	shell.guide_book.done("inicio.arriba")
+	shell.guide_book.happen("hall_repaired")
+	shell.guide.tell("inicio.camino")
+	shell.guide.touch()
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
+	assert_true(shell.guide.leading(), "between its lessons it still leads")
+	assert_true(app.corner_button.disabled)
+	shell.guide._process(0.01)
+	assert_eq(shell.guide.telling(), "cultivo.pantalla")
