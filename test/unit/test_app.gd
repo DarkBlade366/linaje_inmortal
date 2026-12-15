@@ -703,7 +703,8 @@ func test_the_menu_offers_settings_the_title_and_going_on() -> void:
 	app.corner_button.pressed.emit()
 	assert_true(app.panel.is_open(), "the pulse waits while the menu is open, as with any panel")
 	assert_eq(app.panel.title_text(), "Menú")
-	assert_eq(app.panel.button_texts(), PackedStringArray(["Ajustes", "Volver al menú principal", "Seguir jugando"]))
+	assert_eq(app.panel.button_texts(), PackedStringArray(["Ajustes", "Guía de la chispa: sí", "Volver al menú principal", "Seguir jugando"]),
+		"the guide's switch too; what it said is offered once it has said something")
 
 
 func test_going_on_closes_the_menu_and_stays_in_the_game() -> void:

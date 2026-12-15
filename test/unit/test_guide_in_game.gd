@@ -286,3 +286,73 @@ func test_a_repaired_hall_is_told() -> void:
 	app.game.state.hall_repaired = true
 	shell.advance(0.001)
 	assert_true(shell.guide_book.waiting().has("salon.reparado"))
+
+
+# --- part 6: the menu -------------------------------------------------------------
+
+func test_the_menu_offers_the_lessons_heard_and_the_switch() -> void:
+	_hear_start()
+	app.open_menu()
+	assert_true(app.panel.press_text("Lo que dijo la chispa"))
+	assert_true(app.panel.is_open())
+	assert_eq(app.panel.title_text(), "Lo que dijo la chispa")
+	assert_true(app.panel.press_text("El primer paso"), "each heard by its title")
+	assert_eq(shell.guide.telling(), "inicio.camino", "told again")
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP, "where it points: the map")
+
+
+func test_a_lesson_heard_again_is_told_in_its_place() -> void:
+	_hear_start()
+	shell.guide_book.done("salon.primera")
+	app.game.state.character.stage = 2
+	shell.advance(0.001)
+	_close_panels()
+	shell.replay_lesson("salon.primera")
+	assert_eq(shell.nav.current(), GameShell.PLACE_HALL)
+	assert_eq(shell.guide.telling(), "salon.primera")
+
+
+func test_a_new_game_has_nothing_heard_to_offer_yet() -> void:
+	_close_panels()
+	app.open_menu()
+	assert_false(app.panel.press_text("Lo que dijo la chispa"))
+	app.panel.press_text("Seguir jugando")
+
+
+func test_switching_the_guide_off_keeps_only_decisions_and_is_kept() -> void:
+	_hear_start()
+	app.open_menu()
+	assert_true(app.panel.press_text("Guía de la chispa: sí"))
+	assert_false(shell.guide.enabled)
+	assert_false(SoundSettings.load_from(FOLDER).guide, "kept with the device's settings")
+	app.open_menu()
+	assert_true(app.panel.press_text("Guía de la chispa: no"))
+	assert_true(shell.guide.enabled)
+	assert_true(SoundSettings.load_from(FOLDER).guide)
+
+
+func test_many_lessons_heard_go_by_groups_that_fit_the_screen() -> void:
+	_hear_start()
+	for id in shell.guide_book.lessons.order:
+		shell.guide_book.done(id)
+	var counted := 0
+	for group: String in App.LESSON_GROUPS:
+		var size := 0
+		for id in shell.guide_book.lessons.order:
+			if App.lesson_group(id) == group:
+				size += 1
+		# Ten rows took 430 of 1200 pixels in the picture: sixteen and "Volver" fit.
+		assert_lte(size, 16, "%s fits the screen" % group)
+		counted += size
+	assert_eq(counted, shell.guide_book.lessons.order.size(), "every lesson in one group")
+	for id in shell.guide_book.lessons.order:
+		var group := App.lesson_group(id)
+		var known := false
+		for start: String in App.LESSON_GROUPS[group]:
+			known = known or id.begins_with(start)
+		assert_true(known, "%s has a group of its own" % id)
+	app.open_lessons()
+	assert_eq(app.panel.body_text(), "Elige de qué parte del juego.")
+	assert_true(app.panel.press_text("La familia (11)"))
+	assert_true(app.panel.press_text("Reconocer"))
+	assert_eq(shell.guide.telling(), "familia.reconocer")

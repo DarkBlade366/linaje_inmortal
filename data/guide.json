@@ -1,7 +1,8 @@
 {
-  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to) and, for a few, do (what the player must do before it goes on).",
+  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. title: how the menu names it. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to) and, for a few, do (what the player must do before it goes on).",
   "lessons": {
     "inicio.valle": {
+      "title": "El valle",
       "kind": "explain", "when": "start", "priority": 1, "then": "inicio.arriba",
       "lines": [
         {"say": "Aquí estoy. Nadie más me ve, así que no hables en voz alta.", "at": "map:hall"},
@@ -10,6 +11,7 @@
       ]
     },
     "inicio.arriba": {
+      "title": "Lo que tiene la familia",
       "kind": "explain", "when": "chain", "priority": 1, "then": "inicio.camino",
       "lines": [
         {"say": "Arriba está lo que tiene la familia. Las piedras pagan mejoras, la deuda y las rupturas.", "at": "bar:stones"},
@@ -20,6 +22,7 @@
       ]
     },
     "inicio.camino": {
+      "title": "El primer paso",
       "kind": "explain", "when": "chain", "priority": 1,
       "lines": [
         {"say": "Pero lo primero eres tú. Una llama débil no protege a nadie.", "at": "map:meditation"},
@@ -27,6 +30,7 @@
       ]
     },
     "cultivo.pantalla": {
+      "title": "Tu etapa y tu qi",
       "kind": "explain", "when": "enter:cultivation", "priority": 4, "then": "cultivo.guiado",
       "lines": [
         {"say": "Esa barra es tu etapa. Cuando se llena, tu cuerpo se templa un poco más.", "at": "cultivation:qi_bar"},
@@ -35,6 +39,7 @@
       ]
     },
     "cultivo.guiado": {
+      "title": "Guiar el qi",
       "kind": "explain", "when": "chain", "priority": 4,
       "lines": [
         {"say": "Ahora, guíalo tú. Toca un punto del cuerpo para que el pulso empiece a correr.", "at": "cultivation:circuit", "do": "circuit:touch"},
@@ -45,6 +50,7 @@
       ]
     },
     "cultivo.detalles": {
+      "title": "Llama, fundamento y camino",
       "kind": "explain", "when": "again:cultivation", "priority": 4,
       "lines": [
         {"say": "En esa «i» están tu llama, tu fundamento y la marea del día.", "at": "cultivation:details"},
@@ -54,26 +60,32 @@
       ]
     },
     "cultivo.etapa": {
+      "title": "Cada etapa abre algo",
       "kind": "whisper", "when": "stage_up", "priority": 5,
       "lines": [{"say": "¿Lo sientes? Cada etapa abre algo. Te lo iré mostrando cuando llegue.", "at": ""}]
     },
     "cultivo.iluminacion": {
+      "title": "Una iluminación",
       "kind": "whisper", "when": "insight", "priority": 5,
       "lines": [{"say": "Una iluminación. Aprovéchala: no dura más que esta etapa.", "at": ""}]
     },
     "cultivo.cuello": {
+      "title": "Un cuello de botella",
       "kind": "whisper", "when": "bottleneck", "priority": 5,
       "lines": [{"say": "Un cuello de botella. A todos nos tocó alguno. Pasará con la etapa.", "at": ""}]
     },
     "cultivo.marea_buena": {
+      "title": "La marea que sube",
       "kind": "whisper", "when": "tide_good", "priority": 5,
       "lines": [{"say": "Hoy la marea del valle sube. Le llega a toda la familia, y mañana cambia.", "at": ""}]
     },
     "cultivo.marea_mala": {
+      "title": "La marea que baja",
       "kind": "whisper", "when": "tide_bad", "priority": 5,
       "lines": [{"say": "Hoy la marea del valle baja. Le pesa a toda la familia, y mañana cambia.", "at": ""}]
     },
     "mapa.edificio": {
+      "title": "Los edificios",
       "kind": "explain", "when": "card:building", "priority": 4,
       "lines": [
         {"say": "Cada edificio dice qué tiene y qué da.", "at": "card"},
@@ -82,6 +94,7 @@
       ]
     },
     "mapa.persona": {
+      "title": "Tu gente",
       "kind": "explain", "when": "card:person", "priority": 4,
       "lines": [
         {"say": "Esa es tu gente. Cada quien tiene su raíz, su lealtad, su fundamento y su lámpara.", "at": "card:medals"},
@@ -90,6 +103,7 @@
       ]
     },
     "mapa.lugares": {
+      "title": "Los lugares",
       "kind": "explain", "when": "places_menu", "priority": 4,
       "lines": [
         {"say": "Ese disco abre todos los lugares que ya conoces. Crecerá contigo.", "at": "nav:menu"},
@@ -97,6 +111,7 @@
       ]
     },
     "familia.lista": {
+      "title": "La familia",
       "kind": "explain", "when": "enter:family", "priority": 4,
       "lines": [
         {"say": "{parientes} parientes llevan tu apellido. Algunos te quieren; otros aún no saben qué pensar de ti.", "at": "family:list"},
@@ -105,6 +120,7 @@
       ]
     },
     "familia.ficha": {
+      "title": "La ficha de un pariente",
       "kind": "explain", "when": "sheet", "priority": 4, "then": "familia.reconocer",
       "lines": [
         {"say": "Su ficha. Arriba, lo que es; debajo, lo que le pasa.", "at": "sheet:medals"},
@@ -114,6 +130,7 @@
       ]
     },
     "familia.reconocer": {
+      "title": "Reconocer",
       "kind": "explain", "when": "chain", "priority": 4,
       "lines": [
         {"say": "Y esto es reconocer: alabar delante de todos lo que alguien hizo bien.", "at": "sheet:recognize"},
@@ -122,6 +139,7 @@
       ]
     },
     "familia.curar": {
+      "title": "Las lesiones",
       "kind": "explain", "when": "injury", "priority": 2,
       "lines": [
         {"say": "Alguien se ha herido. Con una lesión se cultiva y se trabaja a la mitad durante {horas_lesion} horas.", "at": "heal"},
@@ -129,10 +147,12 @@
       ]
     },
     "abre.salon": {
+      "title": "El Salón se abre",
       "kind": "explain", "when": "open:hall", "priority": 3,
       "lines": [{"say": "Ya puedes entrar al Salón de las Lámparas. Ahí arde una lámpara por cada uno de los tuyos.", "at": "map:hall"}]
     },
     "salon.primera": {
+      "title": "El Salón de las Lámparas",
       "kind": "explain", "when": "enter:hall", "priority": 4,
       "lines": [
         {"say": "Ese fuego es el tuyo. Ahí nací yo de nuevo, aunque nadie más lo sepa.", "at": "hall:mine"},
@@ -142,6 +162,7 @@
       ]
     },
     "salon.reparado": {
+      "title": "El Salón reparado",
       "kind": "explain", "when": "hall_repaired", "priority": 3,
       "lines": [
         {"say": "Mira: ya no hay humo. Ahora ves a toda tu sangre tal como arde.", "at": "map:hall"},
@@ -149,6 +170,7 @@
       ]
     },
     "abre.valle": {
+      "title": "El valle se mueve",
       "kind": "explain", "when": "open:events", "priority": 3,
       "lines": [
         {"say": "El valle empieza a moverse. Pasarán cosas, y alguien tendrá que decidir: tú.", "at": "nav:menu"},
@@ -156,6 +178,7 @@
       ]
     },
     "valle.primera": {
+      "title": "Sucesos y los Shen",
       "kind": "explain", "when": "enter:valley", "priority": 4,
       "lines": [
         {"say": "Tres pestañas: lo que pasa, los Shen y los edificios.", "at": "valley:tabs"},
@@ -164,6 +187,7 @@
       ]
     },
     "almacen.primera": {
+      "title": "El Almacén",
       "kind": "explain", "when": "enter:storage", "priority": 4,
       "lines": [
         {"say": "Aquí se guarda lo que la familia gana. Toca cada cosa y te dirá de dónde sale.", "at": "storage:tiles"},
@@ -171,6 +195,7 @@
       ]
     },
     "suceso.primero": {
+      "title": "El primer suceso",
       "kind": "explain", "when": "event", "priority": 2,
       "lines": [
         {"say": "Algo ha pasado en el valle. Ese número dice cuántas cosas te esperan.", "at": "nav:menu"},
@@ -179,10 +204,12 @@
       ]
     },
     "suceso.mercader": {
+      "title": "El mercader",
       "kind": "whisper", "when": "merchant", "priority": 5,
       "lines": [{"say": "Un mercader. Es la única forma de conseguir píldoras en este valle. Recuérdalo.", "at": ""}]
     },
     "avisos.primera": {
+      "title": "Los avisos",
       "kind": "explain", "when": "enter:notices", "priority": 4,
       "lines": [
         {"say": "Aquí queda todo lo que pasó, aunque no estuvieras mirando.", "at": "notices"},
@@ -190,6 +217,7 @@
       ]
     },
     "historia.primera": {
+      "title": "La historia",
       "kind": "explain", "when": "story_moment", "priority": 3,
       "lines": [
         {"say": "Tu familia tiene algo que decirte. Está en Avisos, en Historia.", "at": "bar:notices"},
@@ -197,6 +225,7 @@
       ]
     },
     "regreso.primero": {
+      "title": "Al volver",
       "kind": "explain", "when": "return", "priority": 2,
       "lines": [
         {"say": "Volviste. Mientras no estabas, el valle siguió: tu gente cultivó y trabajó por ti.", "at": ""},
@@ -204,10 +233,12 @@
       ]
     },
     "porque.primero": {
+      "title": "Los botones apagados",
       "kind": "whisper", "when": "why_not", "priority": 5,
       "lines": [{"say": "Cuando algo esté apagado, tócalo igual. Siempre te diré qué falta.", "at": ""}]
     },
     "abre.tareas": {
+      "title": "Mandar",
       "kind": "explain", "when": "open:tasks", "priority": 3,
       "lines": [
         {"say": "Ya puedes mandar. Cada pariente puede trabajar en lugar de solo cultivar.", "at": "map:vein"},
@@ -215,6 +246,7 @@
       ]
     },
     "familia.tareas": {
+      "title": "Las tareas",
       "kind": "explain", "when": "task_grid", "priority": 4,
       "lines": [
         {"say": "La vena da piedras. Los campos, hierbas. Cada edificio tiene puestos limitados.", "at": "sheet:tasks"},
@@ -224,10 +256,12 @@
       ]
     },
     "familia.desobedece": {
+      "title": "Quien no obedece",
       "kind": "whisper", "when": "elder_refuses", "priority": 5,
       "lines": [{"say": "No te obedece. Todavía. Hay maneras de ganárselo; pronto podrás verlas.", "at": ""}]
     },
     "abre.edificios": {
+      "title": "Mejorar el valle",
       "kind": "explain", "when": "open:buildings", "priority": 3,
       "lines": [
         {"say": "Tus huesos ya aguantan. Es hora de que el valle también crezca.", "at": "map:vein"},
@@ -237,6 +271,7 @@
       ]
     },
     "abre.mayores": {
+      "title": "Tu autoridad",
       "kind": "explain", "when": "open:elders", "priority": 3,
       "lines": [
         {"say": "Ahora puedes ver tu autoridad: cuánto pesa tu palabra en la familia.", "at": "family:standing"},
@@ -244,6 +279,7 @@
       ]
     },
     "trato.primera": {
+      "title": "Tratar con un mayor",
       "kind": "explain", "when": "tab:dealing", "priority": 4,
       "lines": [
         {"say": "Esto es lo que exige y lo que tienes. Cada fila es una vía para acercarte.", "at": "sheet:dealing"},
@@ -253,6 +289,7 @@
       ]
     },
     "trato.pacto": {
+      "title": "El pacto de la vena",
       "kind": "explain", "when": "pact_shown", "priority": 4,
       "lines": [
         {"say": "Quiere la vena para sí. Dale tu palabra y exigirá menos.", "at": "sheet:pact"},
@@ -260,6 +297,7 @@
       ]
     },
     "shen.arroyo": {
+      "title": "El arroyo",
       "kind": "explain", "when": "stream", "priority": 2,
       "lines": [
         {"say": "Los Shen han cortado el agua. Tus campos dan la mitad hasta que vuelva.", "at": "map:fields"},
@@ -267,6 +305,7 @@
       ]
     },
     "abre.banos": {
+      "title": "Los baños",
       "kind": "explain", "when": "open:baths", "priority": 3,
       "lines": [
         {"say": "Tu sangre ya corre fuerte. Un baño de hierbas la empuja aún más.", "at": "cultivation:bath"},
@@ -275,6 +314,7 @@
       ]
     },
     "abre.informe": {
+      "title": "El informe",
       "kind": "explain", "when": "open:progress_report", "priority": 3,
       "lines": [
         {"say": "Ahora ves cómo avanza cada quien frente a lo que su raíz prometía.", "at": "family:list"},
@@ -282,6 +322,7 @@
       ]
     },
     "ruptura.pariente": {
+      "title": "Un pariente pide la ruptura",
       "kind": "explain", "when": "kin_asks", "priority": 2,
       "lines": [
         {"say": "Alguien de tu sangre ha llegado al límite del reino y te pide lo necesario.", "at": "nav:menu"},
@@ -290,6 +331,7 @@
       ]
     },
     "abre.preparacion": {
+      "title": "Preparar la ruptura",
       "kind": "explain", "when": "open:breakthrough_prep", "priority": 3,
       "lines": [
         {"say": "Se acerca tu primer límite. En Cultivo verás lo que pide la ruptura y lo que tienes.", "at": "cultivation:prep"},
@@ -298,6 +340,7 @@
       ]
     },
     "abre.ruptura": {
+      "title": "La ruptura",
       "kind": "explain", "when": "open:breakthrough", "priority": 3,
       "lines": [
         {"say": "Tu cuerpo está completo. El qi ya no crecerá más en este reino.", "at": "cultivation:breakthrough"},
@@ -307,6 +350,7 @@
       ]
     },
     "shen.duelo": {
+      "title": "El duelo",
       "kind": "explain", "when": "duel", "priority": 2,
       "lines": [
         {"say": "El heredero Shen exige su pago. Puedes pagar… o medirte en duelo.", "at": "nav:menu"},
@@ -315,6 +359,7 @@
       ]
     },
     "ruptura.fallida": {
+      "title": "Una ruptura fallida",
       "kind": "explain", "when": "breakthrough_lost", "priority": 2,
       "lines": [
         {"say": "Duele, lo sé. Yo también caí más de una vez.", "at": ""},
@@ -322,6 +367,7 @@
       ]
     },
     "ruptura.lograda": {
+      "title": "Una ruptura lograda",
       "kind": "explain", "when": "breakthrough_won", "priority": 2,
       "lines": [
         {"say": "Lo has roto. Ya no eres de los que miran el camino desde abajo.", "at": ""},
@@ -330,6 +376,7 @@
       ]
     },
     "reino.nuevo": {
+      "title": "Un reino nuevo",
       "kind": "explain", "when": "realm", "priority": 3,
       "lines": [
         {"say": "{reino}. Mira tu camino: cada etapa de aquí abre algo distinto.", "at": "cultivation:path"},
@@ -337,6 +384,7 @@
       ]
     },
     "vuelta.antigua": {
+      "title": "La chispa habla",
       "kind": "explain", "when": "old_game", "priority": 1,
       "lines": [
         {"say": "Me has oído antes, aunque no lo supieras. Desde hoy te hablaré en voz alta.", "at": ""},

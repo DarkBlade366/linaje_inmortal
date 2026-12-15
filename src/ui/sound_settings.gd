@@ -18,6 +18,9 @@ var effects: float = DEFAULT_EFFECTS
 var muted: bool = false
 var music_muted: bool = false
 var effects_muted: bool = false
+## Whether the guide spark explains what is new (Menú). Off, it only speaks
+## of what asks for a decision.
+var guide: bool = true
 
 
 ## Reads the settings of that folder. Anything missing or broken keeps its
@@ -42,6 +45,9 @@ static func load_from(folder: String) -> SoundSettings:
 	settings.muted = _flag((sound as Dictionary).get("muted"))
 	settings.music_muted = _flag((sound as Dictionary).get("music_muted"))
 	settings.effects_muted = _flag((sound as Dictionary).get("effects_muted"))
+	var guide: Variant = parsed.get("guide")
+	if typeof(guide) == TYPE_DICTIONARY and typeof((guide as Dictionary).get("on")) == TYPE_BOOL:
+		settings.guide = (guide as Dictionary)["on"]
 	return settings
 
 
@@ -59,7 +65,7 @@ func save_to(folder: String) -> bool:
 		"muted": muted,
 		"music_muted": music_muted,
 		"effects_muted": effects_muted,
-	}}
+	}, "guide": {"on": guide}}
 	return file.store_string(JSON.stringify(data, "\t"))
 
 

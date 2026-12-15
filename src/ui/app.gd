@@ -191,12 +191,78 @@ func _on_corner_pressed() -> void:
 
 ## The menu of the game being played. While it is open the pulse waits, as
 ## with any panel.
+## How many lessons heard are listed at once in the menu; more go by groups.
+const LESSONS_AT_ONCE := 8
+## The groups of lessons in the menu, by how their ids start.
+const LESSON_GROUPS := {
+	"El valle": ["inicio.", "mapa.", "avisos.", "historia.", "regreso.", "porque.", "vuelta."],
+	"Cultivo y rupturas": ["cultivo.", "abre.banos", "abre.preparacion", "abre.ruptura", "ruptura.", "reino."],
+	"La familia": ["familia.", "abre.tareas", "abre.mayores", "trato.", "abre.informe"],
+	"Salón y Almacén": ["salon.", "abre.salon", "almacen."],
+	"Sucesos y los Shen": ["valle.", "abre.valle", "suceso.", "shen.", "abre.edificios"],
+}
+
+
 func open_menu() -> void:
-	panel.choose("Menú", "", [
-		{"text": "Ajustes", "action": open_sound},
-		{"text": "Volver al menú principal", "action": return_to_title},
-		{"text": "Seguir jugando"},
-	] as Array[Dictionary])
+	var choices: Array[Dictionary] = [{"text": "Ajustes", "action": open_sound}]
+	if shell != null and shell.guide_book != null:
+		if not shell.guide_book.heard().is_empty():
+			choices.append({"text": "Lo que dijo la chispa", "action": open_lessons})
+		choices.append({"text": "Guía de la chispa: %s" % ("sí" if sound.settings.guide else "no"), "action": switch_guide})
+	choices.append({"text": "Volver al menú principal", "action": return_to_title})
+	choices.append({"text": "Seguir jugando"})
+	panel.choose("Menú", "", choices)
+
+
+## The lessons of the guide spark already heard, to hear one again where it
+## belongs. A few are listed at once; more go by the part of the game they
+## speak of, so the list always fits the screen.
+func open_lessons() -> void:
+	var heard := shell.guide_book.heard()
+	if heard.size() <= LESSONS_AT_ONCE:
+		_list_lessons("Lo que dijo la chispa", heard)
+		return
+	var choices: Array[Dictionary] = []
+	for group: String in LESSON_GROUPS:
+		var ids := _lessons_of(group, heard)
+		if not ids.is_empty():
+			choices.append({"text": "%s (%d)" % [group, ids.size()], "action": _list_lessons.bind(group, ids)})
+	choices.append({"text": "Volver"})
+	panel.choose("Lo que dijo la chispa", "Elige de qué parte del juego.", choices)
+
+
+## The group of the menu a lesson goes in, by the start of its id.
+static func lesson_group(id: String) -> String:
+	for group: String in LESSON_GROUPS:
+		for start: String in LESSON_GROUPS[group]:
+			if id.begins_with(start):
+				return group
+	return LESSON_GROUPS.keys()[0]
+
+
+func _lessons_of(group: String, heard: Array[String]) -> Array[String]:
+	var ids: Array[String] = []
+	for id in heard:
+		if lesson_group(id) == group:
+			ids.append(id)
+	return ids
+
+
+func _list_lessons(title: String, ids: Array[String]) -> void:
+	var choices: Array[Dictionary] = []
+	for id in ids:
+		choices.append({"text": shell.guide_book.lessons.lesson(id).title, "action": shell.replay_lesson.bind(id)})
+	choices.append({"text": "Volver"})
+	panel.choose(title, "Toca una para oírla de nuevo.", choices)
+
+
+## Switches the guide spark's explanations on or off; off, it still speaks of
+## what asks for a decision. Kept with the settings of the device.
+func switch_guide() -> void:
+	sound.settings.guide = not sound.settings.guide
+	sound.settings.save_to(save_folder)
+	if shell != null and shell.guide != null:
+		shell.guide.enabled = sound.settings.guide
 
 
 ## Leaves the game for the title. The game is saved first, so the time spent
@@ -434,6 +500,7 @@ func _show_shell() -> void:
 	shell = GameShell.new(game, _table, _rules, _family_rules, panel)
 	shell.story = _story
 	shell.guide_on = arguments == null or not arguments.no_guide
+	shell.guide_explains = sound.settings.guide
 	# The valley's 3D map, with the models read from art_bases/ while that is
 	# on this machine (until they move into assets/); --map3d=dir reads others.
 	var custom := arguments != null and not arguments.map3d in ["", "default"]

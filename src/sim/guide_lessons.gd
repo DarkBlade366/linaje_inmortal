@@ -27,6 +27,8 @@ const PRIORITY_HIGHEST := 5
 ## One lesson.
 class Lesson:
 	var id: String = ""
+	## How the menu names it ("Reconocer"); its id when the file gives none.
+	var title: String = ""
 	var kind: Kind = Kind.EXPLAIN
 	var when: String = ""
 	var priority: int = 4
@@ -115,6 +117,7 @@ func _read(id: String, raw: Variant) -> void:
 	var entry := raw as Dictionary
 	var read := Lesson.new()
 	read.id = id
+	read.title = str(entry.get("title", id))
 	match entry.get("kind"):
 		"explain":
 			read.kind = Kind.EXPLAIN

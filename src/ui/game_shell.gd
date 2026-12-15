@@ -72,6 +72,8 @@ var guide: GuideDirector
 var guide_book: GuideBook
 ## Whether the guide speaks at all (off with --no-guide, for pictures and tries).
 var guide_on := true
+## Whether it explains what is new, or only what asks for a decision (Menú).
+var guide_explains := true
 # The notices the list was last drawn with, to draw it again when more come.
 var _notices_seen_id := 0
 # Who is in the family and as what: when it changes, its places are built again.
@@ -217,6 +219,7 @@ func _add_guide(stage: Control) -> void:
 	guide.finder = guide_target
 	guide.may_speak = _guide_may_speak
 	guide.fits = _guide_fits
+	guide.enabled = guide_explains
 	guide.visible = guide_on
 	stage.add_child(guide)
 	guide.set_process(guide_on)
@@ -228,6 +231,28 @@ func _add_guide(stage: Control) -> void:
 	cultivation.guide_happened.connect(_on_guide_happened)
 	family.guide_happened.connect(_on_guide_happened)
 	why_not.told.connect(func(_words: String) -> void: guide_book.happen("why_not"))
+
+
+## Tells a lesson heard before again, in the place it speaks of.
+func replay_lesson(id: String) -> void:
+	var told := guide_book.lessons.lesson(id)
+	if told == null:
+		return
+	var where := ""
+	if told.when.begins_with("enter:") or told.when.begins_with("again:"):
+		where = told.when.split(":")[1]
+	else:
+		for target in told.targets:
+			var part := target.split(":")[0]
+			where = {"cultivation": PLACE_CULTIVATION, "family": PLACE_FAMILY, "sheet": PLACE_FAMILY,
+				"hall": PLACE_HALL, "storage": PLACE_STORAGE, "valley": PLACE_VALLEY, "map": PLACE_MAP}.get(part, "")
+			if not where.is_empty():
+				break
+	if where == "notices":
+		open_notices()
+	elif not where.is_empty() and nav.is_open(where) and nav.current() != where:
+		nav.choose(where)
+	guide.tell(id)
 
 
 # Something a lesson may wait for, or come with, happened.

@@ -256,3 +256,12 @@ func test_a_broken_list_of_lessons_is_reported() -> void:
 	data["lessons_waiting"] = "a"
 	var read := codec.decode(data)
 	assert_eq(read.errors.size(), 2, "\n".join(read.errors))
+
+
+func test_every_lesson_has_its_title_for_the_menu() -> void:
+	var titles: Array[String] = []
+	for id in guide.order:
+		var title := guide.lesson(id).title
+		assert_ne(title, id, "%s has a title of its own" % id)
+		assert_false(titles.has(title), "titles tell them apart: %s" % title)
+		titles.append(title)
