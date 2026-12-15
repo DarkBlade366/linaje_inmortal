@@ -223,7 +223,7 @@ func _row(column: VBoxContainer, row: String) -> void:
 	var bar := HSlider.new()
 	bar.min_value = 0.0
 	bar.max_value = 1.0
-	bar.step = 0.05
+	bar.step = 0.01
 	bar.custom_minimum_size = Vector2(0, 52)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
