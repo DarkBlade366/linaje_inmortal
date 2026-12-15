@@ -1196,3 +1196,35 @@ func test_the_map_has_no_list_button_of_its_own() -> void:
 	app.shell.advance(0.001)
 	assert_null(app.shell.map.find_child("ListButton", true, false))
 	assert_null(app.shell.map.find_child("EventsButton", true, false))
+
+
+# --- the path of cultivation ------------------------------------------------
+
+func test_the_power_of_the_force_floats_by_the_resources() -> void:
+	_begin_game()
+	app.panel.press()
+	app.shell.advance(0.001)
+	assert_eq(app.shell.resources.power_chip.text, "Poder %s" % Format.whole(app.game.family_power()))
+
+
+func test_touching_the_power_opens_the_ranking_of_the_force() -> void:
+	_begin_game()
+	app.panel.press()
+	app.shell.resources.power_chip.pressed.emit()
+	assert_true(app.shell.path_sheet.visible)
+	assert_eq(app.shell.path_sheet.tab, PathSheet.Tab.RANKING)
+	assert_eq(app.shell.path_sheet.ranked_realm, PathSheet.WHOLE_FORCE)
+	assert_true(app.corner_button.disabled, "the menu's button lies under the veil")
+	app.shell.path_sheet.close_button.pressed.emit()
+	assert_false(app.shell.path_sheet.visible)
+	assert_false(app.corner_button.disabled)
+
+
+func test_the_path_button_of_cultivo_opens_the_realms() -> void:
+	_begin_game()
+	app.panel.press()
+	app.shell.nav.choose("cultivation")
+	app.shell.cultivation.path_button.pressed.emit()
+	assert_true(app.shell.path_sheet.visible)
+	assert_eq(app.shell.path_sheet.tab, PathSheet.Tab.REALMS)
+	assert_eq(app.shell.path_sheet.get_index(), app.shell.path_sheet.get_parent().get_child_count() - 1, "over everything")

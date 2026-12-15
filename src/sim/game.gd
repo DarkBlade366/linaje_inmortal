@@ -438,6 +438,11 @@ func power_of(member_id: int) -> int:
 	return _power.power_of(who) if who != null else 0
 
 
+## The power of a healthy character at that stage of that realm, in marks.
+func base_power(realm_order: int, stage: int) -> int:
+	return _power.base_power(realm_order, stage)
+
+
 func family_power() -> int:
 	return _power.family_power(state)
 

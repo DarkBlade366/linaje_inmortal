@@ -60,3 +60,14 @@ func test_it_leaves_the_corner_free_for_the_menu() -> void:
 func test_it_does_not_catch_touches() -> void:
 	for child: Node in bar.get_children():
 		assert_eq((child as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
+func test_the_power_of_the_force_is_the_last_chip_and_answers_a_touch() -> void:
+	var bar := ResourceBar.new()
+	add_child_autofree(bar)
+	bar.show_power(12345)
+	assert_eq(bar.power_chip.text, "Poder 12.345")
+	assert_eq(bar.power_chip.get_index(), bar.power_chip.get_parent().get_child_count() - 1)
+	watch_signals(bar)
+	bar.power_chip.pressed.emit()
+	assert_signal_emitted(bar, "power_pressed")

@@ -300,8 +300,8 @@ func test_a_failed_breakthrough_shows_the_injury() -> void:
 	assert_string_contains(_text("_status_label"), "Lesionado: 6 h")
 	assert_string_contains(_text("_status_label"), "Lesiones seguidas: 1 de 3")
 	screen.open_speed_breakdown()
-	assert_string_contains(screen.panel.body_text(), "Lesión: × 0,50")
-	assert_string_contains(screen.panel.body_text(), "Total: 50 de qi por hora")
+	assert_string_contains(screen.info.text(), "Lesión · × 0,50 · Hasta que te cures")
+	assert_string_contains(screen.info.text(), "Total: 50 qi/h")
 
 
 func test_the_breakthrough_cannot_be_confirmed_while_injured() -> void:
@@ -338,11 +338,14 @@ func test_the_speed_breakdown_adds_up() -> void:
 	screen.panel.press()
 	screen.game.state.circulation.impulse = 100.0
 	screen.open_speed_breakdown()
-	var body := screen.panel.body_text()
-	assert_string_contains(body, "Base: 100 de qi por hora")
-	assert_string_contains(body, "Talento (raíz Común): × 1,00")
-	assert_string_contains(body, "Cultivo guiado: + 100 %")
-	assert_string_contains(body, "Total: 200 de qi por hora")
+	assert_true(screen.info.visible)
+	assert_true(screen.is_covered(), "the pulse waits under the sheet")
+	var body := screen.info.text()
+	assert_string_contains(body, "Velocidad de cultivo")
+	assert_string_contains(body, "Base · 100 qi/h")
+	assert_string_contains(body, "Talento · raíz Común · × 1,00")
+	assert_string_contains(body, "Cultivo guiado · + 100 %")
+	assert_string_contains(body, "Total: 200 qi/h")
 	assert_false(body.contains("Sala de meditación"), "nothing built")
 	assert_false(body.contains("Baño"), "no bath")
 
@@ -353,30 +356,29 @@ func test_the_speed_breakdown_shows_the_hall_and_the_bath() -> void:
 	screen.game.state.bath_seconds_left = 3600.0
 	screen.game.state.bath_bonus = 0.5
 	screen.open_speed_breakdown()
-	var body := screen.panel.body_text()
-	assert_string_contains(body, "Sala de meditación: × 1,20")
-	assert_string_contains(body, "Baño medicinal: × 1,50")
-	assert_string_contains(body, "Total: 180 de qi por hora", "100 × 1.2 × 1.5: the lines multiply up to the total")
+	var body := screen.info.text()
+	assert_string_contains(body, "Sala de meditación · × 1,20")
+	assert_string_contains(body, "Baño medicinal · × 1,50")
+	assert_string_contains(body, "Total: 180 qi/h", "100 × 1.2 × 1.5: the lines multiply up to the total")
 
 
 func test_the_speed_breakdown_shows_the_streak_of_the_stage() -> void:
 	screen.panel.press()
 	screen.open_speed_breakdown()
-	assert_false(screen.panel.body_text().contains("Racha"), "pace 1: nothing to show")
-	screen.panel.press()
+	assert_false(screen.info.text().contains("Racha"), "pace 1: nothing to show")
+	screen.info.close()
 	screen.game.state.character.pace = 1.3
 	screen.open_speed_breakdown()
-	var body := screen.panel.body_text()
-	assert_string_contains(body, "Racha de esta etapa: × 1,30 (iluminación)")
-	assert_string_contains(body, "Total: 130 de qi por hora")
-	screen.panel.press()
+	var body := screen.info.text()
+	assert_string_contains(body, "Racha de esta etapa · × 1,30 · Una iluminación acelera esta etapa")
+	assert_string_contains(body, "Total: 130 qi/h")
 	screen.game.state.character.pace = 0.85
 	screen.open_speed_breakdown()
-	assert_string_contains(screen.panel.body_text(), "Racha de esta etapa: × 0,85 (cuello de botella)")
-	screen.panel.press()
+	assert_string_contains(screen.info.text(), "Racha de esta etapa · × 0,85 · Un cuello de botella frena esta etapa")
 	screen.game.state.character.pace = 1.05
 	screen.open_speed_breakdown()
-	assert_string_contains(screen.panel.body_text(), "Racha de esta etapa: × 1,05\n")
+	assert_string_contains(screen.info.text(), "Racha de esta etapa · × 1,05 · El ritmo de esta etapa")
+	assert_eq(screen.info.text().count("Racha"), 1, "opening again shows the rows once")
 
 
 func test_rising_a_stage_tells_the_streak_it_brings() -> void:
@@ -411,18 +413,21 @@ func test_the_tide_of_the_day_is_shown_and_counted() -> void:
 	screen._process(0.001)
 	assert_eq(screen.tide_text(), "", "a calm day says nothing")
 	assert_false(_text("_status_label").contains("Marea"))
-	assert_string_contains(screen.details_text(), "Marea tranquila")
+	screen.open_details()
+	assert_string_contains(screen.info.text(), "Marea del valle · Tranquila")
 	screen.game.state.tide_multiplier = 1.2
 	screen._process(0.001)
 	assert_false(_text("_status_label").contains("Marea"), "the tide went to the details sheet")
-	assert_string_contains(screen.details_text(), "Marea propicia: + 20 % de qi para todos hoy")
+	screen.open_details()
+	assert_string_contains(screen.info.text(), "Marea del valle · Propicia · + 20 %")
 	screen.open_speed_breakdown()
-	assert_string_contains(screen.panel.body_text(), "Marea del valle: × 1,20")
-	assert_string_contains(screen.panel.body_text(), "Total: 120 de qi por hora")
-	screen.panel.press()
+	assert_string_contains(screen.info.text(), "Marea del valle · × 1,20")
+	assert_string_contains(screen.info.text(), "Total: 120 qi/h")
+	screen.info.close()
 	screen.game.state.tide_multiplier = 0.9
 	screen._process(0.001)
-	assert_string_contains(screen.details_text(), "Marea aciaga: − 10 % de qi para todos hoy")
+	screen.open_details()
+	assert_string_contains(screen.info.text(), "Marea del valle · Aciaga · − 10 %")
 
 
 # --- coming back ------------------------------------------------------------
@@ -608,14 +613,17 @@ func _clear() -> void:
 
 func test_the_details_sheet_tells_the_flame_foundation_and_impulse() -> void:
 	screen.panel.press()
-	var details := screen.details_text()
-	assert_string_contains(details, "Llama: 1,00")
-	assert_string_contains(details, "Fundamento: ")
-	assert_string_contains(details, "Impulso: 0")
 	screen.open_details()
-	assert_true(screen.panel.is_open())
-	assert_eq(screen.panel.title_text(), "Tu cultivo")
-	assert_eq(screen.panel.body_text(), details)
+	assert_true(screen.info.visible)
+	var details := screen.info.text()
+	assert_true(details.begins_with("Tu cultivo"))
+	assert_string_contains(details, "Llama · 1,00 · Arde en tu lámpara")
+	assert_string_contains(details, "Fundamento · ")
+	assert_string_contains(details, "Impulso · 0 · Qi extra + 0 %")
+	assert_false(details.contains("Total"), "the details have no total")
+	screen.info.close_button.pressed.emit()
+	assert_false(screen.info.visible)
+	assert_false(screen.is_covered())
 
 
 func test_the_status_line_hides_when_there_is_nothing_wrong() -> void:

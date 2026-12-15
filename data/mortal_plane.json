@@ -28,6 +28,7 @@
       "id": "qi_condensation",
       "name": "Condensación de Qi",
       "meaning": "Aprendes a reunir qi dentro del cuerpo y a moverlo a voluntad.",
+      "stage_names": ["Primer hilo", "Corriente", "Remanso", "Afinidad", "Circulación menor", "Qi exterior", "Circulación mayor", "Mar de qi", "Qi líquido"],
       "stages": []
     }
   ]

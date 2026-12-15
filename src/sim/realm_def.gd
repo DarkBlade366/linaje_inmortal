@@ -13,6 +13,9 @@ var base_qi_cost: int
 ## How many times more each stage costs than the previous one, before rounding.
 var qi_cost_growth: float
 var stages: Array[StageDef] = []
+## The names of the nine stages of a realm the story knows but that has no
+## content yet (its stages, once written, name themselves).
+var stage_names: PackedStringArray = []
 ## What every attempt to break through out of this realm costs: each realm
 ## asks for more than the one before. The stones are always spent; of the
 ## roots, all on a success and only some on a failure. All zero when the
@@ -32,6 +35,17 @@ func stage(number: int) -> StageDef:
 	if number < 1 or number > stages.size():
 		return null
 	return stages[number - 1]
+
+
+## The name of a stage, from its content or from the names known in advance.
+## Empty when neither says.
+func stage_name(number: int) -> String:
+	var known := stage(number)
+	if known != null:
+		return known.name
+	if number >= 1 and number <= stage_names.size():
+		return stage_names[number - 1]
+	return ""
 
 
 func total_qi_cost() -> int:

@@ -56,6 +56,8 @@ var _stage: Control
 var resources: ResourceBar
 var message_button: MessageButton
 var notice_board: NoticeBoard
+## The path of cultivation and the rankings of power, over everything.
+var path_sheet: PathSheet
 var notice_toast: NoticeToast
 # The notices the list was last drawn with, to draw it again when more come.
 var _notices_seen_id := 0
@@ -149,6 +151,10 @@ func _ready() -> void:
 	notice_board.go_asked.connect(_on_notice_go)
 	notice_board.closed.connect(_show_notice_count)
 	stage.add_child(notice_board)
+	path_sheet = PathSheet.new(_game, _table)
+	stage.add_child(path_sheet)
+	resources.power_pressed.connect(open_path.bind(PathSheet.Tab.RANKING))
+	cultivation.path_asked.connect(open_path.bind(PathSheet.Tab.REALMS))
 
 	nav = NavBar.new()
 	stage.add_child(nav)
@@ -168,6 +174,7 @@ func _ready() -> void:
 	var first := PLACE_MAP if start_place == PLACE_VALLEY else start_place
 	nav.choose(first if nav.is_open(first) else PLACE_MAP)
 	resources.show_state(_game.state)
+	resources.show_power(_game.family_power())
 
 
 ## Closes the place on screen and shows the valley's map.
@@ -219,11 +226,14 @@ func advance(delta: float) -> void:
 	var asking := _game.breakthrough_requests().size()
 	nav.set_badge(PLACE_FAMILY, asking)
 	resources.show_state(_game.state)
+	resources.show_power(_game.family_power())
 	_show_notice_count()
 	_drop_notices(delta)
 	if notice_board.visible and _notices_seen_id != _game.state.next_notice_id:
 		_notices_seen_id = _game.state.next_notice_id
 		notice_board.refresh()
+	if path_sheet.visible:
+		path_sheet.refresh()
 	if family.visible:
 		family.refresh()
 	if hall.visible:
@@ -316,6 +326,7 @@ func _on_place_chosen(id: String) -> void:
 	_stage.move_child(notice_toast, -1)
 	_stage.move_child(nav, -1)
 	_stage.move_child(notice_board, -1)
+	_stage.move_child(path_sheet, -1)
 	_show_nav()
 	# The pulse does not go on by itself while the player looks elsewhere.
 	if id != PLACE_CULTIVATION and cultivation.runner != null:
@@ -336,6 +347,13 @@ func _on_place_chosen(id: String) -> void:
 		storage.refresh()
 
 
+## Opens the path of cultivation over whatever is shown: its realms, or the
+## rankings of power.
+func open_path(tab: PathSheet.Tab) -> void:
+	path_sheet.open(tab)
+	_stage.move_child(path_sheet, -1)
+
+
 ## Opens the list of notices over whatever is shown.
 func open_notices() -> void:
 	_notices_seen_id = _game.state.next_notice_id
@@ -352,7 +370,7 @@ func _drop_notices(delta: float) -> void:
 		notice_toast.queue.clear()
 		return
 	notice_toast.add(drops)
-	notice_toast.step(delta, _panel.is_open() or not _telling.is_empty())
+	notice_toast.step(delta, _panel.is_open() or not _telling.is_empty() or path_sheet.visible)
 
 
 # A dropped notice touched: the list, open at it (or whole when many came).

@@ -445,11 +445,13 @@ func _show_shell() -> void:
 	var playing := slot
 	# The menu's button lies under the notices' veil like the rest: dimmed,
 	# not answering, until the notices are left.
-	shell.notice_board.visibility_changed.connect(func() -> void:
-		var covered := shell.notice_board.visible
+	var dim_corner := func() -> void:
+		var covered := shell.notice_board.visible or shell.path_sheet.visible
 		corner_button.disabled = covered
 		corner_button.release_focus()
-		corner_button.modulate = Color(1, 1, 1, 0.35) if covered else Color.WHITE)
+		corner_button.modulate = Color(1, 1, 1, 0.35) if covered else Color.WHITE
+	shell.notice_board.visibility_changed.connect(dim_corner)
+	shell.path_sheet.visibility_changed.connect(dim_corner)
 	shell.nav.place_chosen.connect(func(id: String) -> void: slots.remember_place(playing, id))
 	# The pulse waits under the settings window as under any panel.
 	shell.cultivation.other_cover = sound_panel.is_open

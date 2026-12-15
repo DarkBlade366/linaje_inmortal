@@ -17,7 +17,12 @@ const LEFT := 18.0
 ## What is shown, in order: the icon of each and how to read it from the game.
 const KINDS: Array[String] = ["stones", "herbs", "roots", "pills"]
 
+## The power of the whole force was touched: the path of cultivation opens.
+signal power_pressed
+
 var _amounts: Dictionary[String, Label] = {}
+## The power of the whole force, last of the chips: a touch opens its ranking.
+var power_chip: Button
 
 
 func _init() -> void:
@@ -30,6 +35,18 @@ func _init() -> void:
 	add_child(row)
 	for kind: String in KINDS:
 		row.add_child(_chip(kind))
+	power_chip = Button.new()
+	power_chip.name = "Power"
+	power_chip.custom_minimum_size = Vector2(0, CHIP_HEIGHT)
+	power_chip.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		power_chip.add_theme_color_override(state, Style.CREAM_GOLD)
+	var glass := _glass()
+	glass.content_margin_left = 16
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		power_chip.add_theme_stylebox_override(state, glass)
+	power_chip.pressed.connect(func() -> void: power_pressed.emit())
+	row.add_child(power_chip)
 
 
 ## The amount of each kind in [param state], as the bar writes it.
@@ -46,12 +63,34 @@ static func amount(state: GameState, kind: String) -> String:
 	return ""
 
 
+## Writes the power of the whole force.
+func show_power(marks: int) -> void:
+	var words := "Poder %s" % Format.whole(marks)
+	if power_chip.text != words:
+		power_chip.text = words
+
+
 ## Writes what the family has now.
 func show_state(state: GameState) -> void:
 	for kind: String in KINDS:
 		var words := amount(state, kind)
 		if _amounts[kind].text != words:
 			_amounts[kind].text = words
+
+
+# Dark glass with a cream rim and a soft shadow, to read over clouds and grass alike.
+static func _glass() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = CHIP_FILL
+	box.border_color = CHIP_RIM
+	box.set_border_width_all(2)
+	box.shadow_color = Color(0, 0, 0, 0.3)
+	box.shadow_size = 4
+	box.shadow_offset = Vector2(0, 2)
+	box.set_corner_radius_all(int(CHIP_HEIGHT / 2.0))
+	box.content_margin_left = 8
+	box.content_margin_right = 16
+	return box
 
 
 func amount_text(kind: String) -> String:
@@ -62,18 +101,7 @@ func _chip(kind: String) -> PanelContainer:
 	var chip := PanelContainer.new()
 	chip.custom_minimum_size = Vector2(0, CHIP_HEIGHT)
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := StyleBoxFlat.new()
-	box.bg_color = CHIP_FILL
-	box.border_color = CHIP_RIM
-	box.set_border_width_all(2)
-	# A soft shadow, to read over clouds and grass alike.
-	box.shadow_color = Color(0, 0, 0, 0.3)
-	box.shadow_size = 4
-	box.shadow_offset = Vector2(0, 2)
-	box.set_corner_radius_all(int(CHIP_HEIGHT / 2.0))
-	box.content_margin_left = 8
-	box.content_margin_right = 16
-	chip.add_theme_stylebox_override("panel", box)
+	chip.add_theme_stylebox_override("panel", _glass())
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

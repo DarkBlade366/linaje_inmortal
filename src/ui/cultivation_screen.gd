@@ -7,10 +7,11 @@ extends Control
 ## its own, as the tests do, it makes its own game.
 
 # How the streak of the stage reads in the speed breakdown.
-const MOOD_NOTES := {
-	FamilyRules.Mood.BOTTLENECK: " (cuello de botella)",
-	FamilyRules.Mood.NORMAL: "",
-	FamilyRules.Mood.INSIGHT: " (iluminación)",
+# What the speed sheet says under the streak of the stage.
+const PACE_NOTES := {
+	FamilyRules.Mood.BOTTLENECK: "Un cuello de botella frena esta etapa",
+	FamilyRules.Mood.NORMAL: "El ritmo de esta etapa",
+	FamilyRules.Mood.INSIGHT: "Una iluminación acelera esta etapa",
 }
 # What rising a stage says about the streak it brings.
 const STREAK_NEWS := {
@@ -38,6 +39,9 @@ const EVENTS_FILE := "res://data/events.json"
 ## Where the save lives. Tests and screenshots point it somewhere else.
 ## Development only: the game was erased and another one began.
 signal restarted
+
+## The path of cultivation was asked for (the "Camino" button).
+signal path_asked
 
 var save_folder: String = "user://"
 ## Replaced by tests to control time and chance.
@@ -71,6 +75,9 @@ var _qi_label: Label
 var _percent_label: Label
 var _power_label: Label
 var _details_button: Button
+var path_button: Button
+## The sheets of figures: "Tu cultivo" and the speed of cultivation.
+var info: InfoSheet
 ## Where the player sits in 3D, and the pack their look is dressed from (empty:
 ## no figure, the circuit draws one in ink).
 var _stage: CultivatorStage
@@ -189,7 +196,7 @@ func _notification(what: int) -> void:
 
 ## Whether something covers the screen: a panel, or the settings window.
 func is_covered() -> bool:
-	if panel.is_open():
+	if panel.is_open() or (info != null and info.visible):
 		return true
 	return other_cover.is_valid() and bool(other_cover.call())
 
@@ -261,26 +268,26 @@ func bath_button() -> Button:
 	return _bath_button
 
 
+## Why the qi comes as fast as it does, factor by factor, on a sheet.
 func open_speed_breakdown() -> void:
 	var character := game.state.character
-	var lines: PackedStringArray = []
-	lines.append("Base: %s de qi por hora" % Format.whole(_rules.base_qi_per_hour))
-	lines.append("Talento (raíz %s): × %s" % [Words.talent(character.talent), Format.decimal(_rules.talent_multiplier(character.talent))])
-	lines.append("Llama: × %s" % Format.decimal(maxf(character.flame, Character.MIN_FLAME)))
+	var rows: Array = [
+		{"name": "Base", "value": "%s qi/h" % Format.whole(_rules.base_qi_per_hour), "note": "Lo que reúne cualquiera que cultiva"},
+		{"name": "Talento · raíz %s" % Words.talent(character.talent), "value": "× %s" % Format.decimal(_rules.talent_multiplier(character.talent)), "note": "Tu raíz espiritual: cuánto qi aprovecha tu cuerpo"},
+		{"name": "Llama", "value": "× %s" % Format.decimal(maxf(character.flame, Character.MIN_FLAME)), "note": "La llama de tu lámpara en el Salón"},
+	]
 	if game.session.hall_multiplier() != 1.0:
-		lines.append("Sala de meditación: × %s" % Format.decimal(game.session.hall_multiplier()))
+		rows.append({"name": "Sala de meditación", "value": "× %s" % Format.decimal(game.session.hall_multiplier()), "note": "El edificio del valle donde se medita"})
 	if game.session.bath_multiplier() != 1.0:
-		lines.append("Baño medicinal: × %s" % Format.decimal(game.session.bath_multiplier()))
+		rows.append({"name": "Baño medicinal", "value": "× %s" % Format.decimal(game.session.bath_multiplier()), "note": "Mientras dura el baño"})
 	if game.session.tide_multiplier() != 1.0:
-		lines.append("Marea del valle: × %s" % Format.decimal(game.session.tide_multiplier()))
+		rows.append({"name": "Marea del valle", "value": "× %s" % Format.decimal(game.session.tide_multiplier()), "note": "Cambia cada día, para todos"})
 	if character.pace != 1.0:
-		lines.append("Racha de esta etapa: × %s%s" % [Format.decimal(character.pace), MOOD_NOTES[game.player_mood()]])
-	lines.append("Cultivo guiado: + %s" % Format.percent(game.session.bonus_now()))
+		rows.append({"name": "Racha de esta etapa", "value": "× %s" % Format.decimal(character.pace), "note": PACE_NOTES[game.player_mood()]})
+	rows.append({"name": "Cultivo guiado", "value": "+ %s" % Format.percent(game.session.bonus_now()), "note": "Sube con el impulso: toca los puntos del circuito"})
 	if character.is_injured():
-		lines.append("Lesión: × %s" % Format.decimal(_rules.injury_speed_multiplier))
-	lines.append("")
-	lines.append("Total: %s de qi por hora" % Format.whole(ClosedNumbers.round_closed(game.session.qi_per_hour())))
-	panel.notice("Velocidad de cultivo", "\n".join(lines), "Cerrar")
+		rows.append({"name": "Lesión", "value": "× %s" % Format.decimal(_rules.injury_speed_multiplier), "note": "Hasta que te cures"})
+	info.open("Velocidad de cultivo", rows, {"name": "Total", "value": "%s qi/h" % Format.whole(ClosedNumbers.round_closed(game.session.qi_per_hour()))})
 
 
 ## Sets aside one support pill more, or one less, for the next attempt.
@@ -581,22 +588,29 @@ func _status_text(character: Character) -> String:
 
 ## What the details sheet ("i") tells: the flame, the foundation, the tide of
 ## the day and, once guided cultivation is open, the impulse.
-func details_text() -> String:
+func details_rows() -> Array:
 	var character := game.state.character
-	var lines: PackedStringArray = [
-		"Llama: %s" % Format.decimal(character.flame),
-		"Fundamento: %d" % roundi(character.foundation()),
+	var rows: Array = [
+		{"name": "Llama", "value": Format.decimal(character.flame), "note": "Arde en tu lámpara del Salón y multiplica tu qi"},
+		{"name": "Fundamento", "value": "%d / 100" % roundi(character.foundation()), "note": "Qué parte del qi del reino reuniste con el impulso alto. Ayuda en la ruptura"},
 	]
-	var tide := tide_text()
-	lines.append(tide if tide != "" else "Marea tranquila: el qi corre como siempre hoy")
+	var multiplier := game.session.tide_multiplier()
+	var tide := "Tranquila"
+	match TideRules.kind_of(multiplier):
+		TideRules.Kind.FAVORABLE:
+			tide = "Propicia · + %s" % Format.percent(multiplier - 1.0)
+		TideRules.Kind.ADVERSE:
+			tide = "Aciaga · − %s" % Format.percent(1.0 - multiplier)
+	rows.append({"name": "Marea del valle", "value": tide, "note": "Cambia cada día y vale para toda la familia"})
 	if game.is_open(Unlocks.Feature.GUIDED_CULTIVATION):
 		var circulation := game.state.circulation
-		lines.append("Impulso: %d · qi extra + %s · activo hoy %s" % [roundi(circulation.impulse), Format.percent(game.session.bonus_now()), Format.duration(circulation.active_seconds_today)])
-	return "\n\n".join(lines)
+		rows.append({"name": "Impulso", "value": "%d" % roundi(circulation.impulse),
+			"note": "Qi extra + %s · activo hoy %s" % [Format.percent(game.session.bonus_now()), Format.duration(circulation.active_seconds_today)]})
+	return rows
 
 
 func open_details() -> void:
-	panel.notice("Tu cultivo", details_text(), "Cerrar")
+	info.open("Tu cultivo", details_rows())
 
 
 ## The player's figure seated in the middle, dressed again when their look
@@ -715,6 +729,23 @@ func _build() -> void:
 	_details_button.offset_bottom = 56
 	_details_button.pressed.connect(open_details)
 	_stage.add_child(_details_button)
+	path_button = Style.word_button("Camino", Style.SIZE_SMALL, Style.CREAM, true)
+	path_button.name = "PathButton"
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Color(Style.WOOD, 0.9)
+	pill.border_color = Style.WOOD_EDGE
+	pill.set_border_width_all(2)
+	pill.set_corner_radius_all(26)
+	pill.content_margin_left = 18
+	pill.content_margin_right = 18
+	for state: String in ["normal", "hover", "pressed"]:
+		path_button.add_theme_stylebox_override(state, pill)
+	path_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	path_button.offset_left = 4
+	path_button.offset_top = 4
+	path_button.offset_bottom = 56
+	path_button.pressed.connect(func() -> void: path_asked.emit())
+	_stage.add_child(path_button)
 
 	# The impulse, as a small ring with its words beside it.
 	var impulse_row := HBoxContainer.new()
@@ -762,6 +793,9 @@ func _build() -> void:
 
 	if _dev_tools_visible:
 		_build_dev_tools(column)
+
+	info = InfoSheet.new()
+	add_child(info)
 
 	if not _embedded:
 		panel = ModalPanel.new()

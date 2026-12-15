@@ -75,6 +75,13 @@ func _read_realm(raw: Variant, expected_order: int) -> void:
 		_read_stages(raw_stages, realm_def, where)
 	if data.has("breakthrough"):
 		_read_breakthrough(data.get("breakthrough"), realm_def, where)
+	if data.has("stage_names"):
+		var names: Variant = data.get("stage_names")
+		if typeof(names) != TYPE_ARRAY or (names as Array).size() != RealmDef.STAGES_PER_REALM \
+				or (names as Array).any(func(n: Variant) -> bool: return typeof(n) != TYPE_STRING or String(n).is_empty()):
+			errors.append("%s: 'stage_names' must be a list of %d names" % [where, RealmDef.STAGES_PER_REALM])
+		else:
+			realm_def.stage_names = PackedStringArray(names)
 	realms.append(realm_def)
 
 
