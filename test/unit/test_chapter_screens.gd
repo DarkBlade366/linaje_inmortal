@@ -104,6 +104,22 @@ func _read_panels() -> PackedStringArray:
 	return read
 
 
+# The moments waiting in the notices, oldest first.
+func _moment_notices() -> Array[Notice]:
+	var found: Array[Notice] = []
+	for notice in state.notices:
+		if notice.kind == Notice.STORY and notice.pending:
+			found.append(notice)
+	return found
+
+
+# Opens every moment waiting, as from its notice, and reads all their pages.
+func _read_moments() -> PackedStringArray:
+	for notice in _moment_notices():
+		shell.tell_moment(Notices.moment_of(notice))
+	return _read_panels()
+
+
 # The ninth stage with the stream already back, so only the heir is left.
 func _reach_heir() -> void:
 	_reach(9)
@@ -118,10 +134,23 @@ func _go_to_valley() -> void:
 
 # --- the moments ---------------------------------------------------------------------
 
+func test_a_moment_waits_in_the_notices_and_opens_nothing_by_itself() -> void:
+	state.character.stage = 3
+	shell.advance(0.001)
+	assert_false(app.panel.is_open(), "coming to it opens no page")
+	var waiting := _moment_notices()
+	assert_eq(waiting.size(), 1)
+	assert_eq(Notices.moment_of(waiting[0]), "uncles_challenge")
+	assert_eq(NoticeWords.line(waiting[0], state), "La voz de los mayores")
+	assert_eq(NoticeWords.go_words(waiting[0], state), "Leer")
+	shell.advance(1.0)
+	assert_eq(_moment_notices().size(), 1, "noted once")
+
+
 func test_the_third_stage_tells_how_the_elders_question_the_player() -> void:
 	state.character.stage = 3
 	shell.advance(0.001)
-	var read := _read_panels()
+	var read := _read_moments()
 	assert_eq(read.size(), 3, "the three pages of the moment")
 	for page in read:
 		assert_string_contains(page, "La voz de los mayores: ")
@@ -133,16 +162,19 @@ func test_the_third_stage_tells_how_the_elders_question_the_player() -> void:
 	assert_eq(app.game.unread_moments(), [] as Array[String])
 	shell.advance(1.0)
 	assert_false(app.panel.is_open(), "told once")
+	assert_eq(_moment_notices().size(), 0, "read, it waits no more")
 
 
 func test_a_moment_counts_as_read_only_when_its_last_page_is_closed() -> void:
 	state.character.stage = 3
 	shell.advance(0.001)
+	shell.tell_moment("uncles_challenge")
 	app.panel.press()
 	app.panel.press()
 	assert_true(app.panel.is_open(), "the last page is still up")
 	assert_eq(app.game.unread_moments(), ["uncles_challenge"] as Array[String])
 	shell.advance(0.5)
+	shell.tell_moment("uncles_challenge")
 	assert_eq(_read_panels().size(), 1, "and it is not queued a second time meanwhile")
 	assert_eq(app.game.unread_moments(), [] as Array[String])
 
@@ -151,7 +183,7 @@ func test_stages_climbed_at_once_tell_every_moment_in_order() -> void:
 	state.character.stage = 7
 	shell.advance(0.001)
 	var titles: PackedStringArray = []
-	for panel in _read_panels():
+	for panel in _read_moments():
 		var title := panel.get_slice(": ", 0)
 		if not titles.has(title):
 			titles.append(title)
@@ -163,7 +195,7 @@ func test_the_heir_speaks_differently_to_who_already_paid() -> void:
 	app.game.pay_debt()
 	state.character.stage = 9
 	shell.advance(0.001)
-	var all := "\n".join(_read_panels())
+	var all := "\n".join(_read_moments())
 	assert_string_contains(all, "Los Zhao pagan.")
 	assert_false(all.contains("Se acabó el plazo"))
 
@@ -171,7 +203,7 @@ func test_the_heir_speaks_differently_to_who_already_paid() -> void:
 func test_the_heir_demands_from_who_still_owes() -> void:
 	state.character.stage = 9
 	shell.advance(0.001)
-	var all := "\n".join(_read_panels())
+	var all := "\n".join(_read_moments())
 	assert_string_contains(all, "Se acabó el plazo, Mei.")
 	assert_false(all.contains("Los Zhao pagan."))
 
@@ -433,6 +465,7 @@ func test_the_chapter_ends_when_both_things_are_done() -> void:
 	app.panel.press()
 	shell.advance(0.001)
 	var read := _read_panels()
+	read.append_array(_read_moments())
 	var all := "\n".join(read)
 	assert_false(all.contains("sigue pendiente"))
 	assert_string_contains(all, "Fin del capítulo 1: El valle: ")

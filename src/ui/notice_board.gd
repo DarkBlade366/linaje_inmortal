@@ -148,6 +148,8 @@ func _go() -> void:
 		return
 	var where := NoticeWords.place(shown, _game.state)
 	var member := shown.member
+	if where == NoticeWords.PLACE_STORY:
+		where = Notices.story_key(Notices.moment_of(shown))
 	close()
 	go_asked.emit(where, member)
 

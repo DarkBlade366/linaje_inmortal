@@ -9,7 +9,16 @@ const SECTIONS := {
 	Notice.Section.FAMILY: "Familia",
 	Notice.Section.EVENTS: "Sucesos",
 	Notice.Section.VALLEY: "Valle",
+	Notice.Section.STORY: "Historia",
 }
+
+## Where the button of a moment of the story leads: the moment told, page by
+## page.
+const PLACE_STORY := "story"
+
+## The story the moments are read from, for their titles; set by the game's
+## screens. Without it a moment is named in general.
+static var story: Story
 
 ## Each part of the game that opens: its line, what it tells, and the place
 ## it leads to.
@@ -68,6 +77,9 @@ static func line(notice: Notice, state: GameState, game: Game = null) -> String:
 			return game.event_title(index)
 		Notice.ASKS:
 			return "%s pide intentar la ruptura" % (_who(member) if member != null else "Un pariente")
+		Notice.STORY:
+			var moment := story.moment(Notices.moment_of(notice)) if story != null else null
+			return moment.title if moment != null else "Un momento de la historia"
 	return ""
 
 
@@ -96,6 +108,8 @@ static func detail(notice: Notice, state: GameState, game: Game = null) -> Strin
 			return game.event_text(index) if game != null else ""
 		Notice.ASKS:
 			return "Ha llegado a lo más alto de su reino y quiere intentar pasar al siguiente. Míralo en su ficha."
+		Notice.STORY:
+			return "Algo ha pasado en la historia de tu familia." if notice.pending else "Ya lo leíste. Puedes leerlo otra vez."
 	return ""
 
 
@@ -111,6 +125,8 @@ static func place(notice: Notice, state: GameState) -> String:
 			return "member" if state.member(notice.member) != null else GameShell.PLACE_FAMILY
 		Notice.MEMBERS_HEALED, Notice.FLAMES_ROSE, Notice.FLAMES_FELL:
 			return GameShell.PLACE_FAMILY
+		Notice.STORY:
+			return PLACE_STORY
 	return ""
 
 
@@ -119,6 +135,8 @@ static func go_words(notice: Notice, state: GameState) -> String:
 	var where := place(notice, state)
 	if where == "member":
 		return "Ver su ficha"
+	if where == PLACE_STORY:
+		return "Leer"
 	return GO_WORDS.get(where, "")
 
 

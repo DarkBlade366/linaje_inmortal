@@ -359,3 +359,43 @@ func test_past_the_limit_the_oldest_read_go_first_and_what_waits_stays() -> void
 	assert_eq(state.notices.size(), Notices.KEEP)
 	assert_true(state.notices.has(waiting), "still waiting, still kept")
 	assert_eq(state.notices[0], waiting)
+
+
+# --- the moments of the story --------------------------------------------------
+
+func test_a_moment_that_comes_waits_in_its_own_section_and_drops_down() -> void:
+	var before := Notices.marks(state, [])
+	state.story_unread.append("uncles_challenge")
+	_note(before)
+	assert_eq(_kinds(), [Notice.STORY] as Array[String])
+	var notice := state.notices[0]
+	assert_true(notice.pending, "it waits to be read")
+	assert_eq(notice.section(), Notice.Section.STORY)
+	assert_true(notice.pops())
+	assert_eq(Notices.moment_of(notice), "uncles_challenge")
+
+
+func test_a_moment_read_waits_no_more_and_is_noted_once() -> void:
+	var before := Notices.marks(state, [])
+	state.story_unread.append("uncles_challenge")
+	_note(before)
+	_note(Notices.marks(state, []))
+	assert_eq(state.notices.size(), 1, "not noted again while it waits")
+	state.story_unread.clear()
+	_note(Notices.marks(state, []))
+	assert_false(state.notices[0].pending)
+	assert_true(state.notices[0].read)
+
+
+func test_a_moment_waiting_in_an_older_game_gets_its_notice() -> void:
+	# kept before the moments became notices: unread, but never noted
+	state.story_unread.append("stream_cut")
+	_note(Notices.marks(state, []))
+	assert_eq(_kinds(), [Notice.STORY] as Array[String])
+	assert_eq(Notices.moment_of(state.notices[0]), "stream_cut")
+
+
+func test_only_a_story_notice_names_a_moment() -> void:
+	var before := Notices.marks(state, [])
+	_note(before, 1)
+	assert_eq(Notices.moment_of(state.notices[0]), "", "a stage notice has no moment")

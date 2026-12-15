@@ -127,7 +127,7 @@ func test_notes_of_no_length_or_none_at_all_make_an_empty_sound() -> void:
 
 func test_the_usual_settings_are_heard() -> void:
 	var settings := SoundSettings.new()
-	assert_eq(settings.music, 0.6)
+	assert_eq(settings.music, 0.35, "the music is soft unless asked")
 	assert_eq(settings.effects, 0.8)
 	assert_false(settings.muted)
 	assert_false(settings.music_is_silent())
@@ -336,12 +336,14 @@ func test_the_real_sounds_are_short_where_they_must_be() -> void:
 	assert_between(board.stream_of("lamp_light").get_length(), 0.2, 1.0, "as long as the lamp takes to light")
 
 
-func test_the_title_and_story_tracks_are_real_music_that_loops() -> void:
+func test_the_title_story_and_valley_tracks_are_real_music_that_loops() -> void:
 	_board()
-	for track: String in ["title", "story"]:
+	for track: String in ["title", "story", "valley"]:
 		assert_true(board.play_music(track), track)
 		assert_eq(board.music_track, track)
-		assert_between(board._music.stream.get_length(), 60.0, 300.0, "%s is a whole piece, not a short sound" % track)
+		# the valley's is a loop made to be repeated without a seam, shorter
+		var shortest := 30.0 if track == "valley" else 60.0
+		assert_between(board._music.stream.get_length(), shortest, 300.0, "%s is a whole piece, not a short sound" % track)
 		var music := board._music.stream as AudioStreamOggVorbis
 		assert_not_null(music, "%s is an ogg" % track)
 		assert_true(music.loop, "%s loops by itself, with no gap" % track)
@@ -413,9 +415,17 @@ func test_a_silenced_board_still_counts_what_was_asked() -> void:
 	assert_eq(board.heard, ["coins"] as Array[String])
 
 
+func test_the_music_is_a_soft_bed_under_the_effects() -> void:
+	_board()
+	assert_eq(board._music.volume_db, SoundBoard.MUSIC_BED_DB)
+	assert_lt(SoundBoard.MUSIC_BED_DB, -10.0, "well under everything else")
+	for voice in board._voices:
+		assert_eq(voice.volume_db, 0.0, "the effects are not lowered")
+
+
 func test_music_without_a_file_is_silence() -> void:
 	_board()
-	assert_false(board.play_music("valley"))
+	assert_false(board.play_music("no_such_track"))
 	assert_eq(board.music_track, "")
 	assert_false(board.play_music(""))
 
@@ -514,10 +524,12 @@ func test_an_event_that_appears_is_heard_once() -> void:
 	assert_eq(app.sound.heard.count("event"), 1, "it does not ring at every frame")
 
 
-func test_a_moment_of_the_story_is_heard_when_it_comes() -> void:
+func test_a_moment_of_the_story_is_heard_when_it_is_told() -> void:
 	_play()
 	state.character.stage = 3
 	app.shell.advance(0.001)
+	assert_eq(app.sound.heard.count("moment"), 0, "it waits in the notices")
+	app.shell.tell_moment("uncles_challenge")
 	assert_eq(app.sound.heard.count("moment"), 1)
 	assert_true(app.panel.is_open())
 

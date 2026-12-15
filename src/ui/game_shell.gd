@@ -29,8 +29,8 @@ var valley: ValleyScreen
 var storage: StorageScreen
 var nav: NavBar
 ## The place to show first: the one the player was in last time. If it is
-## not open (or not known), the game starts in cultivation.
-var start_place: String = PLACE_CULTIVATION
+## not open (or not known), and the first time, the game starts on the map.
+var start_place: String = PLACE_MAP
 ## The folder of the valley's 3D models; empty, the map shows its ground
 ## and water without buildings.
 var valley_models: String = ""
@@ -39,9 +39,12 @@ var valley_models: String = ""
 var build_map: bool = DisplayServer.get_name() != "headless"
 var map: ValleyMap
 var back_button: Button
-## The written story. Set by whoever makes the shell; without it the
-## moments of the story come without being told.
-var story: Story
+## The written story. Set by whoever makes the shell (it also names the
+## moments in the notices); without it the moments are not told.
+var story: Story:
+	set(value):
+		story = value
+		NoticeWords.story = value
 
 var _game: Game
 var _table: RealmTable
@@ -160,7 +163,7 @@ func _ready() -> void:
 	nav.closed_place_touched.connect(_on_closed_place)
 	nav.place_chosen.connect(_on_place_chosen)
 	var first := PLACE_MAP if start_place == PLACE_VALLEY else start_place
-	nav.choose(first if nav.is_open(first) else PLACE_CULTIVATION)
+	nav.choose(first if nav.is_open(first) else PLACE_MAP)
 	resources.show_state(_game.state)
 
 
@@ -210,7 +213,6 @@ func advance(delta: float) -> void:
 		SoundBoard.cue("event")
 	_events_waiting = waiting
 	nav.set_badge(PLACE_VALLEY, waiting)
-	_tell_moments()
 	var asking := _game.breakthrough_requests().size()
 	nav.set_badge(PLACE_FAMILY, asking)
 	resources.show_state(_game.state)
@@ -229,23 +231,24 @@ func advance(delta: float) -> void:
 		storage.refresh()
 
 
-# Tells the moments of the story that came, page by page. A moment counts
-# as read when its last page is closed.
-func _tell_moments() -> void:
-	for id in _game.unread_moments().duplicate():
-		if _telling.has(id):
-			continue
-		var told := story.moment(id) if story != null else null
-		if told == null:
-			_game.moment_read(id)
-			continue
-		_telling.append(id)
-		SoundBoard.cue("moment")
-		var paid: bool = id == ChapterRules.MOMENT_DEMAND and _game.duel_kind() != Chapter.Duel.FOR_THE_DEBT
-		var pages := told.pages_for(_story_names(), paid)
-		for index in range(pages.size()):
-			var last := index == pages.size() - 1
-			_panel.ask(told.title, pages[index], "Continuar", _moment_told.bind(id) if last else Callable())
+## Tells a moment of the story, page by page, when the player asks for it
+## (from its notice): moments never come on their own, so coming back after a
+## while does not open a string of pages. It counts as read when its last
+## page is closed; one already read can be read again.
+func tell_moment(id: String) -> void:
+	if _telling.has(id):
+		return
+	var told := story.moment(id) if story != null else null
+	if told == null:
+		_game.moment_read(id)
+		return
+	_telling.append(id)
+	SoundBoard.cue("moment")
+	var paid: bool = id == ChapterRules.MOMENT_DEMAND and _game.duel_kind() != Chapter.Duel.FOR_THE_DEBT
+	var pages := told.pages_for(_story_names(), paid)
+	for index in range(pages.size()):
+		var last := index == pages.size() - 1
+		_panel.ask(told.title, pages[index], "Continuar", _moment_told.bind(id) if last else Callable())
 
 
 func _moment_told(id: String) -> void:
@@ -364,7 +367,9 @@ func _show_notice_count() -> void:
 # A notice's way there: a relative's sheet, or a place once it is open.
 func _on_notice_go(place: String, member: int) -> void:
 	_show_notice_count()
-	if place == "member":
+	if place.begins_with(NoticeWords.PLACE_STORY + ":"):
+		tell_moment(place.trim_prefix(NoticeWords.PLACE_STORY + ":"))
+	elif place == "member":
 		show_member(member)
 	elif place == PLACE_MAP:
 		show_map()

@@ -394,3 +394,24 @@ func test_it_drops_under_the_resources_inside_the_screen() -> void:
 	assert_gte(strip.position.y, bubble.end.y + 12.0, "clear of the round buttons' rims")
 	assert_lt(strip.end.x, shell.size.x, "inside the screen")
 	assert_gt(strip.position.x, 0.0)
+
+
+func test_a_moment_of_the_story_is_read_from_its_notice() -> void:
+	app.game.state.character.stage = 3
+	shell.advance(0.001)
+	assert_false(app.panel.is_open(), "nothing opens by itself")
+	shell.open_notices()
+	board.show_section(Notice.Section.STORY)
+	assert_eq(board.row_buttons().size(), 1)
+	board.row_buttons()[0].pressed.emit()
+	assert_eq(board.detail_title.text, "La voz de los mayores")
+	assert_eq(board.go_button.text, "› Leer")
+	board.go_button.pressed.emit()
+	assert_false(board.visible)
+	assert_true(app.panel.is_open(), "its pages, one after another")
+	assert_eq(app.panel.title_text(), "La voz de los mayores")
+	while app.panel.is_open():
+		app.panel.press()
+	assert_eq(app.game.unread_moments(), [] as Array[String])
+	shell.advance(0.001)
+	assert_false(app.game.state.notices.filter(func(n: Notice) -> bool: return n.kind == Notice.STORY)[0].pending)

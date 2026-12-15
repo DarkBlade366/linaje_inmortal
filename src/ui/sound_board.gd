@@ -12,6 +12,9 @@ const EXTENSIONS: Array[String] = ["ogg", "wav", "mp3"]
 const BUS_MUSIC := "Music"
 const BUS_EFFECTS := "Effects"
 const VOICES := 6
+## The music is a bed under everything: this far below the effects even with
+## its row at full, so it is always soft.
+const MUSIC_BED_DB := -14.0
 const REMEMBERED := 32
 
 ## The cues and the notes that stand in for them: [hertz, seconds, loudness].
@@ -69,6 +72,7 @@ func _ready() -> void:
 		_voices.append(player)
 	_music = AudioStreamPlayer.new()
 	_music.bus = BUS_MUSIC
+	_music.volume_db = MUSIC_BED_DB
 	_music.finished.connect(_loop_music)
 	add_child(_music)
 	apply(settings)

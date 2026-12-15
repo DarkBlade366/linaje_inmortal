@@ -19,7 +19,7 @@ static func marks(state: GameState, asking: Array[int]) -> Dictionary:
 	var waiting: Array[String] = []
 	for event in state.events:
 		waiting.append(event_key(event))
-	return {"peak": Unlocks.peak_of(state), "events": waiting, "asking": asking.duplicate()}
+	return {"peak": Unlocks.peak_of(state), "events": waiting, "asking": asking.duplicate(), "story": state.story_unread.duplicate()}
 
 
 ## The key of a pending event: its kind and who it is about.
@@ -32,6 +32,16 @@ static func event_key(event: PendingEvent) -> String:
 
 static func ask_key(member_id: int) -> String:
 	return "asks:%d" % member_id
+
+
+## The key of a moment of the story waiting to be read.
+static func story_key(moment: String) -> String:
+	return "story:%s" % moment
+
+
+## The moment of the story a notice waits to be read, or "".
+static func moment_of(notice: Notice) -> String:
+	return notice.key.trim_prefix("story:") if notice.kind == Notice.STORY else ""
 
 
 ## Notes what the time between [param before] and [param after] brought.
@@ -55,6 +65,11 @@ static func note(state: GameState, rules: GameRules, before: Dictionary, after: 
 	for member_id: int in after.asking:
 		if not before.asking.has(member_id):
 			_add(state, Notice.ASKS, at, member_id, 1, 0, ask_key(member_id))
+	# every moment waiting to be read has its notice: those that came now, and
+	# those of a game kept before the moments became notices
+	for moment: String in after.get("story", []):
+		if not _has_key(state, story_key(moment)):
+			_add(state, Notice.STORY, at, 0, 1, 0, story_key(moment))
 	settle(state, after)
 	_trim(state)
 
@@ -70,6 +85,8 @@ static func settle(state: GameState, now: Dictionary) -> void:
 			still = now.events.has(notice.key)
 		elif notice.kind == Notice.ASKS:
 			still = now.asking.has(notice.member)
+		elif notice.kind == Notice.STORY:
+			still = (now.get("story", []) as Array).has(moment_of(notice))
 		if not still:
 			notice.pending = false
 			notice.read = true
@@ -169,6 +186,13 @@ static func _note_family(state: GameState, family: FamilyAdvance, at: float) -> 
 		_add(state, Notice.FLAMES_ROSE, at, 0, family.flames_rose)
 	if family.flames_fell > 0:
 		_add(state, Notice.FLAMES_FELL, at, 0, family.flames_fell)
+
+
+static func _has_key(state: GameState, key: String) -> bool:
+	for notice in state.notices:
+		if notice.key == key and notice.pending:
+			return true
+	return false
 
 
 static func _add(state: GameState, kind: String, at: float, member_id: int = 0, count: int = 1, number: int = 0, key: String = "") -> void:

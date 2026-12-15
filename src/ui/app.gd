@@ -437,7 +437,7 @@ func _show_shell() -> void:
 	# on this machine (until they move into assets/); --map3d=dir reads others.
 	var custom := arguments != null and not arguments.map3d in ["", "default"]
 	shell.valley_models = arguments.map3d if custom else ValleyMap.models_dir()
-	# The game opens in the place it was left in; the first time, in cultivation.
+	# The game opens in the place it was left in; the first time, on the map.
 	var left_in := slots.place(slot)
 	if left_in != "":
 		shell.start_place = left_in

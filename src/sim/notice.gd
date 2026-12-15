@@ -5,7 +5,7 @@ extends RefCounted
 ## write those (NoticeWords), so they can change without touching saves.
 
 ## The parts the notices are shown in, each with its own count of unread.
-enum Section { CULTIVATION, FAMILY, EVENTS, VALLEY }
+enum Section { CULTIVATION, FAMILY, EVENTS, VALLEY, STORY }
 
 ## What happened. Their names are what the save keeps.
 const STAGE_UP := "stage_up"
@@ -18,6 +18,8 @@ const FLAMES_ROSE := "flames_rose"
 const FLAMES_FELL := "flames_fell"
 const EVENT := "event"
 const ASKS := "asks"
+## A moment of the story came: it waits to be read, never pushed on the player.
+const STORY := "story"
 
 ## Each kind's section, and whether it drops down on its own when it comes.
 const KINDS := {
@@ -31,6 +33,7 @@ const KINDS := {
 	FLAMES_FELL: {"section": Section.FAMILY, "pops": false},
 	EVENT: {"section": Section.EVENTS, "pops": true},
 	ASKS: {"section": Section.FAMILY, "pops": true},
+	STORY: {"section": Section.STORY, "pops": true},
 }
 
 var id: int = 0

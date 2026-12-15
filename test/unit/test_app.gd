@@ -156,7 +156,7 @@ func test_each_part_of_the_beginning_has_its_music() -> void:
 	app.story.skip()
 	assert_eq(app.sound.music_track, "story", "and on through the chapter card")
 	app.finish_chapter_card()
-	assert_eq(app.sound.music_track, "", "the game asks for the valley, which has no file yet: silence")
+	assert_eq(app.sound.music_track, "valley", "the soft piece of the valley under the game")
 
 
 func test_ending_the_card_twice_shows_the_game_once() -> void:
@@ -209,7 +209,7 @@ func test_the_hall_opens_at_the_second_stage() -> void:
 	assert_true(shell.nav.is_open(GameShell.PLACE_FAMILY))
 	assert_false(shell.nav.is_open(GameShell.PLACE_HALL))
 	shell.nav.choose(GameShell.PLACE_HALL)
-	assert_eq(shell.nav.current(), GameShell.PLACE_CULTIVATION, "it stays where it was")
+	assert_eq(shell.nav.current(), GameShell.PLACE_MAP, "it stays where it was")
 	assert_eq(app.panel.title_text(), "Todavía no")
 	assert_string_contains(app.panel.body_text(), "se abre en la etapa 2")
 	app.panel.press()
@@ -238,6 +238,7 @@ func test_the_bar_moves_between_the_three_places() -> void:
 	_begin_game()
 	app.panel.press()
 	var shell := app.shell
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
 	assert_eq(shell.nav.current(), GameShell.PLACE_CULTIVATION)
 	assert_true(shell.cultivation.visible)
 	assert_false(shell.family.visible)
@@ -976,9 +977,11 @@ func test_the_buttons_show_each_place_once_it_opens_and_the_valley_lies_under_th
 	assert_eq(app.shell.nav.home, GameShell.PLACE_MAP)
 
 
-func test_a_new_game_starts_in_cultivation() -> void:
+func test_a_new_game_starts_on_the_map() -> void:
 	_begin_game()
-	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION)
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_MAP)
+	assert_true(app.shell.map.visible)
+	assert_false(app.shell.cultivation.visible)
 
 
 func test_the_storehouse_opens_with_the_valley_and_shows_what_is_kept() -> void:
@@ -1046,23 +1049,23 @@ func test_coming_back_from_the_title_goes_to_the_place_it_was_left_in() -> void:
 	assert_eq(app.shell.nav.current(), GameShell.PLACE_STORAGE)
 
 
-func test_a_place_left_in_that_is_not_open_starts_in_cultivation() -> void:
+func test_a_place_left_in_that_is_not_open_starts_on_the_map() -> void:
 	_begin_game()
 	app.panel.press()
 	SaveSlots.new(FOLDER).remember_place(1, GameShell.PLACE_HALL)
 	_return_to_title()
 	app.title.main_button.pressed.emit()
 	assert_false(app.shell.nav.is_open(GameShell.PLACE_HALL))
-	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION)
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_MAP)
 
 
-func test_a_place_that_does_not_exist_starts_in_cultivation() -> void:
+func test_a_place_that_does_not_exist_starts_on_the_map() -> void:
 	_begin_game()
 	app.panel.press()
 	SaveSlots.new(FOLDER).remember_place(1, "dragon_lair")
 	_return_to_title()
 	app.title.main_button.pressed.emit()
-	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION)
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_MAP)
 
 
 func test_each_slot_remembers_its_own_place() -> void:
@@ -1071,7 +1074,7 @@ func test_each_slot_remembers_its_own_place() -> void:
 	saved.remember_place(1, GameShell.PLACE_FAMILY)
 	assert_eq(saved.place(2), "")
 	app.slots_screen.play_buttons[2].pressed.emit()
-	assert_eq(app.shell.nav.current(), GameShell.PLACE_CULTIVATION, "slot 2 was never left anywhere")
+	assert_eq(app.shell.nav.current(), GameShell.PLACE_MAP, "slot 2 was never left anywhere")
 
 
 func test_the_valleys_map_reads_its_models_with_no_flag_given() -> void:
@@ -1123,6 +1126,7 @@ func test_closing_a_place_or_touching_it_again_shows_the_map() -> void:
 	_begin_game()
 	app.panel.press()
 	var shell := app.shell
+	shell.nav.choose(GameShell.PLACE_CULTIVATION)
 	assert_eq(shell.nav.current(), GameShell.PLACE_CULTIVATION)
 	assert_true(shell.back_button.visible, "a place shows the way back")
 	shell.back_button.pressed.emit()
