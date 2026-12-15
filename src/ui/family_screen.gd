@@ -63,6 +63,9 @@ const FILTERS: Array[Dictionary] = [
 ]
 
 enum Tab { TASK, CHARACTER, FLAME, DEALING }
+
+## Something the guide spark may speak of happened here ("elder_refuses").
+signal guide_happened(what: String)
 const TABS: Array[Dictionary] = [
 	{"tab": Tab.TASK, "icon": "task_fields", "name": "Tarea"},
 	{"tab": Tab.CHARACTER, "icon": "character", "name": "Carácter"},
@@ -243,6 +246,36 @@ func close_member() -> void:
 	_sheet.visible = false
 	_list_view.visible = true
 	_list.visible = true
+
+
+## What the guide spark can point at here, by its name in data/guide.json
+## ("list", "groups", "standing", "medals", "tabs", "recognize", "tasks",
+## "dealing", "talk", "pact", "heal"), or null.
+func guide_part(part: String) -> Control:
+	match part:
+		"list":
+			return _list
+		"groups":
+			return group_pick
+		"standing":
+			return _standing_box
+		"medals":
+			return _medals
+		"tabs":
+			return _tab_buttons[Tab.TASK].get_parent()
+		"recognize":
+			return _recognize_button
+		"tasks":
+			return _task_grid
+		"dealing":
+			return _pages[Tab.DEALING]
+		"talk":
+			return talk_button()
+		"pact":
+			return pact_button()
+		"heal":
+			return _heal_button
+	return null
 
 
 ## Id of the relative whose sheet is open, or [constant SHEET_NONE].
@@ -870,6 +903,7 @@ func task_refusal_words(task: int) -> String:
 		return "Ya está en esa tarea."
 	var why := _game.task_refusal(member.id, task as FamilyMember.Task)
 	if why == TaskRules.Refusal.ELDER_REFUSES:
+		guide_happened.emit("elder_refuses")
 		return _task_advice(member)
 	if why == TaskRules.Refusal.NO_SLOT:
 		return "No quedan puestos en esa tarea: mejora su edificio (tócalo en el valle, o en Sucesos › Edificios) para tener más."

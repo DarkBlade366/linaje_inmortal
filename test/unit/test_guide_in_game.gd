@@ -187,3 +187,102 @@ func test_a_building_of_the_map_is_found_on_screen() -> void:
 		shell.map.camera._process(0.05)
 	assert_false(shell.map.camera.is_gliding(), "it gets there")
 	assert_almost_eq(shell.map.camera.focus.distance_to(ValleyCamera.clamp_focus(ValleyLayout.site("fields").centre)), 0.0, 0.1)
+
+
+# --- part 4: the places ---------------------------------------------------------
+
+func test_the_places_give_what_their_lessons_point_at() -> void:
+	_hear_start()
+	app.game.state.character.stage = 2
+	shell.advance(0.001)
+	_close_panels()
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	await get_tree().process_frame
+	assert_true(shell.guide_target("family:list").has_area())
+	assert_true(shell.guide_target("family:groups").has_area())
+	shell.show_member(app.game.state.family[0].id)
+	await get_tree().process_frame
+	for part: String in ["medals", "tabs", "recognize"]:
+		assert_true(shell.guide_target("sheet:" + part).has_area(), part)
+	shell.nav.choose(GameShell.PLACE_HALL)
+	await get_tree().process_frame
+	assert_true(shell.guide_target("hall:mine").has_area())
+	assert_true(shell.guide_target("hall:legend").has_area())
+	shell.nav.choose(GameShell.PLACE_STORAGE)
+	await get_tree().process_frame
+	assert_true(shell.guide_target("storage:tiles").has_area())
+	assert_true(shell.guide_target("storage:debt").has_area())
+	shell.nav.choose(GameShell.PLACE_VALLEY)
+	await get_tree().process_frame
+	assert_true(shell.guide_target("valley:tabs").has_area())
+
+
+func test_opening_a_sheet_tells_of_it_and_then_of_recognising() -> void:
+	_hear_start()
+	shell.show_member(app.game.state.family[0].id)
+	shell.advance(0.001)
+	assert_true(shell.guide_book.waiting().has("familia.ficha"))
+	shell.guide._process(GuideDirector.SOON + 0.01)
+	assert_eq(shell.guide.telling(), "familia.ficha", "told at once, over the sheet")
+	shell.guide.skip()
+	shell.guide._process(0.01)
+	assert_eq(shell.guide.telling(), "familia.reconocer")
+
+
+func test_a_lesson_of_the_sheet_waits_while_the_sheet_is_closed() -> void:
+	_hear_start()
+	shell.show_member(app.game.state.family[0].id)
+	shell.advance(0.001)
+	shell.family.close_member()
+	shell.guide._process(30.0)
+	assert_eq(shell.guide.telling(), "familia.lista", "the list's own lesson, now that the list shows")
+	shell.guide.skip()
+	shell.guide._process(30.0)
+	assert_eq(shell.guide.telling(), "", "the sheet's waits for a sheet")
+	assert_true(shell.guide_book.waiting().has("familia.ficha"))
+
+
+func test_the_list_of_notices_has_its_lesson_over_it_and_nothing_else() -> void:
+	_hear_start()
+	app.game.state.character.stage = 2
+	shell.advance(0.001)
+	_close_panels()
+	app.game.event_dice = FixedDice.new()
+	app.game.force_event("beast")
+	shell.advance(0.001)
+	for id: String in shell.guide_book.waiting():
+		shell.guide_book.done(id)
+	shell.guide_book.happen("enter:hall")
+	shell.open_notices()
+	shell.advance(0.001)
+	shell.guide._process(GuideDirector.FIRST_WAIT + 0.1)
+	assert_eq(shell.guide.telling(), "avisos.primera")
+	for frame in 3:
+		await get_tree().process_frame
+	assert_true(shell.guide_target("notices").has_area())
+	assert_gt(shell.guide.get_index(), shell.notice_board.get_index(), "the spark speaks over the list")
+
+
+func test_a_dimmed_button_touched_brings_its_whisper() -> void:
+	_hear_start()
+	WhyNot.tell(shell, "Faltan piedras: tienes 1 de 5.")
+	assert_true(shell.guide_book.waiting().has("porque.primero"))
+
+
+func test_an_event_brings_its_lesson_and_the_merchant_his() -> void:
+	_hear_start()
+	app.game.state.character.stage = 2
+	shell.advance(0.001)
+	_close_panels()
+	app.game.event_dice = FixedDice.new()
+	assert_true(app.game.force_event("merchant"))
+	shell.advance(0.001)
+	assert_true(shell.guide_book.waiting().has("suceso.primero"))
+	assert_true(shell.guide_book.waiting().has("suceso.mercader"))
+
+
+func test_a_repaired_hall_is_told() -> void:
+	_hear_start()
+	app.game.state.hall_repaired = true
+	shell.advance(0.001)
+	assert_true(shell.guide_book.waiting().has("salon.reparado"))

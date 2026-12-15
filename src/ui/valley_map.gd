@@ -562,6 +562,22 @@ func _show_buttons() -> void:
 
 
 ## Whether a building's or a person's card is up.
+## What the guide spark can point at on the card shown: "card" (the card),
+## "button" (where it leads) or "medals" (a person's), or null.
+func guide_part(part: String) -> Control:
+	var card := _card if _card.visible else (_person_card if _person_card.visible else null)
+	if card == null:
+		return null
+	match part:
+		"card":
+			return card.title
+		"button":
+			return card.go
+		"medals":
+			return card.medals
+	return null
+
+
 func card_up() -> bool:
 	return _card.visible or _person_card.visible
 

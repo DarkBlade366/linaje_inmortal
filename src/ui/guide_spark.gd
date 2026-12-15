@@ -45,6 +45,8 @@ var line_box: PanelContainer
 var line_label: Label
 ## Where the spark is on screen, without its bob.
 var point: Vector2 = Vector2.ZERO
+## What the line must not cover (what the spark speaks of), or empty.
+var keep_clear := Rect2()
 var speaking: bool = false
 var flying: bool = false
 var brightness: float = REST
@@ -167,7 +169,7 @@ func _place_line() -> void:
 	var at := drawn_point()
 	line_box.reset_size()
 	var box := line_box.get_combined_minimum_size()
-	line_box.position = line_place(at, box, _room())
+	line_box.position = line_place_clear(at, box, _room(), keep_clear)
 
 
 ## Where a line of the given size goes for a spark at a point, in a room.
@@ -181,6 +183,26 @@ static func line_place(at: Vector2, box: Vector2, room: Vector2) -> Vector2:
 	if at.y + LINE_GAP + box.y <= room.y - EDGE:
 		return Vector2(x, at.y + LINE_GAP)
 	return Vector2(x, maxf(at.y - LINE_GAP - box.y, EDGE))
+
+
+## As [method line_place], but the line also stays off [param clear] (what
+## the spark speaks of): the first of right, left, below and above that
+## fits the screen and leaves it uncovered; if none does, as line_place.
+static func line_place_clear(at: Vector2, box: Vector2, room: Vector2, clear: Rect2) -> Vector2:
+	if not clear.has_area():
+		return line_place(at, box, room)
+	var middle := clampf(at.y - box.y * 0.5, EDGE, maxf(room.y - EDGE - box.y, EDGE))
+	var x := clampf(at.x - box.x * 0.5, EDGE, maxf(room.x - EDGE - box.x, EDGE))
+	var tries: Array[Vector2] = [
+		Vector2(at.x + LINE_GAP, middle), Vector2(at.x - LINE_GAP - box.x, middle),
+		Vector2(x, at.y + LINE_GAP), Vector2(x, at.y - LINE_GAP - box.y),
+	]
+	var screen := Rect2(Vector2(EDGE, EDGE), room - Vector2(EDGE, EDGE) * 2.0)
+	for place in tries:
+		var spot := Rect2(place, box)
+		if screen.encloses(spot) and not spot.intersects(clear):
+			return place
+	return line_place(at, box, room)
 
 
 func _room() -> Vector2:

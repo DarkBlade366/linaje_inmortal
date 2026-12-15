@@ -63,6 +63,17 @@ func _ready() -> void:
 
 
 ## The lamp of that relative, or of the player with [constant PLAYER].
+## What the guide spark can point at here: "mine" (the player's lamp) or
+## "legend", or null.
+func guide_part(part: String) -> Control:
+	match part:
+		"mine":
+			return _cells.get(PLAYER)
+		"legend":
+			return find_child("Legend", true, false) as Control
+	return null
+
+
 func cell(id: int) -> LampCell:
 	return _cells.get(id)
 

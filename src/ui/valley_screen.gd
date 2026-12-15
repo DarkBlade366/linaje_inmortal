@@ -151,6 +151,16 @@ func show_page(which: Page) -> void:
 
 
 ## The tab button of a page (for tests).
+## What the guide spark can point at here: "tabs" or "shen" (its tab), or null.
+func guide_part(part: String) -> Control:
+	match part:
+		"tabs":
+			return page_button(Page.EVENTS).get_parent() as Control
+		"shen":
+			return page_button(Page.SHEN)
+	return null
+
+
 func page_button(which: Page) -> Button:
 	return _page_buttons[which]
 

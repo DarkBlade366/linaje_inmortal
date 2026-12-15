@@ -43,34 +43,6 @@ const AUTHORITY_FILE := "res://data/authority.json"
 const EVENTS_FILE := "res://data/events.json"
 
 ## Where the save lives. Tests and screenshots point it somewhere else.
-## What the guide spark can point at here, by its name in data/guide.json
-## ("qi_bar", "speed", "circuit", "impulse", "details", "path", "bath",
-## "prep", "pills", "breakthrough"), or null.
-func guide_part(part: String) -> Control:
-	match part:
-		"qi_bar":
-			return _qi_bar
-		"speed":
-			return _speed_button
-		"circuit":
-			return _circuit_view
-		"impulse":
-			return _impulse_bar
-		"details":
-			return _details_button
-		"path":
-			return path_button
-		"bath":
-			return _bath_button
-		"prep":
-			return _prep_label
-		"pills":
-			return _pill_row
-		"breakthrough":
-			return _breakthrough_button
-	return null
-
-
 ## Development only: the game was erased and another one began.
 signal restarted
 
@@ -303,6 +275,36 @@ func take_bath() -> void:
 ## What the line under the impulse says about the qi of this burst.
 func burst_text() -> String:
 	return "Este rato: + %s qi, de ellos + %s por el cultivo guiado" % [Format.decimal(burst_qi), Format.decimal(burst_extra)]
+
+
+## What the guide spark can point at here, by its name in data/guide.json
+## ("qi_bar", "speed", "circuit", "impulse", "details", "path", "bath",
+## "heal", "prep", "pills", "breakthrough"), or null.
+func guide_part(part: String) -> Control:
+	match part:
+		"qi_bar":
+			return _qi_bar
+		"speed":
+			return _speed_button
+		"circuit":
+			return _circuit_view
+		"impulse":
+			return _impulse_bar
+		"details":
+			return _details_button
+		"path":
+			return path_button
+		"bath":
+			return _bath_button
+		"heal":
+			return _heal_button
+		"prep":
+			return _prep_label
+		"pills":
+			return _pill_row
+		"breakthrough":
+			return _breakthrough_button
+	return null
 
 
 func bath_button() -> Button:

@@ -226,6 +226,8 @@ func _add_guide(stage: Control) -> void:
 		guide_book.happen("start")
 	guide_book.catch_up(_rules, Unlocks.peak_of(_game.state))
 	cultivation.guide_happened.connect(_on_guide_happened)
+	family.guide_happened.connect(_on_guide_happened)
+	why_not.told.connect(func(_words: String) -> void: guide_book.happen("why_not"))
 
 
 # Something a lesson may wait for, or come with, happened.
@@ -242,11 +244,62 @@ func _guide_watch() -> void:
 		return
 	if not guide_book.was_heard("familia.curar") and _anyone_injured():
 		guide_book.happen("injury")
+	_guide_watch_places()
 	var tide := TideRules.kind_of(_game.session.tide_multiplier())
 	if tide == TideRules.Kind.FAVORABLE and not guide_book.was_heard("cultivo.marea_buena"):
 		guide_book.happen("tide_good")
 	elif tide == TideRules.Kind.ADVERSE and not guide_book.was_heard("cultivo.marea_mala"):
 		guide_book.happen("tide_bad")
+
+
+# What shows in the places and on the map, and what the valley brings.
+func _guide_watch_places() -> void:
+	var state := _game.state
+	var seen := func(id: String) -> bool: return guide_book.was_heard(id)
+	if map.card_up():
+		if not map.shown.is_empty() and not seen.call("mapa.edificio"):
+			_guide_now("card:building")
+		elif map.shown_person != -1 and not seen.call("mapa.persona"):
+			_guide_now("card:person")
+	if nav.unfolded and not seen.call("mapa.lugares"):
+		_guide_now("places_menu")
+	if notice_board.visible and not seen.call("avisos.primera"):
+		_guide_now("enter:notices")
+	if family.visible and family.shown_member() != FamilyScreen.SHEET_NONE:
+		if not seen.call("familia.ficha"):
+			_guide_now("sheet")
+		var tasks := family.guide_part("tasks")
+		if tasks != null and tasks.is_visible_in_tree() and not seen.call("familia.tareas"):
+			_guide_now("task_grid")
+		var dealing := family.guide_part("dealing")
+		if dealing != null and dealing.is_visible_in_tree() and not seen.call("trato.primera"):
+			_guide_now("tab:dealing")
+		var pact := family.pact_button()
+		if pact != null and pact.is_visible_in_tree() and not seen.call("trato.pacto"):
+			_guide_now("pact_shown")
+	if state.hall_repaired and not seen.call("salon.reparado"):
+		guide_book.happen("hall_repaired")
+	if not _game.events().is_empty():
+		if not seen.call("suceso.primero"):
+			guide_book.happen("event")
+		if not seen.call("suceso.mercader"):
+			for event in _game.events():
+				if event.kind == "merchant":
+					guide_book.happen("merchant")
+	if not state.story_unread.is_empty() and not seen.call("historia.primera"):
+		guide_book.happen("story_moment")
+	if state.stream != ChapterRules.Stream.NONE and not seen.call("shen.arroyo"):
+		guide_book.happen("stream")
+	if not seen.call("ruptura.pariente") and not _game.breakthrough_requests().is_empty():
+		guide_book.happen("kin_asks")
+	if not seen.call("shen.duelo") and valley.duel_button() != null and valley.duel_button().visible:
+		guide_book.happen("duel")
+
+
+# A lesson about what is on screen right now: it comes soon.
+func _guide_now(when: String) -> void:
+	if not guide_book.happen(when).is_empty():
+		guide.soon()
 
 
 func _anyone_injured() -> bool:
@@ -270,6 +323,21 @@ func guide_target(target: String) -> Rect2:
 			control = nav.menu if parts[1] == "menu" else back_button
 		"cultivation":
 			control = cultivation.guide_part(parts[1]) if cultivation.visible else null
+		"family", "sheet":
+			control = family.guide_part(parts[1]) if family.visible else null
+		"hall":
+			control = hall.guide_part(parts[1]) if hall.visible else null
+		"storage":
+			control = storage.guide_part(parts[1]) if storage.visible else null
+		"valley":
+			control = valley.guide_part(parts[1]) if valley.visible else null
+		"card":
+			control = map.guide_part(parts[1] if parts.size() > 1 else "card")
+		"notices":
+			# Its tabs: the list itself is the whole screen.
+			control = notice_board.tabs if notice_board.visible else null
+		"heal":
+			control = cultivation.guide_part("heal") if cultivation.visible else (family.guide_part("heal") if family.visible else null)
 		"map":
 			if parts.size() < 2 or not map.is_visible_in_tree():
 				return Rect2()
@@ -290,7 +358,7 @@ func guide_target(target: String) -> Rect2:
 
 
 func _guide_may_speak() -> bool:
-	if _panel.is_open() or not _telling.is_empty() or path_sheet.visible or notice_board.visible:
+	if _panel.is_open() or not _telling.is_empty() or path_sheet.visible:
 		return false
 	if other_cover.is_valid() and bool(other_cover.call()):
 		return false
@@ -375,12 +443,27 @@ func _guide_entered(place: String) -> void:
 		guide.soon()
 
 
-# A lesson of a first (or second) visit is told only in that place.
+# A lesson is told where what it speaks of is: a first (or second) visit in
+# that place, a card while it is up, a sheet while it is open; over the list
+# of notices, only the lesson about it.
 func _guide_fits(id: String) -> bool:
 	var told := guide_book.lessons.lesson(id)
+	if told.when == "enter:notices":
+		return notice_board.visible
+	if told.when == "enter:family":
+		return nav.current() == PLACE_FAMILY and family.shown_member() == FamilyScreen.SHEET_NONE
+	if notice_board.visible:
+		return false
 	for prefix: String in ["enter:", "again:"]:
 		if told.when.begins_with(prefix):
 			return nav.current() == told.when.trim_prefix(prefix)
+	match told.when:
+		"card:building":
+			return map.card_up() and not map.shown.is_empty()
+		"card:person":
+			return map.card_up() and map.shown_person != -1
+		"sheet", "task_grid", "tab:dealing", "pact_shown":
+			return family.visible and family.shown_member() != FamilyScreen.SHEET_NONE
 	return true
 
 
@@ -553,6 +636,8 @@ func open_notices() -> void:
 	_notices_seen_id = _game.state.next_notice_id
 	notice_board.open()
 	_stage.move_child(notice_board, -1)
+	if guide != null:
+		_stage.move_child(guide, -1)
 
 
 # What drops down on its own: nothing while the list is open (it shows them

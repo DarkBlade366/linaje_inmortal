@@ -73,6 +73,16 @@ func refresh() -> void:
 
 
 ## What the storehouse says the family has, one line each.
+## What the guide spark can point at here: "tiles" or "debt", or null.
+func guide_part(part: String) -> Control:
+	match part:
+		"tiles":
+			return _tiles["stones"].get_parent() as Control if _tiles.has("stones") else null
+		"debt":
+			return _debt_card
+	return null
+
+
 func store_text() -> String:
 	var lines: PackedStringArray = []
 	for thing: Array in THINGS:

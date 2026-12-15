@@ -20,7 +20,7 @@ const SOON := 0.4
 ## How long a line that asks for something waits before going on alone.
 const ACTION_WAIT := 20.0
 ## Where the spark floats beside what it points at, and how fast it flies.
-const CLEAR := 58.0
+const CLEAR := 110.0
 ## Under something, far enough that the spark's line (beside it, as tall as
 ## two or three lines of words) does not cover the row it points at.
 const CLEAR_BELOW := 110.0
@@ -251,6 +251,7 @@ func _end(heard: bool) -> void:
 	if spark.speaking:
 		spark.hush()
 	spark.visible = false
+	spark.keep_clear = Rect2()
 	mark.visible = false
 	skip_button.visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -263,6 +264,7 @@ func _end(heard: bool) -> void:
 # spark floats high in the middle.
 func _aim(target: String) -> void:
 	var rect := _find(target)
+	spark.keep_clear = rect.grow(GuideMark.GROW) if rect.has_area() else Rect2()
 	if rect.has_area():
 		mark.show_around(rect)
 		spark.fly_to(_beside(rect), FLIGHT)
@@ -282,6 +284,7 @@ func _follow() -> void:
 	# What it speaks of came into view (the map's camera reached it).
 	var arrived := not mark.visible
 	mark.show_around(rect)
+	spark.keep_clear = rect.grow(GuideMark.GROW)
 	if arrived:
 		spark.fly_to(_beside(rect), FLIGHT)
 	elif not spark.flying:

@@ -9,6 +9,9 @@ extends Control
 ## whole game, found by its group, so the screens need not know the shell.
 
 const GROUP := "why_not"
+
+## A reason was told (the guide spark says, the first time, that it will be).
+signal told(words: String)
 ## Seconds the line stays, and how long it takes to come and go.
 const STAY := 2.6
 const FADE := 0.2
@@ -121,6 +124,7 @@ func _init() -> void:
 
 ## Shows the words now, in place of any shown before.
 func say(words: String) -> void:
+	told.emit(words)
 	line.text = words
 	_left = STAY
 	modulate.a = 0.0

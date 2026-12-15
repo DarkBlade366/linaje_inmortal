@@ -168,3 +168,14 @@ func test_the_line_never_covers_the_spark_anywhere() -> void:
 			var place := GuideSpark.line_place(Vector2(x, y), box, ROOM)
 			assert_false(_covers(Vector2(x, y), place, box), "spark at %s, %s" % [x, y])
 			assert_true(_inside(place, box), "inside for a spark at %s, %s" % [x, y])
+
+
+func test_the_line_keeps_off_what_the_spark_speaks_of() -> void:
+	var room := Vector2(720, 1600)
+	var box := Vector2(456, 130)
+	var target := Rect2(300, 480, 120, 100)
+	var at := Vector2(360, 370)
+	var placed := Rect2(GuideSpark.line_place_clear(at, box, room, target), box)
+	assert_false(placed.intersects(target), "not over the button it speaks of")
+	assert_true(Rect2(Vector2.ZERO, room).encloses(placed))
+	assert_eq(GuideSpark.line_place_clear(at, box, room, Rect2()), GuideSpark.line_place(at, box, room), "with nothing to keep clear, as before")
