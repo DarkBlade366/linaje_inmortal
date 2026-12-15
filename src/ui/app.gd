@@ -325,7 +325,7 @@ func show_creator() -> void:
 		if not _chosen_look.is_empty():
 			_maker.take(_chosen_look)
 	if _dresser == null:
-		_dresser = CharacterDresser.new(look_pack)
+		_dresser = CharacterDresser.shared(look_pack)
 	creator = LookCreatorScreen.new()
 	creator.maker = _maker
 	creator.dresser = _dresser

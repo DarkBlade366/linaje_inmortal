@@ -189,7 +189,7 @@ func test_the_game_is_played_inside_the_shell() -> void:
 	assert_eq(screen._name_label.text, "Zhao Mei")
 	app.shell.advance(HOUR / 2.0)
 	assert_almost_eq(app.game.state.character.qi, 50.0, 0.001)
-	assert_eq(screen._qi_label.text, "50 / 100 de qi")
+	assert_eq(screen._qi_label.text, "50 / 100 qi")
 
 
 func test_guided_cultivation_is_there_from_the_start() -> void:

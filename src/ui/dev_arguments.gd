@@ -14,6 +14,7 @@ extends RefCounted
 ##   --asks=4                         with --screen=play, that relative asks for a breakthrough
 ##   --stones=60 --roots=3 --pills=2   with --screen=play, what the storehouse holds
 ##   --skip-panels                     close the opening panels by themselves
+##   --dev-tools                       show the testing buttons in Cultivo (time, rolls, erase)
 ##   --start-pulse                     start guided cultivation right away
 ##   --map3d=/models/dir               the valley's 3D map with the models of that folder
 ##                                     (without it, those of art_bases/map/built, if there)
@@ -37,6 +38,7 @@ var stones: int = -1
 var roots: int = -1
 var pills: int = -1
 var skip_panels: bool = false
+var dev_tools: bool = false
 var start_pulse: bool = false
 ## "" off, "default" the models of art_bases/map/built, else their folder.
 var map3d: String = ""
@@ -94,6 +96,8 @@ static func parse(arguments: PackedStringArray) -> DevArguments:
 			parsed.pills = maxi(argument.trim_prefix("--pills=").to_int(), 0)
 		elif argument == "--skip-panels":
 			parsed.skip_panels = true
+		elif argument == "--dev-tools":
+			parsed.dev_tools = true
 		elif argument == "--map3d":
 			parsed.map3d = "default"
 		elif argument == "--map-menu":

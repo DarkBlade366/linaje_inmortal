@@ -134,7 +134,7 @@ func _add_people() -> void:
 	if _models_dir.is_empty() or not DirAccess.dir_exists_absolute(pack):
 		return
 	if _dresser == null:
-		_dresser = CharacterDresser.new(pack)
+		_dresser = CharacterDresser.shared(pack)
 	var cur := CharacterDraw.load_curation()
 	var pal := CharacterDraw.load_palette()
 	if ForceLooks.fill(_game.state, pack, cur, pal) > 0:

@@ -32,9 +32,11 @@ func test_a_new_game_welcomes_with_the_first_stage() -> void:
 func test_the_header_shows_who_and_where() -> void:
 	screen.panel.press()
 	assert_eq(_text("_name_label"), "Li Wei")
-	assert_eq(_text("_stage_label"), "Temple del Cuerpo · Etapa 1: Piel")
-	assert_eq(_text("_qi_label"), "0 / 100 de qi")
+	assert_eq(_text("_stage_label"), "Temple del Cuerpo  ·  Etapa 1  ·  Piel")
+	assert_eq(_text("_qi_label"), "0 / 100 qi")
 	assert_eq(_text("_speed_button"), "100 de qi por hora  ›")
+	assert_eq(_text("_power_label"), "Poder  ·  10 marcas")
+	assert_eq(_text("_percent_label"), "0 %")
 
 
 func test_a_panel_covers_the_whole_screen() -> void:
@@ -52,8 +54,9 @@ func test_the_breakthrough_button_is_hidden_until_the_peak() -> void:
 func test_qi_grows_on_screen_as_time_passes() -> void:
 	screen.panel.press()
 	screen._process(HOUR / 2.0)
-	assert_eq(_text("_qi_label"), "50 / 100 de qi")
-	assert_eq(_node("_qi_bar").value, 50.0)
+	assert_eq(_text("_qi_label"), "50 / 100 qi")
+	assert_eq(_node("_qi_bar").value, 0.5)
+	assert_eq(_text("_percent_label"), "50 %")
 
 
 func test_rising_a_stage_announces_it() -> void:
@@ -61,7 +64,7 @@ func test_rising_a_stage_announces_it() -> void:
 	screen._process(HOUR)
 	assert_eq(screen.panel.title_text(), "Etapa 2: Carne")
 	assert_string_contains(screen.panel.body_text(), "Se abre: El Salón de las Lámparas y el valle, con sus sucesos.")
-	assert_eq(_text("_stage_label"), "Temple del Cuerpo · Etapa 2: Carne")
+	assert_eq(_text("_stage_label"), "Temple del Cuerpo  ·  Etapa 2  ·  Carne")
 
 
 func test_big_numbers_are_shown_with_dots() -> void:
@@ -69,7 +72,7 @@ func test_big_numbers_are_shown_with_dots() -> void:
 	screen.game.state.character.stage = 9
 	screen.game.state.character.qi = 1234.7
 	screen._process(0.001)
-	assert_eq(_text("_qi_label"), "1.234 / 2.600 de qi")
+	assert_eq(_text("_qi_label"), "1.234 / 2.600 qi")
 
 
 # --- guided cultivation -----------------------------------------------------
@@ -326,7 +329,7 @@ func test_the_third_failure_in_a_row_says_a_stage_was_lost() -> void:
 	assert_string_contains(screen.panel.body_text(), "has bajado una etapa")
 	screen.panel.press()
 	screen._process(0.001)
-	assert_eq(_text("_stage_label"), "Temple del Cuerpo · Etapa 8: Meridianos")
+	assert_eq(_text("_stage_label"), "Temple del Cuerpo  ·  Etapa 8  ·  Meridianos")
 
 
 # --- the speed breakdown ----------------------------------------------------
@@ -408,16 +411,18 @@ func test_the_tide_of_the_day_is_shown_and_counted() -> void:
 	screen._process(0.001)
 	assert_eq(screen.tide_text(), "", "a calm day says nothing")
 	assert_false(_text("_status_label").contains("Marea"))
+	assert_string_contains(screen.details_text(), "Marea tranquila")
 	screen.game.state.tide_multiplier = 1.2
 	screen._process(0.001)
-	assert_string_contains(_text("_status_label"), "Marea propicia: + 20 % de qi para todos hoy")
+	assert_false(_text("_status_label").contains("Marea"), "the tide went to the details sheet")
+	assert_string_contains(screen.details_text(), "Marea propicia: + 20 % de qi para todos hoy")
 	screen.open_speed_breakdown()
 	assert_string_contains(screen.panel.body_text(), "Marea del valle: × 1,20")
 	assert_string_contains(screen.panel.body_text(), "Total: 120 de qi por hora")
 	screen.panel.press()
 	screen.game.state.tide_multiplier = 0.9
 	screen._process(0.001)
-	assert_string_contains(_text("_status_label"), "Marea aciaga: − 10 % de qi para todos hoy")
+	assert_string_contains(screen.details_text(), "Marea aciaga: − 10 % de qi para todos hoy")
 
 
 # --- coming back ------------------------------------------------------------
@@ -597,3 +602,51 @@ func _clear() -> void:
 	if not DirAccess.dir_exists_absolute(FOLDER):
 		return
 	TestFolders.clear(FOLDER)
+
+
+# --- the new look -----------------------------------------------------------
+
+func test_the_details_sheet_tells_the_flame_foundation_and_impulse() -> void:
+	screen.panel.press()
+	var details := screen.details_text()
+	assert_string_contains(details, "Llama: 1,00")
+	assert_string_contains(details, "Fundamento: ")
+	assert_string_contains(details, "Impulso: 0")
+	screen.open_details()
+	assert_true(screen.panel.is_open())
+	assert_eq(screen.panel.title_text(), "Tu cultivo")
+	assert_eq(screen.panel.body_text(), details)
+
+
+func test_the_status_line_hides_when_there_is_nothing_wrong() -> void:
+	screen.panel.press()
+	screen._process(0.001)
+	assert_false(_node("_status_label").visible)
+	screen.game.state.character.injury_seconds_left = 6 * HOUR
+	screen._process(0.001)
+	assert_true(_node("_status_label").visible)
+
+
+func test_the_power_follows_the_stage() -> void:
+	screen.panel.press()
+	screen.game.state.character.stage = 4
+	screen._process(0.001)
+	assert_eq(_text("_power_label"), "Poder  ·  %s" % Words.marks(screen.game.power_of(Game.PLAYER)))
+	assert_eq(_text("_power_label"), "Poder  ·  20 marcas", "10 × 1,25³ rounds to 20")
+
+
+func test_the_testing_buttons_are_not_there_without_dev_tools() -> void:
+	assert_null(screen._dev_label, "a normal run shows no testing buttons")
+
+
+func test_without_a_pack_the_circuit_draws_the_body_in_ink() -> void:
+	screen.panel.press()
+	screen._process(0.001)
+	assert_eq(screen.look_pack, "")
+	assert_true(screen._circuit_view.draw_body)
+	assert_null(screen.stage_view().figure)
+
+
+func test_the_circuit_lets_drags_fall_through_to_the_figure() -> void:
+	assert_eq(screen._circuit_view.mouse_filter, Control.MOUSE_FILTER_PASS)
+	assert_eq(screen._circuit_view.get_parent(), screen.stage_view())

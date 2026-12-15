@@ -87,6 +87,9 @@ func _ready() -> void:
 
 	cultivation = CultivationScreen.new()
 	cultivation.embed(_game, _table, _rules, _panel)
+	# The player sits in 3D when the pack of looks is here (not in headless runs).
+	if DisplayServer.get_name() != "headless":
+		cultivation.look_pack = CharacterMaker.pack_dir()
 	cultivation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stage.add_child(cultivation)
 	_under_bar(cultivation)

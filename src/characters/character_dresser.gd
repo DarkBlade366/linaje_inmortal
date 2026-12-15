@@ -74,6 +74,9 @@ const WRINKLE_LIGHT := 0.75
 const WRINKLE_DARK := 0.33
 
 static var _light_cache := {}
+## One dresser for each pack, shared by every screen that shows people, so the
+## bodies, pieces and pictures are read once.
+static var _shared := {}
 
 var pack: String
 ## How many texture files were read, and how many .glb (bodies and pieces).
@@ -104,6 +107,13 @@ var _prefetch_images: Array = []
 
 func _init(pack_dir: String) -> void:
 	pack = pack_dir
+
+
+## The dresser every screen shares for this pack.
+static func shared(pack_dir: String) -> CharacterDresser:
+	if not _shared.has(pack_dir):
+		_shared[pack_dir] = CharacterDresser.new(pack_dir)
+	return _shared[pack_dir]
 
 
 ## The body of the person dressed, painted and set to stand with its arms down, its swinging bones

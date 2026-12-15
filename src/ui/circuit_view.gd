@@ -12,6 +12,9 @@ const TOUCH_RADIUS := 52.0
 const CENTRE_RADIUS := 70.0
 const FLASH_SECONDS := 0.6
 const FLASH_LABEL_WIDTH := 200.0
+## The dark of the points and the road, and the halo round them.
+const LAMP_FACE := Color(0.07, 0.05, 0.04, 0.82)
+const LAMP_SHADE := Color(0.0, 0.0, 0.0, 0.4)
 
 const FLASH_COLORS := {
 	TouchResult.Judgment.PERFECT: Style.JADE,
@@ -34,6 +37,8 @@ var progress: float = 0.0
 var hint: String = ""
 ## Impulse from 0 to 1: how brightly the centre of the figure burns.
 var warmth: float = 0.0
+## Whether to draw the seated figure in ink: not when a 3D one sits there.
+var draw_body := true
 
 var _holding_centre: bool = false
 var _hint_label: Label
@@ -47,7 +52,8 @@ var _flash_overflowed: bool = false
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	# Taps it does not use (drags) fall through to what lies under it.
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	# Texts are labels, not strings drawn by hand: a font size that is only
 	# ever drawn by hand comes out as blocks.
 	_hint_label = _text_label()
@@ -107,13 +113,16 @@ func _gui_input(event: InputEvent) -> void:
 	for index in range(points):
 		if click.position.distance_to(point_position(index)) <= TOUCH_RADIUS:
 			point_tapped.emit(index)
+			accept_event()
 			return
 	if click.position.distance_to(size / 2.0) <= CENTRE_RADIUS:
 		_holding_centre = true
+		accept_event()
 
 
 func _draw() -> void:
-	_draw_figure()
+	if draw_body:
+		_draw_figure()
 	_draw_centre()
 	if points == 0:
 		return
@@ -166,14 +175,26 @@ func _draw_path() -> void:
 	var road := PackedVector2Array()
 	for index in range(points + 1):
 		road.append(point_position(index % points))
-	draw_polyline(road, Color(Style.INK, 0.10), 1.5, true)
+	# A dark road under a thin golden one: it reads over any cloth.
+	draw_polyline(road, LAMP_SHADE, 5.0, true)
+	draw_polyline(road, Color(Style.GOLD, 0.45), 1.5, true)
 
 
+# Each point is a dark lacquer disc with a golden rim and a small star in the
+# middle, so it shows over light and bright clothes alike.
 func _draw_lamp(at: Vector2, lit: bool) -> void:
 	if lit:
 		Style.draw_glow(self, at, POINT_RADIUS * 2.6, Style.GOLD, 1.6)
-	draw_arc(at, POINT_RADIUS, 0.0, TAU, 48, Style.GOLD if lit else Color(Style.INK, 0.45), 2.5 if lit else 2.0, true)
-	draw_circle(at, 5.0, Style.GOLD if lit else Color(Style.INK, 0.35))
+	draw_circle(at, POINT_RADIUS + 4.0, LAMP_SHADE)
+	draw_circle(at, POINT_RADIUS, LAMP_FACE)
+	draw_arc(at, POINT_RADIUS, 0.0, TAU, 48, Style.GOLD if lit else Color(Style.GOLD, 0.75), 3.5 if lit else 2.5, true)
+	draw_arc(at, POINT_RADIUS - 6.0, 0.0, TAU, 40, Color(Style.GOLD, 0.25), 1.0, true)
+	var star := 9.0 if lit else 7.0
+	var tip := Style.PULSE if lit else Color(Style.GOLD, 0.85)
+	draw_colored_polygon(PackedVector2Array([
+		at + Vector2(0, -star), at + Vector2(star * 0.3, -star * 0.3), at + Vector2(star, 0), at + Vector2(star * 0.3, star * 0.3),
+		at + Vector2(0, star), at + Vector2(-star * 0.3, star * 0.3), at + Vector2(-star, 0), at + Vector2(-star * 0.3, -star * 0.3),
+	]), tip)
 
 
 func _draw_pulse() -> void:

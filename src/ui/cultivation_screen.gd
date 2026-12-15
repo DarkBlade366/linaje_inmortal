@@ -59,17 +59,26 @@ var other_cover: Callable = Callable()
 
 var _table: RealmTable
 var _rules: GameRules
-var _dev_tools_visible: bool = OS.is_debug_build()
+## The testing buttons, only when the game is opened with --dev-tools.
+var _dev_tools_visible: bool = DevArguments.read().dev_tools
 var _end_announced: bool = false
 var _embedded: bool = false
 
 var _name_label: Label
 var _stage_label: Label
-var _qi_bar: ProgressBar
+var _qi_bar: StageBar
 var _qi_label: Label
+var _percent_label: Label
+var _power_label: Label
+var _details_button: Button
+## Where the player sits in 3D, and the pack their look is dressed from (empty:
+## no figure, the circuit draws one in ink).
+var _stage: CultivatorStage
+var look_pack := ""
+var _figure_look := {}
 var _speed_button: Button
 var _circuit_view: CircuitView
-var _impulse_bar: ProgressBar
+var _impulse_bar: ImpulseRing
 var _impulse_label: Label
 var _burst_label: Label
 ## Qi gathered since the last touch, shown on the next one.
@@ -476,16 +485,19 @@ func _refresh() -> void:
 	var realm := _table.realm(character.realm_order)
 	var stage := _current_stage()
 	_name_label.text = game.state.player_full_name()
+	_power_label.text = "Poder  ·  %s" % Words.marks(game.power_of(Game.PLAYER))
 	if stage == null:
 		_stage_label.text = realm.name if realm != null else ""
 		_qi_bar.value = 0.0
+		_percent_label.text = ""
 		_qi_label.text = "Reino sin contenido todavía"
 		_speed_button.text = ""
 	else:
-		_stage_label.text = "%s · Etapa %d: %s" % [realm.name, stage.number, stage.name]
-		_qi_bar.max_value = stage.qi_cost
-		_qi_bar.value = character.qi
-		_qi_label.text = "%s / %s de qi" % [Format.whole(floorf(character.qi)), Format.whole(stage.qi_cost)]
+		_stage_label.text = "%s  ·  Etapa %d  ·  %s" % [realm.name, stage.number, stage.name]
+		var part := clampf(character.qi / stage.qi_cost, 0.0, 1.0) if stage.qi_cost > 0 else 1.0
+		_qi_bar.value = part
+		_percent_label.text = "%d %%" % floori(part * 100.0)
+		_qi_label.text = "%s / %s qi" % [Format.whole(floorf(character.qi)), Format.whole(stage.qi_cost)]
 		if game.is_at_realm_peak():
 			_speed_button.text = "El qi ya no puede crecer: falta la ruptura  ›"
 		else:
@@ -507,15 +519,18 @@ func _refresh() -> void:
 	_impulse_label.visible = guided_open
 	_impulse_bar.visible = guided_open
 	_circuit_view.warmth = game.state.circulation.impulse / _rules.circulation.max_impulse
+	_stage.warmth = _circuit_view.warmth
 
 	var circulation := game.state.circulation
-	_impulse_bar.max_value = _rules.circulation.max_impulse
-	_impulse_bar.value = circulation.impulse
+	_impulse_bar.value = circulation.impulse / _rules.circulation.max_impulse
+	_impulse_bar.words = str(roundi(circulation.impulse))
 	_burst_label.visible = guided_open and burst_qi > 0.0
 	_burst_label.text = burst_text()
-	_impulse_label.text = "Impulso %d · qi extra + %s · activo hoy %s" % [roundi(circulation.impulse), Format.percent(game.session.bonus_now()), Format.duration(circulation.active_seconds_today)]
+	_impulse_label.text = "Impulso %d · qi extra + %s" % [roundi(circulation.impulse), Format.percent(game.session.bonus_now())]
+	_seat_figure()
 
 	_status_label.text = _status_text(character)
+	_status_label.visible = _status_label.text != ""
 	_breakthrough_button.visible = game.is_at_realm_peak()
 	_heal_button.visible = character.is_injured()
 	_heal_button.text = "Curar tu lesión con %s hierbas" % Format.whole(game.heal_cost())
@@ -561,11 +576,44 @@ func _status_text(character: Character) -> String:
 		parts.append("Lesionado: %s" % Format.duration(character.injury_seconds_left))
 	if character.injury_streak > 0:
 		parts.append("Lesiones seguidas: %d de %d" % [character.injury_streak, _rules.injury_streak_to_drop_stage])
-	parts.append("Llama %s · Fundamento %d" % [Format.decimal(character.flame), roundi(character.foundation())])
-	var tide := tide_text()
-	if tide != "":
-		parts.append(tide)
 	return "   ·   ".join(parts)
+
+
+## What the details sheet ("i") tells: the flame, the foundation, the tide of
+## the day and, once guided cultivation is open, the impulse.
+func details_text() -> String:
+	var character := game.state.character
+	var lines: PackedStringArray = [
+		"Llama: %s" % Format.decimal(character.flame),
+		"Fundamento: %d" % roundi(character.foundation()),
+	]
+	var tide := tide_text()
+	lines.append(tide if tide != "" else "Marea tranquila: el qi corre como siempre hoy")
+	if game.is_open(Unlocks.Feature.GUIDED_CULTIVATION):
+		var circulation := game.state.circulation
+		lines.append("Impulso: %d · qi extra + %s · activo hoy %s" % [roundi(circulation.impulse), Format.percent(game.session.bonus_now()), Format.duration(circulation.active_seconds_today)])
+	return "\n\n".join(lines)
+
+
+func open_details() -> void:
+	panel.notice("Tu cultivo", details_text(), "Cerrar")
+
+
+## The player's figure seated in the middle, dressed again when their look
+## changes. None when the pack of looks is not on this machine.
+func _seat_figure() -> void:
+	var look: Dictionary = game.state.character.look
+	var drawn := not look_pack.is_empty() and not look.is_empty()
+	_circuit_view.draw_body = not drawn
+	if not drawn or look == _figure_look:
+		return
+	_figure_look = look.duplicate(true)
+	_stage.show_figure(CharacterDresser.shared(look_pack).dress(look))
+
+
+## The 3D stage the player sits on.
+func stage_view() -> CultivatorStage:
+	return _stage
 
 
 ## How the tide of qi in the valley runs today, or nothing on a calm day.
@@ -609,29 +657,77 @@ func _build() -> void:
 	column.add_theme_constant_override("separation", 10)
 	margin.add_child(column)
 
-	_name_label = _label(column, Style.SIZE_TITLE)
+	# The header: the name, the realm and stage, the power.
+	_name_label = _label(column, Style.SIZE_TITLE, Style.CREAM)
+	_name_label.add_theme_font_override("font", Style.display())
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stage_label = _label(column, Style.SIZE_BODY, Style.GOLD)
-	_rule(column)
+	_stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_power_label = _label(column, Style.SIZE_SMALL, Style.INK)
+	_power_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	_qi_label = _label(column, Style.SIZE_BODY)
-	_qi_bar = _bar(column, 10)
+	# How far the stage has come: the bar and its share, the qi in small.
+	var bar_row := HBoxContainer.new()
+	bar_row.add_theme_constant_override("separation", 14)
+	column.add_child(bar_row)
+	_qi_bar = StageBar.new()
+	_qi_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_qi_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_qi_bar.custom_minimum_size = Vector2(0, 22)
+	bar_row.add_child(_qi_bar)
+	_percent_label = Label.new()
+	_percent_label.add_theme_font_size_override("font_size", Style.SIZE_HEADING)
+	_percent_label.add_theme_font_override("font", Style.bold())
+	_percent_label.add_theme_color_override("font_color", Style.GOLD)
+	_percent_label.custom_minimum_size = Vector2(96, 0)
+	_percent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bar_row.add_child(_percent_label)
+	var qi_row := HBoxContainer.new()
+	column.add_child(qi_row)
+	_qi_label = Label.new()
+	_qi_label.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
+	_qi_label.add_theme_color_override("font_color", Style.INK_DIM)
+	_qi_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	qi_row.add_child(_qi_label)
 	_speed_button = Button.new()
-	_speed_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_speed_button.add_theme_font_size_override("font_size", Style.SIZE_BODY)
+	_speed_button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_speed_button.add_theme_font_size_override("font_size", Style.SIZE_SMALL)
 	Style.make_plain(_speed_button)
 	_speed_button.pressed.connect(open_speed_breakdown)
-	column.add_child(_speed_button)
+	qi_row.add_child(_speed_button)
 
+	# The middle: the player seated in 3D, the circuit round them.
+	_stage = CultivatorStage.new()
+	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_stage.custom_minimum_size = Vector2(0, 420)
+	column.add_child(_stage)
 	_circuit_view = CircuitView.new()
-	_circuit_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_circuit_view.custom_minimum_size = Vector2(0, 420)
+	_circuit_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_circuit_view.point_tapped.connect(tap_point)
 	_circuit_view.centre_held.connect(hold_centre)
-	column.add_child(_circuit_view)
+	_stage.add_child(_circuit_view)
+	_details_button = _disc_button("i")
+	_details_button.name = "Details"
+	_details_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_details_button.offset_left = -56
+	_details_button.offset_right = -4
+	_details_button.offset_top = 4
+	_details_button.offset_bottom = 56
+	_details_button.pressed.connect(open_details)
+	_stage.add_child(_details_button)
 
-	_impulse_label = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
-	_impulse_bar = _bar(column, 6)
-	_burst_label = _label(column, Style.SIZE_SMALL, Style.GOLD)
+	# The impulse, as a small ring with its words beside it.
+	var impulse_row := HBoxContainer.new()
+	impulse_row.add_theme_constant_override("separation", 14)
+	column.add_child(impulse_row)
+	_impulse_bar = ImpulseRing.new()
+	impulse_row.add_child(_impulse_bar)
+	var impulse_words := VBoxContainer.new()
+	impulse_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	impulse_words.alignment = BoxContainer.ALIGNMENT_CENTER
+	impulse_row.add_child(impulse_words)
+	_impulse_label = _label(impulse_words, Style.SIZE_SMALL, Style.INK_DIM)
+	_burst_label = _label(impulse_words, Style.SIZE_SMALL, Style.GOLD)
 	_status_label = _label(column, Style.SIZE_SMALL, Style.INK_DIM)
 
 	_heal_button = Button.new()
@@ -714,17 +810,16 @@ func _label(column: VBoxContainer, font_size: int, color: Color = Style.INK) -> 
 	return label
 
 
-func _bar(column: VBoxContainer, height: int) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, height)
-	column.add_child(bar)
-	return bar
-
-
-# A thin brush line under the header.
-func _rule(column: VBoxContainer) -> void:
-	var line := ColorRect.new()
-	line.color = Color(Style.GOLD, 0.35)
-	line.custom_minimum_size = Vector2(0, 1)
-	column.add_child(line)
+# A small wooden disc with a word on it, like the round menu's.
+func _disc_button(word: String) -> Button:
+	var button := Style.word_button(word, 28, Style.CREAM, true)
+	button.add_theme_font_override("font", Style.italic())
+	button.custom_minimum_size = Vector2(52, 52)
+	var ring := StyleBoxFlat.new()
+	ring.bg_color = Color(Style.WOOD, 0.9)
+	ring.border_color = Style.WOOD_EDGE
+	ring.set_border_width_all(2)
+	ring.set_corner_radius_all(26)
+	for state: String in ["normal", "hover", "pressed"]:
+		button.add_theme_stylebox_override(state, ring)
+	return button
