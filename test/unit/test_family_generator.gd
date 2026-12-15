@@ -266,20 +266,23 @@ func test_relatives_start_partway_through_their_stage_with_half_a_foundation() -
 				continue
 			if character.realm_qi_total > 0.0:
 				assert_almost_eq(character.foundation(), 50.0, 0.0001)
-			if character.realm_order != 1:
-				assert_eq(character.qi, 0.0)
-				continue
-			var cost := table.realm(1).stage(character.stage).qi_cost
+			# Every realm has its stages now: the great-uncle starts partway too.
+			var realm := table.realm(character.realm_order)
+			var cost := realm.stage(character.stage).qi_cost
 			assert_between(character.qi, 0.0, cost * 0.8)
 			var before := 0.0
 			for number in range(1, character.stage):
-				before += table.realm(1).stage(number).qi_cost
+				before += realm.stage(number).qi_cost
 			assert_almost_eq(character.realm_qi_total, before + character.qi, 0.0001)
 
 
-func test_the_great_uncle_does_not_advance_and_the_elders_are_who_they_are() -> void:
+func test_the_great_uncle_can_advance_and_the_elders_are_who_they_are() -> void:
 	var family := _family(4)
-	assert_eq(Cultivation.new(table, GameRules.load_from_file("res://data/rules.json")).stage_cost(family[0].character), 0)
+	# Since December 2026 Qi Condensation has its stages: he advances too.
+	var cost := Cultivation.new(table, GameRules.load_from_file("res://data/rules.json")).stage_cost(family[0].character)
+	assert_eq(cost, table.realm(2).stage(2).qi_cost)
+	assert_between(family[0].character.qi, 0.0, cost * 0.8)
+	assert_almost_eq(family[0].character.realm_qi_total, table.realm(2).stage(1).qi_cost + family[0].character.qi, 0.0001)
 	assert_true(family[0].is_elder())
 	assert_true(family[1].is_elder())
 	assert_true(family[2].is_elder())
@@ -288,15 +291,16 @@ func test_the_great_uncle_does_not_advance_and_the_elders_are_who_they_are() -> 
 
 func test_fixed_dice_decide_every_part_of_a_relative() -> void:
 	# Only the great-uncle: sex, name, age, talent, flame, comprehension,
-	# fortune, loyalty, two traits, element. No qi nor pace: his realm is empty.
+	# fortune, loyalty, two traits, element; then his qi and the pace of his
+	# stage (two rolls), now that Qi Condensation has its stages.
 	var raw := _raw_rules()
 	for key: String in ["uncle", "adult", "youth", "child"]:
 		raw["roles"][key]["stages"] = [1]
 	var small := FamilyRules.from_dict(raw)
 	small.roles.resize(1)
-	var dice := FixedDice.new([0.0, 0.0, 0.5, 0.4, 0.5, 0.95, 0.0, 0.5, 0.0, 0.0, 0.999999])
+	var dice := FixedDice.new([0.0, 0.0, 0.5, 0.4, 0.5, 0.95, 0.0, 0.5, 0.0, 0.0, 0.999999, 0.5, 0.5, 0.5])
 	var family := FamilyGenerator.new(small, names, table, dice).generate()
-	assert_eq(dice.rolls_made, 11)
+	assert_eq(dice.rolls_made, 14)
 	var member := family[0]
 	assert_eq(member.sex, FamilyMember.Sex.FEMALE)
 	assert_eq(member.character.name, names.given_female[0])
@@ -308,3 +312,5 @@ func test_fixed_dice_decide_every_part_of_a_relative() -> void:
 	assert_eq(member.loyalty, 70.0)
 	assert_eq(member.traits, [FamilyMember.Trait.DISCIPLINED, FamilyMember.Trait.PATIENT] as Array[FamilyMember.Trait])
 	assert_eq(member.element, FamilyMember.Element.EARTH)
+	assert_eq(member.character.qi, floorf(table.realm(2).stage(2).qi_cost * 0.8 * 0.5))
+	assert_eq(member.character.pace, 1.0, "two middle rolls give the middle pace")

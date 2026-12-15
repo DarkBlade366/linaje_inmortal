@@ -32,11 +32,18 @@ func test_first_realm_matches_the_design_document() -> void:
 	assert_eq(realm.total_qi_cost(), 7490, "the design document says 7,490 qi for the whole realm")
 
 
-func test_second_realm_exists_but_has_no_content_yet() -> void:
+func test_the_second_realm_has_its_content() -> void:
 	var table := RealmTable.load_from_file(REAL_TABLE)
 	assert_true(table.realm(1).has_content())
 	assert_eq(table.realm(2).name, "Condensación de Qi")
+	assert_true(table.realm(2).has_content(), "written in December 2026: realms 2 to 5 have their stages")
+
+
+func test_a_realm_can_still_wait_without_content() -> void:
+	var table := TestTables.with_empty_second_realm()
+	assert_true(table.is_valid(), "errors: %s" % ", ".join(table.errors))
 	assert_false(table.realm(2).has_content())
+	assert_eq(table.realm(2).stage_name(1), "Primer hilo", "its stage names are known in advance")
 
 
 func test_asking_for_a_realm_or_stage_out_of_range_gives_null() -> void:
@@ -45,7 +52,8 @@ func test_asking_for_a_realm_or_stage_out_of_range_gives_null() -> void:
 	assert_null(table.realm(99))
 	assert_null(table.realm(1).stage(0))
 	assert_null(table.realm(1).stage(10))
-	assert_null(table.realm(2).stage(1))
+	assert_null(table.realm(2).stage(0))
+	assert_null(table.realm(5).stage(10))
 
 
 # --- broken files -----------------------------------------------------------

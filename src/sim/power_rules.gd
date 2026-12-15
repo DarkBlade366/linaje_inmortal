@@ -11,8 +11,11 @@ extends RefCounted
 var first_stage_marks: float
 ## Each stage is worth this many times the one before.
 var stage_growth: float
-## The first stage of each realm is worth this many times that of the realm before.
-var realm_growth: float
+## The first stage of each realm is worth this many times that of the realm
+## before: the first number leads from the first realm into the second, the
+## next one into the third, and so on. Realms beyond the list grow like the
+## last one. data/power.json may give a single number for every jump.
+var realm_growth: Array[float] = []
 var injured_multiplier: float
 var errors: PackedStringArray = []
 
@@ -33,7 +36,7 @@ static func from_dict(data: Dictionary) -> PowerRules:
 	var rules := PowerRules.new()
 	rules.first_stage_marks = rules._positive(data, "first_stage_marks")
 	rules.stage_growth = rules._positive(data, "stage_growth")
-	rules.realm_growth = rules._positive(data, "realm_growth")
+	rules.realm_growth = rules._growths(data, "realm_growth")
 	rules.injured_multiplier = rules._positive(data, "injured_multiplier")
 	if rules.injured_multiplier > 1.0:
 		rules.errors.append("power: 'injured_multiplier' must be a number above 0 and up to 1")
@@ -46,8 +49,18 @@ func is_valid() -> bool:
 
 ## Marks of a healthy character at that stage, as a closed number.
 func base_power(realm_order: int, stage: int) -> int:
-	var marks := first_stage_marks * pow(realm_growth, realm_order - 1) * pow(stage_growth, stage - 1)
+	var marks := first_stage_marks * pow(stage_growth, stage - 1)
+	for jump in range(realm_order - 1):
+		marks *= growth_into(jump + 2)
 	return ClosedNumbers.round_closed(marks)
+
+
+## How many times the first stage of that realm is worth the first stage of
+## the realm before it (2 = from the first realm into the second).
+func growth_into(realm_order: int) -> float:
+	if realm_growth.is_empty() or realm_order < 2:
+		return 1.0
+	return realm_growth[mini(realm_order - 2, realm_growth.size() - 1)]
 
 
 func power_of(character: Character) -> int:
@@ -64,6 +77,26 @@ func family_power(state: GameState) -> int:
 		if member.cultivates:
 			total += power_of(member.character)
 	return total
+
+
+# One number above 0 for every jump, or a non-empty list of them in order.
+func _growths(data: Dictionary, key: String) -> Array[float]:
+	var value: Variant = data.get(key)
+	var list: Array[float] = []
+	if typeof(value) == TYPE_ARRAY:
+		for item: Variant in value:
+			var is_number := typeof(item) == TYPE_FLOAT or typeof(item) == TYPE_INT
+			if not is_number or float(item) <= 0.0:
+				list.clear()
+				break
+			list.append(float(item))
+		if list.is_empty():
+			errors.append("power: '%s' must be a number above 0 or a non-empty list of them" % key)
+		return list
+	var single := _positive(data, key)
+	if single > 0.0:
+		list.append(single)
+	return list
 
 
 func _positive(data: Dictionary, key: String) -> float:

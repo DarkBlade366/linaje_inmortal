@@ -258,7 +258,8 @@ func test_declining_the_breakthrough_changes_nothing() -> void:
 	assert_eq(dice.rolls_made, 0)
 
 
-func test_a_successful_breakthrough_ends_the_available_content() -> void:
+func test_a_successful_breakthrough_enters_qi_condensation_and_cultivates_on() -> void:
+	# Before December 2026 this ended the content; now the realm has its stages.
 	_go_to_peak()
 	dice.rolls = [0.0]
 	screen.open_breakthrough()
@@ -266,23 +267,50 @@ func test_a_successful_breakthrough_ends_the_available_content() -> void:
 	assert_eq(screen.panel.title_text(), "Ruptura lograda")
 	screen.panel.press()
 	screen._process(0.1)
+	# With the Shen still pending, the chapter goes on: the player is told so.
 	assert_eq(screen.panel.title_text(), "Condensación de Qi")
-	assert_eq(_text("_stage_label"), "Condensación de Qi")
-	assert_eq(_text("_qi_label"), "Reino sin contenido todavía")
+	assert_string_contains(screen.panel.body_text(), "El asunto de los Shen sigue pendiente")
+	assert_false(screen.panel.body_text().contains("no está disponible"), "no notice of content that ends")
+	screen.panel.press()
+	screen._process(0.1)
+	assert_false(screen.panel.is_open(), "told once")
+	assert_eq(_text("_stage_label"), "Condensación de Qi  ·  Etapa 1  ·  Primer hilo")
+	assert_eq(_text("_qi_label"), "0 / %s qi" % Format.whole(screen.game.stage_cost()))
 	assert_false(_node("_breakthrough_button").visible)
-	assert_eq((_node("_circuit_view") as CircuitView).points, 0)
+	assert_gt((_node("_circuit_view") as CircuitView).points, 0, "guided cultivation goes on")
 
 
-func test_the_end_of_content_is_announced_only_once() -> void:
-	_go_to_peak()
-	dice.rolls = [0.0]
-	screen.open_breakthrough()
+func test_a_stage_of_a_later_realm_says_its_opening_is_only_planned() -> void:
 	screen.panel.press()
+	var character := screen.game.state.character
+	character.realm_order = 2
+	character.stage = 2
+	screen.announce_stage()
+	assert_eq(screen.panel.title_text(), "Etapa 2: Corriente")
+	assert_string_contains(screen.panel.body_text(), "Más adelante abrirá: Técnicas de cultivo")
+	assert_string_contains(screen.panel.body_text(), "Todavía no está en el juego.")
+	assert_false(screen.panel.body_text().contains("Se abre:"))
+
+
+func test_a_stage_of_the_first_realm_says_what_it_opens() -> void:
 	screen.panel.press()
-	screen._process(0.1)
+	screen.game.state.character.stage = 3
+	screen.announce_stage()
+	assert_string_contains(screen.panel.body_text(), "Se abre: Asignar tareas a los miembros.")
+
+
+func test_the_peak_of_the_last_realm_offers_no_breakthrough() -> void:
 	screen.panel.press()
-	screen._process(0.1)
-	assert_false(screen.panel.is_open())
+	var character := screen.game.state.character
+	character.realm_order = 5
+	character.stage = 9
+	character.qi = screen.game.stage_cost()
+	screen._process(0.001)
+	assert_true(screen.game.is_at_realm_peak())
+	assert_false(_node("_breakthrough_button").visible, "nothing to break into")
+	assert_false(_node("_prep_label").visible, "no materials to prepare")
+	assert_eq(_text("_speed_button"), "El qi ya no puede crecer: has llegado al final del plano  ›")
+	assert_eq(_text("_stage_label"), "Alma Naciente  ·  Etapa 9  ·  Umbral")
 
 
 func test_a_failed_breakthrough_shows_the_injury() -> void:

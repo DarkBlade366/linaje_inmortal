@@ -13,6 +13,9 @@ var base_qi_cost: int
 ## How many times more each stage costs than the previous one, before rounding.
 var qi_cost_growth: float
 var stages: Array[StageDef] = []
+## True when what its stages open is only planned: written in the design but
+## not in the game yet. The stages can be cultivated all the same.
+var unlocks_planned: bool = false
 ## The names of the nine stages of a realm the story knows but that has no
 ## content yet (its stages, once written, name themselves).
 var stage_names: PackedStringArray = []

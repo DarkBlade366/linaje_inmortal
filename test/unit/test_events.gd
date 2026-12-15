@@ -150,6 +150,14 @@ func test_no_event_before_the_second_stage() -> void:
 
 
 func test_the_first_event_comes_after_six_to_ten_hours() -> void:
+	# Relatives in a realm without content are subjects of no event: the
+	# rolls below count on that.
+	table = TestTables.with_empty_second_realm()
+	_clear()
+	game = _game(3)
+	game.start()
+	game.event_dice = dice
+	state = game.state
 	state.character.stage = 2
 	state.character.qi = 0.0
 	state.event_seconds_left = 7.0 * HOUR

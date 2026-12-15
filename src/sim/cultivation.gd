@@ -59,6 +59,13 @@ func is_at_realm_peak(character: Character) -> bool:
 	return cost > 0 and character.stage == RealmDef.STAGES_PER_REALM and character.qi >= cost
 
 
+## True when the table has a realm above the character's: one with content
+## or not. At the peak of the last realm of the plane there is nothing to
+## break through into.
+func has_next_realm(character: Character) -> bool:
+	return _table.realm(character.realm_order + 1) != null
+
+
 ## Lets [param seconds] pass: gathers qi and rises every stage it pays for.
 ## Leftover qi carries into the next stage. An injury slows only the part of
 ## the time it lasts, and keeps healing even when no qi can be gathered.

@@ -494,15 +494,19 @@ func test_a_relative_who_succeeds_enters_the_next_realm_and_everyone_else_sees_i
 	assert_eq(player_dice.rolls_made, 0, "the player's dice are not theirs")
 
 
-func test_a_relative_in_the_next_realm_stays_there_and_asks_no_more() -> void:
+func test_a_relative_in_the_next_realm_cultivates_it_and_asks_no_more() -> void:
 	_peak(adult.character)
 	_stock(25.0, 4)
 	kin_dice.rolls = [0.0]
 	game.grant_breakthrough(adult.id)
 	adult.character.pace = 1.0
-	game.tick(10.0 * DAY)
+	# Qi Condensation has its stages now: they gather its qi from stage 1.
+	game.tick(HOUR)
+	assert_eq(adult.character.realm_order, 2)
 	assert_eq(adult.character.stage, 1)
-	assert_eq(adult.character.qi, 0.0)
+	assert_gt(adult.character.qi, 0.0)
+	assert_lt(adult.character.qi, float(table.realm(2).stage(1).qi_cost))
+	assert_false(game.asks_breakthrough(adult))
 	assert_eq(adult.waiting_days, 0)
 	assert_eq(game.grant_breakthrough(adult.id).refusal, Refusal.NOT_AT_REALM_PEAK)
 

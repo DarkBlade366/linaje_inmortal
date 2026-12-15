@@ -241,7 +241,8 @@ func test_a_successful_breakthrough_is_saved_in_the_same_instant() -> void:
 	var result := game.attempt_breakthrough()
 	assert_true(result.success)
 	assert_eq(store.load().state.character.realm_order, 2)
-	assert_true(game.is_content_finished())
+	assert_false(game.is_content_finished(), "Qi Condensation has its stages")
+	assert_eq(game.stage_cost(), table.realm(2).stage(1).qi_cost)
 
 
 func test_a_failed_breakthrough_is_saved_in_the_same_instant() -> void:
@@ -271,15 +272,17 @@ func test_the_chance_shown_is_the_chance_rolled() -> void:
 	assert_almost_eq(game.attempt_breakthrough().chance.total, shown, 0.000001)
 
 
-func test_after_the_last_realm_with_content_nothing_more_is_gathered() -> void:
+func test_after_the_breakthrough_the_qi_of_the_new_realm_is_gathered() -> void:
 	game.start()
 	_put_at_peak()
 	dice.rolls = [0.0]
 	game.attempt_breakthrough()
+	assert_eq(game.state.character.realm_order, 2)
 	game.tick(HOUR)
-	assert_eq(game.state.character.qi, 0.0)
+	assert_gt(game.state.character.qi, 0.0, "Qi Condensation has its stages")
 	assert_false(game.is_at_realm_peak())
-	assert_eq(game.stage_cost(), 0)
+	assert_eq(game.stage_cost(), table.realm(2).stage(1).qi_cost)
+	assert_false(game.is_content_finished())
 
 
 func test_the_peak_is_reported() -> void:

@@ -104,6 +104,7 @@ func test_an_injury_keeps_healing_at_the_peak_of_the_realm() -> void:
 
 
 func test_an_injury_keeps_healing_in_a_realm_without_content() -> void:
+	cultivation = Cultivation.new(TestTables.with_empty_second_realm(), rules)
 	character.realm_order = 2
 	character.injury_seconds_left = 6.0 * HOUR
 	cultivation.advance(character, 6.0 * HOUR)

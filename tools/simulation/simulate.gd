@@ -5,6 +5,8 @@ extends SceneTree
 ##
 ## Options: --games=N  --seed=N  --days=N  --profile=occasional|steady|dedicated|all
 ##          --debt=pay|duel  --stream=pay|dig|face  --revenge  --mountains=N
+##          --until=N (go on past the first chapter until the ninth stage of
+##                     realm N is full; set --days high enough)
 ##          --out=file (write the games instead of the summary)
 ##          --read=file,file (summary of games written before)
 ## tools/simulation/run.sh plays them on several processes at once.
@@ -92,6 +94,8 @@ func _profile(name: String, options: Dictionary) -> PlayerProfile:
 	profile.revenge = options.has("revenge")
 	if options.has("mountains"):
 		profile.mountain_hands = int(options["mountains"])
+	if options.has("until"):
+		profile.until_realm = int(options["until"])
 	return profile
 
 

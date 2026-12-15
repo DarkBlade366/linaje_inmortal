@@ -367,6 +367,10 @@ func _attempt_breakthrough() -> void:
 		if result.forced:
 			text += "\n\nFue una ruptura forzada: tu nuevo reino nace con un fundamento débil."
 		panel.notice("Ruptura lograda", "%s\n\n%s" % [text, spent])
+		# Out of the first realm with the Shen still pending: the chapter is
+		# not over, and the player must know where it goes on.
+		if game.state.character.realm_order == 2 and not game.is_chapter_closed():
+			panel.notice(_table.realm(2).name, "Has entrado en un reino nuevo.\n\nEl asunto de los Shen sigue pendiente: el capítulo no se cierra hasta resolverlo, en el Valle.")
 		return
 	var text := "El qi se dispersa antes de asentarse.\n\nQuedas lesionado durante %s.\n\n%s" % [Format.duration(_rules.injury_duration_seconds), spent]
 	if result.injury.dropped_stage:
@@ -483,7 +487,7 @@ func announce_stage() -> void:
 	var stage := _current_stage()
 	if stage == null:
 		return
-	var body := "%s\n\nSe abre: %s" % [stage.tempers, stage.unlocks]
+	var body := "%s\n\n%s" % [stage.tempers, Words.stage_unlocks(stage, _table.realm(game.state.character.realm_order))]
 	var streak: String = STREAK_NEWS[game.player_mood()]
 	if streak != "":
 		body += "\n\n" + streak % Format.decimal(game.state.character.pace)
@@ -510,7 +514,9 @@ func _refresh() -> void:
 		_qi_bar.value = part
 		_percent_label.text = "%d %%" % floori(part * 100.0)
 		_qi_label.text = "%s / %s qi" % [Format.whole(floorf(character.qi)), Format.whole(stage.qi_cost)]
-		if game.is_at_realm_peak():
+		if game.is_at_realm_peak() and not game.has_next_realm():
+			_speed_button.text = "El qi ya no puede crecer: has llegado al final del plano  ›"
+		elif game.is_at_realm_peak():
 			_speed_button.text = "El qi ya no puede crecer: falta la ruptura  ›"
 		else:
 			_speed_button.text = "%s de qi por hora  ›" % Format.whole(ClosedNumbers.round_closed(game.session.qi_per_hour()))
@@ -545,7 +551,7 @@ func _refresh() -> void:
 
 	_status_label.text = _status_text(character)
 	_status_label.visible = _status_label.text != ""
-	_breakthrough_button.visible = game.is_at_realm_peak()
+	_breakthrough_button.visible = game.is_at_realm_peak() and game.has_next_realm()
 	_heal_button.visible = character.is_injured()
 	_heal_button.text = "Curar tu lesión con %s hierbas" % Format.whole(game.heal_cost())
 	_heal_button.disabled = game.heal_refusal(Game.PLAYER) != TaskRules.Refusal.NONE
@@ -564,7 +570,7 @@ func _refresh() -> void:
 # What the breakthrough asks for, shown from the stage that opens its
 # preparation until the realm is left behind.
 func _refresh_prep() -> void:
-	var open := game.is_open(Unlocks.Feature.BREAKTHROUGH_PREP) and not game.is_content_finished()
+	var open := game.is_open(Unlocks.Feature.BREAKTHROUGH_PREP) and not game.is_content_finished() and game.has_next_realm()
 	_prep_label.visible = open
 	pills_chosen = clampi(pills_chosen, 0, game.state.support_pills)
 	_pill_row.visible = open and game.state.support_pills > 0

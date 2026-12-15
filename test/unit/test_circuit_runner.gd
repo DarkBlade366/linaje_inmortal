@@ -35,6 +35,8 @@ func test_starting_heads_for_the_first_point() -> void:
 
 
 func test_it_cannot_start_in_a_realm_without_content() -> void:
+	session = Session.new(state, TestTables.with_empty_second_realm(), rules, FixedClock.new())
+	runner = CircuitRunner.new(session, rules)
 	state.character.realm_order = 2
 	assert_false(runner.start())
 	assert_false(runner.is_running())
@@ -192,6 +194,8 @@ func test_a_longer_circuit_is_followed_once_the_stage_calls_for_it() -> void:
 
 
 func test_the_pulse_stops_if_guided_cultivation_stops_being_available() -> void:
+	session = Session.new(state, TestTables.with_empty_second_realm(), rules, FixedClock.new())
+	runner = CircuitRunner.new(session, rules)
 	runner.start()
 	runner.update(STEP)
 	state.character.realm_order = 2

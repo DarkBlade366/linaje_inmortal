@@ -1076,6 +1076,8 @@ func _states(member: FamilyMember) -> Dictionary:
 		out["injury"] = "Lesión: %s" % Format.duration(character.injury_seconds_left)
 	if _game.asks_breakthrough(member):
 		out["asks"] = "Pide los materiales para romper el reino"
+	elif _cultivation.is_at_realm_peak(character) and not _cultivation.has_next_realm(character):
+		out["peak"] = "En la cima del plano: ya no puede avanzar más aquí"
 	elif _cultivation.is_at_realm_peak(character):
 		out["peak"] = "En la cima del reino: pedirá la ruptura cuando se cure"
 	elif _cultivation.stage_cost(character) > 0:

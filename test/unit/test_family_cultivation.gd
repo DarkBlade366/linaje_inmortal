@@ -193,6 +193,8 @@ func test_someone_who_has_not_started_does_not_cultivate() -> void:
 
 
 func test_a_realm_without_content_gathers_nothing() -> void:
+	cultivation = Cultivation.new(TestTables.with_empty_second_realm(), rules)
+	family = FamilyCultivation.new(cultivation, family_rules, task_rules, Injuries.new(table, rules), dice)
 	var great_uncle := _member(2)
 	great_uncle.character.realm_order = 2
 	var result := family.advance(great_uncle, 50.0 * HOUR)
@@ -293,7 +295,9 @@ func test_a_generated_family_lives_for_days_without_breaking_anything() -> void:
 		assert_between(character.pace, 0.7, 1.4)
 		assert_lte(character.qi, float(maxi(cultivation.stage_cost(character), 0)))
 		assert_lte(character.realm_qi_solid, character.realm_qi_total + 0.0001)
-	assert_eq(relatives[0].character.stage, 2, "the great-uncle stays where he was")
+	# Since Qi Condensation has its stages, the great-uncle climbs too, in his realm.
+	assert_eq(relatives[0].character.realm_order, 2)
+	assert_gt(relatives[0].character.stage, 2, "the great-uncle advances in Qi Condensation")
 	assert_eq(relatives[10].character.stage, 1, "the child has not started")
 	assert_gt(stages_after, stages_before + 15, "in 200 hours the family rose many stages")
 	assert_true(cultivation.is_at_realm_peak(relatives[2].character), "the uncle of stage 8 reached the peak")

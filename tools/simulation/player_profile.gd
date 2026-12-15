@@ -37,6 +37,10 @@ var revenge: bool = false
 var pills_per_attempt: int = 1
 ## Herbs kept for healing before spending any on baths or the merchant.
 var herbs_kept: float = 10.0
+## The realm whose ninth stage ends the game. 0 plays only the first
+## chapter: the game ends when it closes, and the player breaks through only
+## out of the first realm.
+var until_realm: int = 0
 
 
 static func occasional() -> PlayerProfile:

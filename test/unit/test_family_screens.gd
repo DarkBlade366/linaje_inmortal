@@ -102,7 +102,7 @@ func test_each_row_tells_where_the_relative_stands() -> void:
 	assert_string_contains(shell.family.row_text(family[0].id), "Condensación de Qi · Etapa 2")
 	assert_string_contains(shell.family.row_text(family[1].id), "Temple del Cuerpo · Etapa 7: Vísceras")
 	assert_string_contains(shell.family.row_text(family[10].id), "Aún no ha empezado a cultivar")
-	assert_false(shell.family._row_bar[family[0].id].visible, "nothing to fill in a realm without content")
+	assert_true(shell.family._row_bar[family[0].id].visible, "Qi Condensation has its stages: his bar fills too")
 	assert_false(shell.family._row_bar[family[10].id].visible)
 	assert_true(shell.family._row_bar[family[1].id].visible)
 	var cost := shell.family._cultivation.stage_cost(family[1].character)
@@ -209,10 +209,14 @@ func test_the_childs_root_is_not_revealed() -> void:
 	assert_false(sheet.contains("Fundamento"))
 
 
-func test_the_great_uncle_no_longer_advances() -> void:
+func test_the_great_uncle_shows_the_qi_of_his_stage() -> void:
 	shell.family.open_member(family[0].id)
-	assert_string_contains(shell.family.sheet_text(), "Ya no avanza.")
-	assert_false(shell.family._sheet_bar.visible)
+	var cost := shell.family._cultivation.stage_cost(family[0].character)
+	assert_gt(cost, 0)
+	var sheet := shell.family.sheet_text()
+	assert_string_contains(sheet, "%s / %s de qi" % [Format.whole(floorf(family[0].character.qi)), Format.whole(cost)])
+	assert_false(sheet.contains("Ya no avanza."))
+	assert_true(shell.family._sheet_bar.visible)
 
 
 func test_the_open_sheet_follows_the_relative() -> void:

@@ -1,6 +1,6 @@
 {
   "first_stage_marks": 10,
   "stage_growth": 1.25,
-  "realm_growth": 10,
+  "realm_growth": [10, 12.5, 12.5, 12.5],
   "injured_multiplier": 0.7
 }

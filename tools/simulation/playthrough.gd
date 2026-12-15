@@ -14,10 +14,16 @@ var result: PlaythroughResult
 
 var _profile: PlayerProfile
 var _began: float = 0.0
+# Realm each relative stood in at the last look, and when they entered the
+# realm they stand in now (-1 when they were already in it at the start).
+var _kin_realm: Dictionary[int, int] = {}
+var _kin_entered: Dictionary[int, float] = {}
+var _cultivation: Cultivation
 
 
 func _init(book: RuleBook, profile: PlayerProfile, seed_number: int) -> void:
 	_profile = profile
+	_cultivation = Cultivation.new(book.table, book.rules)
 	clock = SimClock.new()
 	clock.pass_seconds(profile.session_hours[0] * HOUR)
 	_began = clock.now()
@@ -29,19 +35,28 @@ func _init(book: RuleBook, profile: PlayerProfile, seed_number: int) -> void:
 	result.flame_start = _mean_flame()
 	result.stage_hours[1] = 0.0
 	player = AutoPlayer.new(game, profile, result, SeededDice.new(seed_number * 15485863 + 3))
+	player.before_breakthrough = _note
 
 
-## Plays until the chapter closes, or for that many days at most.
+## Plays until the chapter closes (or, when the profile wants to go further,
+## until the ninth stage of that realm is full), or for that many days at most.
 func run(max_days: float = 30.0) -> PlaythroughResult:
 	var session := 0
-	while not game.is_chapter_closed() and _hours() < max_days * 24.0:
+	while not is_over() and _hours() < max_days * 24.0:
 		play_session()
-		if game.is_chapter_closed():
+		if is_over():
 			break
 		session += 1
 		stay_away(_seconds_until(_profile.session_hours[session % _profile.session_hours.size()]))
 	_close()
 	return result
+
+
+## True when the game has gone as far as the profile wants.
+func is_over() -> bool:
+	if _profile.until_realm <= 0:
+		return game.is_chapter_closed()
+	return result.realm_peak_hours.has(_profile.until_realm)
 
 
 ## The player opens the game, plays for as long as the profile says, and
@@ -133,6 +148,34 @@ func _note() -> void:
 		result.settled_hours = now
 	if result.closed_hours < 0.0 and game.is_chapter_closed():
 		result.closed_hours = now
+	var realm := state.character.realm_order
+	if not result.realm_hours.has(realm):
+		result.realm_hours[realm] = now
+	if not result.realm_peak_hours.has(realm) and game.is_at_realm_peak():
+		result.realm_peak_hours[realm] = now
+	_note_kin(now)
+
+
+# Writes down when relatives enter a realm and how long the ones who started
+# a realm under the eyes of the simulation took to fill it.
+func _note_kin(now: float) -> void:
+	for member in game.state.family:
+		if not member.cultivates:
+			continue
+		var character := member.character
+		var realm := character.realm_order
+		var known := _kin_realm.has(member.id)
+		if not known or _kin_realm[member.id] != realm:
+			# Those already in a realm at the first look did not start it here.
+			_kin_entered[member.id] = now if known or now > 0.0 else -1.0
+			_kin_realm[member.id] = realm
+			if known and member.role != FamilyMember.Role.GREAT_UNCLE and not result.kin_realm_hours.has(realm):
+				result.kin_realm_hours[realm] = now
+		var entered: float = _kin_entered[member.id]
+		if entered >= 0.0 and _cultivation.is_at_realm_peak(character):
+			var key := realm * 100 + member.id
+			if not result.kin_fill_hours.has(key):
+				result.kin_fill_hours[key] = now - entered
 
 
 func _close() -> void:
@@ -153,6 +196,8 @@ func _count_kin_level() -> void:
 	var sum := 0.0
 	var count := 0
 	for member in game.state.family:
+		if member.role == FamilyMember.Role.GREAT_UNCLE:
+			result.great_uncle_level = Unlocks.progress_of(member.character)
 		if not member.cultivates or member.role == FamilyMember.Role.GREAT_UNCLE:
 			continue
 		var level := (member.character.realm_order - 1) * RealmDef.STAGES_PER_REALM + member.character.stage

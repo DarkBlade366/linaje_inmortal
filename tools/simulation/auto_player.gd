@@ -30,6 +30,11 @@ var game: Game
 var profile: PlayerProfile
 var result: PlaythroughResult
 
+## Called right before every attempt to break through, so whoever keeps the
+## record sees the peak even when it was filled in the same look (an event
+## that gives qi, say) and left behind at once.
+var before_breakthrough: Callable = Callable()
+
 var _skill: Dice
 var _next_building: int = 0
 var _asked: Dictionary[int, bool] = {}
@@ -73,9 +78,33 @@ func beat() -> void:
 ## Stones that must not be spent on anything but the player's breakthrough.
 func reserve() -> float:
 	var state := game.state
-	if state.character.realm_order > 1 or Unlocks.peak_of(state) < 8:
+	# In the first realm it counts from the highest stage ever reached, so a
+	# stage lost to injuries does not free the stones.
+	var stage := Unlocks.peak_of(state) if state.character.realm_order == 1 else state.character.stage
+	if not _breaks_out_of_this_realm() or stage < 8:
 		return 0.0
 	return game.breakthrough_cost_stones()
+
+
+## Roots of mist the player wants before calling the gatherers back: those
+## of the profile in the first realm, and later one more than the next
+## breakthrough asks for, plus those of the first relative asking for one.
+func roots_wanted() -> int:
+	if game.state.character.realm_order == 1:
+		return profile.roots_wanted
+	var wanted := game.breakthrough_cost_roots() + 1 if _breaks_out_of_this_realm() else 0
+	var asking := game.breakthrough_requests()
+	if not asking.is_empty():
+		wanted += game.breakthrough_cost_roots(asking[0].id)
+	return wanted
+
+
+# True when the player means to break through out of the realm they stand in.
+func _breaks_out_of_this_realm() -> bool:
+	var realm := game.state.character.realm_order
+	if not game.has_next_realm():
+		return false
+	return realm == 1 or realm < profile.until_realm
 
 
 func _read_moments() -> void:
@@ -187,7 +216,7 @@ func _arrange_tasks() -> void:
 	if not game.is_open(Unlocks.Feature.TASKS):
 		return
 	var state := game.state
-	var in_mountains := profile.mountain_hands if state.character.realm_order == 1 and state.roots < profile.roots_wanted else 0
+	var in_mountains := profile.mountain_hands if state.roots < roots_wanted() else 0
 	while state.count_on(FamilyMember.Task.MOUNTAINS) > in_mountains:
 		if not _free_one(FamilyMember.Task.MOUNTAINS):
 			break
@@ -278,7 +307,7 @@ func _bathe() -> void:
 	# Herbs to spare go to the relatives closest to the peak of the realm.
 	var close: Array[FamilyMember] = []
 	for member in game.state.family:
-		if member.character.realm_order == 1 and member.character.stage >= 7 and game.bath_refusal(member.id) == TaskRules.Refusal.NONE:
+		if member.character.realm_order <= maxi(profile.until_realm, 1) and member.character.stage >= 7 and game.bath_refusal(member.id) == TaskRules.Refusal.NONE:
 			close.append(member)
 	close.sort_custom(func(a: FamilyMember, b: FamilyMember) -> bool: return a.character.stage > b.character.stage)
 	for member in close:
@@ -303,8 +332,10 @@ func _duel() -> void:
 
 
 func _break_through() -> void:
-	if game.state.character.realm_order > 1 or game.breakthrough_refusal() != BreakthroughResult.Refusal.NONE:
+	if not _breaks_out_of_this_realm() or game.breakthrough_refusal() != BreakthroughResult.Refusal.NONE:
 		return
+	if before_breakthrough.is_valid():
+		before_breakthrough.call()
 	var pills := mini(profile.pills_per_attempt, game.state.support_pills)
 	var attempt := game.attempt_breakthrough(pills)
 	if not attempt.was_attempted():
@@ -319,7 +350,7 @@ func _break_through() -> void:
 # Gives a relative the materials only when the player's own are safe.
 func _answer_requests() -> void:
 	var state := game.state
-	var own := state.character.realm_order == 1
+	var own := _breaks_out_of_this_realm()
 	for member in game.breakthrough_requests():
 		_asked[member.id] = true
 		var stones_free := state.stones - (game.breakthrough_cost_stones() if own else 0.0)

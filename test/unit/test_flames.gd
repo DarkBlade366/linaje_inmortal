@@ -231,6 +231,8 @@ func test_a_whole_day_of_cultivating_ends_the_run_of_days_at_work() -> void:
 
 
 func test_who_cannot_advance_counts_no_days() -> void:
+	cultivation = Cultivation.new(TestTables.with_empty_second_realm(), rules)
+	life = _life(SeededDice.new(7))
 	var elder := _member(1, Task.HALL)
 	elder.character.realm_order = 2
 	elder.character.stage = 1
@@ -605,7 +607,9 @@ func test_a_recognition_is_saved_at_once() -> void:
 	var flame := game.state.member(4).character.flame
 	var later := _game(9)
 	later.start()
-	assert_eq(later.state.member(4).character.flame, flame)
+	# Godot's JSON parser may give back a float one last bit off (about one in
+	# six values): what matters is that the recognition was saved.
+	assert_almost_eq(later.state.member(4).character.flame, flame, 0.000000001)
 	assert_eq(later.recognize(5), Refusal.ALREADY_TODAY)
 	assert_eq(later.state.member(4).history[-1].cause, Cause.RECOGNITION)
 

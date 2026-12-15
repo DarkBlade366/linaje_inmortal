@@ -171,6 +171,11 @@ func stage_cost() -> int:
 	return _cultivation.stage_cost(state.character)
 
 
+## False at the last realm of the plane: no breakthrough leads out of it.
+func has_next_realm() -> bool:
+	return _cultivation.has_next_realm(state.character)
+
+
 ## One frame of play. Saves on its own every so often, and right away when a
 ## stage rises or an injury heals.
 func tick(real_seconds: float) -> TickReport:
@@ -248,9 +253,11 @@ func attempt_breakthrough(pills: int = 0) -> BreakthroughResult:
 
 
 ## True when that relative stands at the peak of the realm, healthy, and
-## asks the player for the materials to break through.
+## asks the player for the materials to break through. At the peak of the
+## last realm of the plane there is nothing to ask for.
 func asks_breakthrough(member: FamilyMember) -> bool:
-	return member != null and member.cultivates and _cultivation.is_at_realm_peak(member.character) and not member.character.is_injured()
+	return member != null and member.cultivates and _cultivation.is_at_realm_peak(member.character) \
+			and not member.character.is_injured() and _cultivation.has_next_realm(member.character)
 
 
 ## The relatives asking for a breakthrough right now.

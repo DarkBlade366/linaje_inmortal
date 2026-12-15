@@ -137,6 +137,7 @@ func test_whole_realm_takes_about_75_hours_at_base_speed() -> void:
 # --- realms without content -------------------------------------------------
 
 func test_realm_without_content_gathers_nothing() -> void:
+	cultivation = Cultivation.new(TestTables.with_empty_second_realm(), GameRules.load_from_file("res://data/rules.json"))
 	character.realm_order = 2
 	var result := cultivation.advance(character, HOUR * 10.0)
 	assert_eq(character.qi, 0.0)

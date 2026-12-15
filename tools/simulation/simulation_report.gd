@@ -83,7 +83,43 @@ static func of(results: Array[PlaythroughResult]) -> SimulationReport:
 	report._spread("relatives' mean stage at the end", results, func(r: PlaythroughResult) -> float: return r.kin_stage_mean, 1)
 	report._spread("best relative's stage at the end", results, func(r: PlaythroughResult) -> float: return float(r.kin_best_stage))
 	report._line("Games where a relative broke through", _share(_count(results, func(r: PlaythroughResult) -> bool: return r.kin_breakthroughs > 0), report.games))
+	report._line("Great-uncle's stage at the end, across realms (mean)", _number(_mean(results, func(r: PlaythroughResult) -> float: return float(r.great_uncle_level)), 1))
+	report._realms(results)
 	return report
+
+
+# Days the player spent in each realm, when the games went past the first.
+func _realms(results: Array[PlaythroughResult]) -> void:
+	var highest := 1
+	for result in results:
+		for realm: int in result.realm_hours:
+			highest = maxi(highest, realm)
+	if highest < 2:
+		return
+	for realm in range(1, highest + 1):
+		var entered := func(r: PlaythroughResult) -> float: return r.realm_hours.get(realm, -1.0)
+		var filled := func(r: PlaythroughResult) -> float:
+			if not r.realm_peak_hours.has(realm) or not r.realm_hours.has(realm):
+				return -1.0
+			return r.realm_peak_hours[realm] - (r.realm_hours[realm] if realm > 1 else 0.0)
+		var stayed := func(r: PlaythroughResult) -> float:
+			if not r.realm_hours.has(realm + 1) or not r.realm_hours.has(realm):
+				return -1.0
+			return r.realm_hours[realm + 1] - r.realm_hours[realm]
+		_line("Realm %d: reached it (games)" % realm, _share(_count(results, func(r: PlaythroughResult) -> bool: return r.realm_hours.has(realm)), results.size()))
+		_line("Realm %d: days to enter it (median)" % realm, _days(_median(results, entered)))
+		_line("Realm %d: days from entering to the full ninth stage (median | p10 | p90)" % realm, "%s | %s | %s" % [
+			_days(_median(results, filled)), _days(_quantile(results, filled, 0.1)), _days(_quantile(results, filled, 0.9))])
+		_line("Realm %d: days from entering to the next realm (median)" % realm, _days(_median(results, stayed)))
+		_line("Realm %d: first relative inside (median days)" % realm, _days(_median(results, func(r: PlaythroughResult) -> float: return r.kin_realm_hours.get(realm, -1.0))))
+		var spans: Array[float] = []
+		for result in results:
+			for key: int in result.kin_fill_hours:
+				if key / 100 == realm:
+					spans.append(result.kin_fill_hours[key])
+		spans.sort()
+		var middle := "-" if spans.is_empty() else _days(spans[spans.size() / 2])
+		_line("Realm %d: days a relative took to fill it, entered here (median, cases)" % realm, "%s (%d)" % [middle, spans.size()])
 
 
 func value(label: String) -> String:

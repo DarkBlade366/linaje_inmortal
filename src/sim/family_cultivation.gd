@@ -103,11 +103,13 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		if digging and dry:
 			piece = minf(piece, home.stream_seconds_left - elapsed)
 		# Days of constancy and of abandonment only count for those who can
-		# still advance. At the peak of the realm what counts is the wait.
+		# still advance. At the peak of the realm what counts is the wait for
+		# the materials, when there is a realm to break into.
 		var at_peak := _cultivation.is_at_realm_peak(character)
 		var gathers := _cultivation.stage_cost(character) > 0 and not at_peak
 		var keeps_days := _flames != null and gathers
-		var waits := at_peak and not character.is_injured()
+		# At the peak of the last realm of the plane nobody waits for anything.
+		var waits := at_peak and not character.is_injured() and _cultivation.has_next_realm(character)
 		if waits:
 			piece = minf(piece, DAY - member.waiting_seconds)
 		if gathers:

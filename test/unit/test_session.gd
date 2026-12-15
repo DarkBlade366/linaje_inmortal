@@ -77,6 +77,7 @@ func test_the_circuit_grows_with_the_stages() -> void:
 
 
 func test_a_realm_without_content_has_no_guided_cultivation() -> void:
+	session = Session.new(state, TestTables.with_empty_second_realm(), rules, clock)
 	state.character.realm_order = 2
 	assert_null(session.circuit())
 	var result := session.touch(PERFECT)
@@ -117,6 +118,7 @@ func test_an_untouched_point_costs_no_impulse_but_is_not_a_hit_for_the_lap() -> 
 
 
 func test_passing_by_does_nothing_without_guided_cultivation() -> void:
+	session = Session.new(state, TestTables.with_empty_second_realm(), rules, clock)
 	state.character.realm_order = 2
 	assert_eq(session.pass_by().judgment, TouchResult.Judgment.IGNORED)
 

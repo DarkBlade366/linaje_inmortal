@@ -511,3 +511,53 @@ func test_a_result_survives_being_written_down() -> void:
 	assert_eq(back.stage_hours.size(), played.stage_hours.size())
 	assert_almost_eq(back.stage_hours[9], played.stage_hours[9], 0.000001)
 	assert_eq(back.obeyed_hours.size(), played.obeyed_hours.size())
+
+
+# --- past the first chapter ---------------------------------------------------
+
+func test_a_game_can_go_on_until_the_peak_of_a_later_realm() -> void:
+	var going := PlayerProfile.steady()
+	going.until_realm = 2
+	var run := Playthrough.new(book, going, 3)
+	var played := run.run(60.0)
+	assert_true(run.is_over())
+	assert_true(played.realm_peak_hours.has(2), "the ninth stage of the second realm was filled")
+	assert_eq(run.game.state.character.realm_order, 2, "it does not break out of the last realm asked for")
+	assert_true(run.game.is_at_realm_peak())
+	assert_gt(played.realm_hours[2], 0.0)
+	assert_gt(played.realm_peak_hours[2], played.realm_hours[2])
+	assert_gte(played.realm_peak_hours[1], 0.0, "the peak of the first realm is written down too")
+	assert_lte(played.realm_peak_hours[1], played.realm_hours[2])
+
+
+func test_without_a_realm_to_reach_the_game_ends_with_the_chapter() -> void:
+	var run := Playthrough.new(book, PlayerProfile.steady(), 2)
+	assert_eq(run._profile.until_realm, 0)
+	run.run(30.0)
+	assert_true(run.game.is_chapter_closed())
+	assert_eq(run.game.state.character.realm_order, 2, "only the first breakthrough is attempted")
+
+
+func test_in_a_later_realm_the_player_gathers_the_roots_of_the_next_breakthrough() -> void:
+	profile.until_realm = 3
+	state.character.realm_order = 2
+	assert_eq(player.roots_wanted(), game.breakthrough_cost_roots() + 1)
+	profile.until_realm = 2
+	assert_eq(player.roots_wanted(), 0, "no breakthrough wanted out of the last realm asked for")
+	state.character.realm_order = 1
+	assert_eq(player.roots_wanted(), profile.roots_wanted, "the first realm keeps the profile's number")
+
+
+func test_the_report_has_a_part_for_each_realm_when_games_went_further() -> void:
+	var one := PlaythroughResult.new()
+	one.profile = "steady"
+	one.realm_hours = {1: 0.0, 2: 72.0, 3: 240.0}
+	one.realm_peak_hours = {1: 70.0, 2: 230.0}
+	one.kin_fill_hours = {201: 400.0}
+	var report := SimulationReport.of([one] as Array[PlaythroughResult])
+	assert_eq(report.value("Realm 2: days from entering to the full ninth stage (median | p10 | p90)"), "6.6 | 6.6 | 6.6")
+	assert_eq(report.value("Realm 2: days from entering to the next realm (median)"), "7.0")
+	assert_eq(report.value("Realm 2: days a relative took to fill it, entered here (median, cases)"), "16.7 (1)")
+	assert_eq(report.value("Realm 3: days from entering to the full ninth stage (median | p10 | p90)"), "- | - | -")
+	var chapter_only := SimulationReport.of([PlaythroughResult.new()] as Array[PlaythroughResult])
+	assert_eq(chapter_only.value("Realm 2: reached it (games)"), "", "no part per realm for games of the first chapter")

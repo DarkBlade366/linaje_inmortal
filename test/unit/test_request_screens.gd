@@ -238,7 +238,9 @@ func test_a_success_says_what_it_cost_and_a_forced_one_says_so() -> void:
 	while app.panel.is_open():
 		app.panel.press()
 	shell.advance(0.001)
-	assert_eq(cultivation.prep_text(), "", "there is nothing left to prepare in a realm without content")
+	# Qi Condensation has its stages now: what its own breakthrough asks for
+	# shows from the start, as the preparation is already open.
+	assert_string_contains(cultivation.prep_text(), "La ruptura pide 100 piedras y 5 raíces de niebla.")
 
 
 # --- a relative asks ---------------------------------------------------------------

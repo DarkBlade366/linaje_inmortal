@@ -98,3 +98,14 @@ var kin_stage_mean: float = 0.0
 var kin_best_stage: int = 0
 ## Rare finds answered.
 var rare_finds: int = 0
+## When the player first stood in each realm: realm -> hours.
+var realm_hours: Dictionary[int, float] = {}
+## When the ninth stage of each realm was first full: realm -> hours.
+var realm_peak_hours: Dictionary[int, float] = {}
+## When a relative (not the great-uncle) first entered each realm.
+var kin_realm_hours: Dictionary[int, float] = {}
+## Hours a relative took from entering a realm to filling its ninth stage,
+## for every relative who did both during the game: realm * 100 + id -> hours.
+var kin_fill_hours: Dictionary[int, float] = {}
+## Where the great-uncle stands at the end, counted across realms.
+var great_uncle_level: int = 0

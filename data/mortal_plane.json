@@ -28,8 +28,83 @@
       "id": "qi_condensation",
       "name": "Condensación de Qi",
       "meaning": "Aprendes a reunir qi dentro del cuerpo y a moverlo a voluntad.",
-      "stage_names": ["Primer hilo", "Corriente", "Remanso", "Afinidad", "Circulación menor", "Qi exterior", "Circulación mayor", "Mar de qi", "Qi líquido"],
-      "stages": []
+      "base_qi_cost": 1400,
+      "qi_cost_growth": 1.2,
+      "unlocks_planned": true,
+      "breakthrough": {"stones": 100, "roots": 5, "roots_lost_on_failure": 2},
+      "stages": [
+        {"number": 1, "name": "Primer hilo", "tempers": "Sientes el qi como un hilo dentro del cuerpo.", "unlocks": "El mapa del distrito y ver el nivel de poder de los demás."},
+        {"number": 2, "name": "Corriente", "tempers": "El hilo se vuelve una corriente continua.", "unlocks": "Técnicas de cultivo: elegir un manual y dominarlo."},
+        {"number": 3, "name": "Remanso", "tempers": "El qi se reúne y se queda en el vientre.", "unlocks": "Exploración: recorrer el mapa lugar a lugar."},
+        {"number": 4, "name": "Afinidad", "tempers": "El qi toma el color de tu elemento.", "unlocks": "Elementos y técnicas de elemento."},
+        {"number": 5, "name": "Circulación menor", "tempers": "El qi completa un circuito corto por el cuerpo.", "unlocks": "Combate dirigido: técnicas de combate y duelos."},
+        {"number": 6, "name": "Qi exterior", "tempers": "Puedes proyectar qi fuera del cuerpo.", "unlocks": "Expediciones: enviar grupos a lugares del mapa."},
+        {"number": 7, "name": "Circulación mayor", "tempers": "El qi recorre todos los meridianos.", "unlocks": "Ramas del clan: familias que se unen como vasallas."},
+        {"number": 8, "name": "Mar de qi", "tempers": "El vientre guarda qi como un mar en calma.", "unlocks": "Comercio: el mercado de la villa y encargos."},
+        {"number": 9, "name": "Qi líquido", "tempers": "El qi es tan denso que se vuelve líquido.", "unlocks": "Ruptura hacia Establecimiento de Fundación."}
+      ]
+    },
+    {
+      "order": 3,
+      "id": "foundation_establishment",
+      "name": "Establecimiento de Fundación",
+      "meaning": "Asientas el qi líquido y levantas sobre él la base de tu camino.",
+      "base_qi_cost": 4800,
+      "qi_cost_growth": 1.2,
+      "unlocks_planned": true,
+      "breakthrough": {"stones": 250, "roots": 8, "roots_lost_on_failure": 3},
+      "stages": [
+        {"number": 1, "name": "Asentamiento", "tempers": "El qi líquido se asienta en el vientre.", "unlocks": "Fundar la secta y reclutar gente de fuera, con una prueba de ingreso."},
+        {"number": 2, "name": "Cimiento", "tempers": "El qi asentado forma una base firme.", "unlocks": "Rangos de discípulos: aspirante, exterior, interior, de élite."},
+        {"number": 3, "name": "Vuelo", "tempers": "El cuerpo se aligera: vuelas sobre una espada.", "unlocks": "Viaje rápido por toda la provincia."},
+        {"number": 4, "name": "Sentido espiritual", "tempers": "Percibes a distancia sin usar los ojos.", "unlocks": "Herramientas de gestión: filtros, orden, vistas guardadas y marcas."},
+        {"number": 5, "name": "Pilares", "tempers": "Sobre la base se alzan pilares que sostienen más qi.", "unlocks": "Divisiones libres, con jefes y delegación."},
+        {"number": 6, "name": "Resonancia", "tempers": "Tu qi puede guiar el de otra persona.", "unlocks": "Enseñanza personal y discípulos principales: nace el séquito."},
+        {"number": 7, "name": "Presión", "tempers": "Tu sola presencia pesa sobre los más débiles.", "unlocks": "Competencias internas: duelos, pruebas de ascenso, torneos y batallas entre divisiones."},
+        {"number": 8, "name": "Sello", "tempers": "Puedes dejar tu voluntad grabada en un objeto.", "unlocks": "Reglas automáticas, méritos y sala de misiones."},
+        {"number": 9, "name": "Fundación completa", "tempers": "La base está entera y lista para sostener un núcleo.", "unlocks": "Ruptura hacia Núcleo Dorado."}
+      ]
+    },
+    {
+      "order": 4,
+      "id": "golden_core",
+      "name": "Núcleo Dorado",
+      "meaning": "Condensas todo tu qi en un núcleo sólido, que arde como un sol pequeño.",
+      "base_qi_cost": 13000,
+      "qi_cost_growth": 1.2,
+      "unlocks_planned": true,
+      "breakthrough": {"stones": 500, "roots": 12, "roots_lost_on_failure": 4},
+      "stages": [
+        {"number": 1, "name": "Semilla", "tempers": "El qi líquido cuaja en una semilla sólida.", "unlocks": "El consejo de ancianos y el mapa de la región."},
+        {"number": 2, "name": "Núcleo opaco", "tempers": "La semilla crece, todavía turbia.", "unlocks": "Ancianos invitados: reclutar por pacto a cultivadores más fuertes."},
+        {"number": 3, "name": "Núcleo claro", "tempers": "El núcleo se limpia de impurezas.", "unlocks": "Bandos internos: se ve quién sigue a quién dentro de la fuerza."},
+        {"number": 4, "name": "Fuego del núcleo", "tempers": "El núcleo da un fuego propio.", "unlocks": "Alquimia: recetas, hornos y alquimistas."},
+        {"number": 5, "name": "Núcleo templado", "tempers": "El fuego endurece el núcleo.", "unlocks": "Forja: armas y artefactos."},
+        {"number": 6, "name": "Vetas", "tempers": "En el núcleo aparecen líneas, como un grabado.", "unlocks": "Formaciones: defensa de la sede y apoyo a las rupturas."},
+        {"number": 7, "name": "Núcleo radiante", "tempers": "El núcleo irradia y otros lo sienten de lejos.", "unlocks": "Territorio y diplomacia: vasallos, alianzas, tributos."},
+        {"number": 8, "name": "Núcleo dorado", "tempers": "El núcleo toma su color definitivo.", "unlocks": "Guerra entre sectas: batallas a gran escala."},
+        {"number": 9, "name": "Núcleo perfecto", "tempers": "El núcleo no admite más qi.", "unlocks": "Tribulación hacia Alma Naciente."}
+      ]
+    },
+    {
+      "order": 5,
+      "id": "nascent_soul",
+      "name": "Alma Naciente",
+      "meaning": "El núcleo se abre y de él nace tu alma, que puede existir fuera del cuerpo.",
+      "base_qi_cost": 35000,
+      "qi_cost_growth": 1.2,
+      "unlocks_planned": true,
+      "stages": [
+        {"number": 1, "name": "Embrión", "tempers": "El núcleo se abre y aparece el alma, dormida.", "unlocks": "El mapa del continente y el viaje entre regiones."},
+        {"number": 2, "name": "Alma infante", "tempers": "El alma respira por sí misma.", "unlocks": "Sedes regionales: ramas de la fuerza en otras regiones."},
+        {"number": 3, "name": "Alma despierta", "tempers": "El alma abre los ojos.", "unlocks": "Eventos mayores: subastas, dominios secretos, cónclaves."},
+        {"number": 4, "name": "Alma errante", "tempers": "El alma puede salir del cuerpo.", "unlocks": "Avatar: un segundo cuerpo que hace una actividad mientras el jugador hace otra."},
+        {"number": 5, "name": "Alma firme", "tempers": "El alma no se dispersa lejos del cuerpo.", "unlocks": "El Torneo de las Cinco Tierras."},
+        {"number": 6, "name": "Alma en vela", "tempers": "El alma vigila mientras el cuerpo descansa.", "unlocks": "Sucesión: elegir y preparar al sucesor."},
+        {"number": 7, "name": "Alma radiante", "tempers": "El alma se ve a simple vista.", "unlocks": "Guerra entre Tierras Santas."},
+        {"number": 8, "name": "Alma completa", "tempers": "Alma y cuerpo son uno solo.", "unlocks": "El Gran Salón y el canal entre salones; elegir el séquito."},
+        {"number": 9, "name": "Umbral", "tempers": "No queda nada que crecer en este plano.", "unlocks": "La Puerta: ascensión al Plano Espiritual."}
+      ]
     }
   ]
 }

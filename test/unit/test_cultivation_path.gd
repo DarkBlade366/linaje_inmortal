@@ -30,8 +30,10 @@ func _clear() -> void:
 		DirAccess.remove_absolute(FOLDER + f)
 
 
-func test_qi_condensation_has_the_names_of_its_stages_though_no_content() -> void:
-	var second := table.realm(2)
+func test_qi_condensation_names_its_stages_with_or_without_content() -> void:
+	assert_eq(table.realm(2).stage_name(1), "Primer hilo", "the real table has its stages now")
+	assert_eq(table.realm(2).stage_name(9), "Qi líquido")
+	var second := TestTables.with_empty_second_realm().realm(2)
 	assert_false(second.has_content())
 	assert_eq(second.stage_name(1), "Primer hilo")
 	assert_eq(second.stage_name(9), "Qi líquido")

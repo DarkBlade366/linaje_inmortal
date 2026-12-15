@@ -275,6 +275,13 @@ static func years(age: int) -> String:
 	return "1 año" if age == 1 else "%d años" % age
 
 
+## What reaching a stage opens, said honestly when it is only planned.
+static func stage_unlocks(stage: StageDef, realm: RealmDef) -> String:
+	if realm != null and realm.unlocks_planned:
+		return "Más adelante abrirá: %s Todavía no está en el juego." % stage.unlocks
+	return "Se abre: %s" % stage.unlocks
+
+
 ## Where a relative stands on the path, in one line.
 static func stage_line(member: FamilyMember, table: RealmTable) -> String:
 	if not member.cultivates:

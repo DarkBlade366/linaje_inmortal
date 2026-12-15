@@ -75,6 +75,11 @@ func _read_realm(raw: Variant, expected_order: int) -> void:
 		_read_stages(raw_stages, realm_def, where)
 	if data.has("breakthrough"):
 		_read_breakthrough(data.get("breakthrough"), realm_def, where)
+	if data.has("unlocks_planned"):
+		if typeof(data.get("unlocks_planned")) != TYPE_BOOL:
+			errors.append("%s: 'unlocks_planned' must be true or false" % where)
+		else:
+			realm_def.unlocks_planned = data.get("unlocks_planned")
 	if data.has("stage_names"):
 		var names: Variant = data.get("stage_names")
 		if typeof(names) != TYPE_ARRAY or (names as Array).size() != RealmDef.STAGES_PER_REALM \

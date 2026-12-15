@@ -135,7 +135,11 @@ func test_it_cannot_be_attempted_in_a_realm_without_content() -> void:
 	character.realm_order = 2
 	character.stage = 1
 	character.qi = 0.0
-	assert_eq(_breakthrough().refusal_for(character), BreakthroughResult.Refusal.NOT_AT_REALM_PEAK)
+	var empty := Breakthrough.new(TestTables.with_empty_second_realm(), rules, FixedDice.new())
+	assert_eq(empty.refusal_for(character), BreakthroughResult.Refusal.NOT_AT_REALM_PEAK)
+	character.stage = 9
+	character.qi = 1000000.0
+	assert_eq(empty.refusal_for(character), BreakthroughResult.Refusal.NOT_AT_REALM_PEAK, "a realm with no stages has no peak")
 
 
 # --- success ----------------------------------------------------------------
