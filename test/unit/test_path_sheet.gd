@@ -126,7 +126,7 @@ func test_an_empty_stage_says_so() -> void:
 	sheet.open()
 	sheet.toggle_realm(2)
 	sheet.toggle_stage(2, 9)
-	assert_string_contains("\n".join(sheet.rows_text()), "Nadie de tu fuerza está en esta etapa.")
+	assert_string_contains("\n".join(sheet.rows_text()), "Nadie de tu familia está en esta etapa.")
 
 
 func test_touching_a_row_opens_it() -> void:
@@ -142,9 +142,9 @@ func test_the_ranking_of_the_whole_force_the_strongest_first() -> void:
 	assert_eq(rows[0], "1")
 	assert_string_contains("\n".join(rows), walkers[0].name)
 	assert_eq(sheet.ranking_box.get_child_count(), walkers.size())
-	assert_eq(sheet.ranking_choices(), [["0", "Toda la fuerza"], ["1", "Temple del Cuerpo"], ["2", "Condensación de Qi"]],
+	assert_eq(sheet.ranking_choices(), [["0", "Toda la familia"], ["1", "Temple del Cuerpo"], ["2", "Condensación de Qi"]],
 		"the whole force and each known realm")
-	assert_eq(sheet.realm_pick.text, "Toda la fuerza · %d  ▾" % walkers.size(), "the picker says what it shows")
+	assert_eq(sheet.realm_pick.text, "Toda la familia · %d  ▾" % walkers.size(), "the picker says what it shows")
 	assert_eq(_mine_frames().size(), 1)
 	var text := "\n".join(rows)
 	assert_string_contains(text, "Temple del Cuerpo")
@@ -198,7 +198,7 @@ func test_opening_again_starts_clean() -> void:
 
 func test_the_foot_tells_the_power_of_the_force() -> void:
 	sheet.open()
-	assert_eq(sheet.force_line.text, "Poder de la fuerza: %s" % Format.whole(game.family_power()))
+	assert_eq(sheet.force_line.text, "Poder de la familia: %s" % Format.whole(game.family_power()))
 	assert_eq(sheet.force_line.picture.texture, GameIcons.texture("power"))
 
 

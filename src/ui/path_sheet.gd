@@ -142,7 +142,7 @@ func refresh() -> void:
 		_fill_realms(walkers)
 	else:
 		_fill_ranking(walkers)
-	force_line.show_power(_game.family_power(), "Poder de la fuerza: ")
+	force_line.show_power(_game.family_power(), "Poder de la %s: " % Words.force_kind(_game.state).to_lower())
 
 
 # Everything the sheet shows, in one string: the view chosen and, for each of
@@ -260,7 +260,7 @@ func _realm_head(realm: RealmDef, people: int) -> Button:
 	count.autowrap_mode = TextServer.AUTOWRAP_OFF
 	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	count.text = "%d" % people
-	count.tooltip_text = "De tu fuerza, en este reino"
+	count.tooltip_text = "De tu %s, en este reino" % Words.force_kind(_game.state).to_lower()
 	var arrow := _label(line, Style.SIZE_HEADING, Style.WOOD_EDGE)
 	arrow.name = "Arrow"
 	arrow.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -331,14 +331,14 @@ func _fill_who(here: Array[CultivationPath.Walker]) -> void:
 	realms_box.add_child(margin)
 	if here.is_empty():
 		var none := _label(box, Style.SIZE_TINY, Color(Style.CREAM, 0.6))
-		none.text = "Nadie de tu fuerza está en esta etapa."
+		none.text = "Nadie de tu %s está en esta etapa." % Words.force_kind(_game.state).to_lower()
 		return
 	for i in here.size():
 		box.add_child(_ranked_line(i + 1, here[i], false))
 
 
 func _fill_ranking(walkers: Array[CultivationPath.Walker]) -> void:
-	var choices: Array = [{"key": str(WHOLE_FORCE), "words": "Toda la fuerza", "icon": WHOLE_FORCE_ICON, "count": walkers.size()}]
+	var choices: Array = [{"key": str(WHOLE_FORCE), "words": "Toda la %s" % Words.force_kind(_game.state).to_lower(), "icon": WHOLE_FORCE_ICON, "count": walkers.size()}]
 	for realm in CultivationPath.known_realms(_game, _table):
 		choices.append({"key": str(realm.order), "words": realm.name, "icon": emblem(realm.order),
 			"count": CultivationPath.in_realm(walkers, realm.order).size()})

@@ -88,8 +88,15 @@ func label(kind: String, option: String) -> String:
 	return _events[kind]["options"][option]["label"]
 
 
+## What is at stake: its {key} are the event's own numbers, so the words
+## never tell another amount than the one the answer takes or gives.
 func stake(kind: String, option: String) -> String:
-	return _events[kind]["options"][option]["stake"]
+	var words: String = _events[kind]["options"][option]["stake"]
+	var numbers: Dictionary = _events[kind].get("numbers", {})
+	for key: String in numbers:
+		var value := float(numbers[key])
+		words = words.replace("{%s}" % key, Format.whole(value) if is_equal_approx(value, roundf(value)) else Format.decimal(value))
+	return words
 
 
 func result(kind: String, option: String, outcome: String) -> String:

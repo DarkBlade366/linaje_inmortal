@@ -110,7 +110,22 @@ func test_a_clock_that_went_back_counts_nothing() -> void:
 	assert_eq(summary.seconds_away, 0.0)
 	assert_eq(summary.qi_gained, 0.0)
 	assert_false(summary.worth_showing)
-	assert_eq(state.saved_at, SAVED_AT - 3.0 * HOUR, "time starts counting again from the new clock")
+	assert_eq(state.saved_at, SAVED_AT, "put back less than the cap, the save moment stays where it was")
+
+
+func test_a_clock_put_back_and_set_right_again_gives_no_time_twice() -> void:
+	offline.apply(state, SAVED_AT - 3.0 * HOUR)
+	var summary := offline.apply(state, SAVED_AT + 1.0 * HOUR)
+	assert_eq(summary.seconds_away, 1.0 * HOUR, "only the real hour since the save counts")
+
+
+func test_a_clock_put_back_by_more_than_the_cap_starts_counting_from_it() -> void:
+	var back := rules.offline_cap_seconds + HOUR
+	var summary := offline.apply(state, SAVED_AT - back)
+	assert_true(summary.clock_went_back)
+	assert_eq(state.saved_at, SAVED_AT - back, "a clock that far off is taken as it is")
+	summary = offline.apply(state, SAVED_AT)
+	assert_eq(summary.seconds_counted, rules.offline_cap_seconds, "set right again, it gives no more than any return")
 
 
 func test_a_new_game_has_no_absence() -> void:

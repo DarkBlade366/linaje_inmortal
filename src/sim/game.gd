@@ -782,7 +782,7 @@ func meditation_bonus(level: int) -> float:
 func save_now() -> bool:
 	if _blocked:
 		return false
-	state.saved_at = _clock.now()
+	state.saved_at = _offline.save_moment(state, _clock.now())
 	Unlocks.note(state)
 	_seconds_since_save = 0.0
 	return _store.save(state)

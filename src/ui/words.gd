@@ -226,9 +226,10 @@ static func elder_refusal(why: Elders.Refusal) -> String:
 	return ELDER_REFUSALS[why]
 
 
-## The player's authority, part by part, in two lines.
+## The player's authority, part by part, in two lines. Its part from the
+## player's stage reads "Cultivo", not "Poder", which is the fist's number.
 static func authority(report: AuthorityReport) -> String:
-	return "Autoridad: %d de 100\nLegitimidad %d · Poder %d · Logros %d · Favores %d · Trato %d" % [
+	return "Autoridad: %d de 100\nLegitimidad %d · Cultivo %d · Logros %d · Favores %d · Trato %d" % [
 		roundi(report.total()), roundi(report.legitimacy), roundi(report.power),
 		roundi(report.achievements), roundi(report.favors), roundi(report.dealing),
 	]

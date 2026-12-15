@@ -24,7 +24,7 @@ static var story: Story
 ## it leads to.
 const OPENED := {
 	Unlocks.Feature.HALL: ["Se abrió el Salón de las Lámparas", "Desde el Salón ves arder la lámpara de cada pariente.", GameShell.PLACE_HALL],
-	Unlocks.Feature.TASKS: ["Ya puedes repartir trabajos", "Cada pariente puede cuidar la vena, trabajar los campos, ir a las montañas o hacer guardia. Se reparten desde Familia.", GameShell.PLACE_FAMILY],
+	Unlocks.Feature.TASKS: ["Ya puedes repartir trabajos", "Tus parientes pueden cuidar la vena, trabajar los campos, ir a las montañas o hacer guardia. Los niños todavía no, y no todos los mayores aceptarán. Se reparten desde Familia.", GameShell.PLACE_FAMILY],
 	Unlocks.Feature.BUILDINGS: ["Ya puedes mejorar los edificios", "Toca un edificio en el valle para ver si se puede mejorar.", GameShell.PLACE_MAP],
 	Unlocks.Feature.ELDERS: ["Ya puedes tratar con tus mayores", "Ves tu autoridad y lo que exige cada mayor para obedecerte. Se ve en Familia y en la pestaña Trato de su ficha.", GameShell.PLACE_FAMILY],
 	Unlocks.Feature.BATHS: ["Ya puedes preparar baños medicinales", "Un baño medicinal ayuda a cultivar más deprisa mientras dura.", GameShell.PLACE_CULTIVATION],

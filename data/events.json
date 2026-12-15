@@ -69,7 +69,7 @@
         },
         "split": {
           "label": "Repartir a partes iguales",
-          "stake": "Cuesta 5 hierbas del almacén. Nadie gana ni pierde.",
+          "stake": "Cuesta {split_herbs} hierbas del almacén. Nadie gana ni pierde.",
           "results": {
             "done": "Pones de lo tuyo para igualar las partes. Nadie queda contento, y nadie ofendido."
           }
@@ -116,14 +116,14 @@
       "options": {
         "sell": {
           "label": "Venderle hierbas",
-          "stake": "1 piedra por cada 4 hierbas, hasta 40 hierbas.",
+          "stake": "1 piedra por cada {herbs_per_stone} hierbas, hasta {max_herbs} hierbas.",
           "results": {
             "done": "El mercader pesa las hierbas y paga sin regatear."
           }
         },
         "buy": {
           "label": "Comprarle la píldora de apoyo",
-          "stake": "30 piedras. Solo tiene una.",
+          "stake": "{pill_cost} piedras. Solo tiene una.",
           "results": {
             "done": "La píldora pasa a tu almacén. Servirá el día de una ruptura."
           }
@@ -202,14 +202,14 @@
       "options": {
         "repair": {
           "label": "Sellarla ahora",
-          "stake": "Cuesta 8 piedras, seguro.",
+          "stake": "Cuesta {repair_stones} piedras, seguro.",
           "results": {
             "done": "La grieta queda sellada con polvo de piedra espiritual. No se perdió nada más."
           }
         },
         "leave": {
           "label": "Dejarla estar",
-          "stake": "Puede cerrarse sola, o llevarse 15 piedras.",
+          "stake": "Puede cerrarse sola, o llevarse {loss_stones} piedras.",
           "results": {
             "ok": "A los pocos días la roca se asienta y la grieta se cierra sola.",
             "bad": "La grieta se abrió de noche. Cuando la sellaron, se habían perdido piedras."
@@ -228,7 +228,7 @@
       "options": {
         "forgive": {
           "label": "Dejar que se lleve las hierbas",
-          "stake": "Pierdes 6 hierbas. La familia verá cómo tratas al débil.",
+          "stake": "Pierdes {herbs} hierbas. La familia verá cómo tratas al débil.",
           "results": {
             "done": "El chico se va corriendo con el fardo. Los tuyos no dicen nada, pero lo han visto."
           }
@@ -280,14 +280,14 @@
       "options": {
         "burn": {
           "label": "Quemar lo dañado",
-          "stake": "Pierdes 8 hierbas, seguro.",
+          "stake": "Pierdes {burn_herbs} hierbas, seguro.",
           "results": {
             "done": "Arde mal y huele peor, pero el resto del almacén está limpio."
           }
         },
         "save": {
           "label": "Intentar salvarlo",
-          "stake": "Puede no perderse nada, o perderse 20.",
+          "stake": "Puede no perderse nada, o perderse {spread_herbs}.",
           "results": {
             "ok": "El sol hace su trabajo. No se pierde ni una hoja.",
             "bad": "La plaga pasó al resto antes de que se secara. Hubo que tirar mucho más."
@@ -306,7 +306,7 @@
       "options": {
         "host": {
           "label": "Darle posada",
-          "stake": "Cuesta 6 hierbas. Puede que deje algo a cambio.",
+          "stake": "Cuesta {herbs} hierbas. Puede que deje algo a cambio.",
           "results": {
             "ok": "Antes de irse corrige la postura de {a} con dos palabras. Algo ha cambiado en cómo cultiva: su llama creció.",
             "bad": "Cena, duerme y se va antes del amanecer sin despedirse."
@@ -334,14 +334,14 @@
       "options": {
         "give": {
           "label": "Dárselas",
-          "stake": "Pierdes 5 hierbas. La familia verá cómo tratas al débil.",
+          "stake": "Pierdes {herbs} hierbas. La familia verá cómo tratas al débil.",
           "results": {
             "done": "El aldeano se inclina hasta el suelo. Los tuyos te miran de otra manera."
           }
         },
         "sell": {
           "label": "Vendérselas por lo que tenga",
-          "stake": "Ganas 2 piedras. La familia verá cómo tratas al débil.",
+          "stake": "Ganas {stones} piedras. La familia verá cómo tratas al débil.",
           "results": {
             "done": "Vacía la bolsa en tu mano: dos piedras pequeñas. Se lleva las hierbas sin dar las gracias."
           }
@@ -389,7 +389,7 @@
       "options": {
         "eat": {
           "label": "Tomarla tú",
-          "stake": "Tu llama crece 0,05.",
+          "stake": "Tu llama crece {flame}.",
           "results": {
             "done": "La raíz te calienta por dentro durante días. Tu llama arde más fuerte."
           }
@@ -403,7 +403,7 @@
         },
         "sell": {
           "label": "Venderla",
-          "stake": "25 piedras espirituales.",
+          "stake": "{stones} piedras espirituales.",
           "results": {
             "done": "Un comprador de la villa paga sin regatear. Algo sabría que tú no."
           }
@@ -421,7 +421,7 @@
       "options": {
         "nurture": {
           "label": "Cuidarlo con hierbas",
-          "stake": "15 hierbas. Su raíz sube un grado.",
+          "stake": "{herbs} hierbas. Su raíz sube un grado.",
           "results": {
             "done": "Una semana de baños y cocciones. La raíz de {a} se ha aclarado: sube un grado."
           }
@@ -448,14 +448,14 @@
       "options": {
         "family": {
           "label": "Que enseñe a la familia",
-          "stake": "15 piedras. La llama de todos los que cultivan crece 0,02.",
+          "stake": "{stones} piedras. La llama de todos los que cultivan crece {family_flame}.",
           "results": {
             "done": "Durante tres días, el patio se llena de gente que escucha. Toda la familia cultiva con otro ánimo."
           }
         },
         "player": {
           "label": "Que te enseñe a ti",
-          "stake": "15 piedras. Tu llama crece 0,05.",
+          "stake": "{stones} piedras. Tu llama crece {player_flame}.",
           "results": {
             "done": "Te corrige la postura, la respiración, el ritmo. Al irse, cultivas mejor que antes."
           }
@@ -480,7 +480,7 @@
       "options": {
         "pay": {
           "label": "Pagar a los mineros",
-          "stake": "20 piedras. Sacan a {a} sin un rasguño.",
+          "stake": "{stones} piedras. Sacan a {a} sin un rasguño.",
           "results": {
             "done": "Los mineros apuntalan y cavan toda la tarde. {a} sale cubierto de polvo, pero entero."
           }

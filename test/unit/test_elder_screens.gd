@@ -95,7 +95,7 @@ func test_authority_stays_hidden_until_the_fifth_stage() -> void:
 	assert_false(screen.standing_text().contains("Autoridad"))
 	_reach(5)
 	shell.show_member(great.id)
-	assert_string_contains(screen.standing_text(), "Autoridad: 25 de 100\nLegitimidad 15 · Poder 10 · Logros 0 · Favores 0 · Trato 0")
+	assert_string_contains(screen.standing_text(), "Autoridad: 25 de 100\nLegitimidad 15 · Cultivo 10 · Logros 0 · Favores 0 · Trato 0")
 	assert_string_contains(screen.elder_text(), "Exige 65 de autoridad. Tienes 25.")
 
 

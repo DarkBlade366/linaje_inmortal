@@ -18,6 +18,17 @@ func _init(cultivation: Cultivation, family: FamilyCultivation, rules: GameRules
 	_rules = rules
 
 
+## The moment a save written at [param now] keeps. A clock put back a little
+## (less than the cap) does not move it back: otherwise the time would count
+## again once the clock is set right. Put back by more than the cap, the clock
+## is taken as it is, since going back and forth then gives no more than
+## the cap that any return gives.
+func save_moment(state: GameState, now: float) -> float:
+	if now < state.saved_at and state.saved_at - now <= _rules.offline_cap_seconds:
+		return state.saved_at
+	return now
+
+
 ## Applies the time between the last save and [param now] to the game, and
 ## moves the save moment to [param now] so the same time is never counted twice.
 ## [param on_stage_risen] is called at every stage the player rises.
@@ -25,7 +36,7 @@ func apply(state: GameState, now: float, today: String = "", on_stage_risen: Cal
 	var summary := ReturnSummary.new()
 	var is_new_game := state.saved_at <= 0.0
 	var elapsed := 0.0 if is_new_game else now - state.saved_at
-	state.saved_at = now
+	state.saved_at = save_moment(state, now)
 	if elapsed < 0.0:
 		summary.clock_went_back = true
 		return summary

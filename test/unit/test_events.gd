@@ -115,6 +115,21 @@ func test_the_table_has_every_event_without_errors() -> void:
 		assert_gt(event_rules.option_keys(kind).size(), 1, kind)
 
 
+func test_what_is_at_stake_takes_its_amounts_from_the_events_numbers() -> void:
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/events.json"))
+	var events: Dictionary = raw.get("events", raw)
+	var digit := RegEx.create_from_string("[0-9]")
+	for kind in EventRules.KINDS:
+		for key: String in event_rules.option_keys(kind):
+			var written: String = events[kind]["options"][key]["stake"]
+			# Only "1 piedra por cada…" is a unit, not an amount of the game.
+			assert_null(digit.search(written.replace("1 piedra por", "")), "%s.%s writes an amount by hand: %s" % [kind, key, written])
+			var filled := event_rules.stake(kind, key)
+			assert_false(filled.contains("{") and not filled.contains("{a}") and not filled.contains("{b}"), "%s.%s: %s" % [kind, key, filled])
+	assert_eq(event_rules.stake("merchant", "buy"), "%d piedras. Solo tiene una." % roundi(event_rules.number("merchant", "pill_cost")))
+	assert_eq(event_rules.stake("master", "player"), "15 piedras. Tu llama crece 0,05.", "decimals with a comma")
+
+
 func test_a_broken_table_is_reported() -> void:
 	assert_string_contains(EventRules.load_from_file("res://data/nothing.json").errors[0], "file not found")
 	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/events.json"))
