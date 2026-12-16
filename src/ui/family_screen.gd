@@ -817,7 +817,10 @@ func _refresh_request(member: FamilyMember) -> void:
 	if not _request_box.visible:
 		return
 	var lines: PackedStringArray = []
-	lines.append("Completó la última etapa y te pide los materiales de la ruptura: %s piedras y %d raíces de niebla, los mismos que pide la tuya. La intentaría ahora mismo." % [Format.whole(_game.breakthrough_cost_stones(member.id)), _game.breakthrough_cost_roots(member.id)])
+	var stones := _game.breakthrough_cost_stones(member.id)
+	var roots := _game.breakthrough_cost_roots(member.id)
+	var same := member.character.realm_order == _game.state.character.realm_order and _game.has_next_realm()
+	lines.append("Completó la última etapa y te pide los materiales de la ruptura: %s piedras y %d raíces de niebla%s. La intentaría ahora mismo." % [Format.whole(stones), roots, ", los mismos que pide la tuya" if same else ""])
 	lines.append("Sus posibilidades dependen de su llama, su fundamento y su raíz. Si falla se pierden las piedras y %d de las raíces, y se lleva una lesión." % _game.breakthrough_roots_lost(member.id))
 	if member.waiting_days == 0:
 		lines.append("Cada día entero de espera le pesa en la llama.")

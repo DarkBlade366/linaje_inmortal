@@ -918,7 +918,7 @@ func _turn_tide() -> bool:
 	if state.tide_day == today:
 		return false
 	state.tide_day = today
-	state.tide_multiplier = _rules.tide.roll(tide_dice, state.progress_peak) if tide_dice != null else 1.0
+	state.tide_multiplier = _rules.tide.roll(tide_dice, state.character.stage) if tide_dice != null else 1.0
 	return true
 
 

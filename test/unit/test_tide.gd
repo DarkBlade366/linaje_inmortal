@@ -166,7 +166,10 @@ func test_coming_back_from_the_background_also_turns_the_tide() -> void:
 	clock.date = "2026-12-06"
 	var summary := game.resume()
 	assert_almost_eq(summary.qi_gained, 100.0, 0.01, "the calm tide of the day before")
-	assert_almost_eq(game.state.tide_multiplier, 1.1, 0.000001)
+	# Rolled at the stage the player stands in once back.
+	var along := float(game.state.character.stage - 1) / float(RealmDef.STAGES_PER_REALM - 1)
+	assert_gt(game.state.character.stage, 1, "the hour away raised a stage")
+	assert_almost_eq(game.state.tide_multiplier, 1.0 + lerpf(rules.tide.favorable_first_stage, rules.tide.favorable_last_stage, along), 0.000001)
 
 
 func test_the_strength_follows_how_far_the_player_has_come() -> void:
@@ -176,6 +179,16 @@ func test_the_strength_follows_how_far_the_player_has_come() -> void:
 	game.state.progress_peak = 9
 	game.tick(0.001)
 	assert_almost_eq(game.state.tide_multiplier, 1.3, 0.000001)
+
+
+func test_in_a_new_realm_the_tide_starts_gentle_again() -> void:
+	game.tide_dice = FixedDice.new([0.0])
+	game.start()
+	game.state.character.realm_order = 2
+	game.state.character.stage = 1
+	game.state.progress_peak = 10
+	game.tick(0.001)
+	assert_almost_eq(game.state.tide_multiplier, 1.0 + rules.tide.favorable_first_stage, 0.000001)
 
 
 # --- the save ----------------------------------------------------------------------

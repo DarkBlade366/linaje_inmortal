@@ -116,6 +116,11 @@ func advance(member: FamilyMember, seconds: float, state: GameState = null, tota
 		var keeps_days := _flames != null and gathers
 		# At the peak of the last realm of the plane nobody waits for anything.
 		var waits := at_peak and not character.is_injured() and _cultivation.has_next_realm(character)
+		# Off the peak (a stage lost) the wait is over: a later one starts anew.
+		if not at_peak and (member.waiting_days > 0 or member.waiting_seconds > 0.0):
+			member.waiting_seconds = 0.0
+			member.waiting_days = 0
+			member.wait_demand = 0.0
 		if waits:
 			piece = minf(piece, DAY - member.waiting_seconds)
 		if gathers:

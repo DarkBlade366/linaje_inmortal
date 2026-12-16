@@ -67,7 +67,8 @@ func force(state: GameState, kind: String) -> bool:
 
 ## Chance that the next event is a rare find, when one can come.
 func rare_chance(state: GameState) -> float:
-	var along := clampf(float(state.progress_peak - 1) / float(RealmDef.STAGES_PER_REALM - 1), 0.0, 1.0)
+	# How far along the realm the player stands, not the whole path.
+	var along := clampf(float(state.character.stage - 1) / float(RealmDef.STAGES_PER_REALM - 1), 0.0, 1.0)
 	return lerpf(rules.rare_chance_first_stage, rules.rare_chance_last_stage, along)
 
 

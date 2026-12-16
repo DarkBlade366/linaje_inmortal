@@ -759,6 +759,28 @@ func test_each_whole_day_of_waiting_weighs_on_the_flame() -> void:
 	assert_eq(adult.waiting_days, 3)
 
 
+func test_off_the_peak_the_wait_is_over_and_a_later_one_starts_anew() -> void:
+	_peak(adult.character)
+	game.tick(2.0 * DAY)
+	assert_eq(adult.waiting_days, 2)
+	adult.wait_demand = 4.0
+	adult.character.stage = 8
+	adult.character.qi = 0.0
+	game.tick(1.0)
+	assert_eq(adult.waiting_days, 0)
+	assert_eq(adult.waiting_seconds, 0.0)
+	assert_eq(adult.wait_demand, 0.0)
+
+
+func test_an_injury_at_the_peak_pauses_the_wait_without_ending_it() -> void:
+	_peak(adult.character)
+	game.tick(DAY)
+	assert_eq(adult.waiting_days, 1)
+	adult.character.injury_seconds_left = 2.0 * DAY
+	game.tick(DAY)
+	assert_eq(adult.waiting_days, 1, "an injury does not reset it")
+
+
 func test_at_the_peak_there_is_no_constancy_and_no_abandonment() -> void:
 	_peak(adult.character)
 	_peak(other.character)

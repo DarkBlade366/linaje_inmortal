@@ -57,14 +57,17 @@ func test_the_rare_finds_are_in_the_file() -> void:
 
 func test_the_chance_of_a_rare_find_grows_with_the_stage() -> void:
 	var events := ValleyEvents.new(event_rules, null, null, null, dice)
-	state.progress_peak = 1
+	state.character.stage = 1
 	assert_almost_eq(events.rare_chance(state), 0.05, 0.000001)
-	state.progress_peak = 5
+	state.character.stage = 5
 	assert_almost_eq(events.rare_chance(state), 0.175, 0.000001)
-	state.progress_peak = 9
+	state.character.stage = 9
 	assert_almost_eq(events.rare_chance(state), 0.3, 0.000001)
-	state.progress_peak = 20
-	assert_almost_eq(events.rare_chance(state), 0.3, 0.000001)
+	# Each realm starts over: the stage within it counts, not the whole path.
+	state.character.realm_order = 2
+	state.character.stage = 1
+	state.progress_peak = 10
+	assert_almost_eq(events.rare_chance(state), 0.05, 0.000001)
 
 
 func test_broken_rare_numbers_are_reported() -> void:
@@ -88,6 +91,7 @@ func test_rare_finds_come_as_often_as_their_chance_says() -> void:
 	var shares := {}
 	for peak in [2, 9]:
 		state.progress_peak = peak
+		state.character.stage = peak
 		var rare := 0
 		var total := 3000
 		for _i in range(total):

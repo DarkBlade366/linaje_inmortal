@@ -735,3 +735,19 @@ func test_the_power_change_in_words() -> void:
 	assert_eq(Words.power_change({"from": 20, "to": 14, "why": ["injury"]}), "Poder 20 → 14: se lesionó")
 	assert_eq(Words.power_change({"from": 20, "to": 23, "why": ["stage", "body", "lore"]}), "Poder 20 → 23: cambió de etapa, templó el cuerpo y aprendió saberes")
 	assert_eq(Words.power_change({"from": 1000, "to": 1200, "why": []}), "Poder 1.000 → 1.200")
+
+
+func test_a_request_says_it_asks_what_yours_does_only_within_your_realm() -> void:
+	var adult := _cultivating_adult()
+	var table := RealmTable.load_from_file("res://data/mortal_plane.json")
+	adult.character.realm_order = 1
+	adult.character.stage = 9
+	adult.character.qi = table.realm(1).stage(9).qi_cost
+	adult.character.injury_seconds_left = 0.0
+	shell.family.open_member(adult.id)
+	assert_string_contains(shell.family.request_text(), "los mismos que pide la tuya")
+	adult.character.realm_order = 2
+	adult.character.qi = table.realm(2).stage(9).qi_cost
+	shell.family.refresh()
+	assert_string_contains(shell.family.request_text(), "te pide los materiales de la ruptura")
+	assert_false(shell.family.request_text().contains("los mismos"), "a relative of another realm asks for other things")
