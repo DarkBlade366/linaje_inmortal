@@ -1,0 +1,599 @@
+{
+ "note": "Which harvested pieces the character generator uses, for whom, and how. sex: m (hombre, nino) or f (mujer, nina). slot: hair, robe (reaches the feet and hides the legs: nothing is worn under it that shows), top (upper body only: needs a bottom), bottom, shoes, accessory. class: the clothing classes of data/character_pieces.json (rags, work, common, martial, fine), which pick the colours. Anything not listed is left out; 'dropped' says why. Pieces come from VRoid Hub models used regardless of their licence, by the author's decision; 'source' in each piece's json says which model, in case one has to be replaced before release. place (accessories): head, face, waist or arms; a character wears at most one of each. sex both: worn by anyone. The a__ ornaments are built by build_ornaments.py. generate false: shown in the catalogue but not drawn yet ('pending' says why). young_only (hair): a girlish style (twin tails, two buns) an old woman does not wear. slot beard: a 3D beard of a grown man, hanging from the chin, worn over the beard painted on the face that 'paint' names (paint_age.py). open (shoes): sandals and other footwear the foot shows out of (a sandal with a closed boot-like upper is not open: skin pokes through the sides of its upper); only skin poking through their straps and soles is hidden, the toes and instep show (cover_skin.py). closes_torso (robes): shut from the obi up to the bust; the trunk's skin under the bust line is hidden even where a slit between the sewn-in bust and the obi would show it (cover_skin.py). not_on: the bodies a piece does not fit and is never drawn on (h154076's hair sits inside the girl's bigger skull: she looked bald). sleeves (robes, tops): long unless 'short' or 'none'; arm wraps (place arms) are only worn over short sleeves or none, where they show. bun (hair): a hairstyle with a bun on top; needs bun (accessories): worn only on such a hairstyle (the topknot crown, worn over the man's «Moño alto»). sober (hair): a tied-back or plain, neat hairstyle; from age 2 (old) a body whose sex has sober hairstyles draws only those, and at age 1 they weigh twice as much (generate.hair_choices). expressions not_on: an everyday expression kept off the bodies it opens the mouth of (the woman's and the girl's sorrow opens it to 74 % of Fcl_MTH_A, the man's not at all); tests/test_expressions.py measures it on the real bodies.",
+ "pieces": {
+  "h139493__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Melena corta con flequillo de lado"
+  },
+  "h154076__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Larga y lisa",
+   "not_on": [
+    "nina"
+   ],
+   "sober": true
+  },
+  "h170849__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Dos coletas largas",
+   "young_only": true
+  },
+  "h218980__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Media melena con coleta larga"
+  },
+  "h226465__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Dos moños con flequillo",
+   "young_only": true
+  },
+  "h303920__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Corto despeinado"
+  },
+  "h323379__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Corto con mechones delanteros"
+  },
+  "h386108__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Corto en punta con coletilla",
+   "no_hat": true
+  },
+  "h398677__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Media melena ondulada"
+  },
+  "h435323__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Moño alto con flor y horquilla",
+   "ornamented": true
+  },
+  "h452488__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Larga con flequillo recto"
+  },
+  "h463238__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Melena con raya"
+  },
+  "h553469__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Corto alborotado"
+  },
+  "h567757__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Media melena con mechones largos"
+  },
+  "h598057__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Corto peinado hacia atrás"
+  },
+  "h652594__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Dos moños con rizos",
+   "young_only": true
+  },
+  "h667631__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Corto con flequillo"
+  },
+  "h671560__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Corto liso"
+  },
+  "h705558__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Corto rizado"
+  },
+  "h758855__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Corto de chico"
+  },
+  "h815569__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Melena lisa con pasador",
+   "ornamented": true,
+   "sober": true
+  },
+  "h815870__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Larga de princesa"
+  },
+  "h820373__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Dos coletas con lazos",
+   "ornamented": true,
+   "young_only": true
+  },
+  "h851100__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Larga con tocado blanco",
+   "ornamented": true,
+   "sober": true
+  },
+  "o10__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Rapado",
+   "no_hat": true
+  },
+  "u_hombrelargo__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Largo con coleta",
+   "no_hat": true
+  },
+  "u_mujerlargo2__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Larga suelta",
+   "sober": true
+  },
+  "u_mujerlargo__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Coletas altas",
+   "young_only": true
+  },
+  "u_ninalargo__hair": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Coletas de niña",
+   "young_only": true
+  },
+  "u_nino__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Corto redondo"
+  },
+  "u_ninolargo__hair": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Raya al medio con coleta",
+   "no_hat": true
+  },
+  "h303920__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "robe",
+   "class": "fine",
+   "name": "Túnica con sobretodo"
+  },
+  "h323379__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "robe",
+   "class": "martial",
+   "name": "Túnica con pantalón ancho"
+  },
+  "h386108__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "robe",
+   "class": "martial",
+   "name": "Túnica marcial con pantalón ancho"
+  },
+  "h419159__M00_008_01_Tops_01": {
+   "sex": "m",
+   "slot": "robe",
+   "class": "martial",
+   "name": "Túnica con pantalón de pliegues"
+  },
+  "h452488__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "robe",
+   "class": "common",
+   "name": "Túnica lisa con faja"
+  },
+  "h553469__N00_002_02_Tops_01": {
+   "sex": "m",
+   "slot": "top",
+   "class": "work",
+   "name": "Camisa china de manga corta",
+   "sleeves": "short"
+  },
+  "h563284__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "robe",
+   "class": "fine",
+   "name": "Túnica con ribete y sello"
+  },
+  "h758855__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "robe",
+   "class": "work",
+   "name": "Túnica de trabajo con faja"
+  },
+  "h851100__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "robe",
+   "class": "fine",
+   "name": "Túnica de inmortal en capas"
+  },
+  "h170849__N00_007_01_Tops_01": {
+   "sex": "f",
+   "slot": "robe",
+   "class": "fine",
+   "name": "Kimono de flores con encaje"
+  },
+  "h226465__N00_007_01_Tops_01": {
+   "sex": "f",
+   "slot": "robe",
+   "class": "common",
+   "name": "Qipao"
+  },
+  "h351327__F00_008_01_Tops_01": {
+   "sex": "f",
+   "slot": "robe",
+   "class": "common",
+   "name": "Túnica con falda-pantalón"
+  },
+  "h398677__N00_007_01_Tops_01": {
+   "sex": "f",
+   "slot": "top",
+   "class": "martial",
+   "name": "Chaqueta china de botones"
+  },
+  "h435323__N00_007_03_Tops_01": {
+   "sex": "f",
+   "slot": "robe",
+   "class": "fine",
+   "name": "Hanfu bordado"
+  },
+  "h463238__N00_007_01_Tops_01": {
+   "sex": "f",
+   "slot": "robe",
+   "class": "fine",
+   "name": "Túnica pintada a tinta"
+  },
+  "h815569__N00_007_01_Tops_01": {
+   "sex": "f",
+   "slot": "robe",
+   "class": "fine",
+   "name": "Kimono con flores"
+  },
+  "h820373__F00_002_01_Tops_01": {
+   "sex": "f",
+   "slot": "robe",
+   "class": "common",
+   "name": "Blusa y falda plisada"
+  },
+  "o2__N00_007_01_Tops_01": {
+   "sex": "f",
+   "slot": "robe",
+   "class": "common",
+   "name": "Kimono de flores con faja",
+   "closes_torso": true
+  },
+  "h139493__F00_002_01_Onepice_01": {
+   "sex": "f",
+   "slot": "robe",
+   "class": "martial",
+   "name": "Vestido corto con sobretodo"
+  },
+  "h386108__N00_001_01_Bottoms_01": {
+   "sex": "m",
+   "slot": "bottom",
+   "class": "martial",
+   "name": "Pantalón de artes marciales"
+  },
+  "o15__N00_001_01_Bottoms_01": {
+   "sex": "m",
+   "slot": "bottom",
+   "class": "work",
+   "name": "Pantalón de trabajo"
+  },
+  "o17__N00_010_01_Onepiece_00": {
+   "sex": "m",
+   "slot": "bottom",
+   "class": "martial",
+   "name": "Pantalón bordado"
+  },
+  "h815870__N00_001_03_Bottoms_01": {
+   "sex": "f",
+   "slot": "bottom",
+   "class": "common",
+   "name": "Falda larga plisada"
+  },
+  "h303920__N00_008_01_Shoes_01": {
+   "sex": "m",
+   "slot": "shoes",
+   "name": "Botas vendadas",
+   "open": false
+  },
+  "h419159__M00_002_01_Shoes_01": {
+   "sex": "m",
+   "slot": "shoes",
+   "name": "Sandalias de dedo",
+   "open": true
+  },
+  "h563284__N00_002_01_Shoes_01": {
+   "sex": "m",
+   "slot": "shoes",
+   "name": "Sandalias de suela alta",
+   "open": true
+  },
+  "o10__N00_002_01_Shoes_01": {
+   "sex": "m",
+   "slot": "shoes",
+   "name": "Botas cortas",
+   "open": false
+  },
+  "h139493__F00_002_01_Shoes_01": {
+   "sex": "f",
+   "slot": "shoes",
+   "name": "Botines de cuña con cinta",
+   "open": false
+  },
+  "h154076__F00_002_01_Shoes_01": {
+   "sex": "f",
+   "slot": "shoes",
+   "name": "Botines de cuña",
+   "open": false
+  },
+  "h226465__N00_003_01_Shoes_01": {
+   "sex": "f",
+   "slot": "shoes",
+   "name": "Sandalias de tacón con tiras",
+   "open": true
+  },
+  "h351327__F00_001_01_Shoes_01": {
+   "sex": "f",
+   "slot": "shoes",
+   "name": "Chanclas finas",
+   "open": true
+  },
+  "h386108__N00_002_01_Shoes_01": {
+   "sex": "f",
+   "slot": "shoes",
+   "name": "Sandalias de plataforma",
+   "open": true
+  },
+  "h435323__N00_003_01_Shoes_01": {
+   "sex": "f",
+   "slot": "shoes",
+   "name": "Zapatos abiertos de tacón bajo",
+   "open": true
+  },
+  "h463238__N00_002_01_Shoes_01": {
+   "sex": "f",
+   "slot": "shoes",
+   "name": "Sandalias de tiras anchas",
+   "open": true
+  },
+  "h567757__N00_008_01_Shoes_01": {
+   "sex": "f",
+   "slot": "shoes",
+   "name": "Zapatos con lazo",
+   "open": true
+  },
+  "h598057__F00_001_01_Shoes_01": {
+   "sex": "f",
+   "slot": "shoes",
+   "name": "Chanclas de suela gruesa",
+   "open": true
+  },
+  "o8__N00_010_01_Onepiece_00": {
+   "sex": "m",
+   "slot": "accessory",
+   "name": "Vendas en los brazos",
+   "place": "arms"
+  },
+  "a__bamboo_hat": {
+   "sex": "m",
+   "slot": "accessory",
+   "place": "head",
+   "name": "Sombrero de bambú"
+  },
+  "a__topknot_crown": {
+   "sex": "m",
+   "slot": "accessory",
+   "place": "head",
+   "name": "Corona de moño con pasador",
+   "needs": "bun"
+  },
+  "a__buyao": {
+   "sex": "f",
+   "slot": "accessory",
+   "place": "head",
+   "name": "Horquilla con cuentas colgantes"
+  },
+  "a__jade_pendant": {
+   "sex": "both",
+   "slot": "accessory",
+   "place": "waist",
+   "name": "Colgante de jade con borla"
+  },
+  "a__beard_immortal": {
+   "sex": "m",
+   "slot": "beard",
+   "name": "Barba de inmortal",
+   "paint": "short"
+  },
+  "a__beard_bushy": {
+   "sex": "m",
+   "slot": "beard",
+   "name": "Barba poblada",
+   "paint": "full"
+  },
+  "a__beard_moustache_goatee": {
+   "sex": "m",
+   "slot": "beard",
+   "name": "Bigote largo y perilla",
+   "paint": "shadow"
+  },
+  "a__hair_low_bun": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Moño bajo",
+   "not_on": [
+    "nina"
+   ],
+   "sober": true
+  },
+  "a__hair_topknot": {
+   "sex": "m",
+   "slot": "hair",
+   "name": "Moño alto",
+   "bun": true,
+   "no_hat": true
+  },
+  "h435323__hair_noflower": {
+   "sex": "f",
+   "slot": "hair",
+   "name": "Moño alto con horquilla",
+   "bun": true,
+   "ornamented": true
+  },
+  "h299121__N00_001_01_Bottoms_01": {
+   "sex": "m",
+   "slot": "bottom",
+   "name": "Pantalón ancho hasta media pierna",
+   "class": "work"
+  },
+  "h299121__N00_007_01_Tops_01": {
+   "sex": "f",
+   "slot": "robe",
+   "name": "Vestido largo sencillo",
+   "class": "common",
+   "closes_torso": true
+  },
+  "a__hair_ponytail": {
+   "sex": "both",
+   "slot": "hair",
+   "name": "Coleta alta de cultivo",
+   "ornamented": true
+  },
+  "a__hair_halfup": {
+   "sex": "both",
+   "slot": "hair",
+   "name": "Media coleta de cultivo",
+   "ornamented": true
+  },
+  "h505443__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "robe",
+   "name": "Túnica de funcionario con pantalón",
+   "class": "martial"
+  },
+  "h731375__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "top",
+   "name": "Chaqueta corta cruzada",
+   "class": "work",
+   "sleeves": "short"
+  },
+  "h731375__N00_001_01_Bottoms_01": {
+   "sex": "m",
+   "slot": "bottom",
+   "name": "Pantalón corto de faena",
+   "class": "work"
+  },
+  "h720475__N00_007_01_Tops_01": {
+   "sex": "m",
+   "slot": "top",
+   "name": "Chaqueta de kung fu",
+   "class": "martial"
+  },
+  "h720475__N00_001_02_Bottoms_01": {
+   "sex": "both",
+   "slot": "bottom",
+   "name": "Pantalón de kung fu",
+   "class": "martial"
+  },
+  "h505443__Accessory_Hat": {
+   "sex": "m",
+   "slot": "accessory",
+   "name": "Gorro redondo de funcionario",
+   "place": "head",
+   "hat": true,
+   "chance": 0.075
+  }
+ },
+ "dropped": {
+  "modern or western": [
+   "h195407 jersey de cuello alto",
+   "h705558 camiseta sin mangas",
+   "o14 sudadera",
+   "o1 gabardina",
+   "o3 vestido negro",
+   "o4 sirvienta",
+   "o5 tops y chaqueta",
+   "o6 uniforme escolar",
+   "o7 chaleco y capa de vampiro",
+   "o10 top sin tirantes",
+   "u_hombrelargo camiseta",
+   "faldas cortas, shorts, mallas y ropa interior",
+   "zapatillas, zapatos de cordones, tacones y botas punk"
+  ],
+  "costume or odd": [
+   "h218980 taparrabos y top amarillo",
+   "h567757 top rosa con medias",
+   "h667631 chaqueta transparente",
+   "h815870 top corto de kimono",
+   "orejas de gato, cola de zorro",
+   "h563284 pelo con calavera",
+   "h819050 pelo con orejas",
+   "h195407 gorro",
+   "h351327 pelo con lazo enorme",
+   "h419159 pelo con cuernos"
+  ],
+  "broken in the harvest": [
+   "h706004 pelo sin coronilla",
+   "gafas y sombrero de paja que no salen enteros"
+  ],
+  "too loud": [
+   "h705558 falda larga estampada: el estampado teñido queda chillón"
+  ],
+  "rejected by the author": [
+   "a__headband cinta de frente con cintas sueltas: no se usará",
+   "h170849 sandalias de tacón en hombre y niño: un tacón de mujer",
+   "h154076 túnica con faja en hombre y niño: es de mujer, se nota el pecho de perfil",
+   "a__face_veil velo de cara: queda feo; vuelve solo si aparece uno bueno"
+  ],
+  "broken": [
+   "h323379 sandalias de paja: una suela finísima que no toma el color"
+  ]
+ },
+ "expressions": {
+  "everyday": {
+   "Fcl_ALL_Neutral": 50,
+   "Fcl_ALL_Fun": 20,
+   "Fcl_EYE_Joy": 10,
+   "Fcl_ALL_Angry": 10,
+   "Fcl_ALL_Sorrow": 10
+  },
+  "special_moments_only": [
+   "Fcl_ALL_Joy",
+   "Fcl_ALL_Surprised"
+  ],
+  "not_on": {
+   "Fcl_ALL_Sorrow": [
+    "mujer",
+    "nina"
+   ]
+  }
+ }
+}
