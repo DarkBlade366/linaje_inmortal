@@ -30,7 +30,7 @@ const OPENED := {
 	Unlocks.Feature.BATHS: ["Ya puedes preparar baños medicinales", "Un baño medicinal ayuda a cultivar más deprisa mientras dura.", GameShell.PLACE_CULTIVATION],
 	Unlocks.Feature.PROGRESS_REPORT: ["Ya puedes ver el informe de cada pariente", "En la ficha de cada pariente se ve cómo avanza su cultivo.", GameShell.PLACE_FAMILY],
 	Unlocks.Feature.BREAKTHROUGH_PREP: ["Ya puedes preparar la ruptura", "Reúne lo necesario para intentar pasar al siguiente reino.", GameShell.PLACE_CULTIVATION],
-	Unlocks.Feature.BREAKTHROUGH: ["Ya puedes intentar la ruptura", "Cuando llegue el momento, intenta pasar al siguiente reino desde Cultivo.", GameShell.PLACE_CULTIVATION],
+	Unlocks.Feature.BREAKTHROUGH: ["Llegaste a la última etapa del reino", "Cuando tu qi llene esta etapa, podrás intentar la ruptura al siguiente reino desde Cultivo.", GameShell.PLACE_CULTIVATION],
 	Unlocks.Feature.EVENTS: ["El valle empieza a tener sucesos", "De vez en cuando pasará algo en el valle que tendrás que decidir.", GameShell.PLACE_VALLEY],
 }
 

@@ -418,6 +418,16 @@ func test_a_repaired_hall_is_told() -> void:
 	assert_true(shell.guide_book.waiting().has("salon.reparado"))
 
 
+func test_the_stream_is_told_only_while_the_water_is_cut() -> void:
+	_hear_start()
+	app.game.state.stream = ChapterRules.Stream.RESOLVED
+	shell.advance(0.001)
+	assert_false(shell.guide_book.waiting().has("shen.arroyo"), "settled: nothing to explain")
+	app.game.state.stream = ChapterRules.Stream.DIVERTED
+	shell.advance(0.001)
+	assert_true(shell.guide_book.waiting().has("shen.arroyo"))
+
+
 # --- part 6: the menu -------------------------------------------------------------
 
 func test_the_menu_offers_the_lessons_heard_and_the_switch() -> void:

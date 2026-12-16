@@ -71,7 +71,7 @@ static func _body_note(report: PowerReport) -> String:
 	if report.body_next_points <= 0.0:
 		return "Al máximo de este reino"
 	var left := ceili(report.body_next_points - report.body_points - 0.000001)
-	return "Baños y horas en las montañas. Faltan %d %s para %s" % [left, "punto" if left == 1 else "puntos", body_name(report.body_grade + 1, report.body_realm)]
+	return "Baños y horas en las montañas. %s %d %s para %s" % ["Falta" if left == 1 else "Faltan", left, "punto" if left == 1 else "puntos", body_name(report.body_grade + 1, report.body_realm)]
 
 
 static func _lore_note(report: PowerReport) -> String:

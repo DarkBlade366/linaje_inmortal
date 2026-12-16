@@ -313,7 +313,8 @@ func _guide_watch_places() -> void:
 			guide_book.happen("event")
 	if not state.story_unread.is_empty() and not seen.call("historia.primera"):
 		guide_book.happen("story_moment")
-	if state.stream != ChapterRules.Stream.NONE and not seen.call("shen.arroyo"):
+	# Only while the water is cut: once settled there is nothing to explain.
+	if state.stream in [ChapterRules.Stream.DIVERTED, ChapterRules.Stream.DIGGING] and not seen.call("shen.arroyo"):
 		guide_book.happen("stream")
 	if not seen.call("ruptura.pariente") and not _game.breakthrough_requests().is_empty():
 		guide_book.happen("kin_asks")

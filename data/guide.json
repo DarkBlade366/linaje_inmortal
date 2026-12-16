@@ -309,7 +309,7 @@
       "kind": "explain", "when": "open:breakthrough_prep", "priority": 3,
       "lines": [
         {"say": "Se acerca tu primer límite. En Cultivo verás lo que pide la ruptura y lo que tienes.", "at": "cultivation:prep"},
-        {"say": "Faltan raíces de niebla: manda a alguien a las montañas desde ya.", "at": "map:vein"},
+        {"say": "La ruptura pide raíces de niebla, y solo salen de las montañas. Si te faltan, manda a alguien desde ya.", "at": "map:vein"},
         {"say": "Las píldoras suben tu suerte. Con {forzado} o más, el paso es forzado y tu base queda débil.", "at": "cultivation:pills"}
       ]
     },
@@ -317,10 +317,10 @@
       "title": "La ruptura",
       "kind": "explain", "when": "open:breakthrough", "priority": 3,
       "lines": [
-        {"say": "Tu cuerpo está completo. El qi ya no crecerá más en este reino.", "at": "cultivation:breakthrough"},
-        {"say": "Tu llama, tu fundamento y tu raíz deciden la suerte. El baño y las píldoras la empujan.", "at": "cultivation:breakthrough"},
-        {"say": "Si fallas, pierdes las piedras y parte de las raíces, y sufres una lesión. Se puede volver a intentar.", "at": "cultivation:breakthrough"},
-        {"say": "Cuando estés listo, rompe. Del otro lado te espera algo que no ves desde aquí.", "at": "cultivation:breakthrough"}
+        {"say": "Es la última etapa del reino. Cuando tu qi la llene, tu cuerpo estará completo y podrás romperlo.", "at": "cultivation:qi_bar"},
+        {"say": "Tu llama, tu fundamento y tu raíz deciden la suerte. El baño y las píldoras la empujan.", "at": "cultivation:prep"},
+        {"say": "Si fallas, pierdes las piedras y parte de las raíces, y sufres una lesión. Se puede volver a intentar.", "at": "cultivation:prep"},
+        {"say": "Con la barra llena aparecerá el botón de la ruptura. Del otro lado te espera algo que no ves desde aquí.", "at": "cultivation:qi_bar"}
       ]
     },
     "shen.duelo": {
@@ -329,7 +329,7 @@
       "lines": [
         {"say": "El heredero Shen exige su pago. Puedes pagar… o medirte en duelo.", "at": "nav:menu"},
         {"say": "El duelo lo decide el poder, con algo de azar. El cuerpo templado, un baño y quien te apoye suman.", "at": "nav:menu"},
-        {"say": "Perder no te mata. Pero la deuda sigue, y el valle entero lo verá.", "at": "nav:menu"}
+        {"say": "Perder no te mata. Pero la deuda crece, quedas herido, y el valle entero lo verá.", "at": "nav:menu"}
       ]
     },
     "ruptura.fallida": {

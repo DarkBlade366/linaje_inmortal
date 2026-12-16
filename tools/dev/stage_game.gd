@@ -16,7 +16,13 @@ extends SceneTree
 
 const HOUR := 3600.0
 ## Seconds of play the player is left from the next stage.
-const SECONDS_TO_GO := 20.0
+const SECONDS_TO_GO := 30.0
+## Times a run that goes past the stage is played again with another seed.
+const ATTEMPTS := 6
+## Away, time passes in pieces this long, so a rise is seen when it happens.
+const AWAY_PIECE := 600.0
+## How much of the stage before is lived before the game is handed over.
+const LIVED_SHARE := 0.9
 const DEFAULT_FOLDER := "user://prueba_etapa/"
 const MAX_DAYS := 60.0
 
@@ -58,38 +64,38 @@ func _initialize() -> void:
 
 
 ## The state of a game played up to a few seconds before [param stage]
-## (2 to 9).
+## (2 to 9). The automatic player opens the game at its hours and also each
+## time a stage rises, so every stage before was lived (tasks given, events
+## answered). A run that overshoots is played again with another seed.
 static func make(stage: int, seed_number: int, profile: PlayerProfile) -> GameState:
 	var book := RuleBook.load_all()
 	if not book.errors.is_empty():
 		printerr("\n".join(book.errors))
 		return null
-	var run := Playthrough.new(book, profile, seed_number)
+	var target := stage - 1
+	var run: Playthrough = null
+	for attempt in range(ATTEMPTS):
+		run = Playthrough.new(book, profile, seed_number + attempt * 1000)
+		if _play_to(run, profile, target, book.table):
+			break
 	var game := run.game
 	var state := game.state
-	if stage > 1:
-		var session := 0
-		var began := run.clock.now()
-		while Unlocks.progress_of(state.character) < stage - 1 and run.clock.now() - began < MAX_DAYS * 24.0 * HOUR:
-			run.play_session()
-			if Unlocks.progress_of(state.character) >= stage - 1:
-				break
-			session += 1
-			run.stay_away(_until(run, profile, session))
-		if Unlocks.progress_of(state.character) < stage - 1:
-			printerr("The automatic player did not reach stage %d in %d days" % [stage - 1, MAX_DAYS])
-			return null
-		# Exactly at the stage before, a few seconds from the next one, healthy
-		# and without a bath running, every moment of the story read.
-		state.character.stage = stage - 1
-		state.character.injury_seconds_left = 0.0
-		state.bath_seconds_left = 0.0
-		state.progress_peak = stage - 1
-		for id in game.unread_moments().duplicate():
-			game.moment_read(id)
-		var cost := book.table.realm(1).stage(stage - 1).qi_cost
-		state.character.qi = maxf(cost - game.session.qi_per_hour() * SECONDS_TO_GO / HOUR, 0.0)
-	_hear_up_to(state, book.rules)
+	if Unlocks.progress_of(state.character) < target:
+		printerr("The automatic player did not reach stage %d in %d days" % [target, MAX_DAYS])
+		return null
+	if Unlocks.progress_of(state.character) > target:
+		printerr("Warning: every run went past stage %d; the game is set back to it" % target)
+	# Exactly at the stage before, a few seconds from the next one, healthy
+	# and without a bath running, every moment of the story read.
+	state.character.stage = target
+	state.character.injury_seconds_left = 0.0
+	state.bath_seconds_left = 0.0
+	state.progress_peak = target
+	for id in game.unread_moments().duplicate():
+		game.moment_read(id)
+	var cost := book.table.realm(1).stage(target).qi_cost
+	state.character.qi = maxf(cost - game.session.qi_per_hour() * SECONDS_TO_GO / HOUR, 0.0)
+	_hear_up_to(state, book, target)
 	# What the notices told along the way was seen then.
 	for notice in state.notices:
 		notice.read = true
@@ -100,16 +106,68 @@ static func make(stage: int, seed_number: int, profile: PlayerProfile) -> GameSt
 	return state
 
 
-# Every lesson of the spark up to here is taken as heard, the greeting of an
-# old game too: only what the next stage brings is told.
-static func _hear_up_to(state: GameState, rules: GameRules) -> void:
+# Plays until the player stands at [param target] with most of it lived
+# ([constant LIVED_SHARE] of its qi); false when it went past it or ran out of
+# days. Away, time passes in short pieces, shorter near the end of the stage,
+# and the player comes back as soon as a stage rises.
+static func _play_to(run: Playthrough, profile: PlayerProfile, target: int, table: RealmTable) -> bool:
+	var state := run.game.state
+	var cost := table.realm(1).stage(target).qi_cost
+	var lived := func() -> bool:
+		return Unlocks.progress_of(state.character) == target and state.character.qi >= cost * LIVED_SHARE
+	var began := run.clock.now()
+	var session := 0
+	while not lived.call() and Unlocks.progress_of(state.character) <= target \
+			and run.clock.now() - began < MAX_DAYS * 24.0 * HOUR:
+		run.play_session()
+		session += 1
+		var at := Unlocks.progress_of(state.character)
+		var wait := _until(run, profile, session)
+		while wait > 0.0 and Unlocks.progress_of(state.character) == at and not lived.call():
+			var piece := minf(wait, AWAY_PIECE)
+			if at == target:
+				var per_second := maxf(run.game.session.qi_per_hour() / HOUR, 0.000001)
+				piece = minf(piece, maxf((cost * LIVED_SHARE - state.character.qi) / per_second, 1.0))
+			run.stay_away(piece)
+			wait -= piece
+	return Unlocks.progress_of(state.character) == target
+
+
+# What the spark told up to here is taken as heard: the opening, what opened
+# before the stage, and what came with it (a first visit, the first event, the
+# first injury, the stream) when it could have come already. What belongs to
+# the stage to try, or has not happened (a relative asking, the duel, a
+# breakthrough), is still to come.
+static func _hear_up_to(state: GameState, book: RuleBook, peak: int) -> void:
 	var lessons := GuideLessons.load_from_file("res://data/guide.json")
-	var book := GuideBook.new(lessons, state)
-	state.guide_begun = false
-	book.begin_old_game(rules, Unlocks.peak_of(state))
-	for id in state.lessons_waiting.duplicate():
-		book.done(id)
+	var opens := func(feature: Unlocks.Feature) -> bool: return book.rules.unlock_progress[feature] <= peak
+	var moment := func(id: String) -> bool: return book.chapter.moment_stages.get(id, 99) <= peak
+	var came: Dictionary[String, bool] = {
+		"start": true, "chain": true, "old_game": true,
+		"enter:hall": opens.call(Unlocks.Feature.HALL),
+		"enter:valley": opens.call(Unlocks.Feature.EVENTS),
+		"enter:storage": opens.call(Unlocks.Feature.EVENTS),
+		"event": opens.call(Unlocks.Feature.EVENTS),
+		"task_grid": opens.call(Unlocks.Feature.TASKS),
+		"injury": opens.call(Unlocks.Feature.TASKS),
+		"tab:dealing": opens.call(Unlocks.Feature.ELDERS),
+		"pact_shown": opens.call(Unlocks.Feature.ELDERS),
+		"hall_repaired": state.hall_repaired,
+		"story_moment": moment.call("uncles_challenge"),
+		"stream": moment.call("stream"),
+	}
+	state.guide_begun = true
+	state.guide_peak = peak
 	state.lessons_waiting.clear()
+	state.lessons_seen.clear()
+	for id in lessons.order:
+		var when := lessons.lesson(id).when
+		var heard := bool(came.get(when, false))
+		if when.begins_with("open:"):
+			var feature := Unlocks.KEYS.find(when.trim_prefix("open:"))
+			heard = feature >= 0 and book.rules.unlock_progress[feature] <= peak
+		if heard:
+			state.lessons_seen.append(id)
 
 
 static func _until(run: Playthrough, profile: PlayerProfile, session: int) -> float:
