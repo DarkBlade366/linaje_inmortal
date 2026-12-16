@@ -1,0 +1,42 @@
+{
+ "piece": "h505443__Accessory_Hat",
+ "source": "505443538708341331.glb",
+ "key": "Accessory_Hat",
+ "kind": "accessory",
+ "materials": [
+  "\u5e3d\u5b50"
+ ],
+ "faces": 2176,
+ "springs": [],
+ "paints": {
+  "\u5e3d\u5b50": {
+   "texture": "textures/19d36fcff174b6a4.webp",
+   "zones": [
+    {
+     "colour": [
+      0.2,
+      0.2,
+      0.199
+     ],
+     "share": 0.5
+    },
+    {
+     "colour": [
+      0.454,
+      0.172,
+      0.172
+     ],
+     "share": 0.433
+    },
+    {
+     "colour": [
+      0.877,
+      0.777,
+      0.127
+     ],
+     "share": 0.067
+    }
+   ]
+  }
+ }
+}

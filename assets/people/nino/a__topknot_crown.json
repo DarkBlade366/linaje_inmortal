@@ -1,0 +1,13 @@
+{
+ "piece": "a__topknot_crown",
+ "source": "build_ornaments.py",
+ "key": "topknot_crown",
+ "kind": "accessory",
+ "sex": "m",
+ "materials": [
+  "Gold_METAL"
+ ],
+ "faces": 24,
+ "springs": [],
+ "paints": {}
+}

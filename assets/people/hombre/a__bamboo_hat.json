@@ -1,0 +1,13 @@
+{
+ "piece": "a__bamboo_hat",
+ "source": "build_ornaments.py",
+ "key": "bamboo_hat",
+ "kind": "accessory",
+ "sex": "m",
+ "materials": [
+  "Straw_STRAW"
+ ],
+ "faces": 64,
+ "springs": [],
+ "paints": {}
+}

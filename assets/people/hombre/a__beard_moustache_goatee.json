@@ -1,0 +1,37 @@
+{
+ "piece": "a__beard_moustache_goatee",
+ "source": "build_ornaments.py",
+ "key": "beard_moustache_goatee",
+ "kind": "accessory",
+ "sex": "m",
+ "materials": [
+  "BeardThin_HAIR"
+ ],
+ "faces": 168,
+ "springs": [
+  {
+   "root": "J_Sec_beard_moustache_goatee_0_1",
+   "stiffness": 0.4,
+   "gravity": 0.3,
+   "drag": 0.2,
+   "radius": 0.01
+  }
+ ],
+ "beard": true,
+ "beard_paint": "shadow",
+ "paints": {
+  "BeardThin_HAIR": {
+   "texture": "textures/bacc0711152e4bb3.webp",
+   "zones": [
+    {
+     "colour": [
+      0.575,
+      0.575,
+      0.575
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

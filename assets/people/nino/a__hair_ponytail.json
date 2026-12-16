@@ -1,0 +1,65 @@
+{
+ "piece": "a__hair_ponytail",
+ "source": "build_ornaments.py",
+ "builder": "build_ponytail.py",
+ "key": "hair_ponytail",
+ "kind": "hair",
+ "sex": "m",
+ "materials": [
+  "PonytailHairBack_HAIR",
+  "PonytailLock_HAIR",
+  "Gold_METAL.002"
+ ],
+ "faces": 2000,
+ "springs": [
+  {
+   "root": "J_Sec_hair_ponytail_0_1",
+   "stiffness": 0.45,
+   "gravity": 0.35,
+   "drag": 0.35,
+   "radius": 0.0212
+  },
+  {
+   "root": "J_Sec_hair_ponytail_1_1",
+   "stiffness": 0.5,
+   "gravity": 0.3,
+   "drag": 0.35,
+   "radius": 0.012
+  },
+  {
+   "root": "J_Sec_hair_ponytail_2_1",
+   "stiffness": 0.5,
+   "gravity": 0.3,
+   "drag": 0.35,
+   "radius": 0.012
+  }
+ ],
+ "paints": {
+  "PonytailHairBack_HAIR": {
+   "texture": "textures/06118192f97f1f0c.webp",
+   "zones": [
+    {
+     "colour": [
+      0.702,
+      0.48,
+      0.368
+     ],
+     "share": 1.0
+    }
+   ]
+  },
+  "PonytailLock_HAIR": {
+   "texture": "textures/be79c0e1143c05b8.webp",
+   "zones": [
+    {
+     "colour": [
+      0.68,
+      0.465,
+      0.357
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

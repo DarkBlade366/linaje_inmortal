@@ -1,0 +1,40 @@
+{
+ "piece": "h323379__hair",
+ "source": "3233796502480263494.glb",
+ "key": "hair",
+ "kind": "hair",
+ "materials": [
+  "N00_000_00_HairBack_00_HAIR",
+  "N00_000_Hair_00_HAIR"
+ ],
+ "faces": 6915,
+ "springs": [],
+ "paints": {
+  "N00_000_00_HairBack_00_HAIR": {
+   "texture": "textures/238a6c9d1ecf31f2.webp",
+   "zones": [
+    {
+     "colour": [
+      0.19,
+      0.238,
+      0.221
+     ],
+     "share": 1.0
+    }
+   ]
+  },
+  "N00_000_Hair_00_HAIR": {
+   "texture": "textures/e9b058f7d463e46d.webp",
+   "zones": [
+    {
+     "colour": [
+      0.254,
+      0.373,
+      0.332
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

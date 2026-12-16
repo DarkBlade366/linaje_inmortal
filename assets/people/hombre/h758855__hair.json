@@ -1,0 +1,118 @@
+{
+ "piece": "h758855__hair",
+ "source": "7588554419240116948.glb",
+ "key": "hair",
+ "kind": "hair",
+ "materials": [
+  "N00_000_Hair_00_HAIR (Instance)"
+ ],
+ "faces": 12658,
+ "springs": [
+  {
+   "root": "J_Sec_Hair1_06",
+   "stiffness": 0.816666663,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00603856845
+  },
+  {
+   "root": "J_Sec_Hair1_05",
+   "stiffness": 0.829166651,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00603855262
+  },
+  {
+   "root": "J_Sec_Hair1_04",
+   "stiffness": 0.816666663,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00603854563
+  },
+  {
+   "root": "J_Sec_Hair1_03",
+   "stiffness": 0.904166639,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00603855355
+  },
+  {
+   "root": "J_Sec_Hair1_02",
+   "stiffness": 0.904166639,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.006038549
+  },
+  {
+   "root": "J_Sec_Hair1_01",
+   "stiffness": 0.9125,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.006038556
+  },
+  {
+   "root": "J_Sec_Hair1_07",
+   "stiffness": 0.904166639,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00603855168
+  },
+  {
+   "root": "J_Sec_Hair1_08",
+   "stiffness": 0.775,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00603855774
+  },
+  {
+   "root": "J_Sec_Hair1_09",
+   "stiffness": 0.7708333,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.006038547
+  },
+  {
+   "root": "J_Sec_Hair1_10",
+   "stiffness": 0.7416667,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00603855
+  },
+  {
+   "root": "J_Sec_Hair1_11",
+   "stiffness": 0.9291667,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00603856
+  },
+  {
+   "root": "J_Sec_Hair1_12",
+   "stiffness": 0.9291667,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.006038558
+  },
+  {
+   "root": "J_Sec_Hair1_13",
+   "stiffness": 0.9166667,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00603854936
+  }
+ ],
+ "paints": {
+  "N00_000_Hair_00_HAIR (Instance)": {
+   "texture": "textures/d5d828c86a8723a5.webp",
+   "zones": [
+    {
+     "colour": [
+      0.24,
+      0.24,
+      0.24
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

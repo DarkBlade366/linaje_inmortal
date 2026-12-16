@@ -1,0 +1,79 @@
+{
+ "piece": "a__hair_halfup",
+ "source": "build_ornaments.py",
+ "builder": "build_halfup.py",
+ "key": "hair_halfup",
+ "kind": "hair",
+ "sex": "m",
+ "materials": [
+  "HalfupHairBack_HAIR",
+  "HalfupLock_HAIR",
+  "Gold_METAL.002"
+ ],
+ "faces": 2339,
+ "springs": [
+  {
+   "root": "J_Sec_hair_halfup_0_1",
+   "stiffness": 0.5,
+   "gravity": 0.35,
+   "drag": 0.4,
+   "radius": 0.0166
+  },
+  {
+   "root": "J_Sec_hair_halfup_1_1",
+   "stiffness": 0.5,
+   "gravity": 0.35,
+   "drag": 0.4,
+   "radius": 0.0166
+  },
+  {
+   "root": "J_Sec_hair_halfup_2_1",
+   "stiffness": 0.5,
+   "gravity": 0.35,
+   "drag": 0.4,
+   "radius": 0.0166
+  },
+  {
+   "root": "J_Sec_hair_halfup_3_1",
+   "stiffness": 0.5,
+   "gravity": 0.3,
+   "drag": 0.35,
+   "radius": 0.0148
+  },
+  {
+   "root": "J_Sec_hair_halfup_4_1",
+   "stiffness": 0.5,
+   "gravity": 0.3,
+   "drag": 0.35,
+   "radius": 0.0148
+  }
+ ],
+ "paints": {
+  "HalfupHairBack_HAIR": {
+   "texture": "textures/06118192f97f1f0c.webp",
+   "zones": [
+    {
+     "colour": [
+      0.702,
+      0.48,
+      0.368
+     ],
+     "share": 1.0
+    }
+   ]
+  },
+  "HalfupLock_HAIR": {
+   "texture": "textures/be79c0e1143c05b8.webp",
+   "zones": [
+    {
+     "colour": [
+      0.68,
+      0.465,
+      0.357
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "piece": "o10__hair",
+ "source": "op10.glb",
+ "key": "hair",
+ "kind": "hair",
+ "materials": [
+  "N00_000_00_HairBack_00_HAIR (Instance)"
+ ],
+ "faces": 1408,
+ "springs": [],
+ "paints": {
+  "N00_000_00_HairBack_00_HAIR (Instance)": {
+   "texture": "textures/01a0541ddacf3d58.webp",
+   "zones": [
+    {
+     "colour": [
+      0.387,
+      0.265,
+      0.203
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

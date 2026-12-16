@@ -1,0 +1,83 @@
+{
+ "piece": "h598057__hair",
+ "source": "5980571090853266299.glb",
+ "key": "hair",
+ "kind": "hair",
+ "materials": [
+  "F00_000_HairBack_00_HAIR",
+  "F00_000_Hair_00_HAIR"
+ ],
+ "faces": 5302,
+ "springs": [
+  {
+   "root": "HairJoint-259d4256-6b69-41f0-bbce-f45be7489624",
+   "stiffness": 1,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.01
+  },
+  {
+   "root": "HairJoint-306aad09-f334-4a90-a954-ea0c001b885d",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.01
+  },
+  {
+   "root": "HairJoint-88367ebe-5e03-48dc-8c02-aadf18137095",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.01
+  },
+  {
+   "root": "HairJoint-fd993ea6-0e01-4496-8242-2b9b88f4ca1f",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.01
+  },
+  {
+   "root": "HairJoint-32fe4b01-9bbf-45bc-b449-1f688026f058",
+   "stiffness": 0.7397778,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.01
+  },
+  {
+   "root": "HairJoint-bb2be154-75de-49a8-82a4-9524b5f1eda3",
+   "stiffness": 0.757090747,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.01
+  }
+ ],
+ "paints": {
+  "F00_000_HairBack_00_HAIR": {
+   "texture": "textures/8d8c30402a5a3c23.webp",
+   "zones": [
+    {
+     "colour": [
+      0.659,
+      0.659,
+      0.659
+     ],
+     "share": 1.0
+    }
+   ]
+  },
+  "F00_000_Hair_00_HAIR": {
+   "texture": "textures/74a995a40ae02e5b.webp",
+   "zones": [
+    {
+     "colour": [
+      0.781,
+      0.785,
+      0.793
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

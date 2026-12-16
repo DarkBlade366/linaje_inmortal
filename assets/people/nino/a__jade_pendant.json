@@ -1,0 +1,40 @@
+{
+ "piece": "a__jade_pendant",
+ "source": "build_ornaments.py",
+ "key": "jade_pendant",
+ "kind": "accessory",
+ "sex": "both",
+ "materials": [
+  "Jade_STONE.001",
+  "Tassel_CLOTH"
+ ],
+ "faces": 368,
+ "springs": [
+  {
+   "root": "J_Sec_jade_pendant_0_1",
+   "stiffness": 0.4,
+   "gravity": 0.3,
+   "drag": 0.2,
+   "radius": 0.01
+  }
+ ],
+ "paints": {
+  "Jade_STONE.001": {
+   "texture": "textures/855fee8a0b2c9511.webp",
+   "keep": true
+  },
+  "Tassel_CLOTH": {
+   "texture": "textures/0aa7dd739bfd0827.webp",
+   "zones": [
+    {
+     "colour": [
+      0.94,
+      0.94,
+      0.94
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

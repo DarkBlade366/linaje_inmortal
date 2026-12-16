@@ -1,0 +1,37 @@
+{
+ "piece": "a__beard_bushy",
+ "source": "build_ornaments.py",
+ "key": "beard_bushy",
+ "kind": "accessory",
+ "sex": "m",
+ "materials": [
+  "BeardBushy_HAIR"
+ ],
+ "faces": 1212,
+ "springs": [
+  {
+   "root": "J_Sec_beard_bushy_0_1",
+   "stiffness": 0.4,
+   "gravity": 0.3,
+   "drag": 0.2,
+   "radius": 0.01
+  }
+ ],
+ "beard": true,
+ "beard_paint": "full",
+ "paints": {
+  "BeardBushy_HAIR": {
+   "texture": "textures/c6e60508936e63b3.webp",
+   "zones": [
+    {
+     "colour": [
+      0.682,
+      0.682,
+      0.682
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

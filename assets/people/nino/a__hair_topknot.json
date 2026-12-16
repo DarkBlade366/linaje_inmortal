@@ -1,0 +1,56 @@
+{
+ "piece": "a__hair_topknot",
+ "source": "build_ornaments.py",
+ "key": "hair_topknot",
+ "kind": "hair",
+ "sex": "m",
+ "materials": [
+  "N00_000_00_HairBack_00_HAIR (Instance)",
+  "HairTopknotSweep_HAIR",
+  "HairTopknotBun_HAIR"
+ ],
+ "faces": 1309,
+ "springs": [],
+ "tied": true,
+ "paints": {
+  "N00_000_00_HairBack_00_HAIR (Instance)": {
+   "texture": "textures/43c5a5a8a71abcf4.webp",
+   "zones": [
+    {
+     "colour": [
+      0.39,
+      0.266,
+      0.203
+     ],
+     "share": 1.0
+    }
+   ]
+  },
+  "HairTopknotSweep_HAIR": {
+   "texture": "textures/06118192f97f1f0c.webp",
+   "zones": [
+    {
+     "colour": [
+      0.702,
+      0.48,
+      0.368
+     ],
+     "share": 1.0
+    }
+   ]
+  },
+  "HairTopknotBun_HAIR": {
+   "texture": "textures/598bbeabe1dbae83.webp",
+   "zones": [
+    {
+     "colour": [
+      0.683,
+      0.467,
+      0.358
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}
