@@ -433,6 +433,9 @@ func go_back() -> bool:
 			map.close_person()
 			return true
 		return false
+	if place == PLACE_FAMILY and family.power_info.visible:
+		family.power_info.close()
+		return true
 	if place == PLACE_FAMILY and family.shown_member() != FamilyScreen.SHEET_NONE:
 		family.close_member()
 		return true

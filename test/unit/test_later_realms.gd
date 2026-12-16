@@ -395,7 +395,7 @@ func test_someone_in_a_higher_realm_has_power_and_loses_it_injured() -> void:
 
 
 func test_a_single_realm_growth_still_works_for_every_jump() -> void:
-	var single := PowerRules.from_dict({"first_stage_marks": 10, "stage_growth": 1.25, "realm_growth": 10, "injured_multiplier": 0.7})
+	var single := PowerRules.from_dict(_power_data({"realm_growth": 10}))
 	assert_true(single.is_valid(), "errors: %s" % ", ".join(single.errors))
 	assert_eq(single.base_power(2, 1), 100)
 	assert_eq(single.base_power(3, 1), 1000)
@@ -403,7 +403,7 @@ func test_a_single_realm_growth_still_works_for_every_jump() -> void:
 
 
 func test_realms_beyond_the_list_grow_like_the_last_one() -> void:
-	var short := PowerRules.from_dict({"first_stage_marks": 10, "stage_growth": 1.25, "realm_growth": [10, 20], "injured_multiplier": 0.7})
+	var short := PowerRules.from_dict(_power_data({"realm_growth": [10, 20]}))
 	assert_true(short.is_valid())
 	assert_eq(short.growth_into(2), 10.0)
 	assert_eq(short.growth_into(3), 20.0)
@@ -438,3 +438,10 @@ func test_the_path_knows_every_realm_up_to_the_highest_of_the_force() -> void:
 	assert_eq(known.size(), 4)
 	assert_eq(known[3].name, "Núcleo Dorado")
 	assert_false(known.has(table.realm(5)), "the Nascent Soul stays hidden until someone gets there")
+
+
+# The numbers of data/power.json with some of them changed.
+func _power_data(changed: Dictionary) -> Dictionary:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/power.json"))
+	data.merge(changed, true)
+	return data

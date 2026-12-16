@@ -1,6 +1,66 @@
 {
   "first_stage_marks": 10,
   "stage_growth": 1.25,
-  "realm_growth": [10, 12.5, 12.5, 12.5],
-  "injured_multiplier": 0.7
+  "realm_growth": [
+    10,
+    12.5,
+    12.5,
+    12.5
+  ],
+  "injured_multiplier": 0.7,
+  "bonus_ceiling": [
+    0.2,
+    0.5
+  ],
+  "earlier_realm_worth": 0.5,
+  "realm_lock": [
+    0.15,
+    0.05,
+    0.0
+  ],
+  "chance_per_percent": 0.0125,
+  "body": {
+    "share_per_grade": 0.02,
+    "grades": [
+      7,
+      4
+    ],
+    "points": [
+      1,
+      3,
+      6,
+      10,
+      15,
+      21,
+      28
+    ],
+    "points_growth": 2,
+    "bath_points": 1,
+    "mountain_hours_per_point": 6
+  },
+  "lore": {
+    "kinds": {
+      "herbs": [
+        "fields",
+        "mountains"
+      ],
+      "beasts": [
+        "mountains",
+        "guard"
+      ],
+      "veins": [
+        "vein"
+      ]
+    },
+    "hours": [
+      8,
+      16,
+      32,
+      64,
+      128
+    ],
+    "levels_per_share": 2,
+    "share": 0.01,
+    "cap": 0.06
+  }
 }

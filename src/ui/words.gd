@@ -301,3 +301,30 @@ static func stage_line(member: FamilyMember, table: RealmTable) -> String:
 	if stage == null:
 		return "%s · Etapa %d" % [realm.name, character.stage]
 	return "%s · Etapa %d: %s" % [realm.name, stage.number, stage.name]
+
+
+## How the power changed over the last whole day, and why: "Poder 22 → 24:
+## subió de etapa y templó el cuerpo". Empty when nothing changed or there is
+## nothing to compare yet.
+static func power_change(change: Dictionary) -> String:
+	if change.is_empty() or int(change.get("from", 0)) == int(change.get("to", 0)):
+		return ""
+	var reasons := PackedStringArray()
+	for why: String in change.get("why", []):
+		match why:
+			"stage":
+				reasons.append("cambió de etapa")
+			"body":
+				reasons.append("templó el cuerpo")
+			"lore":
+				reasons.append("aprendió saberes")
+			"injury":
+				reasons.append("se lesionó")
+			"healed":
+				reasons.append("se curó")
+	var line := "Poder %s → %s" % [Format.whole(int(change["from"])), Format.whole(int(change["to"]))]
+	if reasons.is_empty():
+		return line
+	var said := reasons[0] if reasons.size() == 1 else "%s y %s" % [", ".join(reasons.slice(0, reasons.size() - 1)), reasons[-1]]
+	return "%s: %s" % [line, said]
+

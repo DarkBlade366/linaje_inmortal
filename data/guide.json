@@ -47,12 +47,19 @@
     },
     "cultivo.pantalla": {
       "title": "Tu etapa y tu qi",
-      "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.guiado",
+      "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.poder",
       "lines": [
         {"say": "Esa barra es tu etapa. Cuando se llena, tu cuerpo se templa un poco más.", "at": "cultivation:qi_bar"},
         {"say": "El qi entra solo, aunque cierres el juego. Hasta {horas_fuera} horas te espera.", "at": "cultivation:qi_bar"},
         {"say": "Toca la velocidad: verás qué la sube y qué la frena.", "at": "cultivation:speed", "do": "info:speed"},
         {"say": "Cada fila es algo que la mueve. Ciérrala con la ✕ y seguimos.", "at": "info:close", "do": "info:closed"}
+      ]
+    },
+    "cultivo.poder": {
+      "title": "Tu poder", "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.guiado",
+      "lines": [
+        {"say": "Bajo tu nombre está tu poder. Tócalo y verás de qué está hecho.", "at": "cultivation:power", "do": "info:power"},
+        {"say": "Cada fila dice cómo subirlo. Ciérrala con la ✕ y seguimos.", "at": "info:close", "do": "info:closed"}
       ]
     },
     "cultivo.guiado": {
@@ -221,7 +228,8 @@
         {"say": "La vena da piedras. Los campos, hierbas. Cada edificio tiene puestos limitados.", "at": "sheet:tasks"},
         {"say": "Las montañas dan hierbas y, a veces, raíces de niebla. Pero se puede volver con una lesión.", "at": "sheet:tasks"},
         {"say": "La guardia te acompaña ante los Shen. Enseñar acelera a quien va detrás. Cuidar el Salón, la lealtad.", "at": "sheet:tasks"},
-        {"say": "Quien trabaja cultiva a la mitad. Esa es la balanza que tendrás que llevar siempre.", "at": "sheet:tasks"}
+        {"say": "Quien trabaja cultiva a la mitad. Esa es la balanza que tendrás que llevar siempre.", "at": "sheet:tasks"},
+        {"say": "Y trabajar enseña: cada tarea da saberes, y los saberes suman poder.", "at": "sheet:tasks"}
       ]
     },
     "abre.edificios": {
@@ -274,6 +282,7 @@
       "lines": [
         {"say": "Tu sangre ya corre fuerte. Un baño de hierbas la empuja aún más.", "at": "cultivation:bath"},
         {"say": "{banio} hierbas: el qi sube durante {horas_banio} horas. También a tus parientes, desde su ficha.", "at": "cultivation:bath"},
+        {"say": "Cada baño, como las horas en las montañas, templa el cuerpo. Y un cuerpo templado pesa más.", "at": "cultivation:bath"},
         {"say": "Y quien rompe el reino dentro del baño tiene más suerte. No lo olvides.", "at": "cultivation:bath"}
       ]
     },
@@ -282,7 +291,8 @@
       "kind": "explain", "when": "open:progress_report", "priority": 3,
       "lines": [
         {"say": "Ahora ves cómo avanza cada quien frente a lo que su raíz prometía.", "at": "family:list"},
-        {"say": "Quien va más rápido de lo esperado tiene una llama escondida. Cuida esa llama.", "at": "family:list"}
+        {"say": "Quien va más rápido de lo esperado tiene una llama escondida. Cuida esa llama.", "at": "family:list"},
+        {"say": "También dice cuánto subió el poder de cada quien de un día a otro, y por qué.", "at": "family:list"}
       ]
     },
     "ruptura.pariente": {
@@ -318,7 +328,7 @@
       "kind": "explain", "when": "duel", "priority": 2,
       "lines": [
         {"say": "El heredero Shen exige su pago. Puedes pagar… o medirte en duelo.", "at": "nav:menu"},
-        {"say": "El duelo lo decide el poder, con algo de azar. Un baño y quien te apoye suman.", "at": "nav:menu"},
+        {"say": "El duelo lo decide el poder, con algo de azar. El cuerpo templado, un baño y quien te apoye suman.", "at": "nav:menu"},
         {"say": "Perder no te mata. Pero la deuda sigue, y el valle entero lo verá.", "at": "nav:menu"}
       ]
     },

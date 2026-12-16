@@ -38,6 +38,12 @@ var weak_foundation: bool = false
 ## (body, age, pieces, colours...), kept so they look the same every time,
 ## even after new clothes join the generator. Empty until it is drawn.
 var look: Dictionary = {}
+## Points of tempered body by the realm they were gathered in ("1" -> 7.0):
+## baths and hours in the mountains. A realm's grades count whole in that
+## realm and for half in the next (data/power.json, body).
+var temper: Dictionary[String, float] = {}
+## Hours of work that taught each lore ("herbs" -> 30.0). They never fade.
+var lore_hours: Dictionary[String, float] = {}
 ## How many times its weight solid qi counts for the foundation. 1 for the
 ## relatives; more for the player, whose qi mostly comes with the game
 ## closed. Not saved: the session sets it from the rules.

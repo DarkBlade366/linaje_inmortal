@@ -29,6 +29,12 @@ var _elders: Elders
 var _chapter: ChapterRules
 # The day of the step in progress.
 var _today: String = ""
+## The rules of power, to teach lores, temper the body and note the report.
+## Left empty, work teaches nothing (some tests).
+var power: PowerRules = null
+## The point of the path the player must have reached for the mountains to
+## temper the body (where the baths open). 0: never.
+var body_from_progress: int = 0
 
 
 func _init(cultivation: Cultivation, family_rules: FamilyRules, tasks: TaskRules, injuries: Injuries, dice: Dice, buildings: BuildingRules = null, flames: Flames = null, elders: Elders = null, chapter: ChapterRules = null) -> void:
@@ -202,9 +208,52 @@ func _count_report(member: FamilyMember, seconds: float, qi: float, drive: float
 	if member.report_seconds >= DAY - EPSILON:
 		if member.report_expected > 0.0:
 			member.report_share = member.report_qi / member.report_expected
+		_mark_power(member)
 		member.report_seconds = 0.0
 		member.report_qi = 0.0
 		member.report_expected = 0.0
+
+
+# An hour of a task teaches the lores of that task; in the mountains it also
+# tempers the body, once the baths have opened.
+func _learn(member: FamilyMember, state: GameState) -> void:
+	if power == null:
+		return
+	power.add_lore(member.character, FamilyMember.TASK_KEYS[member.task], 1.0)
+	if member.task == FamilyMember.Task.MOUNTAINS and body_from_progress > 0 \
+			and state != null and Unlocks.peak_of(state) >= body_from_progress:
+		power.add_temper(member.character, 1.0 / power.mountain_hours_per_point)
+
+
+# The report closes a day: it notes the power and, against the day before,
+# how much it changed and why.
+func _mark_power(member: FamilyMember) -> void:
+	if power == null:
+		return
+	var report := power.report(member.character)
+	var mark := {
+		"power": report.power,
+		"progress": Unlocks.progress_of(member.character),
+		"body": report.body_grade if not report.body_faded else 0,
+		"lore": report.lore_total,
+		"injured": report.injured,
+	}
+	member.report_change = {}
+	if not member.report_mark.is_empty():
+		var before := member.report_mark
+		var why: Array[String] = []
+		if int(mark["progress"]) != int(before.get("progress", 0)):
+			why.append("stage")
+		if int(mark["body"]) > int(before.get("body", 0)):
+			why.append("body")
+		if int(mark["lore"]) > int(before.get("lore", 0)):
+			why.append("lore")
+		if bool(mark["injured"]) and not bool(before.get("injured", false)):
+			why.append("injury")
+		elif not bool(mark["injured"]) and bool(before.get("injured", false)):
+			why.append("healed")
+		member.report_change = {"from": int(before.get("power", 0)), "to": report.power, "why": why}
+	member.report_mark = mark
 
 
 # Time at the peak of the realm, healthy, without the materials to break
@@ -275,6 +324,7 @@ func _produce(member: FamilyMember, worked_seconds: float, state: GameState, led
 
 # An hour of the task is done: its risks and its finds are rolled.
 func _finish_hour(member: FamilyMember, state: GameState, ledger: FamilyAdvance) -> void:
+	_learn(member, state)
 	if member.task == FamilyMember.Task.MOUNTAINS and _dice.roll() < _tasks.root_chance_per_hour:
 		var found := _tasks.roots_found(_dice)
 		state.roots += found

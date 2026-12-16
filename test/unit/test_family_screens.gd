@@ -672,3 +672,66 @@ func test_a_row_and_the_sheet_show_the_persons_own_face_once_photographed() -> v
 	assert_not_null(screen._sheet_avatar.face, "and on the sheet")
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(shell.faces.cache_dir)
+
+
+# --- the sheet of power -----------------------------------------------------------
+
+func _cultivating_adult() -> FamilyMember:
+	for member in family:
+		if member.role == FamilyMember.Role.ADULT and member.cultivates:
+			return member
+	return null
+
+
+func test_touching_the_power_of_a_relative_opens_how_it_is_made() -> void:
+	var adult := _cultivating_adult()
+	shell.nav.choose(GameShell.PLACE_FAMILY)
+	shell.family.open_member(adult.id)
+	shell.family.sheet_power().pressed.emit()
+	assert_true(shell.family.power_info.visible)
+	var text := shell.family.power_info.text()
+	assert_string_contains(text, "Base: Temple del Cuerpo, etapa %d" % adult.character.stage)
+	assert_false(text.contains("Cuerpo:"), "the body is not shown before the baths")
+	assert_false(text.contains("Saberes"), "nor the lores before the tasks")
+	assert_string_contains(text, "Poder: %d" % app.game.power_of(adult.id))
+	assert_true(shell.go_back(), "going back closes the sheet of power first")
+	assert_false(shell.family.power_info.visible)
+	assert_eq(shell.family.shown_member(), adult.id, "and leaves the relative open")
+
+
+func test_once_open_the_sheet_shows_the_body_the_lores_and_the_ceiling() -> void:
+	app.game.state.progress_peak = 6
+	var adult := _cultivating_adult()
+	var rules := PowerRules.load_from_file("res://data/power.json")
+	rules.add_temper(adult.character, 3.0)
+	rules.add_lore(adult.character, "fields", 24.0)
+	adult.character.injury_seconds_left = 3600.0
+	shell.family.open_member(adult.id)
+	shell.family.open_power()
+	var text := shell.family.power_info.text()
+	assert_string_contains(text, "Cuerpo: Cuero II · + 4 %")
+	assert_string_contains(text, "Faltan 3 puntos para Cuero III")
+	assert_string_contains(text, "Saberes: 2 niveles · + 1 %")
+	assert_string_contains(text, "Hierbas: Conocedor")
+	assert_string_contains(text, "Techo del reino · + 20 %")
+	assert_string_contains(text, "Con lesión · × 0,70")
+	assert_string_contains(text, "Equivale a")
+	shell.family.close_member()
+	assert_false(shell.family.power_info.visible, "closing the relative closes their power too")
+
+
+func test_the_report_says_how_the_power_moved() -> void:
+	app.game.state.progress_peak = 7
+	var adult := _cultivating_adult()
+	adult.report_share = 1.0
+	adult.report_change = {"from": 24, "to": 31, "why": ["stage", "body"]}
+	shell.family.open_member(adult.id)
+	assert_string_contains(shell.family.sheet_text(), "Poder 24 → 31: cambió de etapa y templó el cuerpo")
+
+
+func test_the_power_change_in_words() -> void:
+	assert_eq(Words.power_change({}), "")
+	assert_eq(Words.power_change({"from": 5, "to": 5, "why": []}), "", "nothing moved, nothing said")
+	assert_eq(Words.power_change({"from": 20, "to": 14, "why": ["injury"]}), "Poder 20 → 14: se lesionó")
+	assert_eq(Words.power_change({"from": 20, "to": 23, "why": ["stage", "body", "lore"]}), "Poder 20 → 23: cambió de etapa, templó el cuerpo y aprendió saberes")
+	assert_eq(Words.power_change({"from": 1000, "to": 1200, "why": []}), "Poder 1.000 → 1.200")

@@ -316,6 +316,8 @@ func guide_part(part: String) -> Control:
 			return _pill_row
 		"breakthrough":
 			return _breakthrough_button
+		"power":
+			return _power_label
 	return null
 
 
@@ -742,6 +744,16 @@ func _current_stage() -> StageDef:
 
 # --- building the screen ----------------------------------------------------
 
+## The sheet of the player's power: how it is made, line by line.
+func open_power() -> void:
+	PowerRows.open(info, game, _table, Game.PLAYER)
+	guide_happened.emit("info:power")
+
+
+func power_tag() -> PowerTag:
+	return _power_label
+
+
 func _build() -> void:
 	theme = Style.theme()
 	if not _embedded:
@@ -770,6 +782,8 @@ func _build() -> void:
 	_power_label = PowerTag.new(Style.SIZE_SMALL, Style.INK)
 	_power_label.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(_power_label)
+	_power_label.make_tappable()
+	_power_label.pressed.connect(open_power)
 
 	# How far the stage has come: the bar and its share, the qi in small.
 	var bar_row := HBoxContainer.new()

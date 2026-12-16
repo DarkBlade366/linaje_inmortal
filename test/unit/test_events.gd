@@ -618,17 +618,33 @@ func test_the_thief() -> void:
 	assert_eq(state.dealing, 2.0)
 
 
-func test_the_duel_of_the_youths_goes_to_the_stronger() -> void:
+# Power decides with some luck (012-sistema-de-poder-completo, 4.3): stage 1
+# (10 marks) against stage 2 (13) wins 0.5 + 1.25 points for each 1 % of
+# power ahead, about 21 % of the time.
+func test_the_duel_of_the_youths_mostly_goes_to_the_stronger() -> void:
 	var youths := _of(Role.YOUTH)
 	youths[0].character.stage = 1
 	youths[1].character.stage = 2
 	youths[2].task = Task.FIELDS
 	_force("youth_duel", [0.0, 0.0])
-	var result := _answer("allow", [0.29])
+	var result := _answer("allow", [0.22, 0.29])
 	assert_string_contains(result, "Gana %s" % youths[1].character.name)
 	assert_almost_eq(youths[1].character.flame, 1.02, 0.000001)
 	assert_almost_eq(youths[0].character.flame, 0.99, 0.000001)
 	assert_true(youths[0].character.is_injured())
+	assert_false(youths[1].character.is_injured())
+
+
+func test_the_weaker_youth_sometimes_wins() -> void:
+	var youths := _of(Role.YOUTH)
+	youths[0].character.stage = 1
+	youths[1].character.stage = 2
+	youths[2].task = Task.FIELDS
+	_force("youth_duel", [0.0, 0.0])
+	var result := _answer("allow", [0.2, 0.99])
+	assert_string_contains(result, "Gana %s" % youths[0].character.name)
+	assert_almost_eq(youths[0].character.flame, 1.02, 0.000001)
+	assert_false(youths[0].character.is_injured())
 	assert_false(youths[1].character.is_injured())
 
 
@@ -638,7 +654,7 @@ func test_an_even_duel_is_decided_by_chance_and_may_end_without_injury() -> void
 	youths[1].character.stage = 2
 	youths[2].task = Task.FIELDS
 	_force("youth_duel", [0.0, 0.0])
-	_answer("allow", [0.5, 0.3])
+	_answer("allow", [0.49, 0.3])
 	assert_almost_eq(youths[0].character.flame, 1.02, 0.000001)
 	assert_false(youths[1].character.is_injured())
 

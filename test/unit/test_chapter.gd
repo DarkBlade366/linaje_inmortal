@@ -122,7 +122,7 @@ func test_the_numbers_are_the_ones_of_the_design() -> void:
 	assert_eq(chapter_rules.stream_fields_share, 0.5)
 	assert_eq(chapter_rules.stream_dealing_gain, 1.0)
 	assert_eq(chapter_rules.debt_installment, 10.0)
-	assert_eq(chapter_rules.heir_marks, 60.0)
+	assert_eq(chapter_rules.heir_marks, 63.0)
 	assert_eq(chapter_rules.chance_per_percent, 0.0125)
 	assert_eq(chapter_rules.duel_bath_power, 0.1)
 	assert_eq(chapter_rules.duel_sponsor_power, 0.1)
@@ -132,8 +132,11 @@ func test_the_numbers_are_the_ones_of_the_design() -> void:
 	assert_eq(authority_rules.shen_settled, 8.0)
 
 
-func test_the_heir_is_worth_what_the_ninth_stage_is() -> void:
-	assert_eq(chapter_rules.heir_marks, float(PowerRules.load_from_file("res://data/power.json").base_power(1, 9)))
+# The heir carries a few bonuses (012-sistema-de-poder-completo, 4.9): the
+# ninth stage and +5 %, so the player can still win.
+func test_the_heir_is_worth_the_ninth_stage_and_a_little_more() -> void:
+	var ninth := float(PowerRules.load_from_file("res://data/power.json").base_power(1, 9))
+	assert_eq(chapter_rules.heir_marks, roundf(ninth * 1.05))
 
 
 func test_broken_numbers_are_reported() -> void:
@@ -569,8 +572,8 @@ func test_at_the_ninth_stage_the_heir_can_be_fought_for_the_debt() -> void:
 	assert_eq(game.duel_kind(), Duel.FOR_THE_DEBT)
 	var chance := game.duel_chance()
 	assert_eq(chance.own_power, 60.0)
-	assert_eq(chance.rival_power, 60.0)
-	assert_almost_eq(chance.total, 0.5, 0.000001, "a coin toss without preparation")
+	assert_eq(chance.rival_power, 63.0)
+	assert_almost_eq(chance.total, 0.5 + 0.0125 * (60.0 - 63.0) / 63.0 * 100.0, 0.000001, "a little under even without preparation: 44 %")
 
 
 func test_a_bath_and_an_uncle_who_obeys_tilt_the_duel() -> void:
@@ -578,15 +581,15 @@ func test_a_bath_and_an_uncle_who_obeys_tilt_the_duel() -> void:
 	state.bath_seconds_left = HOUR
 	var bathed := game.duel_chance()
 	assert_almost_eq(bathed.bath_bonus, 0.1, 0.000001)
-	assert_almost_eq(bathed.total, 0.625, 0.000001)
+	assert_almost_eq(bathed.total, 0.5 + 0.0125 * (66.0 - 63.0) / 63.0 * 100.0, 0.000001, "56 %")
 	state.bath_seconds_left = 0.0
 	_obeying_uncle()
 	var seconded := game.duel_chance()
 	assert_almost_eq(seconded.sponsor_bonus, 0.1, 0.000001)
-	assert_almost_eq(seconded.total, 0.625, 0.000001)
+	assert_almost_eq(seconded.total, 0.5 + 0.0125 * (66.0 - 63.0) / 63.0 * 100.0, 0.000001)
 	state.bath_seconds_left = HOUR
 	assert_almost_eq(game.duel_chance().power, 72.0, 0.000001)
-	assert_almost_eq(game.duel_chance().total, 0.75, 0.000001, "with both, three in four: never a sure thing")
+	assert_almost_eq(game.duel_chance().total, 0.5 + 0.0125 * (72.0 - 63.0) / 63.0 * 100.0, 0.000001, "with both, 68 %: never a sure thing")
 
 
 func test_an_adult_who_obeys_is_not_a_second() -> void:
@@ -601,7 +604,7 @@ func test_going_injured_to_the_duel_nearly_loses_it() -> void:
 	var chance := game.duel_chance()
 	assert_true(chance.injured)
 	assert_eq(chance.own_power, 42.0)
-	assert_almost_eq(chance.total, 0.125, 0.000001)
+	assert_almost_eq(chance.total, 0.5 + 0.0125 * (42.0 - 63.0) / 63.0 * 100.0, 0.000001, "8 %")
 
 
 func test_winning_the_duel_clears_the_debt_whatever_was_left() -> void:
@@ -609,7 +612,7 @@ func test_winning_the_duel_clears_the_debt_whatever_was_left() -> void:
 	state.stones = 30.0
 	game.pay_debt(10.0)
 	var achievements := game.authority().achievements
-	player_dice.rolls = [0.49]
+	player_dice.rolls = [0.43]
 	var result := game.duel()
 	assert_true(result.was_fought())
 	assert_eq(result.kind, Duel.FOR_THE_DEBT)

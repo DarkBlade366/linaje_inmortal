@@ -363,11 +363,11 @@ func test_the_duel_asks_first_with_what_tilts_it() -> void:
 	valley.duel_button().pressed.emit()
 	assert_eq(app.panel.title_text(), "Duelo con Shen Tao")
 	var body := app.panel.body_text()
-	assert_string_contains(body, "Probabilidad de ganar: 63 %")
+	assert_string_contains(body, "Probabilidad de ganar: 56 %")
 	assert_string_contains(body, "Tu poder: 60 ✊")
 	assert_string_contains(body, "Baño medicinal en curso: + 10 %")
 	assert_false(body.contains("te obedece y te acompaña"), "no uncle obeys yet")
-	assert_string_contains(body, "Shen Tao: 60 ✊")
+	assert_string_contains(body, "Shen Tao: 63 ✊")
 	assert_string_contains(body, "la deuda subirá 20 piedras")
 	app.panel.press(false)
 	assert_eq(state.debt, 60.0)
@@ -390,7 +390,7 @@ func test_an_injury_shows_in_the_duel() -> void:
 	_go_to_valley()
 	valley.duel_button().pressed.emit()
 	assert_string_contains(app.panel.body_text(), "Tu poder: 42 ✊ (con la lesión ya descontada)")
-	assert_string_contains(app.panel.body_text(), "Probabilidad de ganar: 13 %")
+	assert_string_contains(app.panel.body_text(), "Probabilidad de ganar: 8 %")
 
 
 func test_losing_and_winning_the_duel_for_the_debt_are_told() -> void:

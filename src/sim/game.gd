@@ -87,6 +87,8 @@ func _init(table: RealmTable, rules: GameRules, family_rules: FamilyRules, names
 	_elders = Elders.new(authority_rules)
 	_chapter = Chapter.new(chapter_rules, power_rules, _elders, _injuries)
 	_family = FamilyCultivation.new(_cultivation, family_rules, task_rules, Injuries.new(table, rules), _family_dice, building_rules, _flames, _elders, chapter_rules)
+	_family.power = power_rules
+	_family.body_from_progress = rules.unlock_progress[Unlocks.Feature.BATHS] if rules.unlock_progress.size() > Unlocks.Feature.BATHS else 0
 	_offline = OfflineProgress.new(_cultivation, _family, rules, building_rules)
 	_event_rules = event_rules
 	# Events roll dice of their own, like the relatives.
@@ -455,6 +457,26 @@ func base_power(realm_order: int, stage: int) -> int:
 	return _power.base_power(realm_order, stage)
 
 
+## How the power of the player or a relative is made, line by line.
+func power_report(member_id: int) -> PowerReport:
+	var who := _patient(member_id)
+	return _power.report(who) if who != null else PowerReport.new()
+
+
+## How the power of that relative changed over the last whole day and why
+## ({"from", "to", "why"}); empty when the report is closed or has nothing.
+func power_change(member_id: int) -> Dictionary:
+	var member := state.member(member_id)
+	if member == null or not member.cultivates or not is_open(Unlocks.Feature.PROGRESS_REPORT):
+		return {}
+	return member.report_change
+
+
+## The marks of the bare base at that point of the path.
+func base_at(progress: int) -> int:
+	return _power.base_at(progress)
+
+
 func family_power() -> int:
 	return _power.family_power(state)
 
@@ -695,6 +717,7 @@ func take_bath() -> TaskRules.Refusal:
 	state.herbs -= _tasks.bath_cost_herbs
 	state.bath_seconds_left = _tasks.bath_seconds
 	state.bath_bonus = _tasks.bath_qi_bonus
+	_power.add_temper(state.character, _power.bath_points)
 	save_now()
 	return TaskRules.Refusal.NONE
 
@@ -725,6 +748,7 @@ func bathe(member_id: int) -> TaskRules.Refusal:
 		return refusal
 	state.herbs -= _tasks.bath_cost_herbs
 	state.member(member_id).bath_seconds_left = _tasks.bath_seconds
+	_power.add_temper(state.member(member_id).character, _power.bath_points)
 	save_now()
 	return TaskRules.Refusal.NONE
 

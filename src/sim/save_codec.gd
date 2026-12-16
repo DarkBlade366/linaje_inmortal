@@ -24,7 +24,9 @@ extends RefCounted
 ## and the bath they are taking.
 ## Version 14 (variety): the tide of qi in the valley.
 ## Version 18: the lessons of the guide spark heard and waiting.
-const VERSION := 18
+## Version 19 (power): each character's tempered body by realm, the hours
+## that taught each lore, and each relative's power at the last report.
+const VERSION := 19
 ## How far above the whole a solid part may be read back (rounding, not a
 ## broken save).
 const SOLID_SLACK := 1e-9
@@ -61,6 +63,7 @@ var migrations: Dictionary[int, Callable] = {
 	15: _upgrade_15_to_16,
 	16: _upgrade_16_to_17,
 	17: _upgrade_17_to_18,
+	18: _upgrade_18_to_19,
 }
 
 
@@ -151,6 +154,8 @@ func _encode_character(character: Character) -> Dictionary:
 		"injury_streak": character.injury_streak,
 		"weak_foundation": character.weak_foundation,
 		"look": character.look,
+		"temper": character.temper,
+		"lore_hours": character.lore_hours,
 	}
 
 
@@ -197,6 +202,8 @@ func _encode_member(member: FamilyMember) -> Dictionary:
 		"report_qi": member.report_qi,
 		"report_expected": member.report_expected,
 		"report_share": member.report_share,
+		"report_mark": member.report_mark,
+		"report_change": member.report_change,
 		"history": history,
 		"character": _encode_character(member.character),
 	}
@@ -337,6 +344,31 @@ func _decode_character(data: Dictionary, character: Character, where: String, er
 		errors.append("%s: 'look' must be an object" % where)
 	else:
 		character.look = (raw_look as Dictionary).duplicate(true)
+	character.temper = _amounts(data.get("temper"), "%s: temper" % where, true, errors)
+	character.lore_hours = _amounts(data.get("lore_hours"), "%s: lore_hours" % where, false, errors)
+
+
+# An object kept as it is (what the report remembers of a day).
+func _object(raw: Variant, label: String, errors: PackedStringArray) -> Dictionary:
+	if typeof(raw) != TYPE_DICTIONARY:
+		errors.append("%s must be an object" % _quoted(label))
+		return {}
+	return (raw as Dictionary).duplicate(true)
+
+
+# An object of amounts of at least 0 by key; with [param by_realm] each key
+# is the number of a realm.
+func _amounts(raw: Variant, label: String, by_realm: bool, errors: PackedStringArray) -> Dictionary[String, float]:
+	var out: Dictionary[String, float] = {}
+	if typeof(raw) != TYPE_DICTIONARY:
+		errors.append("%s must be an object" % _quoted(label))
+		return out
+	for key: Variant in raw:
+		if typeof(key) != TYPE_STRING or (by_realm and (not (key as String).is_valid_int() or int(key) < 1)):
+			errors.append("%s: '%s' is not %s" % [_quoted(label), str(key), "a realm" if by_realm else "a known key"])
+			continue
+		out[key] = _number((raw as Dictionary)[key], "%s.%s" % [label, key], 0.0, INF, errors)
+	return out
 
 
 # A list of moments of the story the game knows, none of them twice.
@@ -428,6 +460,8 @@ func _decode_member(data: Dictionary, where: String, errors: PackedStringArray) 
 	member.report_qi = _number(data.get("report_qi"), "%s: report_qi" % where, 0.0, INF, errors)
 	member.report_expected = _number(data.get("report_expected"), "%s: report_expected" % where, 0.0, INF, errors)
 	member.report_share = _number(data.get("report_share"), "%s: report_share" % where, -1.0, INF, errors)
+	member.report_mark = _object(data.get("report_mark"), "%s: report_mark" % where, errors)
+	member.report_change = _object(data.get("report_change"), "%s: report_change" % where, errors)
 	_decode_history(data.get("history"), member, where, errors)
 	_decode_traits(data.get("traits"), member, where, errors)
 	var raw_character: Variant = data.get("character")
@@ -837,4 +871,25 @@ func _upgrade_17_to_18(data: Dictionary) -> Dictionary:
 	var peak: Variant = data.get("progress_peak")
 	data["guide_peak"] = peak if typeof(peak) in [TYPE_INT, TYPE_FLOAT] and float(peak) >= 1.0 else 1
 	data["guide_begun"] = false
+	return data
+
+
+# Version 19 gives every character an untempered body and no lore, and every
+# relative nothing remembered by the report yet.
+func _upgrade_18_to_19(data: Dictionary) -> Dictionary:
+	var player: Variant = data.get("character")
+	if typeof(player) == TYPE_DICTIONARY:
+		player["temper"] = {}
+		player["lore_hours"] = {}
+	var family: Variant = data.get("family")
+	if typeof(family) == TYPE_ARRAY:
+		for member: Variant in family:
+			if typeof(member) != TYPE_DICTIONARY:
+				continue
+			member["report_mark"] = {}
+			member["report_change"] = {}
+			var character: Variant = member.get("character")
+			if typeof(character) == TYPE_DICTIONARY:
+				character["temper"] = {}
+				character["lore_hours"] = {}
 	return data

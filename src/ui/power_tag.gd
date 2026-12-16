@@ -4,6 +4,9 @@ extends HBoxContainer
 ## fist of Power in place of the word "marcas", sized to the letters. Words can
 ## go before the number ("Poder de la fuerza: 363 ✊").
 
+## Touched, once [method make_tappable] was called: the sheet of power opens.
+signal pressed
+
 const ICON := "power"
 ## How tall the fist is against the size of the letters.
 const ICON_SCALE := 1.25
@@ -32,6 +35,22 @@ func _init(font_size: int = Style.SIZE_SMALL, colour: Color = Style.CREAM_GOLD) 
 	picture.custom_minimum_size = Vector2(side, side)
 	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	add_child(picture)
+
+
+## Lets the tag be touched: it answers with [signal pressed].
+func make_tappable() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	if not gui_input.is_connected(_on_input):
+		gui_input.connect(_on_input)
+
+
+func _on_input(event: InputEvent) -> void:
+	var released: bool = (event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
+			and not (event as InputEventMouseButton).pressed) or (event is InputEventScreenTouch and not (event as InputEventScreenTouch).pressed)
+	if released:
+		accept_event()
+		pressed.emit()
 
 
 ## Writes [param power], with [param before] ahead of the number.

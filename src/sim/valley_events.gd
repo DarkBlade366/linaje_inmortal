@@ -274,11 +274,11 @@ func _resolve(event: PendingEvent, option: EventOption, state: GameState, today:
 		["herb_thief", "punish"]:
 			_deal(state, -rules.number(kind, "dealing_unfair"))
 		["youth_duel", "allow"]:
+			# Power decides, with some luck: whoever is stronger wins more
+			# often, not always.
 			var winner := first
 			var loser := second
-			var first_power := _power.power_of(first.character) if first != null else 0
-			var second_power := _power.power_of(second.character) if second != null else 0
-			if second_power > first_power or (second_power == first_power and _dice.roll() < 0.5):
+			if first == null or (second != null and _dice.roll() >= _power.contest_chance(first.character, second.character)):
 				winner = second
 				loser = first
 			names = [_name(winner), _name(loser)]

@@ -100,6 +100,13 @@ var report_qi: float = 0.0
 var report_expected: float = 0.0
 ## Share of the expected qi gathered in the last whole day. Below 0: none yet.
 var report_share: float = -1.0
+## What the report noted at the close of the last whole day: power, point of
+## the path, grade of body, levels of lore and injury ({"power": 24, ...}).
+var report_mark: Dictionary = {}
+## How the power changed over the last whole day and why:
+## {"from": 22, "to": 24, "why": ["stage", "body", "lore", "injury", "healed"]}.
+## Empty until two days have been closed.
+var report_change: Dictionary = {}
 ## Why their flame rose or fell, oldest first. Only the latest are kept.
 var history: Array[FlameNote] = []
 ## False while nobody knows the talent: the child's, until the stele.

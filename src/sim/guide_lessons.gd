@@ -24,7 +24,7 @@ const PLACES: Array[String] = ["cultivation", "family", "hall", "storage", "vall
 ## game reports to GuideDirector.done.
 const ACTIONS: Array[String] = [
 	"map:move", "card:building", "path:open", "path:closed",
-	"info:speed", "info:details", "info:closed",
+	"info:speed", "info:details", "info:power", "info:closed",
 	"circuit:touch", "circuit:lap", "circuit:breathe",
 	"group", "sheet", "medal", "tab:task", "tab:character", "tab:flame", "tab:dealing",
 	"recognize", "notices:open",

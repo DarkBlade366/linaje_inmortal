@@ -130,6 +130,7 @@ func test_the_opening_is_tried_line_by_line() -> void:
 		"inicio.camino.1": "card:building",
 		"mapa.edificio.2": "enter:cultivation",
 		"cultivo.pantalla.2": "info:speed", "cultivo.pantalla.3": "info:closed",
+		"cultivo.poder.0": "info:power", "cultivo.poder.1": "info:closed",
 		"cultivo.guiado.0": "circuit:touch", "cultivo.guiado.1": "circuit:lap", "cultivo.guiado.4": "circuit:breathe",
 		"cultivo.detalles.0": "info:details", "cultivo.detalles.3": "info:closed",
 		"cultivo.camino.0": "path:open", "cultivo.camino.1": "path:closed",
@@ -193,7 +194,7 @@ func test_a_new_game_starts_with_the_first_launch_and_its_chain() -> void:
 	book.done("inicio.camino")
 	# The opening goes on through everything open at the start, one after
 	# the other, and ends with the notices.
-	for id: String in ["mapa.edificio", "cultivo.pantalla", "cultivo.guiado", "cultivo.detalles",
+	for id: String in ["mapa.edificio", "cultivo.pantalla", "cultivo.poder", "cultivo.guiado", "cultivo.detalles",
 			"cultivo.camino", "mapa.lugares", "familia.lista", "familia.ficha", "familia.reconocer", "avisos.primera"]:
 		assert_eq(book.take(), id)
 		book.done(id)
@@ -202,7 +203,7 @@ func test_a_new_game_starts_with_the_first_launch_and_its_chain() -> void:
 
 func test_the_opening_is_the_start_and_what_follows_on() -> void:
 	assert_eq(guide.opening(), ["inicio.valle", "inicio.arriba", "inicio.poder", "inicio.camino", "mapa.edificio",
-			"cultivo.pantalla", "cultivo.guiado", "cultivo.detalles", "cultivo.camino", "mapa.lugares",
+			"cultivo.pantalla", "cultivo.poder", "cultivo.guiado", "cultivo.detalles", "cultivo.camino", "mapa.lugares",
 			"familia.lista", "familia.ficha", "familia.reconocer", "avisos.primera"] as Array[String])
 
 

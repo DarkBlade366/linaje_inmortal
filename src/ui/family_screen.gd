@@ -150,6 +150,8 @@ var _sheet_avatar: IconDisc
 var _sheet_name: Label
 var _sheet_role: Label
 var _sheet_power: PowerTag
+## The sheet of power of the relative shown, over the screen.
+var power_info: InfoSheet
 var _sheet_stage: Label
 var _sheet_share: Label
 var _sheet_bar: StageBar
@@ -223,6 +225,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_list()
 	_build_sheet()
+	power_info = InfoSheet.new()
+	add_child(power_info)
 	close_member()
 	refresh()
 
@@ -245,7 +249,18 @@ func open_member(id: int) -> void:
 	refresh()
 
 
+## The sheet of power of the relative shown.
+func open_power() -> void:
+	if _shown_id == SHEET_NONE:
+		return
+	PowerRows.open(power_info, _game, _table, _shown_id)
+	power_info.move_to_front()
+	guide_happened.emit("info:power")
+
+
 func close_member() -> void:
+	if power_info != null:
+		power_info.close()
 	_shown_id = SHEET_NONE
 	_sheet.visible = false
 	_list_view.visible = true
@@ -888,9 +903,13 @@ func _realm_name(member: FamilyMember) -> String:
 func _report_text(member: FamilyMember) -> String:
 	if not member.cultivates or not _game.is_open(Unlocks.Feature.PROGRESS_REPORT):
 		return ""
-	if _cultivation.stage_cost(member.character) == 0 or _cultivation.is_at_realm_peak(member.character):
-		return ""
-	return Words.verdict(_game.progress_verdict(member.id))
+	var parts := PackedStringArray()
+	if _cultivation.stage_cost(member.character) != 0 and not _cultivation.is_at_realm_peak(member.character):
+		parts.append(Words.verdict(_game.progress_verdict(member.id)))
+	var change := Words.power_change(_game.power_change(member.id))
+	if not change.is_empty():
+		parts.append(change)
+	return " · ".join(parts)
 
 
 ## Has the day's conversation with the elder of the open sheet.
@@ -1593,6 +1612,8 @@ func _build_sheet() -> void:
 	_sheet_role = _label(who, Style.SIZE_BODY, Style.GOLD)
 	_sheet_power = PowerTag.new(Style.SIZE_LARGE, Style.CREAM_GOLD)
 	who.add_child(_sheet_power)
+	_sheet_power.make_tappable()
+	_sheet_power.pressed.connect(open_power)
 	# Room for the cross that closes the sheet.
 	var room := Control.new()
 	room.custom_minimum_size = Vector2(40, 0)
