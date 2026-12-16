@@ -10,6 +10,8 @@ extends RefCounted
 enum Refusal { NONE, CLOSED, NOT_NOW, NOT_ENOUGH_STONES, NOTHING_OWED, NOTHING_TO_RECOVER }
 ## The duel the player can ask of the heir right now.
 enum Duel { NONE, FOR_THE_DEBT, REVENGE }
+## The realm the heir of the Shen stands in (ninth stage).
+const HEIR_REALM := 1
 
 var rules: ChapterRules
 
@@ -162,12 +164,22 @@ func settle_if_paid(state: GameState) -> void:
 func duel_kind(state: GameState) -> Duel:
 	if not state.story_seen.has(ChapterRules.MOMENT_DEMAND):
 		return Duel.NONE
+	# The heir stands in the first realm: past it, he no longer measures
+	# himself against the player (the lock of the realm would make it a sure
+	# thing). The debt can still be paid.
+	if outgrew_heir(state):
+		return Duel.NONE
 	if not state.shen_settled:
 		return Duel.FOR_THE_DEBT
 	# Who won the duel for the debt has nothing left to take back.
 	if state.debt_paid > 0.0 and not state.revenge_won and not state.duel_won:
 		return Duel.REVENGE
 	return Duel.NONE
+
+
+## True once the player stands above the heir's realm.
+func outgrew_heir(state: GameState) -> bool:
+	return state.character.realm_order > HEIR_REALM
 
 
 ## The chance against the heir: a bath still running and an uncle who
@@ -198,7 +210,7 @@ func duel(state: GameState, dice: Dice) -> DuelResult:
 	result.kind = duel_kind(state)
 	if result.kind == Duel.NONE:
 		result.refusal = Refusal.NOT_NOW if state.story_seen.has(ChapterRules.MOMENT_DEMAND) else Refusal.CLOSED
-		if result.refusal == Refusal.NOT_NOW and state.debt_paid <= 0.0 and not state.duel_won:
+		if result.refusal == Refusal.NOT_NOW and state.shen_settled and state.debt_paid <= 0.0 and not state.duel_won:
 			result.refusal = Refusal.NOTHING_TO_RECOVER
 		return result
 	result.chance = duel_chance(state)

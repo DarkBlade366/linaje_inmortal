@@ -309,7 +309,7 @@
       "kind": "explain", "when": "open:breakthrough_prep", "priority": 3,
       "lines": [
         {"say": "Se acerca tu primer límite. En Cultivo verás lo que pide la ruptura y lo que tienes.", "at": "cultivation:prep"},
-        {"say": "La ruptura pide raíces de niebla, y solo salen de las montañas. Si te faltan, manda a alguien desde ya.", "at": "map:vein"},
+        {"say": "La ruptura pide raíces de niebla, y solo salen de las montañas. Si te faltan, manda a dos o tres desde ya.", "at": "map:vein"},
         {"say": "Las píldoras suben tu suerte. Con {forzado} o más, el paso es forzado y tu base queda débil.", "at": "cultivation:pills"}
       ]
     },

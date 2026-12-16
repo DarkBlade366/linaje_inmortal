@@ -243,6 +243,8 @@ func _refresh_shen() -> void:
 		lines.append("Se abre otro cauce desde el manantial alto: faltan %s. Hasta entonces los campos dan la mitad." % Format.duration(state.stream_seconds_left))
 	if state.debt > 0.0:
 		lines.append("Les debes %s piedras.%s" % [Format.whole(state.debt), " %s exige el pago o la vena." % Words.HEIR if duel == Chapter.Duel.FOR_THE_DEBT else ""])
+	if state.debt > 0.0 and _game.outgrew_heir():
+		lines.append("Ya estás por encima de %s: no se medirá contigo. Solo queda pagar." % Words.HEIR)
 	elif duel == Chapter.Duel.REVENGE:
 		lines.append("La deuda está saldada: les pagaste %s piedras. Puedes retar a %s para recuperarlas." % [Format.whole(state.debt_paid), Words.HEIR])
 	_shen_box.visible = not lines.is_empty()

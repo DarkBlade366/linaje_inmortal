@@ -14,8 +14,8 @@ files=""
 for (( part = 0; part < processes; part++ )); do
 	file="$folder/part-$part.jsonl"
 	files="$files,$file"
-	godot --headless --path . -s tools/simulation/simulate.gd -- \
+	nice -n 10 godot --headless --audio-driver Dummy --path . -s tools/simulation/simulate.gd -- \
 		--games="$each" --seed=$(( 1 + part * each )) --out="$file" "$@" > /dev/null &
 done
 wait
-godot --headless --path . -s tools/simulation/simulate.gd -- --read="${files#,}" | grep -v "^Godot Engine"
+nice -n 10 godot --headless --audio-driver Dummy --path . -s tools/simulation/simulate.gd -- --read="${files#,}" | grep -v "^Godot Engine"

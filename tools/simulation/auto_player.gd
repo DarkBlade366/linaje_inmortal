@@ -34,6 +34,9 @@ var result: PlaythroughResult
 ## record sees the peak even when it was filled in the same look (an event
 ## that gives qi, say) and left behind at once.
 var before_breakthrough: Callable = Callable()
+## Called right before every duel with the heir, so a watch can see the
+## chance as it stands (a bath running, a sponsor).
+var before_duel: Callable = Callable()
 
 var _skill: Dice
 var _next_building: int = 0
@@ -292,7 +295,9 @@ func _build() -> void:
 
 func _pay_debt() -> void:
 	var state := game.state
-	if profile.debt != PlayerProfile.Debt.PAY or _next_building < profile.buildings.size():
+	# Who meant to fight pays once the heir no longer accepts a duel.
+	var must_pay := profile.debt == PlayerProfile.Debt.DUEL and game.outgrew_heir()
+	if (profile.debt != PlayerProfile.Debt.PAY and not must_pay) or _next_building < profile.buildings.size():
 		return
 	while state.debt > 0.0:
 		var part := minf(game.debt_installment(), state.debt)
@@ -322,8 +327,12 @@ func _duel() -> void:
 	var wanted := (kind == Chapter.Duel.FOR_THE_DEBT and profile.debt == PlayerProfile.Debt.DUEL) or (kind == Chapter.Duel.REVENGE and profile.revenge)
 	if not wanted or game.state.character.is_injured():
 		return
+	if profile.duel_late and game.state.character.realm_order == 1:
+		return
 	if result.duels == 0:
 		result.duel_chance = game.duel_chance().total
+	if before_duel.is_valid():
+		before_duel.call()
 	var fought := game.duel()
 	if fought.was_fought():
 		result.duels += 1

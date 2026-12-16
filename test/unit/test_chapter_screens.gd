@@ -482,3 +482,14 @@ func test_the_chapter_ends_when_both_things_are_done() -> void:
 func _storehouse() -> String:
 	shell.storage.refresh()
 	return shell.storage.store_text()
+
+
+func test_past_the_realm_of_the_heir_the_valley_says_only_paying_is_left() -> void:
+	_reach_heir()
+	state.character.realm_order = 2
+	state.character.stage = 1
+	_go_to_valley()
+	valley.refresh()
+	assert_false(valley.duel_button().visible)
+	assert_string_contains(valley.shen_text(), "Les debes 60 piedras.")
+	assert_string_contains(valley.shen_text(), "no se medirá contigo. Solo queda pagar.")

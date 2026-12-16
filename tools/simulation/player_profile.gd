@@ -33,6 +33,9 @@ var stream: Stream = Stream.PAY
 var debt: Debt = Debt.PAY
 ## After paying the debt, challenge the heir to take the stones back.
 var revenge: bool = false
+## Fight the heir only once out of the first realm (tests whether waiting
+## for the breakthrough makes the duel a sure thing).
+var duel_late: bool = false
 ## Support pills taken to a breakthrough, as far as there are.
 var pills_per_attempt: int = 1
 ## Herbs kept for healing before spending any on baths or the merchant.

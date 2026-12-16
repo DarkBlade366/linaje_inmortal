@@ -674,6 +674,12 @@ func duel_kind() -> Chapter.Duel:
 	return Chapter.Duel.NONE if _blocked else _chapter.duel_kind(state)
 
 
+## True once the player stands above the realm of the Shen heir: he no
+## longer accepts a duel.
+func outgrew_heir() -> bool:
+	return _chapter.outgrew_heir(state)
+
+
 func duel_chance() -> DuelChance:
 	return _chapter.duel_chance(state)
 

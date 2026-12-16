@@ -598,6 +598,27 @@ func test_an_adult_who_obeys_is_not_a_second() -> void:
 	assert_eq(game.duel_chance().sponsor_bonus, 0.0)
 
 
+func test_past_the_realm_of_the_heir_there_is_no_duel_only_paying() -> void:
+	_reach(9)
+	assert_eq(game.duel_kind(), Duel.FOR_THE_DEBT)
+	state.character.realm_order = 2
+	state.character.stage = 1
+	assert_true(game.outgrew_heir())
+	assert_eq(game.duel_kind(), Duel.NONE, "the lock would make it a sure thing")
+	var rolled := player_dice.rolls_made
+	assert_eq(game.duel().refusal, Refusal.NOT_NOW)
+	assert_eq(player_dice.rolls_made, rolled, "nothing is rolled")
+	state.stones = 100.0
+	assert_eq(game.pay_debt(), Refusal.NONE, "the debt can still be paid")
+	assert_true(state.shen_settled)
+	assert_eq(game.duel_kind(), Duel.NONE, "and no revenge for free from above")
+
+
+func test_the_rule_of_the_duel_is_the_same_in_both_files() -> void:
+	assert_eq(chapter_rules.chance_per_percent, PowerRules.load_from_file("res://data/power.json").chance_per_percent,
+		"chapter.json and power.json must say the same; change both")
+
+
 func test_going_injured_to_the_duel_nearly_loses_it() -> void:
 	_reach(9)
 	state.character.injury_seconds_left = HOUR
@@ -737,10 +758,9 @@ func test_breaking_through_first_leaves_the_chapter_open_until_the_shen_are_sett
 	assert_true(game.attempt_breakthrough().success)
 	assert_false(game.is_chapter_closed())
 	assert_false(state.story_seen.has("chapter_end"))
-	assert_eq(game.duel_kind(), Duel.FOR_THE_DEBT)
-	assert_almost_eq(game.duel_chance().total, 1.0, 0.000001, "a realm above the heir")
-	player_dice.rolls = [0.0, 0.5]
-	assert_true(game.duel().won)
+	assert_eq(game.duel_kind(), Duel.NONE, "a realm above the heir: he no longer fights")
+	state.stones = 100.0
+	assert_eq(game.pay_debt(), Refusal.NONE)
 	assert_true(game.is_chapter_closed())
 	assert_true(state.story_seen.has("chapter_end"))
 
