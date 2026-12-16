@@ -25,8 +25,6 @@ const LOOK := preload("res://src/world/look.gd")
 ## art_bases/, slower, until they move into assets/ for good.
 const MODELS := "res://assets/valley"
 const MODELS_RAW := "res://art_bases/map/built"
-## The generator's packed library, until it moves into assets/ too.
-const PEOPLE_PACK := "res://art_bases/generador/paquete_nuevo"
 
 ## What each building is called and where its round button leads: [name,
 ## button's words, place, button's icon]. A place "list" is the valley's list.
@@ -136,8 +134,8 @@ func ensure_built() -> void:
 
 ## Draws the valley's people with the generator and sets them walking.
 func _add_people() -> void:
-	var pack := ProjectSettings.globalize_path(PEOPLE_PACK)
-	if _models_dir.is_empty() or not DirAccess.dir_exists_absolute(pack):
+	var pack := CharacterMaker.pack_dir()
+	if _models_dir.is_empty() or pack.is_empty():
 		return
 	if _dresser == null:
 		_dresser = CharacterDresser.shared(pack)

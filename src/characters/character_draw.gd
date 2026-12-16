@@ -20,8 +20,12 @@ extends RefCounted
 ## Where the script passes None, this takes -1 (age), "" (body) or [] (chances).
 ## Where the script raises ValueError, draw() returns {"error": message}.
 
+## The generator keeps them in tools/prototypes/cloth/ (not exported); the
+## game ships the copies next to the pack (tools/art/sync_people_art.sh).
 const CURATION_PATH := "res://tools/prototypes/cloth/curation.json"
 const PALETTE_PATH := "res://tools/prototypes/cloth/palette.json"
+const CURATION_SHIPPED := "res://assets/people/curation.json"
+const PALETTE_SHIPPED := "res://assets/people/palette.json"
 
 const BODIES := {"hombre": "m", "mujer": "f", "nino": "m", "nina": "f"}
 const CHILDREN := ["nino", "nina"]
@@ -88,12 +92,19 @@ const SOBER_WEIGHT := {1: 2.0}
 static var _cards: Dictionary = {}
 
 
-static func load_curation(path: String = CURATION_PATH) -> Dictionary:
-	return _load_json(path)
+## The curation, from [param path] or, by default, from the generator's file
+## when it is here, else from the copy shipped with the game.
+static func load_curation(path: String = "") -> Dictionary:
+	return _load_json(path if not path.is_empty() else _first_there(CURATION_PATH, CURATION_SHIPPED))
 
 
-static func load_palette(path: String = PALETTE_PATH) -> Dictionary:
-	return _load_json(path)
+## The palette, found as the curation is.
+static func load_palette(path: String = "") -> Dictionary:
+	return _load_json(path if not path.is_empty() else _first_there(PALETTE_PATH, PALETTE_SHIPPED))
+
+
+static func _first_there(source: String, shipped: String) -> String:
+	return source if FileAccess.file_exists(source) else shipped
 
 
 static func _load_json(path: String) -> Dictionary:

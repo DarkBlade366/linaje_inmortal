@@ -615,10 +615,30 @@ func prefetch(looks: Array) -> void:
 		var path := dir.path_join(rels[i])
 		if not FileAccess.file_exists(path):
 			return
-		var img := Image.load_from_file(path)
+		var img := read_image(path)
 		if img != null:
 			img.generate_mipmaps()
 		images[i] = img, rels.size(), -1, false, "decode the people's pictures")
+
+
+## A picture of the pack read from its bytes, so it reads the same from the
+## project and from an exported game (where the file is kept as it is), or
+## null when it cannot be read.
+static func read_image(path: String) -> Image:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.is_empty():
+		return null
+	var img := Image.new()
+	var ext := path.get_extension().to_lower()
+	var read := ERR_FILE_UNRECOGNIZED
+	match ext:
+		"webp":
+			read = img.load_webp_from_buffer(bytes)
+		"png":
+			read = img.load_png_from_buffer(bytes)
+		"jpg", "jpeg":
+			read = img.load_jpg_from_buffer(bytes)
+	return img if read == OK and not img.is_empty() else null
 
 
 ## Whether pictures are still being decoded ahead.
@@ -653,7 +673,7 @@ func _texture(rel: String) -> Texture2D:
 			_textures[rel] = ImageTexture.create_from_image(_decoded[rel])
 			_decoded.erase(rel)
 			return _textures[rel]
-		var img := Image.load_from_file(pack.path_join(rel))
+		var img := read_image(pack.path_join(rel))
 		if img == null:
 			push_error("cannot read texture %s" % pack.path_join(rel))
 			_textures[rel] = null

@@ -10,8 +10,11 @@ extends RefCounted
 ## dresses the player as it dresses everyone. The colour names chosen are kept
 ## in look.names too.
 
-## Where the generator's pack is, inside the project.
+## Where the generator's pack is: its source, kept out of git, where the
+## generator writes it, and the copy that ships in the game
+## (tools/art/sync_people_art.sh). The source is preferred when it is here.
 const PACK := "res://art_bases/generador/paquete_nuevo"
+const PACK_SHIPPED := "res://assets/people"
 ## The bodies a player may take: grown-ups, young.
 const BODIES := ["hombre", "mujer"]
 const BODY_NAMES := {"hombre": "Hombre", "mujer": "Mujer"}
@@ -46,10 +49,13 @@ const OWN := "propio"
 ## The most colours a piece is painted in: its main cloth, a second, details.
 const ZONES := 3
 
-## The pack's folder on this machine, or "" when it is not here.
+## The pack's folder (a res:// path, read the same on a computer and on a
+## phone), or "" when neither the source nor the shipped copy is here.
 static func pack_dir() -> String:
-	var path := ProjectSettings.globalize_path(PACK)
-	return path if DirAccess.dir_exists_absolute(path.path_join("hombre")) else ""
+	for path: String in [PACK, PACK_SHIPPED]:
+		if DirAccess.dir_exists_absolute(path.path_join("hombre")):
+			return path
+	return ""
 
 
 func _init(lib_dir: String, curation: Dictionary, palette: Dictionary, seed: int = 0) -> void:

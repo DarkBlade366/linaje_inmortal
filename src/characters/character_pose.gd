@@ -46,9 +46,20 @@ const HIPS := "J_Bip_C_Hips"
 static var _sources := {}
 
 
-## The library's file on disk, for checking it is there.
+## The same libraries as they ship in the game (tools/art/sync_people_art.sh).
+const UAL_SHIPPED := {
+	"ual1": "res://assets/animations/UAL1_Standard.glb",
+	"ual2": "res://assets/animations/UAL2_Standard.glb",
+}
+
+
+## The library's file (a res:// path): its source when it is here, else the
+## copy shipped with the game.
 static func library_file(lib: String) -> String:
-	return ProjectSettings.globalize_path(UAL.get(lib, ""))
+	var source: String = UAL.get(lib, "")
+	if source.is_empty() or FileAccess.file_exists(source):
+		return source
+	return UAL_SHIPPED.get(lib, "")
 
 
 ## A Quaternius library's skeleton (bone names, parents, rests) and its
