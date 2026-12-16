@@ -194,7 +194,14 @@ func _frame() -> void:
 	_size = box.size.length()
 	var view := stage_box.size if stage_box.size.y > 0 else Vector2(640, 500)
 	var aspect := view.x / maxf(view.y, 1.0)
-	_camera.look_at_from_position(camera_place(centred, aspect, outline(centred, sways)), centred.get_center())
+	var at := camera_place(centred, aspect, outline(centred, sways))
+	_camera.look_at_from_position(at, centred.get_center())
+	# Near and far planes close round the model: a phone's depth buffer is
+	# coarse, and with the defaults far parts could cut through near ones.
+	var reach := centred.size.length() * 0.5 * (1.0 + BOB) + 0.01
+	var away := at.distance_to(centred.get_center())
+	_camera.near = maxf(away - reach * 1.5, 0.01)
+	_camera.far = away + reach * 1.5
 
 
 func _build() -> void:

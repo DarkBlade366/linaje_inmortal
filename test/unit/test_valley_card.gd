@@ -163,3 +163,16 @@ func test_a_turning_building_shows_whole_whichever_way_it_faces() -> void:
 			var flat := Vector2(q.x, q.z).rotated(TAU * turn / 12.0)
 			var on := _on_view(Vector3(flat.x, q.y, flat.y), at, box.get_center(), 1.6)
 			assert_lt(maxf(absf(on.x), absf(on.y)), 1.0, "turned %d/12, corner %d inside the view" % [turn, i])
+
+
+func test_the_camera_draws_every_part_of_the_model_as_it_turns_and_floats() -> void:
+	for size: Vector3 in [Vector3(10, 6, 10), Vector3(24, 3, 6), Vector3(0.6, 1.7, 0.4), Vector3(80, 30, 60)]:
+		card.open(_box(size))
+		card._frame()
+		var camera := card._camera
+		var middle := Vector3(0, size.y * 0.5, 0)
+		var reach := size.length() * 0.5 * (1.0 + ValleyCard.BOB)
+		var away := camera.global_position.distance_to(middle)
+		assert_lt(camera.near, away - reach, "%s: nothing nearer than the near plane" % size)
+		assert_gt(camera.far, away + reach, "%s: nothing past the far plane" % size)
+		assert_lt(camera.far / camera.near, 2000.0, "%s: planes close round it, for a phone's coarse depth" % size)

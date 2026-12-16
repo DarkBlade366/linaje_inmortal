@@ -27,7 +27,7 @@ const ACTIONS: Array[String] = [
 	"info:speed", "info:details", "info:power", "info:closed",
 	"circuit:touch", "circuit:lap", "circuit:breathe",
 	"group", "sheet", "medal", "tab:task", "tab:character", "tab:flame", "tab:dealing",
-	"recognize", "notices:open",
+	"recognize", "notices:open", "valley:shen", "storage:tile",
 ]
 ## The urgency of a lesson: 1 first launch, 2 a decision, 3 something opens,
 ## 4 a first visit, 5 a whisper. Lower comes first.
@@ -55,6 +55,8 @@ var lessons: Dictionary[String, Lesson] = {}
 ## The ids in the order of the file.
 var order: Array[String] = []
 var errors: PackedStringArray = []
+# Each lesson's head (head_of), found once.
+var _heads: Dictionary[String, String] = {}
 
 
 static func load_from_file(path: String) -> GuideLessons:
@@ -109,6 +111,41 @@ func opening() -> Array[String]:
 			found.append(next)
 			next = lessons[next].then
 	return found
+
+
+## The lesson the chain holding [param id] starts from: following "then"
+## back until no lesson leads to it. A lesson outside any chain is its own.
+func head_of(id: String) -> String:
+	if _heads.is_empty():
+		for other in order:
+			var at := other
+			var walked: Array[String] = [at]
+			while true:
+				var before := _first_before(at)
+				if before.is_empty() or walked.has(before):
+					break
+				walked.append(before)
+				at = before
+			_heads[other] = at
+	return _heads.get(id, id)
+
+
+## The chain [param id] belongs to, from its head, in order.
+func tour_of(id: String) -> Array[String]:
+	var found: Array[String] = []
+	var next := head_of(id)
+	while not next.is_empty() and lessons.has(next) and not found.has(next):
+		found.append(next)
+		next = lessons[next].then
+	return found
+
+
+## Whether telling [param id] leads the game: it belongs to the opening or to
+## the tour of what a stage opens (a chain that starts when something opens).
+## While it leads the player can only do what it asks, or skip the rest.
+func leads(id: String) -> bool:
+	var head := lesson(head_of(id))
+	return head != null and (head.when == "start" or head.when.begins_with("open:"))
 
 
 ## [param text] with each {key} replaced by its value in [param values]; a
@@ -195,3 +232,11 @@ func _read(id: String, raw: Variant) -> void:
 		return
 	lessons[id] = read
 	order.append(id)
+
+
+# The lesson whose "then" is [param id], or "".
+func _first_before(id: String) -> String:
+	for other in order:
+		if lessons[other].then == id:
+			return other
+	return ""

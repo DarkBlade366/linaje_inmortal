@@ -574,6 +574,25 @@ func choose_event(index: int, option: int) -> String:
 	return outcome
 
 
+## Development: an event that could come now appears at once (the valley
+## must be open). False when none can.
+func dev_bring_event() -> bool:
+	if not is_open(Unlocks.Feature.EVENTS):
+		return false
+	var before := notice_marks()
+	var brought := _events.bring(state)
+	Notices.note(state, _rules, before, notice_marks(), 0, false, null, now())
+	return brought
+
+
+## Development: enough of everything to try what costs.
+func dev_give() -> void:
+	state.stones += 100.0
+	state.herbs += 50.0
+	state.roots += 5
+	state.support_pills += 2
+
+
 ## Development and tests: makes that event appear now, if it can.
 func force_event(kind: String) -> bool:
 	var before := notice_marks()

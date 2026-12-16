@@ -112,14 +112,14 @@ func test_a_skipped_lesson_is_heard_and_its_chain_still_comes() -> void:
 
 
 func test_it_leaves_room_between_lessons() -> void:
-	book.happen("enter:hall")
-	book.happen("enter:storage")
+	book.happen("hall_repaired")
+	book.happen("story_moment")
 	director.tell(book.take())
 	director.skip()
 	_wait(GuideDirector.GAP_SECONDS - 1.0)
 	assert_eq(director.telling(), "")
 	_wait(1.1)
-	assert_eq(director.telling(), "almacen.primera")
+	assert_eq(director.telling(), "historia.primera")
 
 
 func test_it_never_speaks_over_a_panel() -> void:
@@ -169,12 +169,12 @@ func test_switched_off_only_a_decision_is_told() -> void:
 
 
 func test_a_lesson_that_does_not_fit_now_keeps_waiting() -> void:
-	director.fits = func(id: String) -> bool: return id != "salon.primera"
-	book.happen("enter:hall")
-	book.happen("enter:storage")
+	director.fits = func(id: String) -> bool: return id != "salon.reparado"
+	book.happen("hall_repaired")
+	book.happen("story_moment")
 	_wait(GuideDirector.FIRST_WAIT + 0.1)
-	assert_eq(director.telling(), "almacen.primera")
-	assert_true(state.lessons_waiting.has("salon.primera"))
+	assert_eq(director.telling(), "historia.primera")
+	assert_true(state.lessons_waiting.has("salon.reparado"))
 
 
 func test_the_first_lesson_of_the_game_darkens_the_rest_and_the_others_do_not() -> void:
@@ -192,11 +192,13 @@ func test_the_ring_follows_what_moves() -> void:
 	assert_eq(director.marked_rect(), Rect2(200, 300, 80, 40))
 
 
-func test_it_chimes_when_it_comes() -> void:
+func test_it_comes_without_a_sound() -> void:
 	var board := SoundBoard.new()
 	add_child_autofree(board)
 	director.tell("inicio.valle")
-	assert_true(board.heard.has("spark_chime"))
+	director.touch()
+	director.touch()
+	assert_true(board.heard.is_empty(), "the player found the chime annoying: the spark is silent")
 
 
 # --- the opening leads ------------------------------------------------------------
@@ -231,7 +233,7 @@ func test_the_opening_leads_and_lets_through_only_what_it_asks() -> void:
 
 func test_a_lesson_out_of_the_opening_or_heard_again_does_not_lead() -> void:
 	boxes = {"cultivation:circuit": Rect2(100, 400, 500, 500)}
-	director.tell("salon.primera")
+	director.tell("salon.reparado")
 	assert_false(director.leading())
 	assert_eq(director.asked_site(), "", "the map is free")
 	director.tell("cultivo.guiado")
@@ -385,3 +387,46 @@ func test_heard_again_from_the_menu_it_is_not_put_back_to_wait() -> void:
 	book.done("salon.primera")
 	director.tell("salon.primera")
 	assert_false(state.lessons_waiting.has("salon.primera"))
+
+
+# --- the tour of what a stage opens ---------------------------------------------
+
+func test_what_a_stage_opens_leads_like_the_opening_through_its_places() -> void:
+	for id in guide.opening():
+		book.done(id)
+	assert_true(guide.leads("abre.salon"))
+	assert_true(guide.leads("almacen.primera"), "the whole tour leads")
+	assert_false(guide.leads("salon.reparado"), "a lesson on its own does not")
+	assert_eq(guide.tour_of("valle.primera"), ["abre.salon", "salon.primera", "abre.valle", "valle.primera", "almacen.primera"] as Array[String])
+	book.happen("open:hall")
+	_wait(GuideDirector.FIRST_WAIT + 0.1)
+	assert_eq(director.telling(), "abre.salon")
+	assert_true(director.leading(), "nothing else can be touched")
+	director.touch()
+	assert_eq(director.line_index(), 1, "back to the valley")
+	director.done("enter:map")
+	assert_eq(director.asked_site(), "hall", "on the map only the Hall answers")
+
+
+func test_a_line_asking_to_go_where_the_player_is_is_passed_over() -> void:
+	director.is_at = func(place: String) -> bool: return place == "map"
+	director.tell("abre.salon")
+	director.touch()
+	assert_eq(director.line_index(), 2, "already in the valley: straight to the Hall")
+
+
+func test_skipping_a_tour_skips_the_rest_of_it_only() -> void:
+	director.tell("abre.salon")
+	director.skip()
+	assert_false(director.leading())
+	for id in guide.tour_of("abre.salon"):
+		assert_true(book.was_heard(id), id)
+	assert_false(book.was_heard("inicio.valle"), "the opening is another tour")
+
+
+func test_with_the_guide_off_a_tour_does_not_hold_the_game() -> void:
+	director.enabled = false
+	book.happen("open:hall")
+	_wait(GuideDirector.GAP_SECONDS * 2.0)
+	assert_eq(director.telling(), "")
+	assert_false(director.leading(), "nothing would be told, so nothing is held")

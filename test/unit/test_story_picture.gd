@@ -408,17 +408,16 @@ func test_the_new_lamp_crackles_once_as_the_qi_reaches_it() -> void:
 	assert_eq(board.heard.count("lamp_crackle"), 1)
 
 
-func test_the_spark_chimes_as_it_comes_out() -> void:
+func test_the_spark_comes_out_without_a_sound() -> void:
 	var board := _board()
 	picture.show_page(_page("old_lamp", StoryPage.Lamp.LIT, StoryPage.OldLamp.LEANING))
-	picture._process(StoryPicture.SPARK_LEAVES_AT - 0.1)
-	assert_false(board.heard.has("spark_chime"))
-	picture._process(0.2)
+	picture._process(StoryPicture.SPARK_LEAVES_AT + 0.1)
 	picture._process(0.5)
-	assert_eq(board.heard.count("spark_chime"), 1, "once, as it leaves the ancient flame")
+	assert_true(picture.spark.visible or picture.spark.flying, "it comes out")
 	picture.show_page(_page("night"))
 	picture._process(StoryPicture.NIGHT_SPARK_AT + 0.1)
-	assert_eq(board.heard.count("spark_chime"), 2, "and again when it comes out at night")
+	assert_false(board.heard.has("spark_chime"), "the player found the chime annoying: it is gone")
+	assert_eq(board.heard.size(), 0)
 
 
 func test_at_night_each_line_stays_until_a_touch_moves_it_on() -> void:

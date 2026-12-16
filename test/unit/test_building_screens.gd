@@ -79,19 +79,40 @@ func test_the_storehouse_lists_what_the_family_has() -> void:
 	assert_eq(_storehouse(), "Piedras espirituales: 1.234\nHierbas: 7\nRaíces de niebla: 2\nPíldoras de apoyo: 0\nDeuda con los Shen: 60 piedras")
 
 
-func test_at_the_third_stage_buildings_are_shown_but_cannot_be_improved_yet() -> void:
+func test_before_the_fourth_stage_there_is_no_buildings_tab() -> void:
 	_reach(3, 500.0)
-	assert_true(valley.closed_note().visible)
-	assert_eq(valley.closed_note().text, "Los edificios se podrán mejorar en la etapa 4.")
+	assert_false(valley.page_button(ValleyScreen.Page.BUILDINGS).visible, "nothing can be improved yet: no tab")
+	valley.show_page(ValleyScreen.Page.BUILDINGS)
+	assert_eq(valley.page, ValleyScreen.Page.EVENTS, "it cannot be opened either")
 	for building: int in Building.values():
+		assert_false(valley.building_card(building).visible, Words.building(building))
 		assert_false(valley.improve_button(building).visible, Words.building(building))
 	assert_eq(valley.status_text(Building.VEIN), "Nivel 1 de 3")
 	assert_eq(valley.status_text(Building.MEDITATION), "Sin construir")
 	assert_eq(valley.status_text(Building.HALL), "En mal estado")
 
 
+func test_a_building_at_its_top_leaves_the_tab_and_with_none_left_a_note_says_so() -> void:
+	_reach(4, 5.0)
+	app.game.state.hall_repaired = true
+	app.game.state.vein_level = 3
+	shell.advance(0.001)
+	assert_false(valley.building_card(Building.HALL).visible, "repaired: nothing left to do")
+	assert_false(valley.building_card(Building.VEIN).visible, "at its top")
+	assert_true(valley.building_card(Building.FIELDS).visible)
+	assert_false(valley.closed_note().visible)
+	app.game.state.fields_level = 3
+	app.game.state.meditation_level = 3
+	shell.advance(0.001)
+	for building: int in Building.values():
+		assert_false(valley.building_card(building).visible, Words.building(building))
+	assert_true(valley.closed_note().visible)
+	assert_eq(valley.closed_note().text, "Todos los edificios están en lo más alto que se puede ahora.")
+
+
 func test_at_the_fourth_stage_each_building_says_what_it_costs() -> void:
 	_reach(4, 5.0)
+	assert_true(valley.page_button(ValleyScreen.Page.BUILDINGS).visible)
 	assert_false(valley.closed_note().visible)
 	assert_eq(valley.improve_button(Building.VEIN).text, "Mejorar por 15 piedras")
 	assert_eq(valley.improve_button(Building.FIELDS).text, "Mejorar por 10 piedras")

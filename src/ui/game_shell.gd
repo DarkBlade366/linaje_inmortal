@@ -219,6 +219,7 @@ func _add_guide(stage: Control) -> void:
 	guide.finder = guide_target
 	guide.may_speak = _guide_may_speak
 	guide.fits = _guide_fits
+	guide.is_at = func(place: String) -> bool: return nav.current() == place and not notice_board.visible
 	guide.enabled = guide_explains
 	guide.visible = guide_on
 	stage.add_child(guide)
@@ -237,6 +238,8 @@ func _add_guide(stage: Control) -> void:
 	map.moved.connect(func() -> void: guide.done("map:move"))
 	cultivation.guide_happened.connect(_on_guide_happened)
 	family.guide_happened.connect(_on_guide_happened)
+	valley.guide_happened.connect(_on_guide_happened)
+	storage.guide_happened.connect(_on_guide_happened)
 	why_not.told.connect(func(_words: String) -> void: guide_book.happen("why_not"))
 
 
@@ -550,6 +553,8 @@ func _guide_fits(id: String) -> bool:
 			return nav.current() == PLACE_FAMILY and family.shown_member() == FamilyScreen.SHEET_NONE
 		"sheet":
 			return family.visible and family.shown_member() != FamilyScreen.SHEET_NONE
+		"hall", "valley", "storage":
+			return nav.current() == first.split(":")[0]
 	return true
 
 

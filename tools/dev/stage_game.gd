@@ -143,7 +143,7 @@ static func _hear_up_to(state: GameState, book: RuleBook, peak: int) -> void:
 	var opens := func(feature: Unlocks.Feature) -> bool: return book.rules.unlock_progress[feature] <= peak
 	var moment := func(id: String) -> bool: return book.chapter.moment_stages.get(id, 99) <= peak
 	var came: Dictionary[String, bool] = {
-		"start": true, "chain": true, "old_game": true,
+		"start": true, "old_game": true,
 		"enter:hall": opens.call(Unlocks.Feature.HALL),
 		"enter:valley": opens.call(Unlocks.Feature.EVENTS),
 		"enter:storage": opens.call(Unlocks.Feature.EVENTS),
@@ -162,6 +162,9 @@ static func _hear_up_to(state: GameState, book: RuleBook, peak: int) -> void:
 	state.lessons_seen.clear()
 	for id in lessons.order:
 		var when := lessons.lesson(id).when
+		# A lesson of a chain comes with its head: the opening, or a stage's tour.
+		if when == "chain":
+			when = lessons.lesson(lessons.head_of(id)).when
 		var heard := bool(came.get(when, false))
 		if when.begins_with("open:"):
 			var feature := Unlocks.KEYS.find(when.trim_prefix("open:"))

@@ -24,4 +24,5 @@ if ! grep -q "STAGE GAME READY" <<<"$made"; then
 	exit 1
 fi
 grep "STAGE GAME READY" <<<"$made"
-godot --path . -- --save-folder="$folder"
+echo "En Cultivo, abajo, tienes botones de prueba: velocidad, +horas, Traer suceso, +Recursos."
+godot --path . -- --save-folder="$folder" --dev-tools

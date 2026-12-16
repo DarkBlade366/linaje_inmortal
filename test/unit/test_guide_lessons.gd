@@ -70,7 +70,12 @@ func test_every_part_that_opens_after_the_start_has_its_lesson() -> void:
 		if rules.unlock_progress[feature] <= 1:
 			assert_eq(guide.coming_with("open:" + key).size(), 0, "%s is open from the start: the first launch tells it" % key)
 		else:
-			assert_eq(guide.coming_with("open:" + key).size(), 1, "%s opens later and is told then" % key)
+			# Told by its own lesson, or by the tour of the stage it opens with.
+			var told := guide.coming_with("open:" + key).size()
+			for other: int in Unlocks.Feature.values():
+				if other != feature and rules.unlock_progress[other] == rules.unlock_progress[feature]:
+					told += guide.coming_with("open:" + Unlocks.KEYS[other]).size()
+			assert_eq(told, 1, "%s opens later and is told then, once" % key)
 
 
 func test_the_first_launch_is_one_chain() -> void:
@@ -232,22 +237,21 @@ func test_what_follows_a_heard_lesson_comes_before_the_rest() -> void:
 
 
 func test_a_lesson_heard_or_waiting_does_not_come_again() -> void:
-	book.happen("enter:hall")
-	assert_eq(book.happen("enter:hall"), [] as Array[String], "already waiting")
+	book.happen("hall_repaired")
+	assert_eq(book.happen("hall_repaired"), [] as Array[String], "already waiting")
 	book.done(book.take())
-	assert_eq(book.happen("enter:hall"), [] as Array[String], "already heard")
-	assert_true(book.was_heard("salon.primera"))
+	assert_eq(book.happen("hall_repaired"), [] as Array[String], "already heard")
+	assert_true(book.was_heard("salon.reparado"))
 
 
 func test_the_most_urgent_comes_first_and_equals_in_their_order() -> void:
-	book.happen("enter:storage")
-	book.happen("enter:hall")
+	book.happen("hall_repaired")
 	book.happen("injury")
 	book.happen("open:tasks")
-	assert_eq(book.waiting(), ["familia.curar", "abre.tareas", "almacen.primera", "salon.primera"] as Array[String])
-	assert_eq(book.take(), "familia.curar", "a decision before a first visit")
-	assert_eq(book.take(), "abre.tareas", "something opening before a first visit")
-	assert_eq(book.take(), "almacen.primera", "first come, first told")
+	assert_eq(book.waiting(), ["familia.curar", "salon.reparado", "abre.tareas"] as Array[String])
+	assert_eq(book.take(), "familia.curar", "a decision before what opens")
+	assert_eq(book.take(), "salon.reparado", "first come, first told")
+	assert_eq(book.take(), "abre.tareas")
 
 
 func test_a_chain_comes_before_anything_else_waiting() -> void:
@@ -261,7 +265,7 @@ func test_a_chain_comes_before_anything_else_waiting() -> void:
 
 
 func test_with_the_guide_off_only_what_asks_for_a_decision_comes() -> void:
-	book.happen("enter:hall")
+	book.happen("hall_repaired")
 	book.happen("open:tasks")
 	assert_false(book.has_waiting(true))
 	assert_eq(book.take(true), "")
@@ -282,7 +286,7 @@ func test_what_the_player_already_did_is_not_explained() -> void:
 func test_what_opens_is_told_once_even_when_several_open_at_once() -> void:
 	assert_eq(book.catch_up(rules, 1), [] as Array[String], "nothing new at the start")
 	var opened := book.catch_up(rules, 3)
-	assert_eq(opened, ["abre.salon", "abre.tareas", "abre.valle"] as Array[String], "stage 2 and 3 at once, as when coming back")
+	assert_eq(opened, ["abre.salon", "abre.tareas"] as Array[String], "stage 2 (its tour) and 3 at once, as when coming back")
 	assert_eq(state.guide_peak, 3)
 	assert_eq(book.catch_up(rules, 3), [] as Array[String])
 	assert_eq(book.catch_up(rules, 2), [] as Array[String], "dropping a stage opens nothing")

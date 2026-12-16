@@ -65,6 +65,14 @@ func force(state: GameState, kind: String) -> bool:
 	return true
 
 
+## Development: one of the events that could come now appears at once, as
+## if its wait were over. False when none can (or two already wait).
+func bring(state: GameState) -> bool:
+	if state.events.size() >= rules.max_waiting:
+		return false
+	return _appear(state)
+
+
 ## Chance that the next event is a rare find, when one can come.
 func rare_chance(state: GameState) -> float:
 	# How far along the realm the player stands, not the whole path.

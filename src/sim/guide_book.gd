@@ -68,15 +68,21 @@ func take(urgent_only: bool = false, fits: Callable = Callable()) -> String:
 
 
 ## The lesson was told (or skipped): it is never told again on its own, and
-## the one that follows it, if any, comes next.
+## the one that follows it, if any, comes next; one of the chain already
+## heard is passed over for the next not heard.
 func done(id: String) -> void:
 	state.lessons_waiting.erase(id)
 	if not state.lessons_seen.has(id):
 		state.lessons_seen.append(id)
 	var told := lessons.lesson(id)
-	if told != null and not told.then.is_empty() and not was_heard(told.then):
-		state.lessons_waiting.erase(told.then)
-		state.lessons_waiting.push_front(told.then)
+	var next := told.then if told != null else ""
+	var passed: Array[String] = [id]
+	while not next.is_empty() and was_heard(next) and lessons.lesson(next) != null and not passed.has(next):
+		passed.append(next)
+		next = lessons.lesson(next).then
+	if not next.is_empty() and lessons.lesson(next) != null and not was_heard(next):
+		state.lessons_waiting.erase(next)
+		state.lessons_waiting.push_front(next)
 
 
 ## The player already did what the lessons of [param when] would explain:
@@ -113,8 +119,10 @@ func begin_old_game(rules: GameRules, peak: int) -> void:
 	state.guide_peak = peak
 	for id in lessons.order:
 		var told := lessons.lesson(id)
-		if told.when.begins_with("open:"):
-			var feature := Unlocks.KEYS.find(told.when.trim_prefix("open:"))
+		# A lesson of a stage's tour waits with the stage that opens it.
+		var opens := lessons.lesson(lessons.head_of(id)).when
+		if opens.begins_with("open:"):
+			var feature := Unlocks.KEYS.find(opens.trim_prefix("open:"))
 			if feature >= 0 and rules.unlock_progress[feature] > peak:
 				continue
 		elif told.priority == 2 or told.when == "old_game" or told.when == "realm":

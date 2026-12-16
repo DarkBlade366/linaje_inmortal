@@ -43,6 +43,9 @@ var _debt_bar: StageBar
 var _debt_seal: TextureRect
 
 
+## Something the guide spark may wait for happened ("storage:tile").
+signal guide_happened(what: String)
+
 func _init(game: Game) -> void:
 	_game = game
 
@@ -124,6 +127,7 @@ func choose(kind: String) -> void:
 			_about_icon.texture = GameIcons.texture(chosen)
 			_about_title.text = thing[1]
 			_about_text.text = thing[2]
+	guide_happened.emit("storage:tile")
 
 
 ## The words shown for the chosen thing, or "".

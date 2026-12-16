@@ -971,3 +971,31 @@ func test_broken_event_values_are_rejected() -> void:
 		var data := good.duplicate(true)
 		data["events"] = [entry]
 		assert_string_contains(codec.decode(data).errors[0], "'events'")
+
+
+
+# --- development: the testing buttons --------------------------------------------
+
+func test_bringing_an_event_needs_the_valley_open_and_stops_at_two_waiting() -> void:
+	game.event_dice = SeededDice.new(5)
+	state.character.stage = 1
+	state.progress_peak = 1
+	assert_false(game.dev_bring_event(), "Sucesos is not open yet")
+	assert_eq(state.events.size(), 0)
+	state.character.stage = 2
+	state.progress_peak = 2
+	assert_true(game.dev_bring_event())
+	assert_eq(state.events.size(), 1)
+	assert_true(game.dev_bring_event())
+	assert_eq(state.events.size(), 2)
+	assert_false(game.dev_bring_event(), "two already wait: none more, as in the game")
+	assert_eq(state.events.size(), 2)
+	assert_ne(state.events[0].kind, state.events[1].kind, "two different ones")
+
+
+func test_giving_adds_enough_to_try_what_costs() -> void:
+	var before_stones := state.stones
+	game.dev_give()
+	assert_eq(state.stones, before_stones + 100.0)
+	assert_eq(state.roots, 5)
+	assert_eq(state.support_pills, 2)

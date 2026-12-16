@@ -350,7 +350,6 @@ func _move_spark() -> void:
 		"old_lamp":
 			if not _spark_started and seconds >= SPARK_LEAVES_AT and old_lamp == StoryPage.OldLamp.LEANING:
 				_spark_started = true
-				SoundBoard.cue("spark_chime")
 				spark.visible = true
 				spark.place_at(to_screen(ALTAR_OLD_FIRE))
 				spark.fly_to(to_screen(ALTAR_HEAD_FIRE), SPARK_FLIGHT)
@@ -359,7 +358,6 @@ func _move_spark() -> void:
 		"night":
 			if not _spark_started and seconds >= NIGHT_SPARK_AT:
 				_spark_started = true
-				SoundBoard.cue("spark_chime")
 				spark.visible = true
 				spark.place_at(to_screen(NIGHT_HEAD_FIRE))
 				spark.fly_to(to_screen(NIGHT_SPARK_TO), SPARK_FLIGHT)

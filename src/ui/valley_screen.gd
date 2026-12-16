@@ -55,6 +55,9 @@ const OPTION_ICONS: Dictionary[String, String] = {
 const OPTION_ICON_ANY := "valley"
 ## The picture of each building, in the order of BuildingRules.Building.
 const BUILDING_ICONS: Array[String] = ["vein", "task_fields", "meditation", "hall"]
+## Something the guide spark may wait for happened ("valley:shen").
+signal guide_happened(what: String)
+
 enum Page { EVENTS, SHEN, BUILDINGS }
 ## Each tab: its page, its picture and its words.
 const PAGES: Array[Dictionary] = [
@@ -88,6 +91,8 @@ var _closed_note: Label
 var _status: Dictionary[int, Label] = {}
 var _gives: Dictionary[int, Label] = {}
 var _buttons: Dictionary[int, Button] = {}
+# Each building's card: only those that can still be improved show.
+var _building_cards: Dictionary[int, Control] = {}
 var _shen_card: PanelContainer
 var _shen_box: VBoxContainer
 var _shen_text: Label
@@ -125,6 +130,11 @@ func closed_note() -> Label:
 	return _closed_note
 
 
+## The card of a building on the buildings' tab.
+func building_card(building: int) -> Control:
+	return _building_cards[building]
+
+
 func status_text(building: BuildingRules.Building) -> String:
 	return _status[building].text
 
@@ -148,6 +158,8 @@ func improve(building: BuildingRules.Building) -> void:
 func show_page(which: Page) -> void:
 	page = which
 	_show_pages()
+	if page == which and which == Page.SHEN:
+		guide_happened.emit("valley:shen")
 
 
 ## The tab button of a page (for tests).
@@ -171,6 +183,11 @@ func _show_pages() -> void:
 	var shen := _shen_box.visible
 	_page_buttons[Page.SHEN].visible = shen
 	if page == Page.SHEN and not shen:
+		page = Page.EVENTS
+	# The buildings' tab only once they can be improved.
+	var building := _game != null and _game.is_open(Unlocks.Feature.BUILDINGS)
+	_page_buttons[Page.BUILDINGS].visible = building
+	if page == Page.BUILDINGS and not building:
 		page = Page.EVENTS
 	for which: int in _pages:
 		_pages[which].visible = which == page
@@ -201,16 +218,22 @@ func refresh() -> void:
 			_option_buttons[place].face = face
 	_refresh_shen()
 	var open := _game.is_open(Unlocks.Feature.BUILDINGS)
-	_closed_note.visible = not open
-	_closed_note.text = "Los edificios se podrán mejorar en la etapa %d." % _rules.unlock_progress[Unlocks.Feature.BUILDINGS]
+	var any := false
 	for building: int in _buttons:
 		var which := building as BuildingRules.Building
 		_status[building].text = BuildingInfo.status(_game, which)
 		_gives[building].text = BuildingInfo.gives(_game, which)
 		var button := _buttons[building]
-		button.visible = open and not BuildingInfo.finished(_game, which)
+		var can := open and not BuildingInfo.finished(_game, which)
+		any = any or can
+		# Only what can be improved now: one at its top no longer shows.
+		_building_cards[building].visible = can
+		button.visible = can
 		button.text = BuildingInfo.improve_text(_game, which)
 		button.disabled = _game.improve_refusal(which) != BuildingRules.Refusal.NONE
+	_closed_note.visible = open and not any
+	_closed_note.text = "Todos los edificios están en lo más alto que se puede ahora."
+	_show_pages()
 
 
 # --- the Shen: the stream, the debt and the duel -------------------------------
@@ -434,6 +457,7 @@ func _build() -> void:
 		var card := _card(Color(Style.WOOD_EDGE, 0.35))
 		card.name = "Building_%d" % building
 		buildings_page.add_child(card)
+		_building_cards[building] = card
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
 		card.add_child(row)

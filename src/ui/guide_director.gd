@@ -61,6 +61,9 @@ var may_speak: Callable = Callable()
 var fits: Callable = Callable()
 ## Off: only the lessons that ask for a decision are told (Ajustes).
 var enabled := true
+## Says whether the player already is in a place (place -> bool, as in
+## "enter:<place>"): a line asking to go there is passed over.
+var is_at: Callable = Callable()
 ## Takes the touches of a line that asks for something of HANDED while the
 ## opening leads (InputEvent, in this node's space): the map's camera.
 var hand_on: Callable = Callable()
@@ -167,13 +170,12 @@ func tell(id: String) -> void:
 	_lesson = told
 	_veil = id == "inicio.valle"
 	# Heard again from the menu, it does not lead: the player asked for it.
-	_lead(book.lessons.opening().has(id) and not book.was_heard(id))
+	_lead(_leads(id) and not book.was_heard(id))
 	# It waits until heard whole: a game closed halfway tells it again.
 	book.state.lessons_waiting.erase(id)
 	if not book.was_heard(id):
 		book.state.lessons_waiting.push_front(id)
 	lesson_started.emit(id)
-	SoundBoard.cue("spark_chime")
 	spark.visible = true
 	spark.place_at(_corner())
 	_line = -1
@@ -206,7 +208,7 @@ func skip() -> void:
 	if _id.is_empty():
 		return
 	if _leading:
-		for id in book.lessons.opening():
+		for id in book.lessons.tour_of(_id):
 			if id != _id and not book.was_heard(id):
 				book.done(id)
 	_end(true)
@@ -231,6 +233,9 @@ func _process(delta: float) -> void:
 	# waits and can be told now.
 	_lead(_can_speak() and _opening_waits())
 	mouse_filter = Control.MOUSE_FILTER_STOP if _leading else Control.MOUSE_FILTER_IGNORE
+	# While a tour waits to go on, nothing else can be touched: it goes on soon.
+	if _leading:
+		_wait = minf(_wait, SOON)
 	_wait -= delta
 	if _wait > 0.0 or not _can_speak():
 		return
@@ -293,6 +298,9 @@ func _asks_something() -> bool:
 
 func _next_line() -> void:
 	_line += 1
+	# A line asking to go where the player already is has nothing to ask.
+	while _line < _lesson.lines.size() and _already_there(_lesson.actions[_line]):
+		_line += 1
 	if _line >= _lesson.lines.size():
 		_end(true)
 		return
@@ -309,6 +317,10 @@ func _next_line() -> void:
 	skip_button.visible = not whisper
 	_place_skip()
 	queue_redraw()
+
+
+func _already_there(action: String) -> bool:
+	return action.begins_with("enter:") and is_at.is_valid() and bool(is_at.call(action.trim_prefix("enter:")))
 
 
 func _on_hushed() -> void:
@@ -337,18 +349,25 @@ func _end(heard: bool) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wait = 0.0 if chained and heard else GAP_SECONDS
 	# The opening keeps leading until its last lesson is heard.
-	if _leading and not (chained and heard and book.lessons.opening().has(book.lessons.lesson(id).then)):
+	if _leading and not (chained and heard and _leads(book.lessons.lesson(id).then)):
 		_lead(false)
 	queue_redraw()
 	lesson_ended.emit(id)
 
 
+# Whether a lesson that leads (the opening, a stage's tour) waits and can be
+# told now. With the guide off only the urgent ones are told, so a tour
+# does not lead then.
 func _opening_waits() -> bool:
-	for id in book.lessons.opening():
-		if book.state.lessons_waiting.has(id) and not book.was_heard(id) \
-				and (not fits.is_valid() or bool(fits.call(id))):
+	for id in book.state.lessons_waiting:
+		if _leads(id) and not book.was_heard(id) and (not fits.is_valid() or bool(fits.call(id))) \
+				and (enabled or book.lessons.lesson(id).priority <= 2):
 			return true
 	return false
+
+
+func _leads(id: String) -> bool:
+	return book.lessons.lesson(id) != null and book.lessons.leads(id)
 
 
 func _lead(on: bool) -> void:

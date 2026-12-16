@@ -261,8 +261,7 @@ func test_what_opens_brings_its_lesson() -> void:
 	app.game.state.character.stage = 2
 	shell.advance(0.001)
 	_close_panels()
-	assert_true(shell.guide_book.waiting().has("abre.salon"))
-	assert_true(shell.guide_book.waiting().has("abre.valle"))
+	assert_true(shell.guide_book.waiting().has("abre.salon"), "the tour of stage 2: the Hall, Sucesos and the storehouse")
 
 
 func test_with_no_guide_it_stays_silent() -> void:

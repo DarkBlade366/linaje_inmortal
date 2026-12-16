@@ -38,7 +38,6 @@ const CUES: Dictionary[String, Array] = {
 	"title_bell": [[130.81, 1.6, 0.5]],
 	"lamp_light": [[349.23, 0.3, 0.4]],
 	"lamp_crackle": [[311.13, 0.08, 0.3], [0.0, 0.06, 0.0], [349.23, 0.1, 0.3]],
-	"spark_chime": [[1567.98, 0.5, 0.35], [2349.32, 0.7, 0.25]],
 }
 
 ## The board in use, if any: screens ask for cues through [method cue] and

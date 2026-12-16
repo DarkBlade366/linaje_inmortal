@@ -449,6 +449,17 @@ func dev_skip_time(hours: float) -> void:
 		_announce_return(game.simulate_absence(hours * 3600.0))
 
 
+func dev_bring_event() -> void:
+	if _can_play() and not game.dev_bring_event():
+		_dev_label.text = "Ningún suceso puede llegar ahora (Sucesos cerrado o ya esperan dos)."
+
+
+func dev_give() -> void:
+	if _can_play():
+		game.dev_give()
+		game.save_now()
+
+
 func dev_force_roll(success: bool) -> void:
 	var rigged := dice as RiggedDice
 	if rigged != null:
@@ -931,6 +942,8 @@ func _build_dev_tools(column: VBoxContainer) -> void:
 		_dev_button(row, "×%d" % scale, dev_set_time_scale.bind(scale))
 	for hours: int in [1, 8, 24]:
 		_dev_button(row, "+%d h" % hours, dev_skip_time.bind(hours))
+	_dev_button(row, "Traer suceso", dev_bring_event)
+	_dev_button(row, "+Recursos", dev_give)
 	_dev_button(row, "Forzar éxito", dev_force_roll.bind(true))
 	_dev_button(row, "Forzar fallo", dev_force_roll.bind(false))
 	_dev_button(row, "Borrar partida", dev_erase)

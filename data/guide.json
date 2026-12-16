@@ -1,5 +1,5 @@
 {
-  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. The opening (the start and what follows on) walks through everything open at the start and leads: the player can only do what it asks, or skip the rest. After it the spark speaks only of what is new (what opens, its places), what asks for a decision and the story. title: how the menu names it. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to; a|b points at the first of them on screen) and, where the line shows something the player can try, do (what the player must do before it goes on): map:move (drag, zoom or turn the valley), card:building, enter:<place or map>, path:open, path:closed, info:speed, info:details, info:closed, circuit:touch, circuit:lap, circuit:breathe, group, sheet, medal, tab:<task, character, flame or dealing>, recognize, notices:open. While the opening leads, a line that asks waits until it is done, and only what it asks answers.",
+  "_about": "What the guide spark explains, when and where (docs 004-Interfaz/017). kind: explain (one line per touch) or whisper (one line that goes on its own). when: start, chain (only after another), open:<unlock key>, enter:<place>, again:<place> (second visit) or a happening. priority: 1 first launch, 2 a decision, 3 something opens, 4 a first visit, 5 a whisper. then: the lesson told right after. The opening (the start and what follows on) walks through everything open at the start and leads: the player can only do what it asks, or skip the rest. What a stage opens comes the same way: a chain that starts with open:<key> is that stage's tour and leads like the opening, through every new place, until it ends or is skipped; a line that asks to go where the player already is, is passed over. Besides, the spark speaks only of what is new (what opens, its places), what asks for a decision and the story. title: how the menu names it. Each line: say (at most 110 letters once filled; {key} comes from the game's numbers), at (what it points to; a|b points at the first of them on screen) and, where the line shows something the player can try, do (what the player must do before it goes on): map:move (drag, zoom or turn the valley), card:building, enter:<place or map>, path:open, path:closed, info:speed, info:details, info:closed, circuit:touch, circuit:lap, circuit:breathe, group, sheet, medal, tab:<task, character, flame or dealing>, recognize, notices:open. While the opening leads, a line that asks waits until it is done, and only what it asks answers.",
   "lessons": {
     "inicio.valle": {
       "title": "El valle",
@@ -56,7 +56,8 @@
       ]
     },
     "cultivo.poder": {
-      "title": "Tu poder", "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.guiado",
+      "title": "Tu poder",
+      "kind": "explain", "when": "chain", "priority": 1, "then": "cultivo.guiado",
       "lines": [
         {"say": "Bajo tu nombre está tu poder. Tócalo y verás de qué está hecho.", "at": "cultivation:power", "do": "info:power"},
         {"say": "Cada fila dice cómo subirlo. Ciérrala con la ✕ y seguimos.", "at": "info:close", "do": "info:closed"}
@@ -147,15 +148,18 @@
       ]
     },
     "abre.salon": {
-      "title": "El Salón se abre",
-      "kind": "explain", "when": "open:hall", "priority": 3,
+      "title": "Lo nuevo de la etapa 2",
+      "kind": "explain", "when": "open:hall", "priority": 3, "then": "salon.primera",
       "lines": [
-        {"say": "Ya puedes entrar al Salón de las Lámparas. Ahí arde una lámpara por cada uno de los tuyos.", "at": "map:hall"}
+        {"say": "Tu llama ya alumbra más. Se abren tres lugares nuevos; te los enseño ahora."},
+        {"say": "Vuelve al valle con este botón.", "at": "nav:back", "do": "enter:map"},
+        {"say": "Ese es el Salón de las Lámparas: arde una por cada uno de los tuyos. Tócalo.", "at": "map:hall", "do": "card:building"},
+        {"say": "Toca «Entrar».", "at": "card:button", "do": "enter:hall"}
       ]
     },
     "salon.primera": {
       "title": "El Salón de las Lámparas",
-      "kind": "explain", "when": "enter:hall", "priority": 4,
+      "kind": "explain", "when": "chain", "priority": 3, "then": "abre.valle",
       "lines": [
         {"say": "Ese fuego es el tuyo. Ahí nací yo de nuevo, aunque nadie más lo sepa.", "at": "hall:mine"},
         {"say": "Una lámpara tenue, firme o viva dice cuánta llama tiene su dueño. Nada más exacto.", "at": "hall:legend"},
@@ -172,28 +176,31 @@
       ]
     },
     "abre.valle": {
-      "title": "El valle se mueve",
-      "kind": "explain", "when": "open:events", "priority": 3,
+      "title": "Sucesos",
+      "kind": "explain", "when": "chain", "priority": 3, "then": "valle.primera",
       "lines": [
-        {"say": "El valle empieza a moverse. Pasarán cosas, y alguien tendrá que decidir: tú.", "at": "nav:menu"},
-        {"say": "En Sucesos las verás. En el Almacén, todo lo que guarda la familia.", "at": "nav:menu"}
+        {"say": "El valle también empieza a moverse. Pasarán cosas, y alguien tendrá que decidir: tú."},
+        {"say": "Abre el disco y toca «Sucesos».", "at": "nav:valley|nav:menu", "do": "enter:valley"}
       ]
     },
     "valle.primera": {
       "title": "Sucesos y los Shen",
-      "kind": "explain", "when": "enter:valley", "priority": 4,
+      "kind": "explain", "when": "chain", "priority": 3, "then": "almacen.primera",
       "lines": [
-        {"say": "Tres pestañas: lo que pasa, los Shen y los edificios.", "at": "valley:tabs"},
-        {"say": "Los sucesos esperan. No hay prisa, pero si se juntan {sucesos}, no llega ninguno más.", "at": "valley:tabs"},
-        {"say": "Los Shen… tu familia les debe {deuda} piedras. Ellos no lo olvidan, y yo tampoco.", "at": "valley:shen"}
+        {"say": "Aquí llega lo que pasa en el valle, uno cada pocas horas. Cada uno espera tu respuesta.", "at": "valley:tabs"},
+        {"say": "No hay prisa, pero si se juntan {sucesos}, no llega ninguno más.", "at": "valley:tabs"},
+        {"say": "Los Shen… tu familia les debe {deuda} piedras. Toca su pestaña.", "at": "valley:shen", "do": "valley:shen"},
+        {"say": "Ellos no lo olvidan, y yo tampoco. Desde aquí se les paga.", "at": "valley:shen"}
       ]
     },
     "almacen.primera": {
       "title": "El Almacén",
-      "kind": "explain", "when": "enter:storage", "priority": 4,
+      "kind": "explain", "when": "chain", "priority": 3,
       "lines": [
-        {"say": "Aquí se guarda lo que la familia gana. Toca cada cosa y te dirá de dónde sale.", "at": "storage:tiles"},
-        {"say": "Esa es la deuda. Cada piedra que pagues es una cadena menos.", "at": "storage:debt"}
+        {"say": "Y el Almacén. Abre el disco y tócalo.", "at": "nav:storage|nav:menu", "do": "enter:storage"},
+        {"say": "Aquí se guarda lo que la familia gana. Toca una cosa y te dirá de dónde sale.", "at": "storage:tiles", "do": "storage:tile"},
+        {"say": "Esa es la deuda. Cada piedra que pagues es una cadena menos.", "at": "storage:debt"},
+        {"say": "Eso es todo lo nuevo. Sigue cultivando: en cada etapa se abrirá algo más."}
       ]
     },
     "suceso.primero": {

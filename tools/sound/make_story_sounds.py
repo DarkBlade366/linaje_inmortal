@@ -1,9 +1,7 @@
-"""Makes the three sounds of the opening story into assets/sounds/.
+"""Makes the two sounds of the opening story into assets/sounds/.
 
 - story_rain.wav: a soft rain made here from filtered noise and drops
   (seamless loop, 8 s), played under the funeral and the Shen at the gate.
-- spark_chime.wav: a crystal chime made here from a few inharmonic partials,
-  when the guide spark comes out.
 - lamp_crackle.wav: the lamp catching and crackling once, cut from the CC0
   "Fire crackling" of OpenGameArt (art_bases/sound_candidates/fire/).
 
@@ -62,18 +60,6 @@ def rain():
     save("story_rain.wav", sound / np.abs(sound).max() * 0.45)
 
 
-def chime():
-    seconds = 2.2
-    t = np.arange(int(RATE * seconds)) / RATE
-    base = 1567.98  # G6
-    sound = np.zeros_like(t)
-    for ratio, level, decay in [(1.0, 1.0, 2.2), (2.76, 0.45, 3.5), (5.40, 0.22, 5.0), (8.93, 0.10, 7.0)]:
-        sound += level * np.sin(2 * np.pi * base * ratio * t) * np.exp(-t * decay)
-    sound *= np.minimum(1.0, t / 0.004)
-    sound *= 1.0 + 0.04 * np.sin(2 * np.pi * 5.0 * t)  # a faint shimmer
-    save("spark_chime.wav", sound / np.abs(sound).max() * 0.3)
-
-
 def crackle():
     with wave.open("art_bases/sound_candidates/fire/oga-fire-crackling/crackle.wav") as w:
         raw = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float) / 32768.0
@@ -87,6 +73,5 @@ def crackle():
 
 
 rain()
-chime()
 crackle()
 print("ok")
