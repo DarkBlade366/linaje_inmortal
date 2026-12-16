@@ -1,0 +1,86 @@
+{
+ "piece": "h435323__hair_noflower",
+ "source": "4353238926149796085.glb",
+ "key": "hair",
+ "kind": "hair",
+ "materials": [
+  "N00_000_00_HairBack_00_HAIR (Instance)",
+  "N00_000_Hair_00_HAIR_01 (Instance)",
+  "N00_000_Hair_00_HAIR_02 (Instance)"
+ ],
+ "faces": 16454,
+ "springs": [
+  {
+   "root": "J_Sec_Hair1_01",
+   "stiffness": 0.0583333336,
+   "gravity": 1,
+   "drag": 0.4,
+   "radius": 0.0797415152
+  },
+  {
+   "root": "J_Sec_Hair1_02",
+   "stiffness": 0.818178833,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00822635647
+  },
+  {
+   "root": "J_Sec_Hair1_03",
+   "stiffness": 0.8111694,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.001165756
+  },
+  {
+   "root": "J_Sec_Hair1_04",
+   "stiffness": 0.9,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0100198854
+  },
+  {
+   "root": "J_Sec_Hair1_05",
+   "stiffness": 0.8333333,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.010019877
+  }
+ ],
+ "variant_of": "h435323__hair",
+ "without": [
+  "N00_000_Hair_00_HAIR_03 (Instance)",
+  "N00_000_Hair_00_HAIR_04 (Instance)"
+ ],
+ "paints": {
+  "N00_000_00_HairBack_00_HAIR (Instance)": {
+   "texture": "textures/dd4a0c174b86f656.webp",
+   "zones": [
+    {
+     "colour": [
+      0.284,
+      0.281,
+      0.323
+     ],
+     "share": 1.0
+    }
+   ]
+  },
+  "N00_000_Hair_00_HAIR_01 (Instance)": {
+   "texture": "textures/91075aaa0cddbfc3.webp",
+   "zones": [
+    {
+     "colour": [
+      0.312,
+      0.304,
+      0.353
+     ],
+     "share": 1.0
+    }
+   ]
+  },
+  "N00_000_Hair_00_HAIR_02 (Instance)": {
+   "texture": "textures/e6b59261bbc129ac.webp",
+   "keep": true
+  }
+ }
+}

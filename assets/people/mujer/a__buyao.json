@@ -1,0 +1,22 @@
+{
+ "piece": "a__buyao",
+ "source": "build_ornaments.py",
+ "key": "buyao",
+ "kind": "accessory",
+ "sex": "f",
+ "materials": [
+  "Gold_METAL.001",
+  "Jade_STONE"
+ ],
+ "faces": 310,
+ "springs": [
+  {
+   "root": "J_Sec_buyao_0_1",
+   "stiffness": 0.4,
+   "gravity": 0.3,
+   "drag": 0.2,
+   "radius": 0.01
+  }
+ ],
+ "paints": {}
+}

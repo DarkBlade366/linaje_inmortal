@@ -1,0 +1,398 @@
+{
+ "piece": "h815569__hair",
+ "source": "8155692207115709553.glb",
+ "key": "hair",
+ "kind": "hair",
+ "materials": [
+  "N00_000_00_HairBack_00_HAIR (Instance)",
+  "N00_000_Hair_00_HAIR (Instance)"
+ ],
+ "faces": 15464,
+ "springs": [
+  {
+   "root": "J_Sec_Hair1_01",
+   "stiffness": 0.485821545,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168056006
+  },
+  {
+   "root": "J_Sec_Hair1_02",
+   "stiffness": 0.484172672,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0016803809
+  },
+  {
+   "root": "J_Sec_Hair1_03",
+   "stiffness": 0.42501542,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.001683578
+  },
+  {
+   "root": "J_Sec_Hair1_04",
+   "stiffness": 0.483284056,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167638
+  },
+  {
+   "root": "J_Sec_Hair1_05",
+   "stiffness": 0.483658373,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168068137
+  },
+  {
+   "root": "J_Sec_Hair1_06",
+   "stiffness": 0.483492136,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168083131
+  },
+  {
+   "root": "J_Sec_Hair1_07",
+   "stiffness": 0.482287645,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167498155
+  },
+  {
+   "root": "J_Sec_Hair1_08",
+   "stiffness": 0.494184971,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167987926
+  },
+  {
+   "root": "J_Sec_Hair1_09",
+   "stiffness": 0.484061331,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167588342
+  },
+  {
+   "root": "J_Sec_Hair1_10",
+   "stiffness": 0.4900574,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167575327
+  },
+  {
+   "root": "J_Sec_Hair1_11",
+   "stiffness": 0.432779,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168072444
+  },
+  {
+   "root": "J_Sec_Hair1_12",
+   "stiffness": 0.424420357,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168070674
+  },
+  {
+   "root": "J_Sec_Hair1_13",
+   "stiffness": 0.41766116,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167564221
+  },
+  {
+   "root": "J_Sec_Hair1_14",
+   "stiffness": 0.428085625,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.001680642
+  },
+  {
+   "root": "J_Sec_Hair1_15",
+   "stiffness": 0.497775674,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167494279
+  },
+  {
+   "root": "J_Sec_Hair1_16",
+   "stiffness": 0.497907221,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167526177
+  },
+  {
+   "root": "J_Sec_Hair1_17",
+   "stiffness": 0.490764022,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0016756407
+  },
+  {
+   "root": "J_Sec_Hair1_18",
+   "stiffness": 0.4907152,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167688378
+  },
+  {
+   "root": "J_Sec_Hair1_19",
+   "stiffness": 0.493038833,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0016796398
+  },
+  {
+   "root": "J_Sec_Hair1_20",
+   "stiffness": 0.463769734,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0016782349
+  },
+  {
+   "root": "J_Sec_Hair1_21",
+   "stiffness": 0.490461022,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167836261
+  },
+  {
+   "root": "J_Sec_Hair1_22",
+   "stiffness": 0.463653,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168504228
+  },
+  {
+   "root": "J_Sec_Hair1_23",
+   "stiffness": 0.417560846,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168566
+  },
+  {
+   "root": "J_Sec_Hair1_24",
+   "stiffness": 0.442210674,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0016804128
+  },
+  {
+   "root": "J_Sec_Hair1_29",
+   "stiffness": 0.4396684,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168005389
+  },
+  {
+   "root": "J_Sec_Hair1_28",
+   "stiffness": 0.468470931,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167693873
+  },
+  {
+   "root": "J_Sec_Hair1_27",
+   "stiffness": 0.47316277,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168105436
+  },
+  {
+   "root": "J_Sec_Hair1_26",
+   "stiffness": 0.469834745,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168267812
+  },
+  {
+   "root": "J_Sec_Hair1_25",
+   "stiffness": 0.465411723,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0016750613
+  },
+  {
+   "root": "J_Sec_Hair1_30",
+   "stiffness": 0.4777211,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167949707
+  },
+  {
+   "root": "J_Sec_Hair1_31",
+   "stiffness": 0.47140497,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168186356
+  },
+  {
+   "root": "J_Sec_Hair1_32",
+   "stiffness": 0.4444934,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168058719
+  },
+  {
+   "root": "J_Sec_Hair1_33",
+   "stiffness": 0.4802364,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167982024
+  },
+  {
+   "root": "J_Sec_Hair1_34",
+   "stiffness": 0.4341549,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168060034
+  },
+  {
+   "root": "J_Sec_Hair1_35",
+   "stiffness": 0.457162231,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0016749663
+  },
+  {
+   "root": "J_Sec_Hair1_37",
+   "stiffness": 0.472453117,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167530391
+  },
+  {
+   "root": "J_Sec_Hair1_38",
+   "stiffness": 0.477187783,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167632452
+  },
+  {
+   "root": "J_Sec_Hair1_39",
+   "stiffness": 0.477198541,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167730206
+  },
+  {
+   "root": "J_Sec_Hair1_40",
+   "stiffness": 0.4757837,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168279838
+  },
+  {
+   "root": "J_Sec_Hair1_41",
+   "stiffness": 0.470163673,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168317661
+  },
+  {
+   "root": "J_Sec_Hair1_42",
+   "stiffness": 0.4668616,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.001675916
+  },
+  {
+   "root": "J_Sec_Hair1_43",
+   "stiffness": 0.457312644,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167491345
+  },
+  {
+   "root": "J_Sec_Hair1_44",
+   "stiffness": 0.4320537,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168071769
+  },
+  {
+   "root": "J_Sec_Hair1_45",
+   "stiffness": 0.469673336,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0016754
+  },
+  {
+   "root": "J_Sec_Hair1_47",
+   "stiffness": 0.485165715,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168064411
+  },
+  {
+   "root": "J_Sec_Hair1_48",
+   "stiffness": 0.481239557,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168490747
+  },
+  {
+   "root": "J_Sec_Hair1_49",
+   "stiffness": 0.481821358,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0016773314
+  },
+  {
+   "root": "J_Sec_Hair1_50",
+   "stiffness": 0.460924447,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167867786
+  },
+  {
+   "root": "J_Sec_Hair1_52",
+   "stiffness": 0.442254364,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167962129
+  },
+  {
+   "root": "J_Sec_Hair1_53",
+   "stiffness": 0.442730427,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00168064353
+  },
+  {
+   "root": "J_Sec_Hair1_54",
+   "stiffness": 0.4581015,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.00167935342
+  }
+ ],
+ "paints": {
+  "N00_000_00_HairBack_00_HAIR (Instance)": {
+   "texture": "textures/d2afa936f485c736.webp",
+   "zones": [
+    {
+     "colour": [
+      1.0,
+      0.974,
+      1.0
+     ],
+     "share": 1.0
+    }
+   ]
+  },
+  "N00_000_Hair_00_HAIR (Instance)": {
+   "texture": "textures/2a97977cb1951358.webp",
+   "zones": [
+    {
+     "colour": [
+      0.787,
+      0.808,
+      0.792
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

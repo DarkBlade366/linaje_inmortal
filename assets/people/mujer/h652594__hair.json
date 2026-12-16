@@ -1,0 +1,26 @@
+{
+ "piece": "h652594__hair",
+ "source": "6525944036957177734.glb",
+ "key": "hair",
+ "kind": "hair",
+ "materials": [
+  "VRM/MToon.013"
+ ],
+ "faces": 32884,
+ "springs": [],
+ "paints": {
+  "VRM/MToon.013": {
+   "texture": "textures/6d781bb12a32fc2b.webp",
+   "zones": [
+    {
+     "colour": [
+      0.746,
+      0.746,
+      0.746
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

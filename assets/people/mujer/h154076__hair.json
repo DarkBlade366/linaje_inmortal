@@ -1,0 +1,118 @@
+{
+ "piece": "h154076__hair",
+ "source": "1540764843177487251.glb",
+ "key": "hair",
+ "kind": "hair",
+ "materials": [
+  "F00_000_Hair_00_HAIR_01",
+  "F00_000_Hair_00_HAIR_02"
+ ],
+ "faces": 13720,
+ "springs": [
+  {
+   "root": "HairJoint-93a35d37-b199-4e02-b5b2-9f49ca97ec9a",
+   "stiffness": 0.5157978,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0215554833
+  },
+  {
+   "root": "HairJoint-eb44b16d-1685-406d-83d8-2b4b4d22d7cf",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.01845865
+  },
+  {
+   "root": "HairJoint-9403ad64-e78c-480f-9956-015faf0b086d",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0242933258
+  },
+  {
+   "root": "HairJoint-7ffb1175-dd07-463d-bd3a-0a1bcb53165c",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0239906013
+  },
+  {
+   "root": "HairJoint-e1972d6e-3083-428e-ac01-c572ce247b93",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0191555619
+  },
+  {
+   "root": "HairJoint-5086bf17-5055-46cd-bd92-bafa937056e3",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.0165685341
+  },
+  {
+   "root": "HairJoint-151d429b-22b7-4c31-bf17-41951682f14a",
+   "stiffness": 0.4012987,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.005
+  },
+  {
+   "root": "HairJoint-3ea74e4b-cf4c-4057-9a47-3c79c04d2239",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.018
+  },
+  {
+   "root": "HairJoint-8ff1e3a1-9e00-41ba-97ca-d7115358b314",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.018
+  },
+  {
+   "root": "HairJoint-5d1633c7-280c-493b-ba66-278abb7d9a29",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.018
+  },
+  {
+   "root": "HairJoint-2302dbf3-5d8d-4a7e-9dce-5d3f26a2353b",
+   "stiffness": 0.4,
+   "gravity": 0,
+   "drag": 0.4,
+   "radius": 0.005
+  }
+ ],
+ "paints": {
+  "F00_000_Hair_00_HAIR_01": {
+   "texture": "textures/194f708fb6a8e79c.webp",
+   "zones": [
+    {
+     "colour": [
+      0.903,
+      0.903,
+      0.903
+     ],
+     "share": 1.0
+    }
+   ]
+  },
+  "F00_000_Hair_00_HAIR_02": {
+   "texture": "textures/34ac42e2abeccddd.webp",
+   "zones": [
+    {
+     "colour": [
+      0.903,
+      0.904,
+      0.903
+     ],
+     "share": 1.0
+    }
+   ]
+  }
+ }
+}

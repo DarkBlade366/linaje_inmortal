@@ -1,0 +1,36 @@
+{
+ "faces": 540.0,
+ "hide_tris": [],
+ "key": "F00_001_01_Shoes_01",
+ "kind": "shoes",
+ "materials": [
+  "F00_001_01_Shoes_01_CLOTH"
+ ],
+ "paints": {
+  "F00_001_01_Shoes_01_CLOTH": {
+   "texture": "textures/e400005d5c09d156.webp",
+   "zones": [
+    {
+     "colour": [
+      0.471,
+      0.067,
+      0.067
+     ],
+     "share": 0.921
+    },
+    {
+     "colour": [
+      0.021,
+      0.021,
+      0.02
+     ],
+     "share": 0.079
+    }
+   ]
+  }
+ },
+ "piece": "h598057__F00_001_01_Shoes_01",
+ "skin_surface": 0,
+ "source": "5980571090853266299.glb",
+ "springs": []
+}
